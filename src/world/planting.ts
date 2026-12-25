@@ -190,6 +190,17 @@ function blocks(lines: number[]): Omit<Lawns, 'mask' | 'mn' | 'mm' | 'mx' | 'mz'
   const starts = new Uint32Array(n * m + 1), items = new Uint32Array(at.length); for (const c of at) starts[c + 1]!++; for (let c = 0; c < n * m; c++) starts[c + 1]! += starts[c]!; const next = starts.slice(); at.forEach((c, k) => { items[next[c]!++] = who[k]!; }); return { edges, starts, items, n, m, x0, z0 };
 }
 
+/** What src/world/flora.ts draws. */
+export type Beds = Pick<Planted, 'plants' | 'kinds' | 'starts' | 'soil'>;
+/**
+ * The planters in the middle of University Avenue without anything in them, for whoever has no plants (phones save the memory). Their walls are solid in any case
+ * (models/landmarks/university-avenue.ts), and nobody should run into something that is not drawn. Takes no time, so it needs no worker.
+ */
+export function emptyPlanters(): Beds {
+  const soil = sheets(AVENUE.map(({ ring, high }) => ({ ring, stone: high }))), plants = new ArrayBuffer(soil.length * 32), F = new Float32Array(plants); soil.forEach((q, i) => { F.set([q.x, 0, q.z, 0, 1, 1, 1], i * 8); q.plant = i; });
+  return { plants, kinds: new Uint8Array(0), starts: new Uint32Array(COLS * ROWS + 1), soil };
+}
+
 /** Beds as raised sheets of earth with a sloping rim, gathered in tiles of 200 m. */
 function sheets(beds: { ring: number[]; stone?: number }[]): Planted['soil'] {
   const T = 200, by = new Map<string, { ring: number[]; stone?: number }[]>(); let S: number[] = []; for (const b of beds) { const k = `${Math.floor(b.ring[0]! / T)},${Math.floor(b.ring[1]! / T)},${(b.stone ?? 0) > KERBED ? 1 : 0}`, l = by.get(k); if (l) l.push(b); else by.set(k, [b]); } const out: Planted['soil'] = [];

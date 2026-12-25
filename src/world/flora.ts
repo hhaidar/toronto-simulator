@@ -7,7 +7,7 @@ import { rawMesh, wgslMaterial } from '../render/material.ts';
 import { storage, upload } from '../render/gpu.ts';
 import type { Renderer } from '../render/renderer.ts';
 import type { PlantMesh } from '../models/plants/kit.ts';
-import { CELL, COLS, CX, CZ, ROWS, type Planted } from './planting.ts';
+import { CELL, COLS, CX, CZ, ROWS, type Beds } from './planting.ts';
 import { some } from '../render/some.ts';
 import floraSrc from '../render/wgsl/flora.wgsl' with { type: 'text' };
 import '../render/chunks.ts';
@@ -26,7 +26,7 @@ export class Flora {
   private readonly draws: { mi: pc.MeshInstance; key: number; tris: Uint32Array }[] = []; private readonly meshes: (pc.Mesh | null)[][] = []; private readonly reach: Float32Array; private readonly own: { mi: pc.MeshInstance; x: number; z: number; r: number; far: number }[] = [];
   private season = -1; private x = 1e9; private y = 0; private z = 0; private a = 0; private b = 0; private c = 0; private k = 0;
 
-  constructor(device: pc.GraphicsDevice, r: Renderer, private readonly models: PlantModel[], private readonly p: Planted) {
+  constructor(device: pc.GraphicsDevice, r: Renderer, private readonly models: PlantModel[], private readonly p: Beds) {
     this.pos = new Float32Array(p.plants); const inst = storage(device, p.plants.byteLength + 32); upload(inst, this.pos); this.V = new Uint32Array(ROOM + 64); this.vis = storage(device, (ROOM + 64 + p.soil.length) * 4); const K = models.length * LODS * VIEWS; this.count = new Uint32Array(K); this.first = new Uint32Array(K);
     this.reach = new Float32Array(p.starts.length - 1); for (let c = 0; c + 1 < p.starts.length; c++) { let far = 0; for (let i = p.starts[c]!; i < p.starts[c + 1]!; i++) far = Math.max(far, models[p.kinds[i]!]!.far[2]); this.reach[c] = far; }
     const mat = wgslMaterial('Flora', floraSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR, aUv: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE }), partly = wgslMaterial('FloraSome', floraSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aCol: pc.SEMANTIC_COLOR, aUv: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE, defines: { SOME: true } }), bind: Record<string, any> = { frame: r.frame.buffer, plants: inst, plantVis: this.vis }; for (const k in bind) { mat.setParameter(k, bind[k]); partly.setParameter(k, bind[k]); }

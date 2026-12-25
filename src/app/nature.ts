@@ -15,7 +15,7 @@ import { Flora, type PlantModel } from '../world/flora.ts';
 import { Flutter } from '../world/flutter.ts';
 import type { GroundData } from '../world/ground.ts';
 import { bedsOf } from '../world/tree-beds.ts';
-import type { Planted, TreeBed } from '../world/planting.ts';
+import { emptyPlanters, type Planted, type TreeBed } from '../world/planting.ts';
 import { Trunks } from '../world/trunks.ts';
 import { Turf } from '../world/turf.ts';
 import { loadImages } from './jobs.ts';
@@ -43,7 +43,7 @@ export class Nature {
     this.trunks = new Trunks(trees); this.parts = {
       beasts: spare('animals', Promise.all([job<PackedBeast[]>('animals'), loadImages(Array.from({ length: COATS }, (_, i) => `/textures/nature/coat_${String(i).padStart(2, '0')}.webp`))]).then(([models, coats]) => { if (coats.some((c) => !c)) throw new Error('a coat is missing, run: bun tools/nature/coats.ts'); return { models, coats: coats as ImageBitmap[] }; })),
       // The planting worker rebuilds the whole map for flower beds and individual blades of grass.
-      // Phones keep the lawn surfaces and the street trees.
+      // Phones keep the lawn surfaces, the street trees and the walls of the planters (see build).
       plants: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<PlantModel[]>('plants')),
       planted: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<Planted>('planting', { beds: bedsOf(ground), seed })),
     };
@@ -51,7 +51,7 @@ export class Nature {
   /** Before the first picture: adds everything to the layers. */
   async build(pack: Packer, r: Renderer, sim: object | null): Promise<void> {
     const { device } = pack, wild = wildOf(sim), [beasts, plants, planted] = await Promise.all([this.parts.beasts, this.parts.plants, this.parts.planted]); this.r = r; if (wild) { wild.bark = this.trunks; wild.sky = this.sky; wild.flocks.otherLamp = this.otherLamp; }
-    await rest(); if (beasts && wild) this.critters = new Critters(device, r, beasts.models, pack.pictures('coats', beasts.coats, { wrap: true, aniso: 4 }), wild.state.n); await rest(); if (plants && planted) { this.flora = new Flora(device, r, plants, planted); await rest(); this.flutter = new Flutter(device, r, plants, planted); }
+    await rest(); if (beasts && wild) this.critters = new Critters(device, r, beasts.models, pack.pictures('coats', beasts.coats, { wrap: true, aniso: 4 }), wild.state.n); await rest(); if (plants && planted) { this.flora = new Flora(device, r, plants, planted); await rest(); this.flutter = new Flutter(device, r, plants, planted); } else { const bare = emptyPlanters(); if (bare.soil.length) this.flora = new Flora(device, r, [], bare); }
     // blades keep off kerbs and walls with the map that the ground uses, see ground-render.ts
     await rest(); const edges = r.gLayer.meshInstances.map((m) => (m.material as pc.Material).getParameter('edges') as { data?: pc.Texture } | undefined).find((p) => p?.data)?.data; if (planted && edges) this.turf = new Turf(device, r, planted.lawns, edges); else if (DEVICE !== 'phone') console.warn('standing grass was left out');
   }
