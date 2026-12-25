@@ -78,7 +78,9 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
     const L = lineLen(e.pts), far = pointAt(e.pts, end ? Math.max(0, L - 70) : Math.min(L, 70)), others = node.edges.map((i) => edges[i]!).filter((g) => g !== e && g !== T && g.elevated), twin = onMain ? undefined : others.find((g) => !mainOf.has(g) && (end ? g.b : g.a) === ni), away = twin ? pointAt(twin.pts, end ? Math.max(0, lineLen(twin.pts) - 70) : Math.min(lineLen(twin.pts), 70)) : null;
     // (two that part from here: one keeps to the left of the other)
     const turned = away ? ((): number => { const d = pointAt(line, end ? 0 : lineLen(line)); return Math.sign(-(far.x - away.x) * d.dz + (far.z - away.z) * d.dx); })() : 0, side = turned || Math.sign(beside(line, far.x, far.z).o) || 1;
-    const v = onMain ? (side > 0 ? T.width - B.width / 2 - e.width / 2 : e.width / 2 - B.width / 2 - (moved.get(B)?.[end] ?? 0)) : others.length ? side * (T.width / 2 - e.width / 2) : 0, at = beside(line, node.x, node.z);
+    // (a road for both directions that parts into one for each: people drive on the right)
+    const parts = !onMain && T.fwd > 0 && T.back > 0 && node.edges.filter((i) => edges[i]!.elevated && edges[i]!.fwd > 0 && edges[i]!.back > 0).length === 1;
+    const v = onMain ? (side > 0 ? T.width - B.width / 2 - e.width / 2 : e.width / 2 - B.width / 2 - (moved.get(B)?.[end] ?? 0)) : parts ? ((T.a === ni) === (end === 1) ? 1 : -1) * (T.width / 2 - e.width / 2) : others.length ? side * (T.width / 2 - e.width / 2) : 0, at = beside(line, node.x, node.z);
     if (onMain) { // while it is on the common roadway the ramp runs beside the lanes, not across them
       const n = Math.max(2, Math.round(L / 4)), out: Line = []; let gone = false; for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, end ? L - s : s), c = beside(line, p.x, p.z); if (c.o * side > Math.abs(v) + 2.5 || c.s < 0 || s > 480) gone = true; if (gone) { out.push(p.x, p.z); continue; } const o = c.o * side < v * side ? v : c.o; out.push(c.x - c.dz * o, c.z + c.dx * o); } e.pts = end ? reverse(out) : out;
     }

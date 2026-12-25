@@ -8,7 +8,7 @@
 import type { RoadClass, RoadEdge, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { VALLEY } from '../shared/valley.ts';
-import { followed, paired } from './lowlanes.ts';
+import { followed, kink, paired } from './lowlanes.ts';
 import { Mask, NumList, along, boundsOf, clamp, csr, hypot, polyLength, project, relax, resample, smooth, within, wrap } from './util.ts';
 import { RouteIndex, type Route } from './tracks.ts';
 
@@ -404,6 +404,7 @@ export class Net {
       if (up[ei]![end]) { t = Math.max(t, 5); continue; }
       t = Math.max(t, Math.min((hf + he * Math.max(0, cos)) / Math.max(0.35, sin) + (at.length === 2 ? 0 : 1.2), 24));
     }
+    if (VALLEY && up[ei]![end]) t = Math.max(t, kink(e.pts, end));
     const m = mouth(e.pts, end);
     if (m > 1 && m < 40 && at.length > 2 && !up[ei]![end]) t = Math.max(m + 0.8, Math.min(t, m + 3));
     // crosswalks belong in front of the stop line; the painted bar, where there is one, settles it
@@ -687,7 +688,7 @@ export class Net {
     for (const A of legs) {
       if (!A.in.length && A.bikeIn < 0) continue;
       const hx = -A.dx, hz = -A.dz;
-      const opts = legs.filter((B) => B !== A).map((B) => { const cr = hx * B.dz - hz * B.dx, dt = hx * B.dx + hz * B.dz; return { B, phi: Math.atan2(cr, dt), turn: TURN.Straight as number }; }).filter((o) => ((o.phi > -2.6 && o.phi < 2.25) || plain) && (o.B.out.length || o.B.bikeOut >= 0));
+      const opts = legs.filter((B) => B !== A).map((B) => { const cr = hx * B.dz - hz * B.dx, dt = hx * B.dx + hz * B.dz; return { B, phi: Math.atan2(cr, dt), turn: TURN.Straight as number }; }).filter((o) => ((o.phi > (VALLEY && A.cls === CLASS_ID.motorway ? -2.1 : -2.6) && o.phi < (VALLEY && A.cls === CLASS_ID.motorway ? 2.1 : 2.25)) || plain) && (o.B.out.length || o.B.bikeOut >= 0));
       if (!plain) {
         const st = opts.filter((o) => Math.abs(o.phi) < 0.66 && o.B.out.length).sort((a, b) => Math.abs(a.phi) - Math.abs(b.phi))[0];
         for (const o of opts) o.turn = Math.abs(o.phi) < 0.27 || o === st ? TURN.Straight : o.phi > 0 ? TURN.Right : TURN.Left;

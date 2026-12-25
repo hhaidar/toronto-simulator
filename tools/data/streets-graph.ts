@@ -126,15 +126,16 @@ function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, n
   for (const { w } of sel) w.refs.forEach((r, i) => use.set(r, (use.get(r) ?? 0) + (i === 0 || i === w.refs.length - 1 ? 2 : 1)));
   const raw: Raw[] = [], pos = new Map<number, [number, number]>(), rim = new Set<number>(), flyF = new Field(offset(sv.flyover, 0.8));
   let fake = -1;
-  for (const { w, cls } of sel) {
+  for (const { w, cls: kind } of sel) {
+    const both = VALLEY && kind === 'motorway' && w.tags.oneway === 'no', cls = both ? 'secondary' : kind; // (the ramp between the parkway, Bayview Avenue and Bloor Street carries both directions)
     const back = w.tags.oneway === '-1', oneway = back || w.tags.oneway === 'yes' || w.tags.junction === 'roundabout' || cls === 'motorway';
     const refs = (back ? w.refs.slice().reverse() : w.refs).filter((r) => o.pos.has(r));
     let s = 0;
     for (let i = 1; i < refs.length; i++) {
       if (i < refs.length - 1 && (use.get(refs[i]!) ?? 0) < 2) continue;
       const seg = refs.slice(s, i + 1), pts = seg.flatMap((r) => o.pos.get(r)!); s = i;
-      const elevated = cls === 'motorway' || (low ? low(pts, !!w.tags.bridge && w.tags.bridge !== 'no', w.tags.name) : w.tags.bridge === 'yes' && num(w.tags.layer) >= 1);
-      for (const c of clipLine(pts, cls === 'motorway' ? FAR_REACH : REACH)) {
+      const elevated = kind === 'motorway' || (low ? low(pts, !!w.tags.bridge && w.tags.bridge !== 'no', w.tags.name) : w.tags.bridge === 'yes' && num(w.tags.layer) >= 1);
+      for (const c of clipLine(pts, kind === 'motorway' ? FAR_REACH : REACH)) {
         const a = c.cutA ? fake-- : seg[0]!, b = c.cutB ? fake-- : seg[seg.length - 1]!;
         if (c.cutA) rim.add(a); if (c.cutB) rim.add(b);
         pos.set(a, [c.pts[0]!, c.pts[1]!]); pos.set(b, [c.pts[c.pts.length - 2]!, c.pts[c.pts.length - 1]!]);

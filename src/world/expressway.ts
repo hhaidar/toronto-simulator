@@ -8,7 +8,7 @@ import type { PropSpec } from '../models/props/kit.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { within } from '../sim/util.ts';
 import { VALLEY } from '../shared/valley.ts';
-import { parkwaySteel } from './parkway.ts';
+import { highMasts, parkwaySteel } from './parkway.ts';
 import { highBridges } from './spans.ts';
 import { Elevated } from './ramps.ts';
 
@@ -54,13 +54,13 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     g.quad(p(0, 0.1, 0.86), p(1, 0.1, 0.86), p(1, -0.1, 0.86), p(0, -0.1, 0.86), uv(0.86, 1.06));
     if (i === 2 || i + 2 === l.length) for (const end of i === 2 && l.length === 4 ? [0, 1] : [i === 2 ? 0 : 1]) { const f = side.map(([o, y]) => p(end, o, y)), b = side.map(([o, y]) => p(end, -o, y)); for (let k = 0; k < 3; k++) if (end) g.quad(f[k]!, b[k]!, b[k + 1]!, f[k + 1]!); else g.quad(b[k]!, f[k]!, f[k + 1]!, b[k + 1]!); }
   } }
-  if (VALLEY) { parkwaySteel(s, new Elevated(s), at, columns); highBridges(at, columns); }
+  if (VALLEY) { parkwaySteel(s, new Elevated(s), at, columns); highBridges(at, columns); highMasts(s, at, columns); }
   for (const [x, y, z] of s.barrels ?? []) { const c = at(x, z), p = (h: number): [number, number, number] => [x - c.x, y + h, z - c.z]; c.geo.use(YELLOW).cylinder(p(0), p(0.86), 0.4, 0.45, 14, false).use(M.plasticBlack).cylinder(p(0.86), p(0.95), 0.47, 0.44, 14, 'top'); }
   // steel for the signs: a post on a bracket outside the parapet, and two tubes with struts between them over the lanes
   for (const [x, z, nx, nz, o, end, foot, top] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number][]) {
     const c = at(x + nx * o, z + nz * o), g = c.geo.use(M.galvanised), p = (u: number, y: number): [number, number, number] => [x + nx * u - c.x, y, z + nz * u - c.z];
     if (o === end) { g.cylinder(p(o, foot - (o ? 0.5 : 0.02)), p(o, top), 0.045, 0.045, 8); continue; }
-    g.cylinder(p(o, foot - 1.2), p(o, top + 0.75), 0.24, 0.18, 14); g.cylinder(p(o - 0.55, foot - 0.75), p(o, foot - 0.75), 0.16, 0.16, 8); g.cylinder(p(o - 0.55, foot - 0.25), p(o, foot - 0.25), 0.16, 0.16, 8);
+    if (VALLEY) columns.push([x + nx * o, z + nz * o, 0.34]); g.cylinder(p(o, foot - 1.2), p(o, top + 0.75), 0.24, 0.18, 14); g.cylinder(p(o - 0.55, foot - 0.75), p(o, foot - 0.75), 0.16, 0.16, 8); g.cylinder(p(o - 0.55, foot - 0.25), p(o, foot - 0.25), 0.16, 0.16, 8);
     for (const h of [-0.42, 0.42]) g.cylinder(p(o, top + h), p(end, top + h), 0.09, 0.07, 10);
     const n = Math.max(2, Math.round((o - end) / 1.3)); for (let k = 0; k < n; k++) { const a = o - ((o - end) * k) / n, b = o - ((o - end) * (k + 1)) / n; g.cylinder(p(a, top + (k & 1 ? 0.42 : -0.42)), p(b, top + (k & 1 ? -0.42 : 0.42)), 0.035, 0.035, 6, false); }
   }

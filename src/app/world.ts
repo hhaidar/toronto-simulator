@@ -30,6 +30,7 @@ import { FlagList, Flags } from '../world/flags.ts';
 import { flagpoles, sockOf } from '../shared/flags.ts';
 import { Cranes } from '../world/cranes.ts';
 import { MAST_LIGHT } from '../world/expressway.ts';
+import { HIGH_LIGHT } from '../world/parkway.ts';
 import { Skyway } from './skyway.ts';
 import { Elevated } from '../world/ramps.ts';
 import { applyFloors } from '../world/backs.ts';
@@ -227,7 +228,7 @@ export class World {
     await each(streets.lamps, ([x, z, yaw, kind]) => lights.add(props[lampKind[kind] ?? 'lamp_cobra']?.lights, x, this.feet(x, z), z, yaw));
     await each(streets.furniture, (f) => { const p = props[f[0] as PropId]; if (p?.lights && f[0] !== 'food_truck' && f[0] !== 'hotdog_cart') lights.add(p.lights, f[1], this.feet(f[1], f[2]), f[2], f[3]); });
     const quay = quayLamps(streets, this.ground.kindAt); for (const [x, z, yaw] of quay) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    for (const [x, y, z, yaw] of express.lamps) lights.add(MAST_LIGHT, x, y, z, yaw);
+    for (const [x, y, z, yaw] of express.lamps) lights.add(VALLEY ? HIGH_LIGHT : MAST_LIGHT, x, y, z, yaw);
     for (const { d, b } of marks) lights.add(b.lights, d.x, 0, d.z, d.yaw);
     below.addLights(lights); this.metro?.light(lights);
     boards.addLights(lights); this.extras?.addLights(lights, homes); for (const [x, z, yaw] of parking?.lamps ?? []) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
@@ -276,7 +277,7 @@ export class World {
     /** Light enough for a car to knock it over? Posts only where the signs on them can come loose as well. */ const gives = (id: string): boolean => Knocked.knows(id) && (!!sign?.cuts || !['traffic_post', 'street_sign_pole', 'stop_pole'].includes(id));
     const put = (id: string, x: number, y: number, z: number, yaw: number, s = 1) => { const k = propModel(id); if (k < 0) return -1; const from = this.collider.mark(), q = obj.place(k, { x, y, z, yaw, sx: s, seed: rand(x, z), tint: rgb8(tone(id, x, z)) }); if (y < 2) { if (climbable(id)) this.collider.block(heights(id), x, y, z, yaw, s); else if (isBin(id)) { const [u, r] = BIN_SPAN[id]; for (const k of [-u, 0, u]) this.collider.circle(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, r); } else this.collider.circle(x, z, props[id as PropId]?.solid ?? 0); if (gives(id)) { const l = props[id as PropId]!.lods; knocked.learn(id, packed(l[Math.min(1, l.length - 1)]!)); knocked.add(id, k, q, climbable(id) ? 0 : props[id as PropId]!.solid, from, this.collider.mark()); } } return q; };
     const lamps = (wooden: boolean): Promise<void> => each(streets.lamps, ([x, z, yaw, kind], i) => { if (!!this.extras?.hasLamp(i) === wooden) put(lampKind[kind] ?? 'lamp_cobra', x, this.feet(x, z), z, yaw); }); await lamps(false);
-    for (const [x, y, z, yaw] of express.lamps) put('lamp_cobra', x, y, z, yaw); for (const [x, z, yaw] of quay) put('park_lamp', x, CURB_H, z, yaw);
+    if (!VALLEY) for (const [x, y, z, yaw] of express.lamps) put('lamp_cobra', x, y, z, yaw); for (const [x, z, yaw] of quay) put('park_lamp', x, CURB_H, z, yaw);
     await rest(); this.signalSlots = streets.signals.map(([x, z, yaw, node, edge, arm = 2]) => ({ slot: put(['signal_pole', 'signal_short', 'signal_mast'][arm] ?? 'signal_mast', x, this.feet(x, z), z, yaw), node, edge })).filter((q) => q.slot >= 0);
     await rest(); const cloth = new FlagList(); for (const { d, b } of marks) cloth.add(b.flags, d.x, 0, d.z, d.yaw); for (const p of flagpoles(streets)) { const y = p.y ?? this.feet(p.x, p.z); put('flagpole', p.x, y, p.z, p.yaw, p.size); if (p.flag) cloth.add([p.flag], p.x, y, p.z, 0); } for (const q of roof.items) if (q.id === 'helipad') cloth.add([sockOf(q.s ?? 1)], q.x, q.y, q.z, q.yaw); const banner = (await flagP)[0] ?? null; await rest(); this.flags = new Flags(device, r, cloth, pack, banner); await rest();
     const lit = streets.walkEdges.filter((e) => e.kind === 1 && (e.node ?? -1) >= 0 && e.edge !== undefined);

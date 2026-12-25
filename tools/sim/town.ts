@@ -21,7 +21,8 @@ import type { Stair } from '../../src/sim/visits.ts';
 
 const DOWN: Record<string, [number, number]> = { harbour: [-560, 760], queensquay: [100, 690], queenwest: [-800, -600], university: [-320, -700], dundas: [120, -900], stlawrence: [780, -20], spadina: [-1100, 100], kingwest: [-650, -160] };
 const NORTH: Record<string, [number, number]> = { frontcampus: [-310, 720], legislature: [0, 860], parknorth: [0, 480], bloor: [-60, -40], yorkville: [220, -90], collegespadina: [-800, 1000], yongecollege: [620, 1050], philosopher: [-155, 230] };
-export const AREAS: Record<string, [number, number]> = SHEET.id === 'queenspark' ? NORTH : DOWN;
+const VALLEYS: Record<string, [number, number]> = { broadview: [-1500, 1719], chester: [-900, 1735], greektown: [-330, 1752], leaside: [-268, -290], donmills: [1290, -2411], science: [780, -2050], lawrence: [2392, -4390], riverside: [-1700, 3770] };
+export const AREAS: Record<string, [number, number]> = SHEET.id === 'queenspark' ? NORTH : SHEET.id === 'valley' ? VALLEYS : DOWN;
 const DATA = `${BAKED}/`;
 export interface Town { streets: StreetsFile; buildings: BuildingsFile; /** Outlines of everything that stands on the ground. */ solid: number[][]; /** What is on top of a place: roofs, canopies, bridges. */ heightAt: (x: number, z: number) => number; made: Prebuilt; /** The stairs to the subway, for `CitySim.stairs`, and the middle of every station. */ stairs: Stair[]; stations: Record<string, [number, number]>; /** The ground as it is drawn. */ base: ReturnType<typeof buildGround> }
 /** Streets, houses and everything solid, without the paths and lanes of the living city, which take longest. */

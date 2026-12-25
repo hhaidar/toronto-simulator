@@ -12,7 +12,8 @@ type At = [x: number, z: number, dx: number, dz: number];
 /** `way` as it was laid between the ends of two lanes; the same ends, over the pavement of `a` and `b`. */
 export function followed(a: RoadEdge, b: RoadEdge, way: ArrayLike<number>): number[] | null {
   const n = way.length; if (n < 4) return null;
-  const A = a.pts, B = b.pts, LA = polyLength(A), LB = polyLength(B), x0 = way[0]!, z0 = way[1]!, x1 = way[n - 2]!, z1 = way[n - 1]!, pa = project(A, x0, z0), pb = project(B, x1, z1), endA = pa[1] > LA / 2 ? 1 : -1, endB = pb[1] < LB / 2 ? 1 : -1;
+  const A = a.pts, B = b.pts, LA = polyLength(A), LB = polyLength(B), x0 = way[0]!, z0 = way[1]!, x1 = way[n - 2]!, z1 = way[n - 1]!, pa = project(A, x0, z0), pb = project(B, x1, z1), meet = !a.back && !b.back ? [1, 1] : a.b === b.a ? [1, 1] : a.b === b.b ? [1, -1] : a.a === b.a ? [-1, 1] : a.a === b.b ? [-1, -1] : null,
+    endA = !a.back ? 1 : meet ? meet[0]! : pa[1] > LA / 2 ? 1 : -1, endB = !b.back ? 1 : meet ? meet[1]! : pb[1] < LB / 2 ? 1 : -1; // (on a short road a lane may well begin beyond the middle)
   // along its own road towards the crossing, then away from it; the place across the road is kept
   const da = endA > 0 ? LA - pa[1] : pa[1], db = endB > 0 ? pb[1] : LB - pb[1], at = (p: ArrayLike<number>, s: number, sign: number): At => { const q = along(p, s); return [q[0], q[1], q[2] * sign, q[3] * sign]; }, beside = (q: At, x: number, z: number): number => -(x - q[0]) * q[3] + (z - q[1]) * q[2];
   const oa = beside(at(A, pa[1], endA), x0, z0), ob = beside(at(B, pb[1], endB), x1, z1), onA = (s: number): At => { const q = at(A, endA > 0 ? pa[1] + s : pa[1] - s, endA); return [q[0] - q[3] * oa, q[1] + q[2] * oa, q[2], q[3]]; }, onB = (u: number): At => { const q = at(B, endB > 0 ? u : LB - u, endB); return [q[0] - q[3] * ob, q[1] + q[2] * ob, q[2], q[3]]; };
@@ -48,4 +49,11 @@ export function paired(legs: readonly { e: RoadEdge; dx: number; dz: number; in:
   const w = [...from, ...to].reduce((a, b) => (b.e.width > a.e.width ? b : a)), sign = w.out.length ? 1 : -1, ux = w.dx * sign, uz = w.dz * sign, place = (l: (typeof legs)[number]): number => { const p = l.e.pts, L = polyLength(p), out = l.out.length > 0, q = along(p, out ? Math.min(L, 60) : Math.max(0, L - 60)), o = along(p, out ? 0 : L); return -(q[0] - o[0]) * uz + (q[1] - o[1]) * ux + (-o[0] * uz + o[1] * ux); };
   if (from.some((q) => to.some((t) => -(q.dx * t.dx + q.dz * t.dz) < 0.3))) return null; const order = (l: typeof from): typeof from => l.map((q) => [place(q), q] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]), a = order(from).flatMap((l) => [...l.in].reverse()), b = order(to).flatMap((l) => [...l.out].reverse()), out = new Set<string>(), n = Math.max(a.length, b.length);
   for (let k = 0; k < n; k++) out.add(`${a[Math.min(k, a.length - 1)]},${b[Math.min(k, b.length - 1)]}`); return out;
+}
+
+/** How far from its end a ramp bends round sharply, because the crossing it leads to was drawn as one point: its lanes end before that. */
+export function kink(pts: readonly number[], end: 0 | 1): number {
+  const n = pts.length / 2, at = (k: number): number => (end ? n - 1 - k : k) * 2; let run = 0, far = 0;
+  for (let k = 1; k < n - 1 && run < 12; k++) { const o = at(k - 1), p = at(k), q = at(k + 1), ax = pts[p]! - pts[o]!, az = pts[p + 1]! - pts[o + 1]!, bx = pts[q]! - pts[p]!, bz = pts[q + 1]! - pts[p + 1]!; run += Math.hypot(ax, az); if (Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) > 0.6) far = run + 1; }
+  return far;
 }

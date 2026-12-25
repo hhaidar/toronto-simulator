@@ -7,6 +7,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { V_CELL, V_W, valley, valleyAt, valleyNow, valleyTris } from '../shared/valley.ts';
 import { M } from '../core/materials.ts';
 import type { Geo } from '../core/geo.ts';
+import type { PropSpec } from '../models/props/kit.ts';
 import { clear, type Elevated, type RampSink, type Ribbon } from './ramps.ts';
 
 /** Thickness of a bridge (the shader of the expressway counts on it), and how far a road stands above the land from where on it is one. */
@@ -72,6 +73,17 @@ export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: num
     const c = at(x, z), g = c.geo.use(M.concrete), q = (u: number, v: number, y: number): [number, number, number] => [x + nx * u - nz * v - c.x, y, z + nz * u + nx * v - c.z], ring = (u0: number, u1: number, w: number, y: number): [number, number, number][] => [q(u0, -w, y), q(u1, -w, y), q(u1, w, y), q(u0, w, y)];
     const block = (u0: number, u1: number, w: number, y0: number, y1: number): void => { const a = ring(u0, u1, w, y0), b = ring(u0, u1, w, y1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(a[j]!, a[i]!, b[i]!, b[j]!); } g.quad(a[0]!, a[1]!, a[2]!, a[3]!); };
     block(-half + 0.5, half - 0.5, 0.75, top - 1.2, top); for (let i = 0; i < feet.length; i += 2) { block(feet[i]! - 0.7, feet[i]! + 0.7, 0.7, feet[i + 1]!, top - 1.2); columns.push([x + nx * feet[i]!, z + nz * feet[i]!, 1]); }
+  }
+}
+
+/** The masts that light the parkway: thirty metres of dark steel with a crown of lamps, standing on the grass. */
+const MAST = 30; export const HIGH_LIGHT: PropSpec['lights'] = [{ pos: [0, MAST - 0.7, 0], color: [1, 0.88, 0.72], intensity: 620, range: 82, dir: [0, -1, 0], cone: 1.2, wide: true }];
+export function highMasts(s: StreetsFile, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: [number, number, number][]): void {
+  for (const [x, y, z, yaw] of s.masts ?? []) {
+    const c = at(x, z), u = x - c.x, w = z - c.z, g = c.geo; columns.push([x, z, 0.42]);
+    g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.35, w], 0.5, 0.5, 16, 'top').use(M.steelDark).cylinder([u, y + 0.3, w], [u, y + MAST, w], 0.32, 0.12, 12, false).cylinder([u, y + MAST - 0.55, w], [u, y + MAST + 0.15, w], 0.34, 0.26, 12);
+    const ring: [number, number, number][] = [], N = 8; for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2; ring.push([u + Math.cos(a) * 1.05, y + MAST - 0.3, w + Math.sin(a) * 1.05]); } g.tube(ring, 0.045, 6, false);
+    for (let i = 0; i < N; i++) { const a = yaw + (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), p = (r: number, h: number): [number, number, number] => [u + dx * r, y + MAST + h, w + dz * r]; if (i & 1) g.use(M.steelDark).cylinder(p(0.25, -0.3), p(1.05, -0.3), 0.03, 0.03, 6, false); g.use(M.steelDark).cylinder(p(1.3, -0.52), p(1.3, -0.2), 0.27, 0.14, 12, 'top').use(M.lampWarm).cylinder(p(1.3, -0.56), p(1.3, -0.52), 0.24, 0.26, 12, 'bottom'); }
   }
 }
 
