@@ -6,6 +6,7 @@
 import * as pc from 'playcanvas';
 import { rng } from '../../core/geo.ts';
 import { AROUND } from '../../shared/around.ts';
+import { VALLEY } from '../../shared/valley.ts';
 import { storage, upload } from '../gpu.ts';
 import { wgslMaterial } from '../material.ts';
 import type { Grove, LandMaps } from './landmaps.ts';
@@ -40,7 +41,9 @@ const quads = (device: pc.GraphicsDevice, n: number): pc.Mesh => {
   const m = new pc.Mesh(device); m.setPositions(p); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES); return m;
 };
 
-const sizes = `const BATCH: u32 = ${BATCH}u;\nconst MASSES: u32 = ${MASSES}u;\nconst SHAPES: u32 = ${SHAPES}u;\nconst SPRAYS: u32 = ${SPRAYS}u;\nconst KIND = array<vec4f, ${KINDS.length}>(${KINDS.map((k) => `vec4f(${k.r}, ${k.v}, ${k.mid}, ${k.trunk})`).join(', ')});`;
+/** Height and ground of a tree: on the sheet of the Don Valley both are in one number (src/world/woods.ts), elsewhere all of them stand on the flat land. */
+const TREES = VALLEY ? 'fn tree(t: vec4f) -> vec4f { return vec4f(t.xy, t.z - 64.0 * floor(t.z / 64.0), t.w); }\nfn treeFoot(t: vec4f) -> f32 { return floor(t.z / 64.0) * 0.1 - 60.0; }' : 'fn tree(t: vec4f) -> vec4f { return t; }\nfn treeFoot(t: vec4f) -> f32 { return LAND_Y; }';
+const sizes = `const BATCH: u32 = ${BATCH}u;\nconst MASSES: u32 = ${MASSES}u;\nconst SHAPES: u32 = ${SHAPES}u;\nconst SPRAYS: u32 = ${SPRAYS}u;\nconst KIND = array<vec4f, ${KINDS.length}>(${KINDS.map((k) => `vec4f(${k.r}, ${k.v}, ${k.mid}, ${k.trunk})`).join(', ')});\n${TREES}`;
 export const WOOD_WGSL = woodSrc.replaceAll('/*SIZES*/', sizes), WOODNEAR_WGSL = nearSrc.replaceAll('/*SIZES*/', sizes);
 
 export class Wood {
@@ -61,7 +64,7 @@ this.near = one(quads(device, 1 + MASSES * (1 + SPRAYS)), nm, 'NearTrees');
     // nearest first, so that the trees behind them cost next to nothing
     let n = 0; const B = this.batches; for (const o of this.order) o.d = far(o.g); this.order.sort((a, b) => a.d - b.d);
     for (const { d, g } of this.order) {
-      if (d > (g.z0 > AROUND.strand ? 5200 : 2600)) continue; const x = (g.x0 + g.x1) / 2, y = g.top / 2, z = (g.z0 + g.z1) / 2, r = Math.hypot(g.x1 - g.x0, g.z1 - g.z0) / 2 + g.top; let out = false;
+      if (d > (g.z0 > AROUND.strand ? 5200 : 2600)) continue; const x = (g.x0 + g.x1) / 2, y = VALLEY ? -12 : g.top / 2, z = (g.z0 + g.z1) / 2, r = Math.hypot(g.x1 - g.x0, g.z1 - g.z0) / 2 + g.top * (VALLEY ? 2 : 1); let out = false;
       for (let k = 0; k < 20; k += 4) if (planes[k]! * x + planes[k + 1]! * y + planes[k + 2]! * z + planes[k + 3]! < -r) { out = true; break; } if (out) continue;
       for (let i = 0; i < g.count; i += BATCH) { B[n * 2] = g.first + i; B[n++ * 2 + 1] = Math.min(BATCH, g.count - i); }
     }

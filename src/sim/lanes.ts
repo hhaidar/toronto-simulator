@@ -7,6 +7,8 @@
  */
 import type { RoadClass, RoadEdge, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { VALLEY } from '../shared/valley.ts';
+import { followed } from './lowlanes.ts';
 import { Mask, NumList, along, boundsOf, clamp, csr, hypot, polyLength, project, relax, resample, smooth, within, wrap } from './util.ts';
 import { RouteIndex, type Route } from './tracks.ts';
 
@@ -222,7 +224,7 @@ export class Net {
     const legsOf = nodes.map(() => [] as Leg[]);
     for (const l of this.legs) if (l) legsOf[l.node]!.push(l);
     this.dropDoubles(els);
-    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); };
+    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); if (VALLEY) for (const c of made[ni]!) { const a = edges[els[c.from]!.edge], b = edges[els[c.to]!.edge]; if (!a || !b || a === b || !(a.elev || b.elev)) continue; const p = followed(a, b, c.pts); if (p) c.pts = p; } };
     nodes.forEach((_, ni) => {
       if (!legsOf[ni]!.length) return;
       link(ni);
@@ -263,7 +265,7 @@ export class Net {
       const v = bendLimits(p, el.limit, el.flag & F.Bike ? 1.5 : 2.4, el.flag & F.Bike ? 1.1 : 2);
       // a connection lies on the road it comes from up to its end, then on the one it goes to; at both ends it meets its lanes
       const lift = y0 && el.kind === CONN ? [el.from, el.to].map((q) => edges[els[q]!.edge]).filter((e) => !!e).map((e) => ({ e, L: polyLength(e.pts) })) : [];
-      const bed = (x: number, z: number, y: number): number => { let end = y; for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
+      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
       const off = lift.length ? [y0![0]! - bed(p[0]!, p[1]!, y0![0]!), y0![y0!.length - 1]! - bed(p[m * 2 - 2]!, p[m * 2 - 1]!, y0![y0!.length - 1]!)] : [];
       // a lane is as high as its street right beside it: its own heights slipped when an end of it was cut off to make room
       const up = y0 && el.kind === LANE ? heights(edges[el.edge]!, p) : null;

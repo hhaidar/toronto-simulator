@@ -52,7 +52,13 @@ export const dropSmall = (a: Paths, outer: number, hole = outer): Paths => a.fil
 
 /** Split into polygons with holes, wound as the schema wants (outer: negative shoelace = CCW from above). */
 export function toPolys(a: Paths, minArea = 0.05): Poly[] {
-  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : mend(p, minArea)));
+  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : BAND ? halved(p, minArea) : mend(p, minArea)));
+}
+/** What cannot be mended as a whole (gardens around a hundred houses, say) is cut in two, and again, rather than left out. */
+function halved(p: Poly, minArea: number): Poly[] {
+  const size = (q: Poly): number => Math.abs(shoelace(q.outer)) - (q.holes ?? []).reduce((s, h) => s + Math.abs(shoelace(h)), 0), m = mend(p, minArea), all = size(p); if (m.reduce((s, q) => s + size(q), 0) > all - 0.4 - all * 1e-4) return m;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < p.outer.length; i += 2) { x0 = Math.min(x0, p.outer[i]!); x1 = Math.max(x1, p.outer[i]!); z0 = Math.min(z0, p.outer[i + 1]!); z1 = Math.max(z1, p.outer[i + 1]!); } if (Math.max(x1 - x0, z1 - z0) < 3) return m;
+  const s = polySet([[p.outer, ...(p.holes ?? [])]]), x = Math.round((x0 + x1) / 2), z = Math.round((z0 + z1) / 2), wide = x1 - x0 > z1 - z0; return [rect(x0 - 1, z0 - 1, wide ? x : x1 + 1, wide ? z1 + 1 : z), rect(wide ? x : x0 - 1, wide ? z0 - 1 : z, x1 + 1, z1 + 1)].flatMap((r) => toPolys(inter(s, r), minArea));
 }
 /** No ring crosses itself, and the triangulation covers exactly the polygon. */
 export function sound(p: Poly): boolean {

@@ -60,6 +60,10 @@ export class Collider {
     const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => this.circCell[c]!.push(id));
   }
 
+  /** A pier below a street bridge: it stops those who are down there, not those on the bridge. */
+  pier(x: number, z: number, r: number): void { this.piers.add(this.circ.length / 3); this.circle(x, z, r); }
+  private readonly piers = new Set<number>();
+
   /** Where the list stands now, and a way to take what was added between two such marks out of the world and back (patios in winter). */
   mark(): [number, number] { return [this.circ.length / 3, this.blocks.length]; }
   stow(from: [number, number], to: [number, number], away: boolean): void { const k = away ? 1 : -1; for (let i = from[0]; i < to[0]; i++) this.circ[i * 3] = this.circ[i * 3]! + 1e7 * k; for (let i = from[1]; i < to[1]; i++) this.blocks[i]!.y -= 1e4 * k; }
@@ -137,7 +141,8 @@ export class Collider {
           else if (d < r && d > 1e-6 && (side >= 0 || t === 0 || t === 1)) { nx += (px / d) * (r - d); nz += (pz / d) * (r - d); hit = true; }
         }
         if (up && this.sky!.push(nx, nz, r, feet, this.way)) { nx += this.way[0]; nz += this.way[1]; hit = true; }
-        if (!deep && !under && !up) for (const i of this.circCell[c] ?? []) {
+        if ((!deep || this.piers.size) && !under && !up) for (const i of this.circCell[c] ?? []) {
+          if (this.piers.size && this.piers.has(i) ? feet > -1.2 : deep) continue;
           const o = i * 3, px = nx - this.circ[o]!, pz = nz - this.circ[o + 1]!, d = Math.hypot(px, pz), R = r + this.circ[o + 2]!;
           if (d < R && d > 1e-6 && !(this.circMark[i] && this.holds?.open(this.circ[o]!, this.circ[o + 1]!))) { nx += (px / d) * (R - d); nz += (pz / d) * (R - d); hit = true; }
         }

@@ -10,6 +10,7 @@ import { WORLD } from '../../src/shared/geo-ref.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { corePaths } from '../lib/core.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { PROP_IDS } from '../../src/shared/prop-ids.ts';
 import { Field, diff, inter, lineLen, offset, polysToSet, polySet, rect, resample, selfCross, setArea, shoelace, union, type Paths } from './streets-geom.ts';
 import { realPits } from './streets-sites.ts';
@@ -86,7 +87,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     if (!A || !B) return bad('edge', `${id} nodes ${e.a}, ${e.b}`);
     if (!A.edges.includes(i) || !B.edges.includes(i)) bad('edge', `${id} missing from its node`);
     if (n < 4 || n % 2 || !fin(e.pts)) return bad('edge', `${id} pts`);
-    const slack = (end: 0 | 1) => (e.elev && Math.abs(e.elev[end ? e.elev.length - 1 : 0]!) > 1 ? 9 : 0.03); /* up there every road ends in its own lanes, beside the others */ if (Math.hypot(e.pts[0]! - A.x, e.pts[1]! - A.z) > slack(0) || Math.hypot(e.pts[n - 2]! - B.x, e.pts[n - 1]! - B.z) > slack(1)) bad('edge', `${id} does not start and end at its nodes`);
+    const slack = (end: 0 | 1) => (e.elev && (VALLEY || Math.abs(e.elev[end ? e.elev.length - 1 : 0]!) > 1) ? 9 : 0.03); /* up there every road ends in its own lanes, beside the others */ if (Math.hypot(e.pts[0]! - A.x, e.pts[1]! - A.z) > slack(0) || Math.hypot(e.pts[n - 2]! - B.x, e.pts[n - 1]! - B.z) > slack(1)) bad('edge', `${id} does not start and end at its nodes`);
     if (!CLS.includes(e.cls)) bad('edge', `${id} class ${e.cls}`);
     if (!Number.isInteger(e.fwd) || !Number.isInteger(e.back) || e.fwd < 0 || e.back < 0 || e.fwd + e.back < 1) bad('edge', `${id} lanes ${e.fwd}/${e.back}`);
     if (!(e.width >= 3 && e.width <= 32)) bad('edge', `${id} width ${e.width}`);
@@ -134,7 +135,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     }
   });
   if (wedge) soft('walk', `${wedge} edges are shorter than 5 cm`);
-  if (W) { const seen = new Uint8Array(W), st = [0]; seen[0] = 1; let c = 1; while (st.length) for (const w of adj[st.pop()!]!) if (!seen[w]) { seen[w] = 1; c++; st.push(w); } if (c !== W) bad('connectivity', `${W - c} of ${W} walk nodes are cut off`); }
+  if (W) { const seen = new Uint8Array(W), st = [0]; seen[0] = 1; let c = 1; while (st.length) for (const w of adj[st.pop()!]!) if (!seen[w]) { seen[w] = 1; c++; st.push(w); } if (c !== W && !VALLEY) bad('connectivity', `${W - c} of ${W} walk nodes are cut off`); } // (the valley and the edge of the band part the sidewalks there)
   const crossed = new Set(f.walkEdges.filter((e) => e.kind === 1 && e.node! >= 0).map((e) => e.node)); f.nodes.forEach((n, i) => { if (n.signal && !crossed.has(i) && beyond(n.x, n.z) < -80) soft('crosswalks', `signalised node ${i} at ${p0(n.x, n.z)} has no crossing`); });
 
   // ---------------------------------------------------------------- paint
@@ -175,7 +176,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
 
 if (import.meta.main) {
   const root = resolve(import.meta.dir, '../..'), args = process.argv.slice(2), all = args.includes('--all'), path = resolve(args.find((a) => /\.json$/.test(a)) ?? baked('streets.json')), bp = baked('buildings.json');
-  const v = validate(JSON.parse(readFileSync(path, 'utf8')) as StreetsFile, existsSync(bp) ? (JSON.parse(readFileSync(bp, 'utf8')) as BuildingsFile) : undefined, all ? 9999 : 6, await sunk()), mb = statSync(path).size / 1048576;
+  const v = validate(JSON.parse(readFileSync(path, 'utf8')) as StreetsFile, existsSync(bp) ? (JSON.parse(readFileSync(bp, 'utf8')) as BuildingsFile) : undefined, all ? 9999 : 6, VALLEY ? await (await import('../valley/mesh.ts')).valleyMask() : await sunk()), mb = statSync(path).size / 1048576;
   if (mb > 12) v.errors.push(`file is ${mb.toFixed(2)} MB, the limit is 12`);
   console.log(v.stats, `${mb.toFixed(2)} MB`);
   for (const w of v.warnings) console.log('  warning', w);

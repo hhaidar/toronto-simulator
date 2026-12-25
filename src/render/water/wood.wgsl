@@ -14,7 +14,7 @@ varying @interpolate(flat, either) vPixel: vec2f; // metres per pixel, share of 
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var o: VertexOutput; let batch = batches[input.instanceIndex]; let i = u32(input.aCorner.z); o.vQ = vec2f(0.0); o.vTree = 0u; o.vPixel = vec2f(1.0); o.position = vec4f(0.0, 0.0, -1.0, 1.0);
   if (i >= batch.y) { return o; }
-  let id = batch.x + i; let t = trees[id]; let k = KIND[u32(t.w)]; let c = vec3f(t.x, LAND_Y + t.z * k.z, t.y); let to = frame.camPos.xyz - c; let d = length(to); let share = smoothstep(uniform.reach * 0.86, uniform.reach, length(to.xz)); if (share <= 0.0) { return o; }
+  let id = batch.x + i; let t = tree(trees[id]); let ground = treeFoot(trees[id]); let k = KIND[u32(t.w)]; let c = vec3f(t.x, ground + t.z * k.z, t.y); let to = frame.camPos.xyz - c; let d = length(to); let share = smoothstep(uniform.reach * 0.86, uniform.reach, length(to.xz)); if (share <= 0.0) { return o; }
   let v = to / d; let right = normalize(vec3f(v.z, 0.0, -v.x) + vec3f(1e-5, 0.0, 0.0)); let up = cross(v, right); let pixel = d * 2.0 * frame.camFwd.w * frame.res.w;
   let half_ = vec2f(k.x * 1.2, max(k.y * 1.16, k.z)) * t.z + pixel; let q = input.aCorner.xy * half_; // wide enough for the crown, tall enough for crown and trunk
   o.position = frame.viewProj * onLand(c + right * q.x + up * q.y); o.vQ = q; o.vTree = id; o.vPixel = vec2f(pixel, share); return o;
@@ -33,8 +33,8 @@ varying @interpolate(flat, either) vPixel: vec2f;
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let fp = input.vPixel.x; let dither = noise1(vec2u(input.position.xy), frame.count.x, input.vTree & 255u); if (dither > input.vPixel.y) { discard; }
-  let t = trees[input.vTree]; let kind = u32(t.w); let k = KIND[kind]; let rnd = fract(t.w); let season = u32(frame.misc.z + 0.5);
-  let c = vec3f(t.x, LAND_Y + t.z * k.z, t.y); let v = normalize(frame.camPos.xyz - c); let right = normalize(vec3f(v.z, 0.0, -v.x) + vec3f(1e-5, 0.0, 0.0)); let up = cross(v, right); let p = right * input.vQ.x + up * input.vQ.y;
+  let t = tree(trees[input.vTree]); let ground = treeFoot(trees[input.vTree]); let kind = u32(t.w); let k = KIND[kind]; let rnd = fract(t.w); let season = u32(frame.misc.z + 0.5);
+  let c = vec3f(t.x, ground + t.z * k.z, t.y); let v = normalize(frame.camPos.xyz - c); let right = normalize(vec3f(v.z, 0.0, -v.x) + vec3f(1e-5, 0.0, 0.0)); let up = cross(v, right); let p = right * input.vQ.x + up * input.vQ.y;
   let turn = rnd * 97.0; let cs = vec2f(cos(turn), sin(turn)); let shape = (kind * SHAPES + u32(rnd * 61.0) % SHAPES) * MASSES; let bare = season == 3u && kind != 2u; let coarse = smoothstep(0.35, 1.6, fp);
   // the nearest leaf mass along the line of sight; ragged at the rim
   var best = -1e9; var n = v; var at = vec3f(0.0); var rim = 0.0;

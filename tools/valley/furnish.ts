@@ -1,4 +1,5 @@
 /** What the parkway has besides asphalt: the barrier between its directions, lines, lamps, and the piers below its bridges and those of the streets. */
+import { underHigh } from '../../src/shared/spans.ts';
 import type { Deck } from '../data/streets-ground.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { layoutOf } from '../../src/sim/lanes.ts';
@@ -24,7 +25,8 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
       const s = (L * i) / n, p = pointAt(e.pts, s), y = heightAt(e, s); let gap = Infinity, h = y, g0: Edge | null = null;
       for (const g of rivals) { const c = beside(g.pts, p.x, p.z); if (c.s < 0 || c.s > len.get(g)! || c.dx * p.dx + c.dz * p.dz > -0.5 || c.o > 0) continue; const w = -c.o - (e.width + g.width) / 2, v = heightAt(g, c.s); if (w < gap && Math.abs(v - y) < 1.6) { gap = w; h = v; g0 = g; } }
       if (!g0 || gap > 4.6 || low.indexOf(g0) < low.indexOf(e)) { end(); continue; }
-      const o = -e.width / 2 - gap / 2, x = p.x - p.dz * o, z = p.z + p.dx * o; run.push(r2(x), r2((y + h) / 2), r2(z));
+      const o = -e.width / 2 - gap / 2, x = p.x - p.dz * o, z = p.z + p.dx * o; if (close(e, 2).some((g) => { const c = isMain(g) ? null : on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 + 0.4; })) { end(); continue; } // (here an exit leaves on the left)
+      run.push(r2(x), r2((y + h) / 2), r2(z));
       if (y > -60 && !lit.some(([a, b]) => Math.hypot(a - x, b - z) < 52)) { lit.push([x, z]); const yaw = Math.atan2(-(-p.dz), -p.dx); for (const t of [yaw, yaw + Math.PI]) masts.push([r2(x), r2((y + h) / 2), r2(z), r2(Math.atan2(Math.sin(t), Math.cos(t)))]); }
     } end();
   }
@@ -46,6 +48,6 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   const along = (p: Line, L: number, half: number, top: (s: number) => number): void => { let last = -Infinity; for (let s = 6; s < L - 6; s += 2) { if (s - last < 28) continue; const q = pointAt(p, s); if (row(q.x, q.z, -q.dz, q.dx, half, top(s))) last = s; } };
   for (const e of low) along(e.pts, len.get(e)!, e.width / 2, (s) => heightAt(e, s) - 1.7);
   const inside = (d: Deck, x: number, z: number): boolean => { const r = d.poly.outer; let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
-  for (const e of net.edges) if (!e.elevated && e.cls !== 'pedestrian') { const L = lineLen(e.pts); let last = -Infinity; for (let s = 2; s < L - 2; s += 2) { if (s - last < 30) continue; const q = pointAt(e.pts, s); if (!decks.some((d) => inside(d, q.x, q.z))) continue; if (row(q.x, q.z, -q.dz, q.dx, e.width / 2 + 1.6, -1.5)) last = s; } }
+  for (const e of net.edges) if (!e.elevated && e.cls !== 'pedestrian') { const L = lineLen(e.pts); let last = -Infinity; for (let s = 2; s < L - 2; s += 2) { if (s - last < 30) continue; const q = pointAt(e.pts, s); if (underHigh(q.x, q.z)) continue; if (!decks.some((d) => inside(d, q.x, q.z))) continue; if (row(q.x, q.z, -q.dz, q.dx, e.width / 2 + 1.6, -1.5)) last = s; } }
   return { barriers, deckPaint: { lines, marks: [] }, masts, supports };
 }

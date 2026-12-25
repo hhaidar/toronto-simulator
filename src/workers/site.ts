@@ -22,6 +22,7 @@ import { fetchLines } from '../shared/lines.ts';
 import { METRO_OPEN, type MetroFile } from '../shared/metro.ts';
 import type { ParkingFile } from '../shared/parking-types.ts';
 import { moved, settleGeo, settleLights } from '../world/railside.ts';
+import { valleyNow } from '../shared/valley.ts';
 import { cutModelToLand, cutToLand, LAND_PATH, LAND_PHONE, type LandFile, setLand, type RiseFile } from '../shared/rise.ts';
 import { boardPrims } from '../world/board-prims.ts';
 import { buildCity, HF_H, HF_TEXEL, HF_W, type CityData } from '../world/city.ts';
@@ -134,7 +135,7 @@ export async function build(all: boolean, tell: Tell, lean: boolean, shares: rea
   const site: PackedSite = {
     marks, kinds: paneKinds(), ground, height: height.slice(), city: { ...walls, lobbies: lobbies.map(({ b: _b, ...l }) => l) }, tops: tops.map(({ geo, far, ...t }) => ({ ...t, lods: [cut(geo, t.x, t.z), cut(far, t.x, t.z)] })), express: { ...express, parts: express.parts.map(({ geo, x, z }) => ({ x, z, lods: [cut(geo, x, z)] })) },
     below: { ...rest, blocks: [] }, tiles: tiles.map(({ x, z, lods }) => ({ x, z, lods: lods.map((g) => cut(g, x, z)) })), panels, leds: one(leds), names: one(buildTowerNames(buildings)),
-    edges: [packRings(streets.road.flatMap((p) => [{ ring: p.outer, inside: true }, ...(p.holes ?? []).map((ring) => ({ ring, inside: false }))])), packRings(solid.map((ring) => ({ ring, inside: true })))], mats: materialTable(), failed,
+    edges: [packRings(streets.road.flatMap((p) => [{ ring: p.outer, inside: true }, ...(p.holes ?? []).map((ring) => ({ ring, inside: false }))])), packRings([...solid.map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.in ?? []).map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.out ?? []).map((ring) => ({ ring, inside: false }))])], mats: materialTable(), failed,
   };
   const arrays: ArrayBufferView[] = [ground.vertices, ground.indices, ground.segCells, ground.segIdx, ground.map, ground.kinds, site.height, ...walls.chunks.flatMap((c) => [c.positions, c.indices]), ...site.edges.flatMap((e) => [e.at, e.pts, e.inside])], models = [...modelsOf(marks), ...[...site.tops, ...site.express.parts, ...site.tiles].flatMap((q) => q.lods), site.leds, site.names].filter((g) => !!g);
   tell({ site }, [...new Set([...models.flatMap(buffersOf), ...arrays.map((a) => a.buffer as ArrayBuffer), ground.segs, ground.marks, walls.bldg, walls.walls])]); if (lean) rays();

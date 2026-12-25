@@ -9,6 +9,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { within } from '../sim/util.ts';
 import { VALLEY } from '../shared/valley.ts';
 import { parkwaySteel } from './parkway.ts';
+import { highBridges } from './spans.ts';
 import { Elevated } from './ramps.ts';
 
 const YELLOW = defineMaterial('road.barrel', { color: [0.86, 0.6, 0.03], rough: 0.55 });
@@ -53,7 +54,7 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     g.quad(p(0, 0.1, 0.86), p(1, 0.1, 0.86), p(1, -0.1, 0.86), p(0, -0.1, 0.86), uv(0.86, 1.06));
     if (i === 2 || i + 2 === l.length) for (const end of i === 2 && l.length === 4 ? [0, 1] : [i === 2 ? 0 : 1]) { const f = side.map(([o, y]) => p(end, o, y)), b = side.map(([o, y]) => p(end, -o, y)); for (let k = 0; k < 3; k++) if (end) g.quad(f[k]!, b[k]!, b[k + 1]!, f[k + 1]!); else g.quad(b[k]!, f[k]!, f[k + 1]!, b[k + 1]!); }
   } }
-  if (VALLEY) parkwaySteel(s, new Elevated(s), at, columns);
+  if (VALLEY) { parkwaySteel(s, new Elevated(s), at, columns); highBridges(at, columns); }
   for (const [x, y, z] of s.barrels ?? []) { const c = at(x, z), p = (h: number): [number, number, number] => [x - c.x, y + h, z - c.z]; c.geo.use(YELLOW).cylinder(p(0), p(0.86), 0.4, 0.45, 14, false).use(M.plasticBlack).cylinder(p(0.86), p(0.95), 0.47, 0.44, 14, 'top'); }
   // steel for the signs: a post on a bracket outside the parapet, and two tubes with struts between them over the lanes
   for (const [x, z, nx, nz, o, end, foot, top] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number][]) {

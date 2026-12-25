@@ -82,7 +82,7 @@ export class Trams {
     for (let q = 0; q < this.routes.length * 6 && this.n < this.cap; q++) this.trySpawn(q % this.routes.length, false);
   }
   private trySpawn(q: number, careful: boolean): boolean {
-    const r = this.routes[q]!, l = this.net.lines[q]!, c = this.ctx, tr = this.tr, D = this.spacing(q); if (this.n >= this.cap || !l.el.length) return false;
+    if (!this.routes.length) return false; const r = this.routes[q]!, l = this.net.lines[q]!, c = this.ctx, tr = this.tr, D = this.spacing(q); if (this.n >= this.cap || !l.el.length) return false;
     if (this.rnd.next() > this.routes[q]!.weight * 2) return false;
     // which part of the line is in reach?
     const g = 64; let count = 0, s = -1;

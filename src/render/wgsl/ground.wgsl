@@ -61,7 +61,8 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let sky = select(select(1.0, 0.3, gBehindFace > 0.0), 0.0, k == K_UNDER); s = applyWeather(s, w, s.n, sky, fp); let q = w - gEye * gBehindFace; return writeSurf(s, s.n, velocityOf(q, q));
   }
   let sloped = fract(input.vK) > 0.1; // land that is not flat brings its slope along
-  if (sloped || N.y > 0.7) { s = groundSurf(k, w, select(input.vD, w.xz, sloped), dx.xz, dy.xz, fp); if (sloped) { s.n = normalize(s.n - vec3f(input.vD.x, 0.0, input.vD.y)); } }
+  gWild = VALLEY && sloped;
+  if (sloped || N.y > 0.7) { s = groundSurf(k, w, select(input.vD, w.xz, sloped), dx.xz, dy.xz, fp); if (sloped && k != K_POOL) { s.n = normalize(s.n - vec3f(input.vD.x, 0.0, input.vD.y)); } }
   else { // vertical faces: kerbs, quay walls, deck sides
     let t = pbr(T_concrete_wall, input.vD, ux, uy, 0.0); let T = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(N.y) > 0.9), N)); // undersides need another axis
     var c = vec3f(0.36, 0.35, 0.33); if (k == K_KERB) { c = vec3f(0.42, 0.41, 0.385); }

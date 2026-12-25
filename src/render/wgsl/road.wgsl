@@ -534,6 +534,14 @@ fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
   let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN));
   if (TENDED.z > 0.0) { bare *= smoothstep(0.95, 1.1, length((p - TENDED.xy) / max(TENDED.zw, vec2f(1.0)))); } return vec4f(c, bare);
 }
+/** The slopes and the floor of the Don Valley are nobody's lawn: rough grass that yellows in the sun, below the trees old leaves, earth and what grows in the shade. e.y < 0: that far under the trees. */
+var<private> gWild: bool = false;
+fn wildAt(p: vec2f, e: vec2f) -> vec4f {
+  let a = fbm2(p * 0.031 + 7.0); let b = fbm2(p * 0.17 + 3.0); let c = vnoise(p * 1.1); let dry = select(0.35, 0.8, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0));
+  var open = mix(vec3f(0.058, 0.092, 0.024), vec3f(0.168, 0.148, 0.066), sat(dry * (1.5 * a + 0.7 * b - 0.35))); open = mix(open, vec3f(0.036, 0.074, 0.020), smoothstep(0.52, 0.7, b) * 0.6) * (0.68 + 0.6 * c);
+  let shade = smoothstep(0.9, -1.1, e.y + 3.2 * (b - 0.5) + 1.2 * (c - 0.5)); let green = smoothstep(0.46, 0.62, fbm2(p * 0.42 + 50.0));
+  let floor_ = mix(vec3f(0.088, 0.061, 0.038), vec3f(0.036, 0.058, 0.018), green * 0.85) * (0.66 + 0.66 * c); return vec4f(mix(open, floor_, shade), shade * (1.0 - 0.8 * green));
+}
 fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let p = w.xz; var s: Surf; var r = RoadAt(0.0, 1e3, 0.0, 1e3, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3); var wear = vec2f(0.0); var keep = 1.0; var flat_ = 0.10; var camber = vec2f(0.0);
   var e = vec2f(10.0); if (k < 7u) { e = edgeAt(p); } let island = k < 2u && d.y < -9e3; if (island && k == 0u) { e.x = -d.x; } // islands in the road (src/world/islands.ts): the exact distance around them, plain paving on them
@@ -570,9 +578,9 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
         let style = u32(d.x + 0.25); let rim = style == 9u; gTurn = select(vec2f(cos(d.y), sin(d.y)), vec2f(1.0, 0.0), rim); s = bentwaySurf(style, p, turn(p, gTurn), select((d.x - f32(style)) * 100.0, d.y, rim), turn(dx, gTurn), turn(dy, gTurn), fp); if (rim && frame.misc.z > 2.5) { gKeep = 0.0; return s; }
         s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); if (style != 11u) { s = soil(s, p, vec2f(10.0), fp); } s = fallen(s, p, vec2f(10.0), 0.12, fp); let tn = s.n; s.n = normalize(vec3f(tn.x, tn.z, -tn.y)); if (style == 7u && openSquare(p) > 0.5) { s = snowOn(s, k, p, r, wear, e, fp); } gKeep = 0.0; return s; }
       gTurn = vec2f(cos(d.y), sin(d.y)); let qd = quayside(p); if (stationSquare(p)) { gTurn = vec2f(1.0, 0.0); s = stationSurf(p, dx, dy, fp); } else if (qd > 2.5 && qd < 17.5) { gTurn = vec2f(1.0, 0.0); s = quaySetts(p, dx, dy, true, fp); } else { let q = turn(p, gTurn); s = plazaSurf(select(u32(d.x + 0.5), 2u, d.x > 5.5 && p.x > -1052.0), q, turn(dx, gTurn), turn(dy, gTurn), fp); } s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); s = soil(kerbStone(s, p, dx, dy, e.x, fp), p, vec2f(max(e.x, 0.4), e.y), fp); litter = 1.0; }
-    case 3u: { let g = dig(T_grass, p, 0.06, fp); let t = pbr(T_grass, g.xy, dx, dy, 0.0); let u = pbr(T_soil, p, dx, dy, 0.0); let c = lawnAt(p, e); let bare = c.w;
+    case 3u: { let g = dig(T_grass, p, 0.06, fp); let t = pbr(T_grass, g.xy, dx, dy, 0.0); let u = pbr(T_soil, p, dx, dy, 0.0); var c: vec4f; if (gWild) { c = wildAt(p, e); } else { c = lawnAt(p, e); } let bare = select(c.w, 0.0, gWild);
       let k1 = vnoised(p * 3.3 + 5.0); let k2 = vnoised(p * 9.7); let soft = smoothstep(0.12, 0.03, fp); let clump = k1.x * 0.55 + k2.x * 0.45; // grass grows in cushions
-      s = Surf(mix(c.rgb * t.tint * (0.62 + 0.76 * mix(0.5, clump, soft)) * (1.0 - 0.55 * smoothstep(0.5, 0.15, t.h) * smoothstep(0.03, 0.008, fp)), vec3f(0.09, 0.066, 0.045) * u.tint, bare), 0.9, vec3f(t.n * 1.8 - lean(k1.yz * 0.20 + k2.yz * 0.30) * soft * (1.0 - bare), 1.0), 0.0, vec3f(0.0), CLS_STD, mix(g.z, 1.0, bare), t.ao * mix(1.0, 0.55 + 0.6 * clump, soft * (1.0 - bare))); flat_ = 0.3; gFilm = 0.45 * bare;
+      s = Surf(mix(c.rgb * t.tint * (0.62 + 0.76 * mix(0.5, clump, soft)) * (1.0 - 0.55 * smoothstep(0.5, 0.15, t.h) * smoothstep(0.03, 0.008, fp)), vec3f(0.09, 0.066, 0.045) * u.tint, bare), 0.9, vec3f(t.n * 1.8 - lean(k1.yz * 0.20 + k2.yz * 0.30) * soft * (1.0 - bare), 1.0), 0.0, vec3f(0.0), CLS_STD, mix(g.z, 1.0, bare), t.ao * mix(1.0, 0.55 + 0.6 * clump, soft * (1.0 - bare))); flat_ = 0.3; gFilm = 0.45 * bare; if (gWild) { s.albedo = mix(s.albedo, c.rgb * u.tint * (0.6 + 0.8 * clump), c.w * 0.8); }
       let f = floor(p * 5.0); let fh = hashU2(u32(i32(f.x) + 9000), u32(i32(f.y) + 9000)); if (fp < 0.03 && frame.misc.z < 1.5 && uf(fh) < 0.05 * smoothstep(0.4, 0.7, vnoise(p * 0.4))) { let o = length(p * 5.0 - f - vec2f(0.2 + 0.6 * hash1(fh, 1u), 0.2 + 0.6 * hash1(fh, 2u))); s.albedo = mix(s.albedo, select(vec3f(0.62, 0.42, 0.02), vec3f(0.6, 0.6, 0.55), hash1(fh, 3u) > 0.6), smoothstep(0.075, 0.05, o + 0.02 * vnoise(p * 160.0))); } // dandelions and daisies
       litter = 1.3; }
     case 4u: { strewn = vec2f(10.0, e.y); s = soil(s, p, strewn, fp); litter = 0.6; }
@@ -585,6 +593,11 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
     }
     case 13u: { s = trackSurf(p, d, dx, dy, fp); flat_ = 0.6; keep = gKeep; }
     case 9u: { let tt = frame.camPos.w;
+      if (gWild) { // the Don: shallow and brown, it runs along d
+        let q = vec2f(dot(p, d), d.x * p.y - d.y * p.x); let quick = 0.55 + 0.5 * vnoise(p * 0.05); let near = 1.0 - smoothstep(0.03, 0.3, fp);
+        let a = vnoised(q * vec2f(0.5, 1.1) - vec2f(tt * quick, 0.0)); let b = vnoised(q * vec2f(1.7, 3.1) - vec2f(tt * quick * 2.1, 7.0)); let n = (a.yz * 0.035 + b.yz * 0.03 * near) + ringsAt(p, tt, frame.wx0.x) * 0.12 * near; let w2 = d * n.x + vec2f(-d.y, d.x) * n.y;
+        s = Surf(vec3f(0.0), 0.7, vec3f(0.0, 1.0, 0.0), 0.0002, frame.ambUp.rgb * mix(vec3f(0.085, 0.074, 0.036), vec3f(0.056, 0.060, 0.030), fbm2(p * 0.04)), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(-w2.x, 1.0, -w2.y)); return s;
+      }
       if (frame.misc.z > 2.5) { // winter: the rink
         s = iceSurf(p, 9.0, fp); gKeep = 0.26 * fbm2(p * 0.35); return s;
       }

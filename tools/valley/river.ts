@@ -1,0 +1,63 @@
+/**
+ * The Don and its branches on the Don Valley sheet: where the water runs, how wide and how high. The lines and the outlines come from the map (© OpenStreetMap contributors, ODbL), the heights from the measured
+ * ground, evened out so that the water never runs uphill. mesh.ts digs the bed, src/world/river.ts draws the water.
+ */
+import { WORLD } from '../../src/shared/geo-ref.ts';
+import { riseAt } from '../../src/shared/rise.ts';
+import { LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { areas } from '../data/streets-ground.ts';
+import type { Osm } from '../data/streets-osm.ts';
+import { Field, inter, pointAt, rect, union, type Line } from '../data/streets-geom.ts';
+import { groundAt } from './ground.ts';
+import { reliefAt } from './relief.ts';
+
+/** Height above the sea that counts as zero (as in heights.ts), metres between two stations, metres that the drawn water reaches under its banks. */
+const SHORE = 76.6, EVERY = 12, UNDER = 2.4;
+/** Half its width where the map has no outline. */
+const HALF = (name: string): number => (/Creek/.test(name) ? 2.6 : /Branch/.test(name) ? 6.2 : 11.5);
+/** x, z, height of the water, metres of it to the left and to the right of the line, looking downstream. */
+export type Station = [x: number, z: number, y: number, left: number, right: number];
+
+export function rivers(osm: Osm): Station[][] {
+  const ways = osm.ways.filter((w) => (w.tags.waterway === 'river' || (w.tags.waterway === 'stream' && /^Taylor[- ]Massey Creek$/.test(w.tags.name ?? ''))) && !w.tags.tunnel && /^Don River|^Taylor/.test(w.tags.name ?? '')), at = (r: number) => osm.pos.get(r)!;
+  const near = (r: number): boolean => { const p = osm.pos.get(r); return !!p && p[0]! > WORLD.minX - 60 && p[0]! < WORLD.maxX + 60 && Math.abs(p[1]!) < WORLD.maxZ + 60; };
+  // the water runs from the first point of each line to its last; seen from below it never falls, seen from above it never rises, and it lies between the two
+  const down = new Map<number, number[]>(), up = new Map<number, number[]>(), raw = new Map<number, number>();
+  for (const w of ways) for (let i = 0; i < w.refs.length; i++) { const r = w.refs[i]!; if (!near(r)) continue; if (!raw.has(r)) { const [x, z] = at(r) as [number, number]; let y = Infinity; for (let a = 0; a < 9; a++) { const h = groundAt(x + (a ? 7 * Math.cos(a * 0.785) : 0), z + (a ? 7 * Math.sin(a * 0.785) : 0)); if (h < y) y = h; } raw.set(r, y); } const n = w.refs[i + 1]; if (n !== undefined && near(n)) { (down.get(r) ?? down.set(r, []).get(r)!).push(n); (up.get(n) ?? up.set(n, []).get(n)!).push(r); } }
+  const pass = (next: Map<number, number[]>, before: Map<number, number[]>, pick: (a: number, b: number) => number): Map<number, number> => { const out = new Map<number, number>(), left = new Map([...raw.keys()].map((r) => [r, before.get(r)?.length ?? 0])), todo = [...raw.keys()].filter((r) => !left.get(r)); for (let k = 0; k < todo.length; k++) { const r = todo[k]!; let y = raw.get(r)!; for (const b of before.get(r) ?? []) y = pick(y, out.get(b) ?? y); out.set(r, y); for (const n of next.get(r) ?? []) { const l = left.get(n)! - 1; left.set(n, l); if (!l) todo.push(n); } } return out; };
+  const falls = pass(down, up, Math.min), climbs = pass(up, down, Math.max), level = (r: number): number => ((falls.get(r) ?? raw.get(r)!) + (climbs.get(r) ?? raw.get(r)!)) / 2;
+  const wet = new Field(inter(union(...areas(osm, (t) => t.water === 'river' || t.waterway === 'riverbank').map((a) => a.set)), rect(WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ))), out: Station[][] = [];
+  for (const w of ways) {
+    const refs = w.refs.filter(near); if (refs.length < 2) continue; const line: Line = refs.flatMap((r) => [at(r)[0]!, at(r)[1]!]), run = [0]; for (let i = 2; i < line.length; i += 2) run.push(run.at(-1)! + Math.hypot(line[i]! - line[i - 2]!, line[i + 1]! - line[i - 1]!));
+    const L = run.at(-1)!, n = Math.max(1, Math.round(L / EVERY)), half = HALF(w.tags.name ?? ''); let open: Station[] = [];
+    for (let k = 0, i = 0; k <= n; k++) {
+      const s = (L * k) / n; while (i < refs.length - 2 && run[i + 1]! < s) i++; const t = run[i + 1]! > run[i]! ? Math.min(1, (s - run[i]!) / (run[i + 1]! - run[i]!)) : 0, p = pointAt(line, s), a = pointAt(line, Math.max(0, s - 5)), b = pointAt(line, Math.min(L, s + 5)), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+      const high = level(refs[i]!) + (level(refs[i + 1]!) - level(refs[i]!)) * t, y = (high - SHORE - riseAt(p.x, p.z)) * LOW_FREE(p.x, p.z); if (!(y < -0.8) || reliefAt(p.x, p.z) > -0.8) { if (open.length > 1) out.push(open); open = []; continue; }
+      const reach = (sx: number, sz: number): number => { if (!wet.inside(p.x, p.z)) return half; for (let d = 1; d < 34; d++) if (!wet.inside(p.x + sx * d, p.z + sz * d)) return Math.max(half * 0.6, d - 0.5); return half; }; // (downstream along dx, dz: left is where z runs into x)
+      open.push([p.x, p.z, y, reach(dz, -dx), reach(-dz, dx)]);
+    }
+    if (open.length > 1) out.push(open);
+  }
+  // no sudden changes of width
+  for (const r of out) for (const k of [3, 4] as const) for (let round = 0; round < 2; round++) { const v = r.map((q) => q[k]); for (let i = 1; i + 1 < r.length; i++) r[i]![k] = (v[i - 1]! + v[i]! * 2 + v[i + 1]!) / 4; }
+  return out;
+}
+
+/** The bed of the river in the grid of the valley: a little deeper than one's knees, banks that stand above the water. `near`: metres to the next road, which goes first. */
+export function dig(h: Float32Array, near: Float32Array, tol: Float32Array, all: readonly Station[][]): void {
+  const best = new Map<number, [d: number, y: number]>(), R = 14;
+  for (const r of all) for (let i = 1; i < r.length; i++) {
+    const [x0, z0, y0, l0, r0] = r[i - 1]!, [x1, z1, y1, l1, r1] = r[i]!, dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, wide = Math.max(l0, r0, l1, r1) + R; if (L2 < 1e-6) continue;
+    for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - wide - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + wide - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - wide - WORLD.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + wide - WORLD.minX) / V_CELL); k++) {
+      const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)), ox = x - x0 - dx * t, oz = z - z0 - dz * t, left = ox * dz - oz * dx > 0, d = Math.hypot(ox, oz) - (left ? l0 + (l1 - l0) * t : r0 + (r1 - r0) * t), o = j * V_W + k; if (d > R) continue;
+      const b = best.get(o); if (!b || d < b[0]) best.set(o, [d, y0 + (y1 - y0) * t]);
+    }
+  }
+  for (const [o, [d, y]] of best) {
+    if (near[o]! < 2.6) continue; const free = Math.min(1, (near[o]! - 2.6) / 4), was = h[o]!, wish = d < 0 ? Math.min(was, y - 0.15 - 0.85 * Math.min(1, -d / 3.5)) : Math.max(y + 0.12 + 0.3 * Math.min(1, d / 2), Math.min(was, y + 0.35 + d * 0.8)); // (drawn a kerb's height higher, as everything here)
+    h[o] = was + (wish - was) * free; tol[o] = Math.min(tol[o]!, 0.1);
+  }
+}
+
+/** For rise.json: centimetres of height, decimetres of everything else, only where the line bends or the height or the width changes. */
+export const packRivers = (all: readonly Station[][]): number[][] => all.map((r) => { const flat = r.map(([x, z, y, a, b]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(y * 100) / 100, Math.round((a + UNDER) * 10) / 10, Math.round((b + UNDER) * 10) / 10]), keep = new Set<number>([0, r.length - 1]); for (let i = 1, from = 0; i + 1 < flat.length; i++) { const a = flat[from]!, c = flat[i + 1]!, t = (i - from) / (i + 1 - from), off = (k: number) => Math.abs(flat[i]![k]! - (a[k]! + (c[k]! - a[k]!) * t)); if (off(0) > 0.5 || off(1) > 0.5 || off(2) > 0.04 || off(3) > 0.6 || off(4) > 0.6 || i - from > 5) { keep.add(i); from = i; } } return flat.filter((_, i) => keep.has(i)).flat(); });

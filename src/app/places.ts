@@ -75,6 +75,13 @@ const ALL: readonly Spot[] = [
   { id: 'lesliedan', sheet: 'queenspark', name: 'Leslie Dan Pharmacy Building', also: ['Faculty of Pharmacy', 'Pods', 'College Street'], blurb: 'A glass box on tall columns. Two round rooms hang in the hall below and glow at night.', x: -72, z: 1022.5, yaw: 0.72, pitch: 0.24, pin: [-97, 994] },
   { id: 'varsity', sheet: 'queenspark', name: 'Varsity Stadium', also: ['Varsity Centre', 'Varsity Arena', 'Varsity Blues', 'Running track'], blurb: 'Eight blue lanes round the football field of the university, right on Bloor Street.', x: -283, z: 24, yaw: 3.14, pitch: 0.02, pin: [-298, 106] },
   { id: 'yorkville', sheet: 'queenspark', name: 'Yorkville', also: ['Village of Yorkville Park', 'Cumberland Street'], blurb: 'Fine shops, and a small park above the subway on Cumberland Street.', x: 147, z: -88, yaw: -1.62, pitch: 0.05, pin: [220, -75] },
+  // the valley of the Don: along the parkway, the Danforth, Don Mills
+  { id: 'viaduct', sheet: 'valley', first: true, name: 'Bloor Viaduct', also: ['Prince Edward Viaduct', 'Bloor Street East', 'Castle Frank'], blurb: 'Steel arches of 1918, forty metres above the river and the parkway.', x: -1992.4, z: 1703.6, yaw: 0.4, pitch: -0.12 },
+  { id: 'danforth', sheet: 'valley', first: true, name: 'The Danforth', also: ['Danforth Avenue', 'Greektown', 'Broadview'], blurb: 'Patios, bakeries and shop after shop from Broadview to Pape and beyond.', x: -1501.8, z: 1719, yaw: -1.4, pitch: 0.05 },
+  { id: 'parkway', sheet: 'valley', first: true, name: 'Don Valley Parkway', also: ['DVP', 'Don Mills Road', 'Don Mills', 'Eglinton'], blurb: 'Take a car at Don Mills and Eglinton, and follow the river down to the lake.', x: 1290.5, z: -2411.6, yaw: 0, pitch: 0.05 },
+  { id: 'greektown', sheet: 'valley', name: 'Greektown', also: ['Pape', 'Pape Avenue', 'Taste of the Danforth'], blurb: 'Danforth and Pape, in the middle of the old Greek quarter.', x: -327.7, z: 1752.7, yaw: 1.4, pitch: 0.05 },
+  { id: 'leaside', sheet: 'valley', name: 'Leaside Bridge', also: ['Millwood Road', 'Overlea', 'Thorncliffe Park'], blurb: 'A long steel bridge of 1927 over the wide floor of the valley.', x: -260.9, z: -377.3, yaw: 0.8, pitch: -0.1 },
+  { id: 'queeneast', sheet: 'valley', name: 'Queen Street Viaduct', also: ['Riverside', 'Queen East', 'Time and a clock'], blurb: 'Where Queen Street crosses the river, the railway and the parkway in one stride.', x: -1889.2, z: 3772.2, yaw: 0, pitch: 0 },
 ];
 const sheetOf = (p: Spot): string => p.sheet ?? SHEETS.downtown.id;
 /** Those of the sheet that is loaded. */

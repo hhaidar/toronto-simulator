@@ -17,8 +17,8 @@ varying @interpolate(flat, either) vB: vec4f; // light from the sun, shade, kind
 fn turned(m: vec3f, a: vec2f) -> vec3f { return vec3f(m.x * a.x - m.z * a.y, m.y, m.x * a.y + m.z * a.x); }
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
-  var o: VertexOutput; let id = nearest[input.instanceIndex]; let t = trees[id]; let h = t.z; let kind = u32(t.w); let k = KIND[kind]; let rnd = fract(t.w); let turn = rnd * 97.0; let cs = vec2f(cos(turn), sin(turn)); let shape = (kind * SHAPES + u32(rnd * 61.0) % SHAPES) * MASSES;
-  let foot = vec3f(t.x, LAND_Y, t.y); let c = foot + vec3f(0.0, k.z * h, 0.0); let q = u32(input.aCorner.z); let seed = hashU2(id, q); let bare = frame.misc.z > 2.5 && kind != 2u; let share = 1.0 - smoothstep(uniform.reach * 0.86, uniform.reach, distance(frame.camPos.xz, foot.xz));
+  var o: VertexOutput; let id = nearest[input.instanceIndex]; let t = tree(trees[id]); let h = t.z; let kind = u32(t.w); let k = KIND[kind]; let rnd = fract(t.w); let turn = rnd * 97.0; let cs = vec2f(cos(turn), sin(turn)); let shape = (kind * SHAPES + u32(rnd * 61.0) % SHAPES) * MASSES;
+  let foot = vec3f(t.x, treeFoot(trees[id]), t.y); let c = foot + vec3f(0.0, k.z * h, 0.0); let q = u32(input.aCorner.z); let seed = hashU2(id, q); let bare = frame.misc.z > 2.5 && kind != 2u; let share = 1.0 - smoothstep(uniform.reach * 0.86, uniform.reach, distance(frame.camPos.xz, foot.xz));
   let sway = vec3f(cos(frame.wx1.w), 0.0, sin(frame.wx1.w)) * frame.wx1.z * (0.6 + 0.4 * sin(frame.camPos.w * 1.7 + turn));
   var w = vec3f(0.0); o.vUv = input.aCorner.xy; o.vA = vec4f(rnd, hash1(seed, 9u), share, 1.0); o.vB = vec4f(0.7, 0.8, f32(kind), 0.1); o.vN = vec3f(0.0, 1.0, 0.0);
   let y0 = select(0.30, 0.08, kind == 2u || kind == 4u); let top = foot + vec3f((hash1(id, 1u) - 0.5) * 0.06 * h, h * (k.z + select(0.02, 0.36, kind == 2u || kind == 3u)), (hash1(id, 2u) - 0.5) * 0.06 * h);

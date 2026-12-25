@@ -2,6 +2,8 @@
  * The land around the harbour: islands, airport, port lands, beaches, and the ground of the city beyond the modelled square.
  * Outlines are exact; colours come from a land-cover picture (landmaps.ts); what stands on it is in wood.ts and works.ts.
  */
+import { VALLEY } from '../../shared/valley.ts';
+import { addWoods } from '../../world/woods.ts';
 import { ask } from '../../shared/ask.ts';
 import { rest } from '../../shared/breathe.ts';
 import * as pc from 'playcanvas';
@@ -142,7 +144,7 @@ export class Land {
     const mi = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Land')); mi.cull = false; mi.drawBucket = 250; this.parts.push(mi); // late: most of it lies behind the city
     await rest(); if (town) { this.homes = new Homes(device, town, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map }); this.parts.push(this.homes.mesh); }
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
-    await rest(); this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
+    await rest(); if (VALLEY) await addWoods(maps); this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
     await rest(); this.works = new Works(device, file, LAND_Y, { frame: r.frame.buffer, leafNoise: this.noise }, maps.lamps); this.parts.push(...this.works.parts);
     await rest(); if (DOWNTOWN) { this.boats = new Boats(device, { frame: r.frame.buffer, leafNoise: this.noise }, this.sea, this.wakes, this.calm); this.parts.push(...this.boats.parts); } // (their courses run between its quays)
     r.gLayer.addMeshInstances(this.parts, true);

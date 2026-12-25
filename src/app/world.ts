@@ -139,6 +139,7 @@ import { landAt } from '../shared/land.ts';
 import { Spare, spareSlots } from './spare.ts';
 import { DEVICE, LEAN } from '../shared/device.ts';
 import { inTurn, sweep } from '../shared/room.ts';
+import { spanned, VALLEY } from '../shared/valley.ts';
 import { Shelf } from '../world/shelf.ts';
 import { deepRooms } from '../render/floatmap.ts';
 
@@ -262,7 +263,7 @@ export class World {
     if (site.names) obj.place(obj.addModel('tower names', [site.names], { shadow: 0 }), { x: 0, y: 0, z: 0, yaw: 0 });
     for (const q of express.parts) await rest(), obj.place(obj.addModel('expressway', q.lods, { shadow: 200 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head
-    for (const [x, z, r] of express.columns) this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
+    for (const [x, z, r] of express.columns) if (VALLEY && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
     for (const t of site.tiles) await rest(), obj.place(obj.addModel('underpass', t.lods, UNDERPASS_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); for (const r of below.rings) this.collider.ring(r); for (const [x, z, r] of below.columns) this.collider.circle(x, z, r);
     const propId = new Map<string, number>(), propModel = (id: string) => {
       let k = propId.get(id); if (k !== undefined) return k; const p = props[id as PropId];
