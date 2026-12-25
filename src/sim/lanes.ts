@@ -117,7 +117,7 @@ export class Net {
     const sides = bikeSides(streets);
     this.layouts = edges.map((e, i) => layoutOf(e, sides[i]![0], sides[i]![1]));
     const bars = stopBars(streets), boxes = edges.map((e) => boundsOf(e.pts));
-    const high = edges.map((e) => !!e.elev && e.elev.some((v) => Math.abs(v) > 0.3)); // up in the air, or down in the cut below a street
+    const high = edges.map((e) => !!e.elev && e.elev.some((v) => Math.abs(v) > (VALLEY ? 0.03 : 0.3))); // up in the air, or down in the cut below a street
     const up: [boolean, boolean][] = edges.map((e) => [!!e.elev && Math.abs(e.elev[0]!) > 0.6, !!e.elev && Math.abs(e.elev[e.elev.length - 1]!) > 0.6]); // ramps come down to earth at one end
 
     // --- crossings, located on the streets they really cross
@@ -265,8 +265,9 @@ export class Net {
       const v = bendLimits(p, el.limit, el.flag & F.Bike ? 1.5 : 2.4, el.flag & F.Bike ? 1.1 : 2);
       // a connection lies on the road it comes from up to its end, then on the one it goes to; at both ends it meets its lanes
       const lift = y0 && el.kind === CONN ? [el.from, el.to].map((q) => edges[els[q]!.edge]).filter((e) => !!e).map((e) => ({ e, L: polyLength(e.pts) })) : [];
-      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; if (VALLEY) { let best = Infinity, by = end; for (const low of [true, false]) for (const { e, L } of lift) { if (!e.elev === low) continue; const c = project(e.pts, x, z), over = Math.max(0, c[0] - e.width / 2) + (c[1] > 0.01 && c[1] < L - 0.01 ? 0 : 0.5 + c[0]); if (over < best && over < 5) { best = over; by = low ? heights(e, [x, z])[0]! : 0; } } return best < 5 ? by : end; } for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
-      const off = lift.length ? [y0![0]! - bed(p[0]!, p[1]!, y0![0]!), y0![y0!.length - 1]! - bed(p[m * 2 - 2]!, p[m * 2 - 1]!, y0![y0!.length - 1]!)] : [];
+      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; if (VALLEY) { let best = Infinity, by = end; for (const low of [true, false]) for (const { e, L } of lift) { if (!e.elev === low) continue; const c = project(e.pts, x, z), over = Math.max(0, c[0] - e.width / 2) + (c[1] > 0.01 && c[1] < L - 0.01 ? 0 : 0.5 + c[0]); if (over < best) { best = over; by = low ? heights(e, [x, z])[0]! : 0; } } return by; } for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
+      const ends = VALLEY && lift.length === 2 ? lift.map(({ e }, k) => (e.elev ? heights(e, [p[k ? m * 2 - 2 : 0]!, p[k ? m * 2 - 1 : 1]!])[0]! : 0)) : y0 ? [y0[0]!, y0[y0.length - 1]!] : []; // (in the valley a lane may end well before its road does)
+      const off = lift.length ? [ends[0]! - bed(p[0]!, p[1]!, y0![0]!), ends[1]! - bed(p[m * 2 - 2]!, p[m * 2 - 1]!, y0![y0!.length - 1]!)] : [];
       // a lane is as high as its street right beside it: its own heights slipped when an end of it was cut off to make room
       const up = y0 && el.kind === LANE ? heights(edges[el.edge]!, p) : null;
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;

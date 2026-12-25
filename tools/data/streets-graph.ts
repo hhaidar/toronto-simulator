@@ -23,7 +23,7 @@ export const REACH = 60;
 export const FAR_REACH = 240;
 export const DECK_H = 9;
 /** On the sheet of the Don Valley: does this road lie in the valley? */
-const low = VALLEY ? (await import('../valley/low.ts')).isLow : null;
+const low = VALLEY ? (await import('../valley/low.ts')).isLow : null, over = VALLEY ? (await import('../valley/passes.ts')).passes : null;
 
 /** Halves of one intersection that lie too far from the City's single point for its lights: University Avenue southbound at Front Street. */
 const HALVES: Record<number, [number, number][]> = { 75: [[-247.6, 140]] };
@@ -147,6 +147,7 @@ function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, n
     }
   }
   // A bridge only counts as elevated when it passes over another street; Spadina over the railway is street level here.
+  if (over) for (const l of over(raw)) console.log(`  ${l}`);
   if (low) return { raw, pos, rim }; // (there it is the other way round: what crosses the valley lies level with the streets, and the roads below are the ones with heights)
   const ground = raw.filter((r) => !r.elevated);
   const byWay = new Map<number, boolean>();

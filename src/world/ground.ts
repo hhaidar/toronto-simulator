@@ -316,7 +316,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     const n = ring.length / 2; let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!;
-      if (onEdge(x0, z0, x1, z1)) continue;
+      if (onEdge(x0, z0, x1, z1) || (VALLEY && valleyAt((x0 + x1) / 2, (z0 + z1) / 2) < -0.2)) continue; // (a river has banks)
       u = wall(x1, z1, x0, z0, -2.8, CURB_H, K.Quay, u);
       prims.push(x0, -2.8, z0, x1 - x0, 0, z1 - z0, 0, 2.8 + CURB_H, 0, primFlags(true, PrimKind.Mesh, M.concreteDark), 0);
     }

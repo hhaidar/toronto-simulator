@@ -5,7 +5,7 @@
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import type { RiseFile } from '../../src/shared/rise.ts';
 import { V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
-import { diff, lineLen, polySet, tidy, type Line, type Paths } from '../data/streets-geom.ts';
+import { diff, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import type { Edge } from './align.ts';
 import type { Span } from './heights.ts';
@@ -61,16 +61,19 @@ export function packed(h: Float32Array, tol: Float32Array): ArrayBuffer {
 
 /** Outlines of where the drawn ground lies more than `least` above or below the streets, traced through the smallest triangles. */
 export function hollow(h: Float32Array, least = 0.05): Paths {
-  const f = (o: number): number => Math.abs(h[o]!) - least, next = new Map<string, [string, number, number]>(), rings: Line[] = [];
-  const at = (a: number, b: number): [string, number, number] => { const [p, q] = a < b ? [a, b] : [b, a], u = f(p), t = Math.max(0.001, Math.min(0.999, u / (u - f(q)))), X = (o: number) => WORLD.minX + (o % V_W) * V_CELL, Z = (o: number) => WORLD.minZ + Math.floor(o / V_W) * V_CELL; return [`${p},${q}`, X(p) + (X(q) - X(p)) * t, Z(p) + (Z(q) - Z(p)) * t]; };
+  const PW = V_W + 2, PH = V_H + 2, pad = new Float32Array(PW * PH); for (let j = 0; j < V_H; j++) pad.set(h.subarray(j * V_W, (j + 1) * V_W), (j + 1) * PW + 1); // (one row more all around, level: so every outline closes, along the edge of the map if it has to)
+  const f = (o: number): number => Math.abs(pad[o]!) - least, next = new Map<string, [string, number, number]>(), rings: Line[] = [];
+  const at = (a: number, b: number): [string, number, number] => { const [p, q] = a < b ? [a, b] : [b, a], u = f(p), t = Math.max(0.001, Math.min(0.999, u / (u - f(q)))), X = (o: number) => Math.max(WORLD.minX, Math.min(WORLD.maxX, WORLD.minX + ((o % PW) - 1) * V_CELL)), Z = (o: number) => Math.max(WORLD.minZ, Math.min(WORLD.maxZ, WORLD.minZ + (Math.floor(o / PW) - 1) * V_CELL)); return [`${p},${q}`, X(p) + (X(q) - X(p)) * t, Z(p) + (Z(q) - Z(p)) * t]; };
   const tri = (a: number, b: number, c: number): void => { // (clockwise as seen from above: the hollow lies to one side of each piece)
     const n = (f(a) > 0 ? 1 : 0) + (f(b) > 0 ? 1 : 0) + (f(c) > 0 ? 1 : 0); if (n === 0 || n === 3) return; for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]] as const) { if (n === 1 && f(p) > 0) { const s = at(p, q), e = at(p, r); next.set(s[0], e); start.set(s[0], s); } if (n === 2 && f(p) <= 0) { const s = at(p, r), e = at(p, q); next.set(s[0], e); start.set(s[0], s); } }
   };
   const start = new Map<string, [string, number, number]>();
-  for (let j = 0; j + 1 < V_H; j++) for (let i = 0; i + 1 < V_W; i++) { const a = j * V_W + i, b = a + 1, c = a + V_W, d = c + 1; if (!h[a] && !h[b] && !h[c] && !h[d]) continue; if ((i + j) & 1) { tri(a, b, c); tri(b, d, c); } else { tri(a, b, d); tri(a, d, c); } }
+  for (let j = 0; j + 1 < PH; j++) for (let i = 0; i + 1 < PW; i++) { const a = j * PW + i, b = a + 1, c = a + PW, d = c + 1; if (!pad[a] && !pad[b] && !pad[c] && !pad[d]) continue; if ((i + j) & 1) { tri(a, b, c); tri(b, d, c); } else { tri(a, b, d); tri(a, d, c); } }
   while (next.size) { const first = next.keys().next().value!, ring: Line = []; for (let k = first; ;) { const s = start.get(k)!, e = next.get(k); if (!e) break; ring.push(s[1], s[2]); next.delete(k); k = e[0]; if (k === first) break; } if (ring.length >= 6) rings.push(ring); }
-  // (rings around the hollow run one way, rings around islands in it the other)
-  const area = (r: Line): number => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; s += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; } return s; }; const outer = rings.filter((r) => area(r) > 0), inner = rings.filter((r) => area(r) <= 0); const holes = polySet(inner.map((r) => [r])), all = polySet(outer.map((r) => [r])); return tidy(holes.length ? diff(all, holes) : all, 0.05, 6);
+  // a ring inside an odd number of others is an island in the hollow, or a hollow on such an island
+  const box = rings.map((r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]!); c = Math.max(c, r[i]!); b = Math.min(b, r[i + 1]!); d = Math.max(d, r[i + 1]!); } return [a, b, c, d] as const; }), holds = (r: Line, x: number, z: number): boolean => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
+  const levels: Line[][] = []; rings.forEach((r, i) => { let k = 0; const b = box[i]!; rings.forEach((q, j) => { const c = box[j]!; if (j !== i && c[0] <= b[0] && c[1] <= b[1] && c[2] >= b[2] && c[3] >= b[3] && holds(q, r[0]!, r[1]!)) k++; }); (levels[k] ??= []).push(r); });
+  let all: Paths = []; for (const [k, l] of levels.entries()) if (l) { const s = union(polySet(l.map((r) => [r]))); all = k & 1 ? diff(all, s) : union(all, s); } return tidy(all, 0.05, 6);
 }
 
 /** Writes the valley into rise.json and makes it the land of this process; `spans`: outlines of the street bridges over it. */
