@@ -80,7 +80,7 @@ export class Collider {
   floor(x: number, z: number, feet: number, step: number): number {
     const p = this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
     if (!deep) { this.each(x, z, (b) => { const y = topOf(b, x, z, FOOT, feet + step); if (y > g + 0.01) { g = y; this.on = b.id === undefined ? null : b; this.raised = b.id === undefined; } }); if (!this.on && !this.raised && this.pit(x, z)) g = -Infinity; }
-    for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; return up <= feet + step && up > g ? up : g;
+    for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; return up <= feet + step && (up > g || (up < 0 && this.sky!.sunk)) ? up : g; // (where the expressway goes down into its cut there is no pavement above it)
   }
   private under(ground: number, held: number, feet: number): boolean { return feet < ground - DEEP && held === -Infinity && this.storeys.length > 0; }
   private below(x: number, z: number, feet: number): boolean { return this.storeys.length > 0 && this.under(this.ground(x, z), this.holds?.top(x, z, FOOT, feet + 0.42) ?? -Infinity, feet); }

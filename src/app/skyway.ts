@@ -3,7 +3,7 @@
  * Parapets and the barrier between the two directions hold back whatever would leave them.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { Elevated, SIDE } from '../world/ramps.ts';
+import { Elevated, type Ribbon, SIDE } from '../world/ramps.ts';
 
 /** How far above and below somebody's feet a road counts as the one they are on: a long bus on a ramp has its ends that much higher and lower. */ const ABOVE = 0.75, BELOW = 0.95;
 /** Lower than this the city's own ground does, and no parapets stand yet. */ const FLAT = 0.02, OPEN = 0.35;
@@ -20,7 +20,7 @@ function grid(): { add(s: Seg, pad: number): void; at(x: number, z: number): rea
 
 export class Skyway {
   private readonly roads: Elevated; private readonly rim = grid(); private readonly bars = grid();
-  /** Of the piece that `look` found: how far inside its edge the point lies, its height, its name, and which way its middle is. */ private deep = -Infinity; private y = NaN; private nx = 0; private nz = 0; private named = '';
+  /** Of the piece that `look` found: how far inside its edge the point lies, its height, its name, and which way its middle is. */ private deep = -Infinity; private y = NaN; private nx = 0; private nz = 0; private named = ''; /** It climbs or lies up there; a road of the city at its foot does not. */ private runs = false;
   constructor(s: StreetsFile) {
     this.roads = new Elevated(s);
     for (const d of s.decks) if (d.kind === 'expressway') for (const r of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) this.rim.add([r[k]!, r[k + 1]!, r[i]!, r[i + 1]!, d.top], 2);
@@ -29,20 +29,23 @@ export class Skyway {
 
   /** The road at this place that somebody with their feet at that height is on: the piece whose edge is farthest away. */
   private look(x: number, z: number, feet: number): boolean {
-    this.deep = -Infinity; this.y = NaN; let top = -Infinity, mine = NaN; const lo = feet - BELOW, hi = feet + ABOVE;
+    this.deep = -Infinity; this.y = NaN; this.runs = false; let top = -Infinity, mine = NaN; const lo = feet - BELOW, hi = feet + ABOVE;
+    // Of every road the stretch that is nearest: its neighbours end at the corner between them. Would they count beyond it, a slope became a stair with a step at every corner.
+    let road: Ribbon | null = null, best = -Infinity, hb = 0, nx = 0, nz = 0, flat = true; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
     this.roads.each(x, z, (r, i) => {
-      const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi || Math.abs(h) < FLAT) return;
+      if (r !== road) { end(); road = r; best = -Infinity; } const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi) return;
       const ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.hypot(ex, ez), k = Math.hypot(r.nx[i]! + (r.nx[i + 1]! - r.nx[i]!) * t, r.nz[i]! + (r.nz[i + 1]! - r.nz[i]!) * t); let deep = r.half * Math.min(k, 1.3) - SIDE - d; if ((i === 0 && u < 0) || (i + 2 === r.n && u > 1)) deep = Math.min(deep, 0.6 - Math.abs(u - t) * l);
-      if (deep > 0.6 && h > top) top = h; if (deep > this.deep) { this.deep = deep; mine = h; this.nx = d > 1e-6 ? ex / d : 0; this.nz = d > 1e-6 ? ez / d : 0; this.named = r.name; }
-    });
+      if (deep > best) { best = deep; hb = h; nx = d > 1e-6 ? ex / d : 0; nz = d > 1e-6 ? ez / d : 0; flat = Math.max(Math.abs(r.y[i]!), Math.abs(r.y[i + 1]!)) < FLAT; }
+    }); end();
     if (this.deep === -Infinity && !this.rim.at(x, z).length) return false; // (a level deck has a road or its own edge everywhere)
-    const deck = this.roads.level(x, z, lo, hi); if (deck === deck) { if (deck > top) top = deck; let d = 2, nx = 0, nz = 0; for (const s of this.rim.at(x, z)) { if (Math.abs(s[4] - deck) > 0.01) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, q = Math.hypot(ex, ez); if (q < d) { d = q; nx = ex / (q || 1); nz = ez / (q || 1); } } if (d - SIDE > this.deep) { this.deep = d - SIDE; this.nx = nx; this.nz = nz; } }
+    const deck = this.roads.level(x, z, lo, hi); if (deck === deck) { this.runs = true; if (deck > top) top = deck; let d = 2, nx = 0, nz = 0; for (const s of this.rim.at(x, z)) { if (Math.abs(s[4] - deck) > 0.01) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, q = Math.hypot(ex, ez); if (q < d) { d = q; nx = ex / (q || 1); nz = ez / (q || 1); } } if (d - SIDE > this.deep) { this.deep = d - SIDE; this.nx = nx; this.nz = nz; } }
     this.y = top > -Infinity ? top : mine; return this.deep > -LIP; // (what only touches with its edge lies beside it, and may be a hand higher)
   }
   /** Height of the road there, or NaN: then the ground of the city counts. */
   at(x: number, z: number, feet: number): number { return this.look(x, z, feet) ? this.y : NaN; }
+  /** Of the place that `at` was last asked for: on a road that lies lower than the city around it, not only at its edge. */ get sunk(): boolean { return this.runs && this.deep > 0 && this.y < -FLAT; }
   /** Whether somebody there is up on one of them (or down in the cut), where nothing that stands on the ground is in their way. */
-  up(x: number, z: number, feet: number): boolean { return this.look(x, z, feet) && Math.abs(this.y) > 0.1; }
+  up(x: number, z: number, feet: number): boolean { return this.look(x, z, feet) && this.runs; }
   /** What it is called, '' for a ramp. */
   name(x: number, z: number, feet: number): string { return this.up(x, z, feet) ? this.named : ''; }
 

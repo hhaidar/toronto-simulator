@@ -13,6 +13,7 @@ import { PrimList } from '../../src/render/bvh.ts';
 import { BIN_LOOKS, BIN_SPAN, isBin } from '../../src/shared/bin-looks.ts';
 import type { BuildingsFile, StreetsFile } from '../../src/shared/city-types.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { pageIs } from '../../src/shared/at.ts';
 import { landAt } from '../../src/shared/land.ts';
 import type { MetroFile } from '../../src/shared/metro.ts';
 import type { PropId } from '../../src/shared/prop-ids.ts';
@@ -35,6 +36,7 @@ export interface Street { col: Collider; metro: Metro; file: MetroFile; streets:
 const json = async <T>(name: string): Promise<T | null> => { const f = Bun.file(baked(name)); return (await f.exists()) ? ((await f.json()) as T) : null; };
 export async function street(): Promise<Street> {
   // the classes of the page fetch their files themselves
+  pageIs('http://localhost/');
   const real = globalThis.fetch; globalThis.fetch = ((u: string, o?: RequestInit) => { const m = /\/data\/(.+)$/.exec(String(u)); return m ? Promise.resolve(new Response(Bun.file(`${BAKED}/${m[1]}`))) : real(u, o); }) as typeof fetch;
   const streets = (await json<StreetsFile>('streets.json'))!, buildings = (await json<BuildingsFile>('buildings.json'))!, file = (await json<MetroFile>('metro.json'))!, metro = new Metro(file, 1834), marks = LANDMARKS.map((d) => ({ d, b: d.build() })), taken = marks.flatMap((m) => m.d.clear), prims = new PrimList(), height = new Float32Array(HF_W * HF_H), things: Named[] = [];
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; };

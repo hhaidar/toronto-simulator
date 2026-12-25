@@ -15,7 +15,7 @@ const TAPER = 32;
 const MEDIAN = 0.9;
 /** A line moved to the right of its own direction, corners kept. */
 function shifted(p: readonly number[], d: number): number[] { const out: number[] = [], n = p.length / 2; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; out.push(p[i * 2]! - (dz / l) * d, p[i * 2 + 1]! + (dx / l) * d); } return out; }
-interface Ribbon { id: number; n: number; x: number[]; z: number[]; y: number[]; /** towards the right-hand side */ nx: number[]; nz: number[]; len: number[]; /** to the outer face of the parapet, to the edge of the lanes */ half: number; way: number; lanes: number; name: string }
+export interface Ribbon { id: number; n: number; x: number[]; z: number[]; y: number[]; /** towards the right-hand side */ nx: number[]; nz: number[]; len: number[]; /** to the outer face of the parapet, to the edge of the lanes */ half: number; way: number; lanes: number; name: string }
 type P5 = [x: number, y: number, z: number, u: number, v: number];
 
 export interface RampSink {
