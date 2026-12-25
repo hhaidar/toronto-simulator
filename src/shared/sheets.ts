@@ -7,6 +7,7 @@ export interface Sheet {
   id: string; name: string;
   /** What lies at x = 0, z = 0, and the bearing of world -Z in degrees clockwise from true north: that of the streets, so that boxes around houses stay tight. */ lat0: number; lon0: number; bearing: number;
   /** Edges of what is modelled in full, metres. */ minX: number; maxX: number; minZ: number; maxZ: number;
+  /** Metres of the 60 m that the plan of the streets reaches further north which belong to the city as well: one can go there, and there are houses, lamps and people. Never more than 60, and the height of the land is not known there. */ north?: number;
   /** Below public/data; downtown lies in public/data itself. */ folder: string;
   /** Raw data is cut to the area once: name of the cut, as in road.v3-west.json. */ crop: string;
   /** The well-known places there (src/app/places.ts), so that their names alone lead to it; tools/build.ts watches that none is missing. */ places?: readonly string[];
@@ -14,7 +15,7 @@ export interface Sheet {
 
 export const SHEETS = {
   /** Jarvis to Dufferin Street, Dundas and College Street to the lake. */
-  downtown: { id: 'downtown', name: 'Downtown', lat0: 43.647, lon0: -79.381, bearing: -16.7, minX: -3940, maxX: 1180, minZ: -1400, maxZ: 1160, folder: '', crop: '-west' },
+  downtown: { id: 'downtown', name: 'Downtown', lat0: 43.647, lon0: -79.381, bearing: -16.7, minX: -3940, maxX: 1180, minZ: -1400, maxZ: 1160, north: 60, folder: '', crop: '-west' },
   /** Around Yonge and Eglinton. */
   midtown: { id: 'midtown', name: 'Midtown', lat0: 43.7065, lon0: -79.3985, bearing: -15.8, minX: -1280, maxX: 1280, minZ: -1280, maxZ: 1280, folder: 'midtown/', crop: '-midtown' },
   /** North of downtown: Queen's Park, the university, Bloor Street and Yorkville, up to Casa Loma. Its x and z are those of downtown plus 320 and 2620. */

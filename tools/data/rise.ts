@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { toLatLon, WORLD, worldBBox } from '../../src/shared/geo-ref.ts';
-import { LAND_CELL, LAND_COLS, LAND_ROWS, type RiseFile } from '../../src/shared/rise.ts';
+import { LAND_CELL, LAND_COLS, LAND_ROWS, LAND_X0, LAND_Z0, type RiseFile } from '../../src/shared/rise.ts';
 import { SHEET } from '../../src/shared/sheets.ts';
 import { baked } from '../lib/where.ts';
 
@@ -51,7 +51,7 @@ function groundAt(x: number, z: number): number {
 const streets = (await Bun.file(baked('streets.json')).json()) as StreetsFile;
 const inside = (r: readonly number[], x: number, z: number): boolean => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
 const wet = (x: number, z: number): boolean => streets.lake.some((p) => inside(p.outer, x, z) && !(p.holes ?? []).some((h) => inside(h, x, z)));
-const X = (i: number) => WORLD.minX + i * LAND_CELL, Z = (j: number) => WORLD.minZ + j * LAND_CELL, N = LAND_COLS * LAND_ROWS;
+const X = (i: number) => LAND_X0 + i * LAND_CELL, Z = (j: number) => LAND_Z0 + j * LAND_CELL, N = LAND_COLS * LAND_ROWS;
 
 /** Cells that touch water. */
 const water = new Uint8Array((LAND_COLS - 1) * (LAND_ROWS - 1));

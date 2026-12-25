@@ -9,11 +9,12 @@
  * fits everything that stands on it exactly; small things can do without.
  */
 import type { Geo } from '../core/geo.ts';
-import { WORLD } from './geo-ref.ts';
+import { SHEET } from './sheets.ts';
 
 /** Metres between two heights. */
 export const LAND_CELL = 160;
-export const LAND_COLS = Math.ceil(WORLD.sizeX / LAND_CELL) + 1, LAND_ROWS = Math.ceil(WORLD.sizeZ / LAND_CELL) + 1;
+/** The heights begin where the data of the sheet do; further out those of the edge go on. */ export const LAND_X0 = SHEET.minX, LAND_Z0 = SHEET.minZ;
+export const LAND_COLS = Math.ceil((SHEET.maxX - SHEET.minX) / LAND_CELL) + 1, LAND_ROWS = Math.ceil((SHEET.maxZ - SHEET.minZ) / LAND_CELL) + 1;
 /** Metres above the shore, row by row from the north-west corner; flat until `setLand`. A multiple of four, as shaders like it. */
 export const landHeights = new Float32Array(Math.ceil((LAND_COLS * LAND_ROWS) / 4) * 4);
 
@@ -37,7 +38,7 @@ export const landSlope = (): number => steepest;
 
 /** Height of the land at a place. The same as `rise` in render/frame.ts; beyond the grid the heights of its edge go on. */
 export function riseAt(x: number, z: number): number {
-  const gx = Math.min(Math.max((x - WORLD.minX) / LAND_CELL, 0), LAND_COLS - 1), gz = Math.min(Math.max((z - WORLD.minZ) / LAND_CELL, 0), LAND_ROWS - 1), i = Math.min(Math.floor(gx), LAND_COLS - 2), j = Math.min(Math.floor(gz), LAND_ROWS - 2);
+  const gx = Math.min(Math.max((x - LAND_X0) / LAND_CELL, 0), LAND_COLS - 1), gz = Math.min(Math.max((z - LAND_Z0) / LAND_CELL, 0), LAND_ROWS - 1), i = Math.min(Math.floor(gx), LAND_COLS - 2), j = Math.min(Math.floor(gz), LAND_ROWS - 2);
   const u = gx - i, v = gz - j, o = j * LAND_COLS + i, a = landHeights[o]!, d = landHeights[o + LAND_COLS + 1]!, m = u > v ? landHeights[o + 1]! : landHeights[o + LAND_COLS]!;
   return u > v ? a + (m - a) * u + (d - m) * v : a + (m - a) * v + (d - m) * u;
 }
@@ -55,7 +56,7 @@ const span = (f: number, lo: number, hi: number): [number, number] => { const k0
  */
 function cutAlong(n: number, idx: ArrayLike<number>, at: (i: number, o: [number, number]) => void, mix: (a: number, b: number, t: number) => number, whole?: (i: number) => boolean): number[] | null {
   const P: [number, number] = [0, 0], G: Float64Array = new Float64Array(n * 2), more: number[] = [], made = new Map<string, number>();
-  for (let i = 0; i < n; i++) { at(i, P); G[i * 2] = (P[0] - WORLD.minX) / LAND_CELL; G[i * 2 + 1] = (P[1] - WORLD.minZ) / LAND_CELL; }
+  for (let i = 0; i < n; i++) { at(i, P); G[i * 2] = (P[0] - LAND_X0) / LAND_CELL; G[i * 2 + 1] = (P[1] - LAND_Z0) / LAND_CELL; }
   const value = (i: number, f: number): number => { const x = i < n ? G[i * 2]! : more[(i - n) * 2]!, z = i < n ? G[i * 2 + 1]! : more[(i - n) * 2 + 1]!; return f === 0 ? x : f === 1 ? z : x - z; };
   const crossed = (a: number, b: number, c: number): boolean => Math.ceil((a < b ? (a < c ? a : c) : b < c ? b : c) + NEAR) <= Math.floor((a > b ? (a > c ? a : c) : b > c ? b : c) - NEAR);
   let out: number[] | null = null;
@@ -88,7 +89,7 @@ function cutAlong(n: number, idx: ArrayLike<number>, at: (i: number, o: [number,
 
 /** Where a straight line on the ground crosses the lines of the grid: shares of its length, in order, without the ends. */
 export function landStops(x0: number, z0: number, x1: number, z1: number): number[] {
-  const out: number[] = [], a = [(x0 - WORLD.minX) / LAND_CELL, (z0 - WORLD.minZ) / LAND_CELL] as const, b = [(x1 - WORLD.minX) / LAND_CELL, (z1 - WORLD.minZ) / LAND_CELL] as const;
+  const out: number[] = [], a = [(x0 - LAND_X0) / LAND_CELL, (z0 - LAND_Z0) / LAND_CELL] as const, b = [(x1 - LAND_X0) / LAND_CELL, (z1 - LAND_Z0) / LAND_CELL] as const;
   if (steepest) LINES.forEach((g, f) => { const p = g(a[0], a[1]), q = g(b[0], b[1]), [k0, k1] = span(f, Math.min(p, q), Math.max(p, q)); for (let k = k0; k <= k1; k++) out.push((k - p) / (q - p)); });
   return out.sort((p, q) => p - q);
 }

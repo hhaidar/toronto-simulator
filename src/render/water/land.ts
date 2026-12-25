@@ -19,7 +19,7 @@ import { Boats } from './boats.ts';
 import type { Wakes } from './wakes.ts';
 import { at } from '../../shared/at.ts';
 import { cutToLand } from '../../shared/rise.ts';
-import { DOWNTOWN } from '../../shared/sheets.ts';
+import { DOWNTOWN, SHEET } from '../../shared/sheets.ts';
 import type { Sea } from './waves.ts';
 import { Works } from './works.ts';
 import surfaceSrc from './surface.wgsl' with { type: 'text' };
@@ -29,7 +29,7 @@ import { LEAN } from '../../shared/device.ts';
 /** Just above the lawns of the street data, so that it does not matter whether they reach out here. */
 export const LAND_Y = 0.16;
 /** The street data is complete up to this far outside the square. */
-const RIM = 60, HOLE = [WORLD.minX - RIM, WORLD.minZ - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM];
+const RIM = 60, HOLE = [WORLD.minX - RIM, SHEET.minZ - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM];
 
 /** public/data/harbour.json; lengths in decimetres. */
 export interface HarbourFile {

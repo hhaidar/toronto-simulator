@@ -1,8 +1,7 @@
 /** Per-frame constants shared by every shader through one read-only storage buffer called `frame`. */
 import * as pc from 'playcanvas';
 import { TEX_LAYERS } from '../core/materials.ts';
-import { WORLD } from '../shared/geo-ref.ts';
-import { LAND_CELL, LAND_COLS, LAND_ROWS, landPlanes } from '../shared/rise.ts';
+import { LAND_CELL, LAND_COLS, LAND_ROWS, LAND_X0, LAND_Z0, landPlanes } from '../shared/rise.ts';
 import { registerChunk, storage } from './gpu.ts';
 
 const TEXN = TEX_LAYERS.length;
@@ -56,12 +55,12 @@ const real = (v: number) => v.toFixed(4);
 export const FRAME_WGSL = `${STRUCT}var<storage, read> frame: Frame;
 /** Height of the land at a place, metres: \`riseAt\` of shared/rise.ts. The whole city is laid out, lit and traced on a flat world; the land comes in on the way to the screen only. */
 fn rise(p: vec2f) -> f32 {
-  let g = clamp((p - vec2f(${real(WORLD.minX)}, ${real(WORLD.minZ)})) * ${1 / LAND_CELL}, vec2f(0.0), vec2f(${real(LAND_COLS - 1)}, ${real(LAND_ROWS - 1)})); let i = min(vec2u(g), vec2u(${LAND_COLS - 2}u, ${LAND_ROWS - 2}u)); let f = g - vec2f(i);
+  let g = clamp((p - vec2f(${real(LAND_X0)}, ${real(LAND_Z0)})) * ${1 / LAND_CELL}, vec2f(0.0), vec2f(${real(LAND_COLS - 1)}, ${real(LAND_ROWS - 1)})); let i = min(vec2u(g), vec2u(${LAND_COLS - 2}u, ${LAND_ROWS - 2}u)); let f = g - vec2f(i);
   let c = frame.land[(i.y * ${LAND_COLS - 1}u + i.x) * 2u + u32(f.x > f.y)]; return c.x + c.y * f.x + c.z * f.y;
 }
 /** Height of the land and, in yz, its slope towards east and south, metres per metre. For whoever needs it all around one place: the land runs straight there. */
 fn riseWithSlope(p: vec2f) -> vec3f {
-  let g = clamp((p - vec2f(${real(WORLD.minX)}, ${real(WORLD.minZ)})) * ${1 / LAND_CELL}, vec2f(0.0), vec2f(${real(LAND_COLS - 1)}, ${real(LAND_ROWS - 1)})); let i = min(vec2u(g), vec2u(${LAND_COLS - 2}u, ${LAND_ROWS - 2}u)); let f = g - vec2f(i);
+  let g = clamp((p - vec2f(${real(LAND_X0)}, ${real(LAND_Z0)})) * ${1 / LAND_CELL}, vec2f(0.0), vec2f(${real(LAND_COLS - 1)}, ${real(LAND_ROWS - 1)})); let i = min(vec2u(g), vec2u(${LAND_COLS - 2}u, ${LAND_ROWS - 2}u)); let f = g - vec2f(i);
   let c = frame.land[(i.y * ${LAND_COLS - 1}u + i.x) * 2u + u32(f.x > f.y)]; return vec3f(c.x + c.y * f.x + c.z * f.y, c.yz * ${1 / LAND_CELL});
 }
 /** A place of the flat world as the matrices of the camera want it: frame.viewProj * onLand(w). */

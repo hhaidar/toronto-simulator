@@ -20,7 +20,7 @@ export const GEO = {
 
 /** Downtown is two squares of the same size side by side; where they meet, just past Spadina Avenue. Each has its own share of walls. */
 export const SEAM_X = -1380;
-const BOUNDS = { minX: SHEET.minX, maxX: SHEET.maxX, minZ: SHEET.minZ, maxZ: SHEET.maxZ };
+const BOUNDS = { minX: SHEET.minX, maxX: SHEET.maxX, minZ: SHEET.minZ - (SHEET.north ?? 0), maxZ: SHEET.maxZ };
 /** The rectangle of city that is fully modelled. Everything outside is lake, islands or horizon dressing. Shaders get the same numbers from `#include "world"`. */
 export const WORLD = { ...BOUNDS, sizeX: BOUNDS.maxX - BOUNDS.minX, sizeZ: BOUNDS.maxZ - BOUNDS.minZ } as const;
 /** The streets, tracks and viaducts of the world go on for so long beyond its edge (streets.json); from there on the lines of ways.json take over. */
