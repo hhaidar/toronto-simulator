@@ -46,7 +46,7 @@ function grid(): Geo { const g = new Geo().use(L.alu), n = GLASS.length / 2; for
 
 export const scienceCentre: LandmarkDef = {
   id: 'science-centre', name: 'Ontario Science Centre', blurb: 'Concrete halls that climb down into the valley, by Raymond Moriyama, with a silver dome for films out in front. Its doors have been closed since June 2024.',
-  x: X, z: Z, yaw: 0, clear: [ccw(OUTLINE)], view: { x: 1222, z: -2131, yaw: 0.98 },
+  x: X, z: Z, yaw: 0, clear: [ccw(OUTLINE)], view: { x: 1228, z: -2122, yaw: 2.25 },
   build(): LandmarkBuild { const pieces: Piece[] = [{ id: 'science-grid', lods: [grid()], maxDist: 260, at: [[0, 0, 0, 0]] }]; return { geo: centre(true), far: centre(false), pieces, solid: [ccw(OUTLINE)], loose: [[X + CX + 17.6, Z + CZ + 17, 0.32]], lights: [{ pos: [22, 5.2, -24], color: [0.95, 0.97, 1], intensity: 26, range: 18 }] }; },
 };
 
@@ -64,7 +64,7 @@ function square(hi: boolean): Geo {
 }
 export const shopsAtDonMills: LandmarkDef = {
   id: 'shops-at-don-mills', name: 'Shops at Don Mills', blurb: 'Streets of shops laid out like a small town, where Canada\'s first planned suburb had its mall. On the square stand a dandelion of water and a clock tower that sprouts houses.', x: SX, z: SZ, yaw: 0, clear: [],
-  bare: [shift(ringCircle(0, 0, 7.5, 20), SX, SZ), shift(ringCircle(TOWER[0], TOWER[1], 3, 12), SX, SZ)], view: { x: 1229.5, z: -4129.5, yaw: 0.34 },
+  bare: [shift(ringCircle(0, 0, 7.5, 20), SX, SZ), shift(ringCircle(TOWER[0], TOWER[1], 3, 12), SX, SZ)], view: { x: 1236, z: -4118, yaw: 0.25 },
   build(): LandmarkBuild { const [x, z] = TOWER; return { geo: square(true), far: square(false), solid: [shift(ringCircle(0, 0, 4.6, 20), SX, SZ), shift(ringRect(x - 0.75, z - 0.75, x + 0.75, z + 0.75), SX, SZ)], lights: [{ pos: [0, 1, 0], color: [0.85, 0.93, 1], intensity: 20, range: 12 }] }; },
 };
 export const DON_MILLS = [scienceCentre, shopsAtDonMills];
