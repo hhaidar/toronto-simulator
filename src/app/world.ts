@@ -127,6 +127,7 @@ import { castAhead } from './cast.ts';
 import { adoptFleet, adoptSigns, adoptTrees, buildFleet, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
 import type { PackedVehicle } from '../workers/build.ts';
 import * as mod from './modules.ts';
+import type { Plan } from '../workers/site.ts';
 import { fetchHomes } from '../world/homes.ts';
 import { fetchAllYards } from '../world/yards.ts';
 import { UNDERPASS_LODS, Underpasses } from '../world/underpass.ts';
@@ -192,14 +193,14 @@ export class World {
     }
     const map = surveyMap(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
-    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), clear = mod.LANDMARKS.flatMap((d) => d.clear), signP = hangSigns([...clear, ...mod.OWN_SIGNS], packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); // (the lake reports it)
+    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
     void here.then((p) => late.start(p));
     const { buildings, streets } = await data; if (waterSeen(streets, whereabouts())) soon('WaterLight'); this.buildings = buildings; this.streets = streets; const line = await metroP; if (line) this.metro = new Metro(line, mod.SEED);
     const parking = (this.parking = await Parking.load('/data/parking.json', streets));
 
     await step(0.14, DEVICE === 'phone' ? 'Preparing the streets' : 'Raising landmarks', 'json');
-    const site = await siteP.site, plans = new Map(mod.LANDMARKS.map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;
+    const site = await siteP.site, plans = new Map((this.plans = site.plans).map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;
     const thinned = new Map(LEAN ? marks.map(({ d, b }) => { return [d, new Shelf(b.shelf ?? b.geo, b.shelf && site.ids)] as const; }) : []); // (phones: the worker has put their fine shapes away)
 
     await step(0.32, 'Raising the towers', 'site');
@@ -208,7 +209,7 @@ export class World {
     this.nature.sky = this.heightAt; this.nature.otherLamp = (i) => !!this.extras?.hasLamp(i); // for whoever flies
     { const { lobbies, ...walls } = site.city, own = sameCity(buildings, walls.roll, marks.flatMap((m) => m.b.buildings ?? [])); this.city = { ...walls, ...own, height: this.height, lobbies: lobbies.map((l, i) => ({ ...l, b: own.buildings[walls.roll.lobbies[i]!]! })) }; }
     const panes = this.city.shops.length + this.city.lobbies.length; this.city.lobbies.push(...paneLobbies()); const homes = await homesP;
-    const below = (this.underpass = Object.assign(Object.create(Underpasses.prototype) as Underpasses, site.below)), boards = new Boards(site.panels, mod.SCREEN_PANELS);
+    const below = (this.underpass = Object.assign(Object.create(Underpasses.prototype) as Underpasses, site.below)), boards = new Boards(site.panels, site.screens);
     const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; map.city(barred, this.height); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
     // sorted in the background, like trees and vehicles; uploading the pictures meanwhile leaves them the time they need
     const edgesP = measureEdges(...site.edges);
@@ -335,6 +336,7 @@ export class World {
     pack.rest(); await step(0.93, 'Switching on the lights', 'objects'); if (LEAN) sweep();
   }
 
+  /** Names and places of all landmarks. */ plans: readonly Plan[] = [];
   /** The landmarks that were built here, for `openStairs`. */ private standing: Seen[] = [];
   /** Lets the visitor onto the stairs and terraces of the landmarks. Until then, and if it fails, their outlines keep everybody out. */
   async openStairs(): Promise<void> { const now = this.standing; this.standing = []; this.collider.holds = await fetchFootholds(now); }
