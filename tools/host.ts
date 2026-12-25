@@ -1,6 +1,6 @@
 /**
  * Does a host send the city as fast as it could? Asks a published page for one file of every kind and looks at how it arrives:
- *   bun run host https://torrono.vercel.app
+ *   bun run host https://toronto.formandelement.com
  * Program and lists must come compressed, everything under /f/ must be kept for good, the page itself must be asked for anew, and nothing that is
  * packed already may be packed a second time in vain. Exit code 1 if something is wrong. Downloads about 15 MB.
  */
@@ -20,7 +20,7 @@ const kinds: [string, string | null, boolean][] = [['program', main, true], ['wo
 for (const [kind, path, squeeze] of kinds) {
   if (!path) { console.log(`${kind.padEnd(9)} not found in the program`); continue; }
   const r = await get(`/${path}`), again = await get(`/${path}`, { 'if-none-match': r.head.etag ?? '"none"' }), enc = r.head['content-encoding'], cc = r.head['cache-control'] ?? '';
-  console.log(`${kind.padEnd(9)} ${kB(r.bytes)} ${enc ?? 'plain'}, ${r.head['content-type']}, ${r.ms.toFixed(0)} ms, ${r.head['cf-cache-status'] ?? r.head['x-vercel-cache'] ?? ''}${r.status !== 200 ? wrong(`HTTP ${r.status}`) : ''}${squeeze && !enc ? wrong('not compressed') : ''}${/max-age=31536000/.test(cc) && /immutable/.test(cc) ? '' : wrong(`kept too short: ${cc || 'nothing said'}`)}${r.head.etag && again.status !== 304 ? wrong(`asked again it answers ${again.status}, not 304`) : ''}`);
+  console.log(`${kind.padEnd(9)} ${kB(r.bytes)} ${enc ?? 'plain'}, ${r.head['content-type']}, ${r.ms.toFixed(0)} ms, ${r.head['cf-cache-status'] ?? ''}${r.status !== 200 ? wrong(`HTTP ${r.status}`) : ''}${squeeze && !enc ? wrong('not compressed') : ''}${/max-age=31536000/.test(cc) && /immutable/.test(cc) ? '' : wrong(`kept too short: ${cc || 'nothing said'}`)}${r.head.etag && again.status !== 304 ? wrong(`asked again it answers ${again.status}, not 304`) : ''}`);
 }
 const gone = await get('/f/nothing.00000000.js'); if (gone.status !== 404) console.log(`a missing file${wrong(`answers ${gone.status}, not 404`)}`);
 console.log(bad ? `${bad} thing${bad > 1 ? 's' : ''} to look at` : 'all as it should be'); process.exit(bad ? 1 : 0);

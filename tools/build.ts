@@ -65,7 +65,7 @@ const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[p
 const early = soon.map((f) => `<link rel="preload" as="fetch" crossorigin href="./${f}">`), page = readFileSync(join(ROOT, 'index.html'), 'utf8'), start = /const q = location\.search;\s*import\('\.\/main\.js' \+ q\);/;
 if (!start.test(page)) { console.error('index.html does not start main.js the way tools/build.ts expects'); process.exit(1); }
 await Bun.write(join(OUT, 'index.html'), page.replace(start, `import('./${main}').then(come,lost);`).replace('</head>', `${next}\n<link rel="modulepreload" href="./${main}" onload="ahead()">\n${early.join('\n')}\n</head>`));
-// what Cloudflare reads beside wrangler.jsonc; Vercel has the same in vercel.json. The Link lines let it ask browsers for these files before the page itself has arrived (Early Hints)
+// what Cloudflare reads beside wrangler.jsonc. The Link lines let it ask browsers for these files before the page itself has arrived (Early Hints)
 await Bun.write(join(OUT, '_headers'), ['# written by tools/build.ts', '/', `  Link: </${main}>; rel=preload; as=script; crossorigin`, ...soon.map((f) => `  Link: </${f}>; rel=preload; as=fetch; crossorigin`), '/f/*', '  Cache-Control: public, max-age=31536000, immutable', ''].join('\n'));
 const notes = readdirSync(join(ROOT, 'docs/credits')).filter((f) => f.endsWith('.md')).sort().map((f) => readFileSync(join(ROOT, 'docs/credits', f), 'utf8'));
 await Bun.write(join(OUT, 'CREDITS.md'), [readFileSync(join(ROOT, 'CREDITS.md'), 'utf8'), ...notes].join('\n'));

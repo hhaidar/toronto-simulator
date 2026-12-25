@@ -40,7 +40,7 @@ const server = Bun.serve({
     const url = new URL(req.url), path = decodeURIComponent(url.pathname);
     if (prod) {
       const p = inside(join(ROOT, 'dist'), path === '/' ? 'index.html' : path);
-      if (!p) return new Response('Not found', { status: 404 }); const r = file(p, path.startsWith('/f/') ? 'public, max-age=31536000, immutable' : 'no-cache'); // as in vercel.json
+      if (!p) return new Response('Not found', { status: 404 }); const r = file(p, path.startsWith('/f/') ? 'public, max-age=31536000, immutable' : 'no-cache'); // as in dist/_headers
       if (path === '/') for (const l of links()) r.headers.append('link', l); return r;
     }
     if (path === '/') return file(join(ROOT, 'index.html'));

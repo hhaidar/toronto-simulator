@@ -1,4 +1,4 @@
-// Settings for Cloudflare (Workers with static assets, no program of its own). What to do: README.md, "On Cloudflare".
+// Settings for Cloudflare (Workers with static assets, no program of its own). What to do: docs/guide.md, "Hosting".
 {
   // must be the name of the project in the dashboard, or its build stops
   "name": "toronto",

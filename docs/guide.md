@@ -4,20 +4,14 @@ Everything beyond the [README](../README.md): hosting, all controls, how the cit
 
 ## Hosting
 
-### On Vercel
+The city is hosted on Cloudflare; `wrangler.jsonc` and the build have all the settings. It is served as plain files (Workers with static assets), without a program in between: requests to files are free and not counted there. It is at https://toronto.formandelement.com and https://toronto.haidar647.workers.dev.
 
-`vercel.json` has all the settings: import the repository in Vercel and leave the fields as they are. Every push to `master` then builds `dist/` and puts it online. A first visit loads about 45 MB before the walk begins and more on the way, which matters for the monthly data limit of the free plan.
+The project `toronto` in the dashboard is connected to this repository (*Settings > Build*): every push to `master` is built with `bun tools/build.ts` and put online with `npx wrangler deploy`. A first visit loads about 45 MB before the walk begins and more on the way. From this computer, without GitHub: `bunx wrangler@4 login` once, then `bun run deploy:cloudflare`. Later uploads only send files that have changed.
 
-### On Cloudflare
+What makes it fast:
 
-`wrangler.jsonc` and the build have all the settings. The city is served as plain files (Workers with static assets), without a program in between: requests to files are free and not counted there. It is at https://toronto.formandelement.com and https://toronto.haidar647.workers.dev.
-
-The project `toronto` in the dashboard is connected to this repository (*Settings > Build*): every push to `master` is built with `bun tools/build.ts` and put online with `npx wrangler deploy`. From this computer, without GitHub: `bunx wrangler@4 login` once, then `bun run deploy:cloudflare`. Later uploads only send files that have changed.
-
-What makes it fast, on both hosts:
-
-- Everything under `/f/` has a mark of its content in its name and is kept by browsers for good (`dist/_headers`, `vercel.json`). A second visit only asks for the page.
-- Map, figures and floor plans are packed by the build and opened by the page, so they are equally small on every host. Cloudflare compresses the program and the lists by itself; pictures and sounds are compressed formats already.
+- Everything under `/f/` has a mark of its content in its name and is kept by browsers for good (`dist/_headers`). A second visit only asks for the page.
+- Map, figures and floor plans are packed by the build and opened by the page, so they are small on any host. Cloudflare compresses the program and the lists by itself; pictures and sounds are compressed formats already.
 - For the domain, switch on *Speed > Settings > Content Optimization > Early Hints*: browsers then fetch program and map while the page is still on its way.
 
 `bun run host https://…` asks a published page for one file of every kind and says whether it arrives compressed and is kept long enough. The build warns when a file is larger than 25 MiB or there are more than 20,000, which Cloudflare does not take.
