@@ -11,7 +11,6 @@ import { Quality, guess } from './quality.ts';
 import { Tour } from './tour.ts';
 import { fetchCity, World } from './world.ts';
 import { createSoundscape, type SoundLike } from './sound.ts';
-import { LANDMARKS } from './modules.ts';
 import { sceneAhead } from '../render/ahead.ts';
 import { standAt } from '../render/late.ts';
 import type { Visitor } from '../sim/metro-trains.ts';
@@ -66,7 +65,7 @@ export class Simulation implements SimApi {
     this.world = await World.load(this.engine, this.mapData, (f, label) => { this.state.loading = Math.min(0.99, f); this.state.loadingLabel = label; onProgress?.(f, label); });
     const w = this.world; this.player = new Player(this.canvas, w.lift, this.touch, this.pad); w.lift.cut = () => w.renderer.cut(); if (w.tower) w.tower.cut = w.lift.cut;
     this.drive = new Driving({ collider: w.collider, docked: w.docked, interior: w.interior, finest: w.finest, sim: w.sim, cut: (k) => w.renderer.cut(k), loose: w.knocked }, this.player);
-    this.where = new Whereabouts(w.streets, w.buildings, LANDMARKS.map((l) => ({ name: (l as { name?: string }).name ?? '', x: l.x, z: l.z, r: 35 })).filter((q) => q.name));
+    this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
       const who: Visitor = { get x() { return p.x; }, get z() { return p.z; }, get feet() { return p.feet; }, get aboard() { return p.aboard; }, put: (x, y, z) => { p.set(x, y, z); w.renderer.cut(0.4); }, nudge: (x, z) => p.nudge(x, z) }; if (w.metro) w.metro.who = () => (p.mode === 'walk' ? who : null); }
     this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z); this.sound = createSoundscape(); this.sound?.setVolume(this.state.volume);

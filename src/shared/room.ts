@@ -3,7 +3,7 @@
  * tidies up, and that comes late: after seven to nine loads in a row the workers of the next one found no room, and the page crashed. So a page gives everything away when it goes, and
  * the next one has the browser tidy up at once.
  */
-import { cameAfterAll, patience, wayNow } from './ask.ts';
+import { isBuilt, NOT_YET, cameAfterAll, patience, wayNow } from './ask.ts';
 import { DEVICE } from './device.ts';
 import { AWAKE } from './awake.ts';
 import { alive } from './pulse.ts';
@@ -30,6 +30,11 @@ export const isGone = (): boolean => gone;
 /** Things that give away all they have when the page goes. */
 export function heavyThings(...o: unknown[]): void { heavy.push(...o); }
 /** How often a worker is started in all, and how many seconds its file may take. */ const STARTS = 4, PATIENCE = 10;
+/** Waits a moment, and with a file of a finished build until it is there: see NOT_YET in ask.ts. What comes replaces the "not found" in the browser's cache, which the next start would be given again. */
+async function found(url: string, credentials: RequestCredentials, n: number): Promise<void> {
+  const rest = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms)); await rest(300 * n); if (!isBuilt(url)) return;
+  for (const ms of [...NOT_YET, 0]) { try { const r = await fetch(url, { cache: 'reload', credentials }); await r.blob(); if (r.status !== 404) return; } catch { return; } alive(); await rest(ms); }
+}
 /** A worker that ends with the page at the latest. Its file can get lost on the way like any other: until it has called out (awake.ts) it is started anew, and only then given what can be given once. */
 export function hire(url: string, o?: WorkerOptions): Worker {
   const kept: { m: unknown; own?: Transferable[]; sent: boolean }[] = []; let w: Worker, here = false, over = false, dead: ReturnType<typeof wayNow> | undefined, n = 0, most = PATIENCE, calm = (): void => {};
@@ -40,7 +45,7 @@ export function hire(url: string, o?: WorkerOptions): Worker {
     const by = wayNow(dead), mine = (w = new Worker(url, { ...o, credentials: by, name: by })); n++; calm = patience((turn) => { if (turn) { n--; most *= 2; } dead = by; mineAgain('no answer'); }, most); for (const k of kept) k.sent = false; send(false);
     const mineAgain = (why: string): void => { if (here || over || mine !== w) return; calm(); mine.terminate(); if (n < STARTS) { console.warn(`started again: ${url}: ${why}`); start(); } else face.onerror?.call(me, new ErrorEvent('error', { message: `${url} did not arrive` })); }; again = mineAgain;
     mine.onmessage = (e: MessageEvent) => { alive(); if (e.data === AWAKE) { here = true; cameAfterAll.delete(news); calm(); send(true); kept.length = 0; } else face.onmessage?.call(me, e); };
-    mine.onerror = (e) => { if (here || e.message) face.onerror?.call(me, e); else setTimeout(() => mineAgain('its file is missing'), 300 * n); }; // (an error without words: the file did not come)
+    mine.onerror = (e) => { if (here || e.message) face.onerror?.call(me, e); else void found(url, by, n).then(() => mineAgain('its file is missing')); }; // (an error without words: the file did not come)
   };
   start(); cameAfterAll.add(news); hired.add(me); return me;
 }

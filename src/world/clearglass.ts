@@ -37,7 +37,7 @@ export type PaneMesh = Pick<Geo, 'vertexCount' | 'pos' | 'nrm' | 'uv' | 'mat' | 
 export class ClearGlass {
   private made: pc.MeshInstance[] = []; private mat: pc.ShaderMaterial | null = null; private eye: Renderer | null = null;
   /** For the effects layer. */ get air(): pc.MeshInstance[] { return this.made; }
-  attach(device: pc.GraphicsDevice, r: Renderer, maps: { lampMap: pc.Texture; groundMap: pc.Texture }, marks: readonly { d: LandmarkDef; b: { panes?: PaneMesh } }[], list: readonly Pane[], houses: readonly BuildingRec[]): void {
+  attach(device: pc.GraphicsDevice, r: Renderer, maps: { lampMap: pc.Texture; groundMap: pc.Texture }, marks: readonly { d: Pick<LandmarkDef, 'x' | 'z' | 'yaw'>; b: { panes?: PaneMesh } }[], list: readonly Pane[], houses: readonly BuildingRec[]): void {
     const some = marks.filter((m) => m.b.panes?.vertexCount); if (!some.length) return; const data = new Float32Array(list.length * KIND), rows: Uint32Array[] = [], at = new Map<Street, [number, number]>(); let used = 0;
     list.forEach((k, i) => {
       let first = 0, count = k.dark ? -1 : 0, a = [0, 0], t = [1, 0]; if (k.street) { const s = k.street, L = Math.hypot(s[2] - s[0], s[3] - s[1]); let e = at.get(s); if (!e) { const row = opposite(s, houses); at.set(s, (e = [used, row.length / 4])); rows.push(row); used += row.length / 4; } [first, count] = e; a = [s[0], s[1]]; t = [(s[2] - s[0]) / L, (s[3] - s[1]) / L]; }

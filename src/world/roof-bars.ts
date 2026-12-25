@@ -23,7 +23,7 @@ import { DANCE, type Crowd } from './crowd.ts';
 import { TREE_BIT, type Objects } from './objects.ts';
 import { DO, planOf, WHEN, type Plan, type Seat } from './roof-plans.ts';
 
-type Glazed = { d: LandmarkDef; b: { panes?: PaneMesh } };
+type Glazed = { d: Pick<LandmarkDef, 'x' | 'z' | 'yaw'>; b: { panes?: PaneMesh } };
 interface Eye { x: number; y: number; z: number; yaw: number }
 /** A model of a terrace in its place, and when it is there. */
 interface Set { slot: number; y: number; when: number; cover: boolean; /** which thing of the plan it is */ of?: number }
@@ -59,7 +59,7 @@ export class RoofBars {
   reserve(obj: Objects): void { this.glass.first = obj.reserve(GLASSES); }
   /** What ClearGlass gets of the landmarks, with the panes of the pavilions behind it. */
   glazed(marks: readonly Glazed[], kinds: readonly Pane[]): [Glazed[], Pane[]] {
-    const mine = this.list.flatMap((t): Glazed[] => { const glass = STAGES[t.plan.stage]!.glass; if (!glass) return []; const g = glass(t.level); return [{ d: { x: t.plan.at[0], z: t.plan.at[1], yaw: 0 } as LandmarkDef, b: { panes: { vertexCount: g.vertexCount, pos: g.pos, nrm: g.nrm, uv: g.uv, idx: g.idx, mat: g.mat.map((m) => m + kinds.length) } } }]; });
+    const mine = this.list.flatMap((t): Glazed[] => { const glass = STAGES[t.plan.stage]!.glass; if (!glass) return []; const g = glass(t.level); return [{ d: { x: t.plan.at[0], z: t.plan.at[1], yaw: 0 }, b: { panes: { vertexCount: g.vertexCount, pos: g.pos, nrm: g.nrm, uv: g.uv, idx: g.idx, mat: g.mat.map((m) => m + kinds.length) } } }]; });
     return [[...marks, ...mine], [...kinds, ...ROOF_PANES]];
   }
 

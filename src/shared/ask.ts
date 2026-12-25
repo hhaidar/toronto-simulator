@@ -9,6 +9,11 @@ import { alive } from './pulse.ts';
 /** Seconds without a byte of this file: too many when the line is silent altogether, or when files that were asked for later are arriving. */ const SILENT = 6, /** ms */ LATER = 2000;
 /** Seconds without a byte of this file, whatever the others do. */ const PASSED = 45; /** Seconds without a byte of anything, at most. */ const QUIET = 10;
 /** How often a file is asked for in all, and the pauses between, ms. */ const TRIES = 5, PAUSE = [300, 700, 1500, 3000];
+/**
+ * While a new version is being put up, the page can be there a quarter of a minute before its files, and the host says of its "not found", as of every file, that it holds for a year. So a file of a finished
+ * build (it has a mark in its name) that is said to be missing is asked for again, past the browser's cache, with longer pauses, ms.
+ */
+export const NOT_YET = [2000, 4000, 8000, 15000]; export const isBuilt = (url: string): boolean => /\.[0-9a-z]{8}\.[0-9a-z]+([?#]|$)/.test(url);
 
 interface Wait { /** since when, by the clock */ from: number; /** seconds since it was heard of */ s: number; /** so many are too many */ limit: number; /** others may go first */ last?: boolean; /** `turn`: others are arriving, so the line is alive and this one may only be waiting for its turn */ stop(turn: boolean): void }
 const waits = new Set<Wait>(), now = (): number => performance.timeOrigin + performance.now(); let silent = 0, clock: ReturnType<typeof setInterval> | undefined, told = 0, line: BroadcastChannel | undefined;
@@ -45,12 +50,12 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
   let calm = SILENT, n = 0, by: Way = way, mute = false, stop = new AbortController(), had = 0, skip = 0;
   const wait = async <T>(p: () => Promise<T>): Promise<T> => { const c = stop, from = now(), end = patience((turn) => { if (turn) { n--; calm = Math.min(calm * 2, PASSED); } c.abort(lost(url, 'no answer')); }, calm, init?.priority === 'low' || had > 0); try { const v = await p(); heard(from); return v; } finally { end(); } };
   /** Again, or no more. */
-  const pause = async (why: unknown): Promise<void> => { mute = stop.signal.aborted; if (n >= TRIES) throw lost(url, why); console.warn(`asked for again: ${lost(url, why).message}`); await new Promise((ok) => setTimeout(ok, PAUSE[n - 1])); };
+  const pause = async (why: unknown, list = PAUSE): Promise<void> => { mute = stop.signal.aborted; if (n >= TRIES) throw lost(url, why); console.warn(`asked for again: ${lost(url, why).message}`); await new Promise((ok) => setTimeout(ok, list[n - 1])); };
   const open = async (): Promise<Response> => {
     for (;;) {
       // the second time over the other connection, and not from the browser's cache, where everybody would wait for the request that hangs
       stop = new AbortController(); n++; by = wayNow(mute ? by : undefined); const o: RequestInit = { ...init, signal: stop.signal, credentials: by, ...(n > 1 && { cache: 'reload' }) };
-      try { const r = await wait(() => fetch(url, o)), s = r.status; if (!(s >= 500 || s === 408 || s === 429 || (by === 'omit' && (s === 401 || s === 403))) || n >= TRIES) { if (mute) goBy(by); return r; } void r.body?.cancel(); await pause(`HTTP ${s}`); } catch (err) { await pause(err); }
+      try { const r = await wait(() => fetch(url, o)), s = r.status, early = s === 404 && isBuilt(url); if (!(early || s >= 500 || s === 408 || s === 429 || (by === 'omit' && (s === 401 || s === 403))) || n >= TRIES) { if (mute) goBy(by); return r; } void r.body?.cancel(); await pause(`HTTP ${s}`, early ? NOT_YET : PAUSE); } catch (err) { await pause(err); }
     }
   };
   const r = await open(); if (!r.ok || !r.body) return r; let from = r.body.getReader();

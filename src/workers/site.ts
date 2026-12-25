@@ -7,7 +7,7 @@ import '../shared/awake.ts';
 import { ask } from '../shared/ask.ts';
 import { Geo } from '../core/geo.ts';
 import { materialTable, type Mat } from '../core/materials.ts';
-import { LANDMARKS } from '../models/landmarks/index.ts';
+import { LANDMARKS, OWN_SIGNS, SCREEN_PANELS } from '../models/landmarks/index.ts';
 import { paneKinds, type Pane } from '../models/landmarks/panes.ts';
 import { buildTowerNames } from '../models/landmarks/tower-names.ts';
 import { buildTowerTops, type TowerTop } from '../models/landmarks/tower-tops.ts';
@@ -53,7 +53,10 @@ export interface PackedPiece extends Omit<Piece, 'lods'> { lods: PackedGeo[] }
 export interface PackedLandmark extends Omit<LandmarkBuild, 'geo' | 'far' | 'pieces' | 'panes'> { id: string; /** without its vertices when it lies on the `shelf`, on phones */ geo: PackedGeo; shelf?: Kept; far: PackedGeo; pieces: PackedPiece[]; panes?: PaneMesh; seen: Seen; flags: readonly FlagAt[] }
 /** A thing in its own place. */
 export interface PackedPart { x: number; z: number; lods: PackedGeo[] }
+/** What the page has to know of a landmark. How it is built stays with the workers: those are megabytes of program. */
+export type Plan = Pick<LandmarkDef, 'id' | 'name' | 'x' | 'z' | 'yaw'>;
 export interface PackedSite {
+  /** All landmarks of the map, built or not. */ plans: Plan[]; /** Screens that belong to landmarks. */ screens: readonly ScreenPanel[];
   marks: PackedLandmark[]; /** What the panes of all landmarks are made of. */ kinds: readonly Pane[]; /** Without what `laid` brings when a worker with a share of the landmarks lays the ground. */ ground: Omit<GroundMesh, keyof Pick<GroundData, 'kindAt'>>; /** height field with everything */ height: Float32Array<ArrayBuffer>;
   /** The city without its records, which the page has: see `sameCity`. */ city: Omit<CityData, 'buildings' | 'shops' | 'lobbies' | 'height'> & { lobbies: Omit<CityData['lobbies'][number], 'b'>[] };
   tops: (Omit<TowerTop, 'geo' | 'far'> & { lods: PackedGeo[] })[]; express: { parts: PackedPart[]; columns: [number, number, number][]; lamps: [number, number, number, number][] };
@@ -71,7 +74,7 @@ export type LaidGround = Pick<GroundMesh, keyof Laying | 'tiles'>;
 type Known = Pick<LandmarkBuild, 'buildings' | 'solid' | 'aloft'> & { far: Bare };
 /** From a worker with a share to the one with the city: first the holes in the ground, then the landmarks as the others know them. */
 type FromShare = { pits: number[][] } | { known: [number, Known][]; mats: readonly Mat[] };
-type Tell = (m: { site: PackedSite } | { top: PackedTop } | { rays: PackedRays } | { share: PackedShare } | { laid: LaidGround }, t: Transferable[]) => void;
+type Tell = (m: { rings: number[][] } | { site: PackedSite } | { top: PackedTop } | { rays: PackedRays } | { share: PackedShare } | { laid: LaidGround }, t: Transferable[]) => void;
 export interface PackedTop { roof: ReturnType<typeof roofItems>; trim: TrimData; /** Kerbs and posts along the cycle lanes. */ track: TrackPiece[] }
 
 /** What walls and roofs may be off the land they stand on, metres: they go down to the road, 15 cm below the pavement. */
@@ -117,6 +120,7 @@ function hears(port: MessagePort): () => Promise<FromShare> { const here: FromSh
 
 /** `all`: the unfinished stations of the subway have open stairs in the pavement as well. `lean`, on phones: one landmark after the other is packed as soon as it stands, which has to wait for the height of the land. `shares`: to the workers that build the landmarks; without them it builds all of them itself. */
 export async function build(all: boolean, tell: Tell, lean: boolean, shares: readonly MessagePort[] = []): Promise<void> {
+  tell({ rings: [...LANDMARKS.flatMap((d) => d.clear), ...OWN_SIGNS] }, []); // (at once: the signs wait for it)
   const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), maybe<HorizonFile>('/data/horizon.json'), maybe<RiseFile | LandFile>(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), others = shares.map(hears); files.catch(() => {}); // (awaited below)
   if (lean) setLand((await files)[4]);
   const failed: string[] = [], raise = (d: LandmarkDef) => { try { const b = d.build(); return [{ d, b, ready: lean ? fine(d, b, true) : null }]; } catch (err) { failed.push(`landmark ${d.id}: ${String(err)}`); return []; } }, first = shares.length ? [] : LANDMARKS.map((d) => (LAND_FINE && !lean && d.late ? null : raise(d))), tops = buildTowerTops();
@@ -139,7 +143,7 @@ export async function build(all: boolean, tell: Tell, lean: boolean, shares: rea
   for (const c of city.chunks) if (!c.far) { const q = cutToLand(c.positions, 4, c.indices, WALLS); c.positions = q.v as typeof c.positions; c.indices = q.idx as typeof c.indices; }
   const { buildings: list, shops: _s, lobbies, height: _h, ...walls } = city, { tiles, ...rest } = below, leds = buildScreens(buildings, { skip: cleared }); cutModelToLand(leds, 0, 0, 0);
   const site: PackedSite = {
-    marks, kinds: paneKinds(), ground, height: height.slice(), city: { ...walls, lobbies: lobbies.map(({ b: _b, ...l }) => l) }, tops: tops.map(({ geo, far, ...t }) => ({ ...t, lods: [cut(geo, t.x, t.z), cut(far, t.x, t.z)] })), express: { ...express, parts: express.parts.map(({ geo, x, z }) => ({ x, z, lods: [cut(geo, x, z)] })) },
+    plans: LANDMARKS.map(({ id, name, x, z, yaw }) => ({ id, name, x, z, yaw })), screens: SCREEN_PANELS, marks, kinds: paneKinds(), ground, height: height.slice(), city: { ...walls, lobbies: lobbies.map(({ b: _b, ...l }) => l) }, tops: tops.map(({ geo, far, ...t }) => ({ ...t, lods: [cut(geo, t.x, t.z), cut(far, t.x, t.z)] })), express: { ...express, parts: express.parts.map(({ geo, x, z }) => ({ x, z, lods: [cut(geo, x, z)] })) },
     below: { ...rest, blocks: [] }, tiles: tiles.map(({ x, z, lods }) => ({ x, z, lods: lods.map((g) => cut(g, x, z)) })), panels, leds: one(leds), names: one(buildTowerNames(buildings)),
     edges: [packRings(streets.road.flatMap((p) => [{ ring: p.outer, inside: true }, ...(p.holes ?? []).map((ring) => ({ ring, inside: false }))])), packRings([...solid.map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.in ?? []).map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.out ?? []).map((ring) => ({ ring, inside: false }))])], mats: materialTable(), failed,
   };

@@ -44,7 +44,8 @@ for (const b of BUNDLES) {
   const names = Object.keys(files).filter((f) => belongs(b, f)).sort(), whole = tie(names.map((f) => [f, readFileSync(join(OUT, marked(f, files[f]!)))])); files[nameOf(b)] = mark(whole); await Bun.write(join(OUT, marked(nameOf(b), files[nameOf(b)]!)), whole);
 }
 /** Bundles an entry, which then knows all files listed so far, and gives its address. (The list is sorted, or the same program would have another name after every build.) */
-const code = async (name: string, entry: string): Promise<string> => { const r = await bundle(join(ROOT, entry), { minify: true, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) }); if (!r.ok) { console.error(r.error); process.exit(1); } files[name] = mark(r.code); const to = marked(name, files[name]!); await Bun.write(join(OUT, to), r.code); return to; };
+/** Words that only the list of all landmarks contains. */ const LANDMARK = 'cupping a white council chamber like an eye';
+const code = async (name: string, entry: string): Promise<string> => { const r = await bundle(join(ROOT, entry), { minify: true, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) }); if (!r.ok) { console.error(r.error); process.exit(1); } if (name === 'main.js' && r.code.includes(LANDMARK)) { console.error('main.js contains the landmarks: the page must not import models/landmarks/index.ts (see Plan in src/workers/site.ts)'); process.exit(1); } files[name] = mark(r.code); const to = marked(name, files[name]!); await Bun.write(join(OUT, to), r.code); return to; };
 for (const f of readdirSync(join(ROOT, 'src/workers')).filter((f) => f.endsWith('.ts')).sort()) await code(`workers/${f.replace(/\.ts$/, '.js')}`, `src/workers/${f}`);
 const main = await code('main.js', 'src/main.ts');
 

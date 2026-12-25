@@ -12,6 +12,8 @@ What makes it fast:
 
 - Everything under `/f/` has a mark of its content in its name and is kept by browsers for good (`dist/_headers`). A second visit only asks for the page.
 - Map, figures and floor plans are packed by the build and opened by the page, so they are small on any host. Cloudflare compresses the program and the lists by itself; pictures and sounds are compressed formats already.
+- How landmarks are built is known to the workers only: what the page needs of them comes with their result (`Plan` in src/workers/site.ts). The build stops if `models/landmarks/index.ts` gets into main.js again, which would add three megabytes to it, and takes the comments out of the shaders.
+- While a new version is being put up, its page can arrive some seconds before its files, and Cloudflare marks even "not found" as good for a year. So the page asks for a missing file again, past the browser's cache, for half a minute (`NOT_YET` in src/shared/ask.ts).
 - For the domain, switch on *Speed > Settings > Content Optimization > Early Hints*: browsers then fetch program and map while the page is still on its way.
 
 `bun run host https://…` asks a published page for one file of every kind and says whether it arrives compressed and is kept long enough. The build warns when a file is larger than 25 MiB or there are more than 20,000, which Cloudflare does not take.
