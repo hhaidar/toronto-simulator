@@ -120,6 +120,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let P = peds[input.vInst & SLOT]; let police = (P.look & 0x7f804000u) == 0x7f804000u; let look = P.look & select(0x7fffffffu, 0x3f00u, police); let layer = (look >> 8u) & 63u; let dx = dpdx(input.vUv); let dy = dpdy(input.vUv); 
   let lid = lidOver(input.vLid); let uv = select(input.vUv, input.vLid.xy, lid > 0.0); var t = textureSampleGrad(peopleTex, peopleTexSampler, uv, layer, dx, dy); if (lid < 0.0) { t = vec4f(t.rgb * 0.16, 1.0); } // a shut lid has the colour of the skin above it
   if (t.a < 0.5 || tooNear(input.vInst, input.position.xy, input.vW)) { discard; }
+  if (P.tb >= 64.0 && input.vBody.y < 0.15) { discard; } // in skates: no shoes, and the trousers end over the boot
   var n = normalize(input.vN); let w = input.vW; let toCam = frame.camPos.xyz - w; if (dot(n, toCam) < 0.0) { n = -n; } let n0 = n;
   var c = t.rgb; let mx = max(c.r, max(c.g, c.b)); let mn = min(c.r, min(c.g, c.b)); let satu = (mx - mn) / max(mx, 0.01);
   // everybody's own clothes, hair and skin, so that nobody meets their twin
@@ -159,7 +160,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   }
   let eye = head * (1.0 - skin) * smoothstep(0.55, 0.7, l0) * (1.0 - smoothstep(0.12, 0.25, satu)); var cls = CLS_CLOTH; if (skin > 0.5) { cls = CLS_SKIN; } else if (hair > 0.5) { cls = CLS_HAIR; } else if (head > 0.5) { cls = CLS_STD; }
   let weave = mix(0.62, 0.9, hash1(look, 13u)); var s = Surf(min(c, vec3f(0.85)), mix(mix(weave, 0.44 + 0.12 * (1.0 - l0), skin), 0.12, eye), n, 0.0, vec3f(0.0), cls, 1.0, ao);
-  gKeep = 0.0; s = applyWeather(s, w, n0, sat(0.4 + n0.y), length(px)); s = dusted(s, floor(P.tb) / 63.0, input.vUv, n0.y, max(smoothstep(0.3, 0.6, input.vHead), smoothstep(1.2, 1.32, (w.y - P.pos.y) / P.scale)), far);
+  gKeep = 0.0; s = applyWeather(s, w, n0, sat(0.4 + n0.y), length(px)); s = dusted(s, (floor(P.tb) % 64.0) / 63.0, input.vUv, n0.y, max(smoothstep(0.3, 0.6, input.vHead), smoothstep(1.2, 1.32, (w.y - P.pos.y) / P.scale)), far);
   return writeSurf(s, s.n, velocityOf(w, input.vP));
 }
 #endif

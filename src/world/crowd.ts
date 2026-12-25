@@ -3,7 +3,7 @@
  * previous frame's palette is kept so moving limbs get correct motion vectors.
  */
 import { atOnce } from '../shared/breathe.ts';
-import { footFit } from './foot-fit.ts';
+import { footFit, type FootFit } from './foot-fit.ts';
 import { earFit, hatFit } from './hat-fit.ts';
 import * as pc from 'playcanvas';
 import { poseAt, socketGrip, type PeopleAssets, type PersonModel } from './people-assets.ts';
@@ -170,7 +170,7 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
       f[o] = s.x[i]!; f[o + 1] = s.y[i]!; f[o + 2] = s.z[i]!; f[o + 3] = s.yaw[i]!; f[o + 8] = scale;
       this.frames(this.curClip[i]!, person, this.phase(this.curClip[i]!, s, i, time, scale), i, 0);
       if (this.mixT[i]! < 1) this.frames(this.oldClip[i]!, person, this.phase(this.oldClip[i]!, s, i, time, scale), i, 1); else u[o + 13] = u[o + 12]!;
-      f[o + 10] = Math.min(0.9999, f[o + 10]! % 1) + this.dusting.of(s, i, id, dt, fresh);
+      f[o + 10] = Math.min(0.9999, f[o + 10]! % 1) + this.dusting.of(s, i, id, dt, fresh) + (this.skating.has(id) ? 64 : 0);
       f[o + 11] = 1 - this.mixT[i]!; const N = A.clips.length; u[o + 14] = (this.base[person]! | (this.curClip[i]! < N ? 0 : 0x80000000) | (this.oldClip[i]! < N ? 0 : 0x40000000)) >>> 0;
       if (s.who[i] === OFFICER) { u[o + 15] = ((other ? 0x80000000 : 0) | officerLook(P.layer, P.height, socketGrip(P, 'helmet')?.[11] ?? 0, this.gaze[i]!, this.cool)) >>> 0; continue; }
       u[o + 15] = ((other ? 0x80000000 : 0) | (P.layer << 8) | (s.who[i]! >= SERVE && s.who[i] !== CLERK ? workLook(A.wardrobe!.looks.of(id), P.height) : s.who[i] === COURIER ? onTheJob(A.wardrobe!.looks.of(id), false) : s.who[i] === WORKER ? onTheJob(A.wardrobe!.looks.of(id), true) : A.wardrobe!.looks.of(id))) >>> 0;
@@ -205,8 +205,9 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
   grip(slot: number, socket: string, out: [number, number, number], look?: [number, number, number]): boolean {
     const A = this.assets, bone = A.sockets[socket], g = socketGrip(A.people[this.pickPerson[slot]!]!, socket); if (bone === undefined || !g) return false; const a = socket === 'helmet' && (this.u[slot * 16 + 15]! & 0x7f804000) === 0x7f804000 ? this.gaze[slot]! : 0; this.held(slot, bone, a ? turnedAbout(g, a) : g, out, look); return true;
   }
-  /** Where the sole of a foot is, below the ankle, and where its toes point; 0 = left. Returns how much larger it is, shoe and all, than the foot that skates are made for. */
-  foot(slot: number, side: 0 | 1, out: [number, number, number], look: [number, number, number]): number { const q = footFit(this.assets.people[this.pickPerson[slot]!]!, side); this.held(slot, q.bone, q.g, out, look); return q.size; }
+  /** Whose feet are not drawn, because they wear skates (src/app/skates.ts). */ readonly skating = new Set<number>();
+  /** Where an ankle is and where the toes point; 0 = left. */
+  foot(slot: number, side: 0 | 1, out: [number, number, number], look: [number, number, number]): FootFit { const q = footFit(this.assets.people[this.pickPerson[slot]!]!, side); this.held(slot, q.bone, q.g, out, look); return q; }
   /** The same for something thin between the first two fingers of the right hand; `look` points out of the back of the hand. */
   between(slot: number, out: [number, number, number], look: [number, number, number]): void { this.held(slot, this.arms.gapBone, this.arms.gap(this.assets.people[this.pickPerson[slot]!]!), out, look); }
   /** Is this one still on the way into the pose they are in? */ settling(slot: number): boolean { return this.mixT[slot]! < 0.75; }
