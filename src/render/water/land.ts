@@ -94,6 +94,8 @@ function ground(file: HarbourFile): { v: Float32Array; idx: Uint32Array } {
       v.push(p[i * 2]! + nx * m, y, p[i * 2 + 1]! + nz * m, run, 10 + kind, p[i * 2]! - nx * m, y, p[i * 2 + 1]! - nz * m, run, 10 + kind); if (i) { const g = base + i * 2; idx.push(g - 2, g - 1, g, g, g - 1, g + 1); }
     }
   }
+  // where one can walk right up to it, the step from the streets up to this ground: it shows what lies behind
+  if (SHEET.north) { const b = v.length / 5, z = HOLE[1]!, n = Math.ceil((HOLE[2]! - HOLE[0]!) / 40); for (let i = 0; i <= n; i++) { const x = HOLE[0]! + ((HOLE[2]! - HOLE[0]!) * i) / n; v.push(x, -0.12, z, 0, 0, x, LAND_Y + 0.004, z, 0, 0); if (i) { const k = b + i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } } }
   return { v: new Float32Array(v), idx: new Uint32Array(idx) };
 }
 
