@@ -44,7 +44,7 @@ const FIELDS: [string, string][] = [
   ...(LAND_FINE ? [['level', `array<vec4f, ${LEVEL_ROOM}>`] as [string, string]] : []), // large buildings that stand level (shared/level.ts)
 ];
 
-export const RT_FLAG = { Reflections: 1, Shadows: 2, Gi: 4, Volumetrics: 8 } as const;
+export const RT_FLAG = { Reflections: 1, Shadows: 2, Gi: 4, Volumetrics: 8, Phone60: 16 } as const;
 
 const offsets = new Map<string, number>();
 let words = 0;

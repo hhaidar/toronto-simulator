@@ -38,6 +38,8 @@ bun run dev      # http://localhost:3000
 
 The city needs WebGPU. It runs best in Chrome on a desktop with a graphics card or Apple silicon.
 
+On a phone, choose **Settings → Graphics → 60 fps** to prioritize frame rate. The preset reduces resolution, distant detail and the automatic crowd budget. It keeps nearby shadows and starts with simpler lighting and reflections. You can change the effects individually. Switching back to Auto restores the previous effects. The browser or device may still limit the frame rate.
+
 ## Get around
 
 | Key | |

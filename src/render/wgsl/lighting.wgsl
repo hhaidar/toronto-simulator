@@ -147,7 +147,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if (isCarPaint(metal)) { S.alb = base * (1.0 - 0.6 * k); S.f0 = base * k * 0.9 + 0.004 * k; S.rough = 0.36; S.coat = 0.062; S.clear = coatClear(metal); }
   } else if (cls == 2u && metal < 0.5) { S.f0 = vec3f(0.075); } // the panes of vehicles: light comes back from both faces of the glass
   let alb = S.alb; let f0 = S.f0;
-  var u = upsample(p, vz, N);
+  // Both effects have analytic fallbacks below. Avoid filtering two unused histories.
+  var u: Up;
+  if ((frame.count.y & 5u) != 0u) { u = upsample(p, vz, N); }
 #ifdef METRO
   let near = shadowAt(p, vz); var c = vec3f(0.0); var ll = vec3f(0.0); var fill = vec3f(0.0); if (mLight[0].x < 1.5) { c = frame.keyCol.rgb * gv.z * shade(S, frame.keyDir.xyz, 0.0) * near.z; } // (the sun looks down the stairs)
   { // rows of lamps, metrolight.wgsl

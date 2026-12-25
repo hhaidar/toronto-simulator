@@ -102,11 +102,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let dist = length(P - frame.camPos.xyz);
   let u = vec2f(noise1(id.xy, frame.count.x, 1u), noise1(id.xy, frame.count.x, 2u)); let ang = u.x * TAU; let rot = vec2f(cos(ang), sin(ang));
   var vis = 1.0;
-  if (dist < frame.shadowInfo.y * 1.3) {
-    let a = cascade(0u, P, N, rot, max(nl, 0.0)); var b = vec2f(1.0, 0.0); if (a.y < 1.0) { b = cascade(1u, P, N, rot, max(nl, 0.0)); }
+  let nearOnly = (frame.count.y & 16u) != 0u;
+  if (dist < select(frame.shadowInfo.y * 1.3, frame.shadowInfo.x * 2.1, nearOnly)) {
+    let a = cascade(0u, P, N, rot, max(nl, 0.0)); var b = vec2f(1.0, 0.0); if (!nearOnly && a.y < 1.0) { b = cascade(1u, P, N, rot, max(nl, 0.0)); }
     vis = mix(mix(1.0, b.x, b.y), a.x, a.y);
   }
-  if (vis > 0.0 && dist < 70.0 && !leaf) { vis *= contact(seen, land.yz, N, L, vz, u.x); }
+  if (vis > 0.0 && dist < select(70.0, 20.0, nearOnly) && !leaf) { vis *= contact(seen, land.yz, N, L, vz, u.x); }
   if (vis > 0.0) {
     // skip rays where the swept height field is unambiguous
     let q = P.xz + N.xz * 3.2; var lo = 1e9; var hi = -1e9;
@@ -146,9 +147,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let to = D + r.u * (sqrt(d2) * x / sqrt(max(1.0 - x * x, 1e-5))) + normalize(vec3f(-r.u.z, 0.0, r.u.x)) * ((q3 - 0.5) * 0.9 * r.w); let len = length(to); let rd = to / len;
     if (dot(rd, N) > 0.0) { if (mAny(ro, rd, len - 0.09)) { vis = 0.0; } else if (carNear(ro, rd, len - 0.09, &part) > 0.0) { vis = 0.0; } else if (vz < 45.0) { vis = unhindered(ro, rd, min(2.2, len - 0.3), vz, q); } }
   }
+  let nearOnly = (frame.count.y & 16u) != 0u;
   var sun = 0.0; let L = frame.keyDir.xyz; let nl = dot(N, L);
   if (!deep && nl > 0.0 && lum(frame.keyCol.rgb) > max(1e-5, 0.03 * lum(frame.amb.rgb))) {
-    let ang = q2 * TAU; let rot = vec2f(cos(ang), sin(ang)); let a = cascade(0u, P, N, rot, nl); var b = vec2f(1.0, 0.0); if (a.y < 1.0) { b = cascade(1u, P, N, rot, nl); } sun = mix(mix(1.0, b.x, b.y), a.x, a.y); if (sun > 0.0 && vz < 70.0) { sun *= contact(seen, land.yz, N, L, vz, q2); }
+    let ang = q2 * TAU; let rot = vec2f(cos(ang), sin(ang)); let a = cascade(0u, P, N, rot, nl); var b = vec2f(1.0, 0.0); if (!nearOnly && a.y < 1.0) { b = cascade(1u, P, N, rot, nl); } sun = mix(mix(1.0, b.x, b.y), a.x, a.y); if (sun > 0.0 && vz < 70.0) { sun *= contact(seen, land.yz, N, L, vz, q2); }
     if (sun > 0.0) { let m = onb(L); let r = sqrt(q3) * frame.keyDir.w; let rd = normalize(L + m[0] * (rot.x * r) + m[1] * (rot.y * r)); if (mAny(ro, rd, 40.0) || traceAny(ro, rd, 1600.0)) { sun = 0.0; } }
   }
   let m = mix(mean(id.xy, uv, vis), vis, 0.14); textureStore(outTex, id.xy, vec4f(m, ao, select(sun, m, deep), 1.0 + m));

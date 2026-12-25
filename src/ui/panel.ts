@@ -2,6 +2,7 @@
  * The menu, on one card that stands where the card of the map stands. At the top what one can do: walk, fly, take the tour, open the map, take a photo, hide the HUD, look up the controls.
  * Below it two pages: the time and the weather, and the settings. Every thing has one place. Before the walk only the two pages are there, beside the card that asks where to start.
  */
+import { DEVICE } from '../shared/device.ts';
 import { Season, WEATHER_KINDS, type Mood, type SeasonId, type WeatherKind } from '../shared/env.ts';
 import type { HudState, MoveMode, QualityId, RtFeature, SimApi } from './api.ts';
 import { el, mark, svg, Txt } from './dom.ts';
@@ -57,7 +58,7 @@ export class Panel {
     const world = el('div', 'th-page', null, this.time.root, field('Speed of time', seg('Speed of time', this.rates)), field('Weather', el('div', 'th-weather', null, this.auto, skies), this.sky.node), field('Season', seg('Season', this.seasons)), field('Sunset', seg('Colour of the sunset', this.evenings)));
 
     // settings, and nothing but settings
-    this.count = toggle('Show FPS', (on) => act.fps(on)); this.quality = QUALITY.map(([q, t, long]) => pick(t, () => api.setQuality(q), long)); this.rays = RAYS.map(([r, t, note]) => toggle(t, (on) => api.setRt(r, on), note));
+    this.count = toggle('Show FPS', (on) => act.fps(on)); this.quality = QUALITY.map(([q, t, long]) => q === 'performance' && DEVICE === 'phone' ? pick('60 fps', () => api.setQuality(q), 'Aim for 60 fps with simpler lighting and fewer distant objects') : pick(t, () => api.setQuality(q), long)); this.rays = RAYS.map(([r, t, note]) => toggle(t, (on) => api.setRt(r, on), note));
     this.sound = toggle('Sound', () => api.toggleMute()); this.mini = toggle('Mini map', (on) => act.mini(on)); this.mini.classList.add('k-keys'); /* fingers have the compass */ this.whole = toggle('Full screen', (on) => full.set(on)); this.whole.hidden = !full.can;
     this.volume = el('input', '', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': 'Volume' }); this.volume.addEventListener('input', () => { api.setVolume(this.volume.valueAsNumber / 100); if (api.state.muted) api.toggleMute(); });
     this.many = toggle('Automatic', (on) => api.setCrowdAuto(on), 'As many as run smoothly on this device'); const most = Math.round(api.state.crowd.most * 100);

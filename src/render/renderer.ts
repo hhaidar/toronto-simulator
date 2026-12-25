@@ -88,6 +88,7 @@ export class Renderer {
   /** Vehicles as boxes, see cars.wgsl: 32 x 32 cells of eight addresses, then sixteen numbers per box. */ private readonly cars: pc.StorageBuffer; private readonly carData = new Uint32Array(BOX_AT * 4 + MAX_BOXES * 16).fill(0xffffffff); private readonly carFloats = new Float32Array(this.carData.buffer);
   private readonly dynCells: pc.StorageBuffer; private readonly dynData = new Uint32Array(32 * 32 * DYN_SLOTS).fill(0xffffffff); private readonly dynWeight = new Float32Array(32 * 32 * DYN_SLOTS);
 
+  phone60 = false;
   rt = { reflections: true, shadows: true, gi: true, volumetrics: true };
   /** The city is drawn with `scale` × `scale` of `base` pixels, and rebuilt from many such frames with up to `output` pixels. All three may change at any time. */
   scale = 0.67; base = 2.3e6; output = 5.3e6;
@@ -313,23 +314,23 @@ export class Renderer {
         return this.rt.gi && both('gi', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, shadowH: this.shadowH[this.sweep.front]!, outTex: t.giRaw, halfRes: half(), gbV: t.gbV, halfPrev: t.halfN[1 - this.flip]!, giOld: t.gi[1 - this.flip]! }, t.hw, t.hh);
       }),
       P('DenoiseGI', ['giT', 'giB0', 'giB1', 'giB2'], () => {
+        if (!this.rt.gi) return false;
         const t = this.t, f = this.flip, c = { halfN: t.halfN[f]!, halfRes: half() };
         this.k.giT!.set({ ...c, gbV: t.gbV, gbDepth: t.depth, halfPrev: t.halfN[1 - f]!, src: t.giRaw, hist: t.gi[1 - f]!, outTex: t.giTmp, cfg: [40, 0, 0, 0] }).threads(t.hw, t.hh);
         // the first blur feeds next frame's history
         this.k.giB0!.set({ ...c, src: t.giTmp, outTex: t.gi[f]!, cfg: [1, 0, 0, 0] }).threads(t.hw, t.hh);
         this.k.giB1!.set({ ...c, src: t.gi[f]!, outTex: t.giTmp, cfg: [2.6, 0, 0, 0] }).threads(t.hw, t.hh);
         this.k.giB2!.set({ ...c, src: t.giTmp, outTex: t.giOut, cfg: [6, 0, 0, 0] }).threads(t.hw, t.hh);
-        return this.rt.gi;
       }),
       P('TraceReflections', ['refl'], () => {
         const t = this.t;
         return this.rt.reflections && both('refl', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, shadowH: this.shadowH[this.sweep.front]!, outTex: t.reRaw, halfRes: half() }, t.hw, t.hh);
       }),
       P('DenoiseReflections', ['reT', 'reB'], () => {
+        if (!this.rt.reflections) return false;
         const t = this.t, f = this.flip, c = { halfN: t.halfN[f]!, halfRes: half() };
         this.k.reT!.set({ ...c, gbV: t.gbV, gbDepth: t.depth, halfPrev: t.halfN[1 - f]!, src: t.reRaw, hist: t.re[1 - f]!, outTex: t.re[f]!, cfg: [14, 1, 0, 0] }).threads(t.hw, t.hh);
         this.k.reB!.set({ ...c, src: t.re[f]!, outTex: t.reOut, cfg: [3, 1, 0, 0] }).threads(t.hw, t.hh);
-        return this.rt.reflections;
       }),
       P('Air', ['vol'], () => { if (this.metro.state === 2) return false; const t = this.t, f = this.flip; this.k.vol!.set({ gbDepth: t.depth, shadowH: this.shadowH[this.sweep.front]!, hist: t.vol[1 - f]!, outTex: t.vol[f]!, volRes: [t.vw, t.vh, 1 / t.vw, 1 / t.vh] }).threads(t.vw, t.vh); }),
       P('Lighting', ['light'], () => {
@@ -423,11 +424,14 @@ export class Renderer {
     f.vec('moonDir', ...env.moonDir, env.moonPhase); f.vec('moonCol', mc[0]!, mc[1]!, mc[2]!, 0);
     f.vec('keyDir', this.keyDir[0]!, this.keyDir[1]!, this.keyDir[2]!, 0.0047 + env.cloud * 0.02 + env.fog * 0.02);
     f.vec('keyCol', kc[0]! * fade, kc[1]! * fade, kc[2]! * fade, this.keyIsSun ? 1 : 0);
-    const shines = (0.2126 * kc[0]! + 0.7152 * kc[1]! + 0.0722 * kc[2]!) * fade > 1e-5; const deep = this.metro.state === 2; for (const s of this.sunMaps) s.enabled = shines && !deep; // the same limit as in sunshadow.wgsl
+    const shines = (0.2126 * kc[0]! + 0.7152 * kc[1]! + 0.0722 * kc[2]!) * fade > 1e-5; const deep = this.metro.state === 2; // the same limit as in sunshadow.wgsl
+    // The phone performance preset keeps nearby moving shadows. Buildings
+    // still cast shadows at every distance via the city acceleration structure.
+    for (let j = 0; j < this.sunMaps.length; j++) this.sunMaps[j]!.enabled = shines && !deep && (!this.phone60 || j === 0);
     this.metro.commit(p); if (deep !== this.wasDeep) { this.wasDeep = deep; this.gLayer.enabled = this.fxLayer.enabled = !deep; for (const q of [...this.litPasses, ...this.fxPrePasses]) q.enabled = !deep; } // neither city nor weather
     f.vec('wx0', env.rain, env.snow, env.wet, env.puddle); f.vec('wx1', env.snowCover, env.fog, env.wind, env.windDir); const gone = (this.blow[0] + env.wind * dt) % GUSTS; f.vec('blow', gone, gone - env.wind * dt, this.blow[1], this.blow[2]); this.blow = [gone, env.wind, env.windDir];
     f.vec('wx2', env.flash, env.temperature, env.cloud, env.storm); f.vec('misc', this.sky.haze ?? 1, env.hour, env.season, env.day);
-    f.uvec('count', i, (this.rt.reflections ? RT_FLAG.Reflections : 0) | (this.rt.shadows ? RT_FLAG.Shadows : 0) | (this.rt.gi ? RT_FLAG.Gi : 0) | (this.rt.volumetrics ? RT_FLAG.Volumetrics : 0), this.dynCount, this.staticCount);
+    f.uvec('count', i, (this.rt.reflections ? RT_FLAG.Reflections : 0) | (this.rt.shadows ? RT_FLAG.Shadows : 0) | (this.rt.gi ? RT_FLAG.Gi : 0) | (this.rt.volumetrics ? RT_FLAG.Volumetrics : 0) | (this.phone60 ? RT_FLAG.Phone60 : 0), this.dynCount, this.staticCount);
     this.updateCascades(p); this.updatePlanes();
     f.commit();
     this.k.expo!.set({ params: [this.real, 0.035, 7, this.haste > 0 ? 12 : 1], lift: 1 + (1 - env.night) * (0.6 * env.snowCover + 0.12 * env.rain * (1 - env.snowCover)), day: this.steady * (1 - env.night) }); this.white = env.snowCover;
