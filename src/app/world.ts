@@ -30,7 +30,8 @@ import { FlagList, Flags } from '../world/flags.ts';
 import { flagpoles, sockOf } from '../shared/flags.ts';
 import { Cranes } from '../world/cranes.ts';
 import { MAST_LIGHT } from '../world/expressway.ts';
-import { HIGH_LIGHT } from '../world/parkway.ts';
+import { HIGH_LIGHT, POLE_LIGHT } from '../world/parkway.ts';
+import { lowPole } from '../shared/masts.ts';
 import { Skyway } from './skyway.ts';
 import { Elevated } from '../world/ramps.ts';
 import { applyFloors } from '../world/backs.ts';
@@ -229,7 +230,7 @@ export class World {
     await each(streets.lamps, ([x, z, yaw, kind]) => lights.add(props[lampKind[kind] ?? 'lamp_cobra']?.lights, x, this.feet(x, z), z, yaw));
     await each(streets.furniture, (f) => { const p = props[f[0] as PropId]; if (p?.lights && f[0] !== 'food_truck' && f[0] !== 'hotdog_cart') lights.add(p.lights, f[1], this.feet(f[1], f[2]), f[2], f[3]); });
     const quay = quayLamps(streets, this.ground.kindAt); for (const [x, z, yaw] of quay) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    for (const [x, y, z, yaw] of express.lamps) lights.add(VALLEY ? HIGH_LIGHT : MAST_LIGHT, x, y, z, yaw);
+    for (const [x, y, z, yaw] of express.lamps) lights.add(VALLEY ? (lowPole(z) ? POLE_LIGHT : HIGH_LIGHT) : MAST_LIGHT, x, y, z, yaw);
     for (const { d, b } of marks) lights.add(b.lights, d.x, 0, d.z, d.yaw);
     below.addLights(lights); this.metro?.light(lights);
     boards.addLights(lights); this.extras?.addLights(lights, homes); for (const [x, z, yaw] of parking?.lamps ?? []) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);

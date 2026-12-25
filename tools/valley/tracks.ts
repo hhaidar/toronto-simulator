@@ -2,6 +2,7 @@
  * Railways and trails of the Don Valley sheet: their lines from the map, their heights from the measured ground (ground.ts), so that a train and somebody on foot are as high up as they are out there. Between the ends
  * of a bridge the line runs straight; elsewhere it follows the ground, a railway more evenly than a trail. `bank` lays the ground under them: a bed, and a bank on both sides where it was measured lower or higher.
  */
+import { onRiverdale } from '../../src/shared/spans.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt } from '../../src/shared/rise.ts';
@@ -22,14 +23,14 @@ const EDGE = 0.7, TOP = 0.2;
 /** A road that is so much higher or lower is crossed at its height; how far the bed lies below the asphalt there (the rails stand 17 cm above their bed, src/world/valley-ways.ts). */
 const SAME = 3, /** nobody crosses the parkway: what the map leads through below it ends at its banks */ SAME_FAST = 8, /** so far beside a road a line is no higher than the road, but for this much per metre */ BESIDE = 7, CLIMB = 0.3, /** and so far from its edge it stays level with it, for the ground has a point only every 5 m */ LEVEL = 3, /** a trail is brought down to a road right beside it from as high up as this */ DOWN = 16, SUNK = { rail: 0.155, old: 0.155, trail: 0.05 } as const;
 const heightAt = (e: Edge, s: number): number => { if (!e.elev) return 0; let run = 0; for (let k = 1; k < e.elev.length; k++) { const L = Math.hypot(e.pts[k * 2]! - e.pts[k * 2 - 2]!, e.pts[k * 2 + 1]! - e.pts[k * 2 - 1]!); if (s <= run + L) return e.elev[k - 1]! + (e.elev[k]! - e.elev[k - 1]!) * Math.max(0, (s - run) / (L || 1)); run += L; } return e.elev.at(-1)!; };
-const RAILS = /^(rail|disused)$/, TRAILS = /^(Lower Don|East Don Trail|Don Trail|Taylor Creek Trail|Wilket Creek Trail|Bayview Multi-Use Trail|Don Mills Trail|Ravine Beltline Trail)/;
+const RAILS = /^(rail|disused)$/, TRAILS = /^(Riverdale Park (Crossing|Viaduct)|Lower Don|East Don Trail|Don Trail|Taylor Creek Trail|Wilket Creek Trail|Bayview Multi-Use Trail|Don Mills Trail|Ravine Beltline Trail)/;
 
 export function tracks(osm: Osm, low: readonly Edge[], flat: readonly Edge[], log: (s: string) => void): Track[] {
   // pieces of the map, joined end to end
   interface Bit { kind: Track['kind']; name: string; pts: Line; bridge: boolean; a: string; b: string }
   const bits: Bit[] = [], key = (x: number, z: number): string => `${x.toFixed(1)},${z.toFixed(1)}`;
   for (const w of osm.ways) {
-    const t = w.tags, rail = RAILS.test(t.railway ?? '') && !t.service, trail = TRAILS.test(t.name ?? '') && /cycleway|path|footway/.test(t.highway ?? ''); if ((!rail && !trail) || (t.tunnel && t.tunnel !== 'no' && rail)) continue;
+    const t = w.tags, rail = RAILS.test(t.railway ?? '') && !t.service, trail = TRAILS.test(t.name ?? '') && (/cycleway|path|footway/.test(t.highway ?? '') || (t.highway === 'service' && /^Riverdale Park/.test(t.name!))); if ((!rail && !trail) || (t.tunnel && t.tunnel !== 'no' && rail)) continue;
     const pts = wayLine(osm, w); if (pts.length < 4 || !pts.some((_, i) => i % 2 === 0 && beyond(pts[i]!, pts[i + 1]!) < 30)) continue;
     bits.push({ kind: trail ? 'trail' : t.railway === 'disused' ? 'old' : 'rail', name: t.name ?? '', pts, bridge: !!t.bridge && t.bridge !== 'no', a: key(pts[0]!, pts[1]!), b: key(pts.at(-2)!, pts.at(-1)!) });
   }
@@ -42,6 +43,11 @@ export function tracks(osm: Osm, low: readonly Edge[], flat: readonly Edge[], lo
     const line: Line = chain[0]!.pts.slice(0, 2), marks: Span[] = []; let run = 0; for (const q of chain) { const from = run; for (let i = 2; i < q.pts.length; i += 2) { run += Math.hypot(q.pts[i]! - line.at(-2)!, q.pts[i + 1]! - line.at(-1)!); line.push(q.pts[i]!, q.pts[i + 1]!); } if (q.bridge) { const l = marks.at(-1); if (l && from - l[1] < 4) marks[marks.length - 1] = [l[0], run]; else marks.push([from, run]); } }
     if (run < 25) continue; const n = Math.max(2, Math.round(run / STEP)), pts: Line = []; for (let i = 2, s = 0, k = 0; i < line.length; i += 2) { const L = Math.hypot(line[i]! - line[i - 2]!, line[i + 1]! - line[i - 1]!); for (; k <= n && (k * run) / n <= s + L + 1e-6; k++) { const t = L ? Math.min(1, ((k * run) / n - s) / L) : 0; pts.push(line[i - 2]! + (line[i]! - line[i - 2]!) * t, line[i - 1]! + (line[i + 1]! - line[i - 1]!) * t); } s += L; }
     out.push(...cut(pts, run / (pts.length / 2 - 1), marks, first.kind, low, flat));
+  }
+  // the high footbridge of Riverdale Park rises to its middle in one even curve, high enough there for the trucks on the parkway and on Bayview Avenue
+  for (const t of out) if (t.kind === 'trail' && onRiverdale(t.pts)) {
+    const n = t.elev.length, x = (i: number): number => t.pts[i * 2]!, on = Array.from({ length: n }, (_, i) => i).filter((i) => x(i) < -1749 && x(i) > -1911 && Math.abs(t.pts[i * 2 + 1]! - 2666) < 9); const a = on[0]!, b = on.at(-1)!, ya = t.elev[a]!, yb = t.elev[b]!;
+    for (const i of on) { const f = (x(i) - x(a)) / (x(b) - x(a)); t.elev[i] = Math.round((ya + (yb - ya) * f + 6.6 * f * (1 - f)) * 100) / 100; }
   }
   const sum = (k: Track['kind']) => (out.filter((t) => t.kind === k).reduce((a, t) => { for (let i = 2; i < t.pts.length; i += 2) a += Math.hypot(t.pts[i]! - t.pts[i - 2]!, t.pts[i + 1]! - t.pts[i - 1]!); return a; }, 0) / 1000).toFixed(1);
   log(`valley: ${sum('rail')} km of railway, ${sum('old')} km without trains, ${sum('trail')} km of trails, ${out.reduce((a, t) => a + t.open.length, 0)} bridges of theirs`); return out;

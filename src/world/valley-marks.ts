@@ -13,15 +13,26 @@ const BRICK = defineMaterial('marks.brick', { color: [0.6, 0.46, 0.3], rough: 0.
 /** Of a tower: its height, the height of each cross arm with the reach of its two ends, half its width at the foot. */
 interface Kind { top: number; arms: readonly (readonly [y: number, out: number])[]; foot: number }
 const TALL: Kind = { top: 32.5, arms: [[29.4, 3.7], [24.6, 6.1], [19.8, 4.8]], foot: 3.4 }, TALLER: Kind = { top: 42, arms: [[38, 4.6], [32, 7.4], [26, 6]], foot: 4.2 }, /** where the line passes below the viaduct */ LOW: Kind = { top: 19.5, arms: [[16.4, 5.2]], foot: 2.4 };
-const STRING = 1.3, SAG = 0.028;
+const STRING = 1.3, SAG = 0.028, /** So far above a road a wire has to stay. */ ROOM = 9.5;
+/** A taller tower of the same make. */
+const taller = (k: Kind, by: number): Kind => (by ? { top: k.top + by, arms: k.arms.map(([y, out]) => [y + by, out] as const), foot: k.foot + by * 0.06 } : k);
+/** How much taller each tower has to be, so that the wires clear the streets that cross the valley high above its feet. */
+function growth(p: readonly number[], feet: readonly number[], kind: Kind, edges: StreetsFile['edges']): number[] {
+  const more = feet.map(() => 0), hang = kind.arms.at(-1)![0] - STRING; if (kind === LOW) return more;
+  for (let i = 0; i + 1 < feet.length; i++) { const ax = p[i * 2]!, az = p[i * 2 + 1]!, bx = p[i * 2 + 2]! - ax, bz = p[i * 2 + 3]! - az, L = Math.hypot(bx, bz); let need = 0;
+    for (const e of edges) for (let j = 0; j + 3 < e.pts.length; j += 2) { const cx = e.pts[j]! - ax, cz = e.pts[j + 1]! - az, dx = e.pts[j + 2]! - e.pts[j]!, dz = e.pts[j + 3]! - e.pts[j + 1]!, d = bx * dz - bz * dx; if (Math.abs(d) < 1e-9) continue; const t = (cx * dz - cz * dx) / d, q = (cx * bz - cz * bx) / d; if (t < 0 || t > 1 || q < 0 || q > 1) continue;
+      const road = e.elev ? e.elev[j / 2]! + (e.elev[j / 2 + 1]! - e.elev[j / 2]!) * q : 0, a = feet[i]! + more[i]!, wire = a + (feet[i + 1]! + more[i + 1]! - a) * t + hang - 4 * SAG * L * t * (1 - t); if (wire > road - 6) need = Math.max(need, road + ROOM - wire); }
+    more[i]! += need; more[i + 1]! += need; }
+  return more;
+}
 
-export function valleyMarks(s: StreetsFile, at: Place, columns: Column[]): void { const done = new Set<string>(); for (const l of s.power ?? []) line(l, at, columns, done); if ((s.power ?? []).length) chimney(at, columns); }
+export function valleyMarks(s: StreetsFile, at: Place, columns: Column[]): void { const done = new Set<string>(); for (const l of s.power ?? []) line(l, s.edges, at, columns, done); if ((s.power ?? []).length) chimney(at, columns); }
 
-function line(l: NonNullable<StreetsFile['power']>[number], at: Place, columns: Column[], done: Set<string>): void {
-  const n = l.pts.length / 2, kind = l.wires <= 3 ? LOW : l.high ? TALLER : TALL, x = (i: number): number => l.pts[i * 2]!, z = (i: number): number => l.pts[i * 2 + 1]!, feet = Array.from({ length: n }, (_, i) => valleyAt(x(i), z(i)));
+function line(l: NonNullable<StreetsFile['power']>[number], edges: StreetsFile['edges'], at: Place, columns: Column[], done: Set<string>): void {
+  const n = l.pts.length / 2, kind = l.wires <= 3 ? LOW : l.high ? TALLER : TALL, x = (i: number): number => l.pts[i * 2]!, z = (i: number): number => l.pts[i * 2 + 1]!, feet = Array.from({ length: n }, (_, i) => valleyAt(x(i), z(i))), kinds = growth(l.pts, feet, kind, edges).map((by) => taller(kind, by));
   /** Across the line at tower i. */ const side = (i: number): [number, number] => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = x(b) - x(a), dz = z(b) - z(a), L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; };
-  /** Where a wire hangs at tower i: arm and side, or the one on top. */ const hook = (i: number, a: number, e: number): V3 => { const [u, w] = side(i), arm = kind.arms[a]; return arm ? [x(i) + u * arm[1] * e, feet[i]! + arm[0] - STRING, z(i) + w * arm[1] * e] : [x(i), feet[i]! + kind.top, z(i)]; };
-  for (let i = 0; i < n; i++) { const key = `${Math.round(x(i) / 4)},${Math.round(z(i) / 4)}`; if (done.has(key)) continue; done.add(key); /* (two lines may meet at one tower) */ const c = at(x(i), z(i)); tower(c.geo, x(i) - c.x, feet[i]!, z(i) - c.z, side(i), kind, l.high ? GREY : RUST); columns.push([x(i), z(i), kind.foot + 0.4]); }
+  /** Where a wire hangs at tower i: arm and side, or the one on top. */ const hook = (i: number, a: number, e: number): V3 => { const [u, w] = side(i), arm = kinds[i]!.arms[a]; return arm ? [x(i) + u * arm[1] * e, feet[i]! + arm[0] - STRING, z(i) + w * arm[1] * e] : [x(i), feet[i]! + kinds[i]!.top, z(i)]; };
+  for (let i = 0; i < n; i++) { const key = `${Math.round(x(i) / 4)},${Math.round(z(i) / 4)}`; if (done.has(key)) continue; done.add(key); /* (two lines may meet at one tower) */ const c = at(x(i), z(i)); tower(c.geo, x(i) - c.x, feet[i]!, z(i) - c.z, side(i), kinds[i]!, l.high ? GREY : RUST); columns.push([x(i), z(i), kinds[i]!.foot + 0.4]); }
   const runs: [number, number][] = [[-1, 0]]; kind.arms.forEach((_, a) => runs.push([a, -1], [a, 1])); if (kind === LOW) runs.push([0, 0]);
   for (let i = 0; i + 1 < n; i++) for (const [a, e] of runs) { const A = hook(i, a, e), B = hook(i + 1, a, e), L = Math.hypot(B[0] - A[0], B[2] - A[2]), k = Math.max(4, Math.round(L / 34)), p = (j: number): V3 => { const t = j / k; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - 4 * SAG * L * t * (1 - t) * (a < 0 ? 0.7 : 1), A[2] + (B[2] - A[2]) * t]; }; for (let j = 0; j < k; j++) { const u = p(j), v = p(j + 1), c = at((u[0] + v[0]) / 2, (u[2] + v[2]) / 2); c.geo.use(WIRE).tube([[u[0] - c.x, u[1], u[2] - c.z], [v[0] - c.x, v[1], v[2] - c.z]], a < 0 ? 0.018 : 0.03, 3, false); } }
 }

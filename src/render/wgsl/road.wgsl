@@ -538,9 +538,9 @@ fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
 var<private> gWild: bool = false;
 fn wildAt(p: vec2f, e: vec2f) -> vec4f {
   let a = fbm2(p * 0.031 + 7.0); let b = fbm2(p * 0.17 + 3.0); let c = vnoise(p * 1.1); let dry = select(0.35, 0.8, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0));
-  var open = mix(vec3f(0.058, 0.092, 0.024), vec3f(0.168, 0.148, 0.066), sat(dry * (1.5 * a + 0.7 * b - 0.35))); open = mix(open, vec3f(0.036, 0.074, 0.020), smoothstep(0.52, 0.7, b) * 0.6) * (0.68 + 0.6 * c);
+  var open = mix(vec3f(0.050, 0.065, 0.019), vec3f(0.150, 0.128, 0.054), sat(dry * (1.4 * a + 0.8 * b - 0.36))); let tuft = fbm2(p * 0.62 + 19.0); open = mix(open, vec3f(0.030, 0.050, 0.015), smoothstep(0.46, 0.66, b) * 0.8) * (0.52 + 0.85 * c) * (0.76 + 0.44 * smoothstep(0.28, 0.72, tuft));
   let shade = smoothstep(0.9, -1.1, e.y + 3.2 * (b - 0.5) + 1.2 * (c - 0.5)); let green = smoothstep(0.46, 0.62, fbm2(p * 0.42 + 50.0));
-  let floor_ = mix(vec3f(0.088, 0.061, 0.038), vec3f(0.036, 0.058, 0.018), green * 0.85) * (0.66 + 0.66 * c); return vec4f(mix(open, floor_, shade), shade * (1.0 - 0.8 * green));
+  let floor_ = mix(vec3f(0.062, 0.048, 0.030), vec3f(0.032, 0.050, 0.017), select(0.45 + 0.5 * green, 0.0, frame.misc.z > 2.5)) * (0.66 + 0.66 * c); return vec4f(mix(open, floor_, shade), shade * (1.0 - 0.8 * green));
 }
 fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let p = w.xz; var s: Surf; var r = RoadAt(0.0, 1e3, 0.0, 1e3, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3); var wear = vec2f(0.0); var keep = 1.0; var flat_ = 0.10; var camber = vec2f(0.0);
@@ -595,8 +595,8 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
     case 9u: { let tt = frame.camPos.w;
       if (gWild) { // the Don: shallow and brown, d = metres down the river and across it
         let q = d; let quick = 0.62; let near = 1.0 - smoothstep(0.03, 0.3, fp);
-        let a = vnoised(q * vec2f(0.5, 1.1) - vec2f(tt * quick, 0.0)); let b = vnoised(q * vec2f(1.7, 3.1) - vec2f(tt * quick * 2.1, 7.0)); let n = (a.yz * 0.035 + b.yz * 0.03 * near) + ringsAt(p, tt, frame.wx0.x) * 0.12 * near; let w2 = n;
-        s = Surf(vec3f(0.0), 0.7, vec3f(0.0, 1.0, 0.0), 0.0002, (frame.ambUp.rgb + frame.keyCol.rgb * max(frame.keyDir.y, 0.0) * 0.2) * mix(vec3f(0.082, 0.078, 0.042), vec3f(0.050, 0.060, 0.034), fbm2(p * 0.04)), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(-w2.x, 1.0, -w2.y)); return s;
+        let a = vnoised(q * vec2f(0.5, 1.1) - vec2f(tt * quick, 0.0)); let b = vnoised(q * vec2f(1.7, 3.1) - vec2f(tt * quick * 2.1, 7.0)); let n = (a.yz * 0.011 + b.yz * 0.013 * near) + ringsAt(p, tt, frame.wx0.x) * 0.12 * near; let w2 = n;
+        s = Surf(vec3f(0.0), 0.7, vec3f(0.0, 1.0, 0.0), 0.0002, (frame.ambUp.rgb + frame.keyCol.rgb * max(frame.keyDir.y, 0.0) * 0.2) * mix(vec3f(0.058, 0.050, 0.027), vec3f(0.040, 0.042, 0.023), fbm2(p * 0.04)), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(-w2.x, 1.0, -w2.y)); return s;
       }
       if (frame.misc.z > 2.5) { // winter: the rink
         s = iceSurf(p, 9.0, fp); gKeep = 0.26 * fbm2(p * 0.35); return s;

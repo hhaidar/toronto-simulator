@@ -1,6 +1,7 @@
 /** What the parkway has besides asphalt: the barrier between its directions, lines, lamps, and the piers below its bridges and those of the streets. */
 import { flares, widened } from '../../src/shared/flare.ts';
-import { underHigh } from '../../src/shared/spans.ts';
+import { archCarried, underHigh } from '../../src/shared/spans.ts';
+import { POLES_FROM } from '../../src/shared/masts.ts';
 import type { Deck } from '../data/streets-ground.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { layoutOf } from '../../src/sim/lanes.ts';
@@ -20,14 +21,19 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   const on = (g: Edge, x: number, z: number, y: number, dy = 0.9): { o: number; s: number } | null => { const c = beside(g.pts, x, z); return c.s < -0.01 || c.s > len.get(g)! + 0.01 || Math.abs(c.o) > 60 || Math.abs(heightAt(g, c.s) - y) > dy ? null : { o: c.o, s: c.s }; };
 
   // the barrier, wherever the two directions lie close together
+  /** Where the barrier runs beside a main road, metres to the right of its middle (so below zero), from the other direction's place and height there. */
+  const parted = (e: Edge, s: number, rivals: readonly Edge[]): { o: number; h: number; g: Edge } | null => {
+    const p = pointAt(e.pts, s), y = heightAt(e, s); let gap = Infinity, h = y, g0: Edge | null = null;
+    for (const g of rivals) { const c = beside(g.pts, p.x, p.z); if (c.s < 0 || c.s > len.get(g)! || c.dx * p.dx + c.dz * p.dz > -0.5 || c.o > 0) continue; const w = -c.o - (e.width + g.width) / 2, v = heightAt(g, c.s); if (w < gap && Math.abs(v - y) < 1.6) { gap = w; h = v; g0 = g; } }
+    return g0 && gap <= 4.6 ? { o: -e.width / 2 - gap / 2, h, g: g0 } : null;
+  };
   const barriers: number[][] = [], masts: [number, number, number, number][] = [], lit: [number, number][] = [];
   for (const e of low.filter(isMain)) {
     const L = len.get(e)!, n = Math.max(1, Math.round(L / 6)), rivals = close(e, 30).filter(isMain); let run: number[] = []; const end = (): void => { if (run.length >= 6) barriers.push(run); run = []; };
     for (let i = 0; i <= n; i++) {
-      const s = (L * i) / n, p = pointAt(e.pts, s), y = heightAt(e, s); let gap = Infinity, h = y, g0: Edge | null = null;
-      for (const g of rivals) { const c = beside(g.pts, p.x, p.z); if (c.s < 0 || c.s > len.get(g)! || c.dx * p.dx + c.dz * p.dz > -0.5 || c.o > 0) continue; const w = -c.o - (e.width + g.width) / 2, v = heightAt(g, c.s); if (w < gap && Math.abs(v - y) < 1.6) { gap = w; h = v; g0 = g; } }
-      if (!g0 || gap > 4.6 || low.indexOf(g0) < low.indexOf(e)) { end(); continue; }
-      const o = -e.width / 2 - gap / 2, x = p.x - p.dz * o, z = p.z + p.dx * o; if (close(e, 2).some((g) => { const c = isMain(g) ? null : on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 + 0.4; })) { end(); continue; } // (here an exit leaves on the left)
+      const s = (L * i) / n, p = pointAt(e.pts, s), y = heightAt(e, s), q = parted(e, s, rivals);
+      if (!q || low.indexOf(q.g) < low.indexOf(e)) { end(); continue; }
+      const { o, h } = q, x = p.x - p.dz * o, z = p.z + p.dx * o; if (close(e, 2).some((g) => { const c = isMain(g) ? null : on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 + 0.4; })) { end(); continue; } // (here an exit leaves on the left)
       run.push(r2(x), r2((y + h) / 2), r2(z));
     } end();
   }
@@ -44,10 +50,10 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
     const L = len.get(e)!, lay = layoutOf({ ...e, parking: [false, false] }, false, false), n = Math.max(2, Math.round(L / 4)), mates = close(e, 2), fast = e.cls === 'motorway', at: [o: number, colour: 0 | 1, wide: number, on: number, off: number][] = [], w = lay.laneW, lo = fast && !e.back ? -e.width / 2 + (e.width > (e.fwd + e.back) * 3.7 + 1 ? 0.6 : 0) : -e.width / 2 + 0.3, hi = fast && !e.back ? lo + e.fwd * w : e.width / 2 - 0.3;
     if (e.back) { at.push([lo, 0, 0.12, 0, 0], [hi, 0, 0.12, 0, 0]); const mid = -e.width / 2 + e.back * w; at.push([mid - 0.11, 1, 0.1, 0, 0], [mid + 0.11, 1, 0.1, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([mid + k * w, 0, 0.12, 3, 6]); for (let k = 1; k < e.back; k++) at.push([mid - k * w, 0, 0.12, 3, 6]); }
     else { at.push([Math.max(lo, -e.width / 2 + 0.25), 1, 0.12, 0, 0], [Math.min(hi, e.width / 2 - 0.25), 0, 0.12, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([lo + k * w, 0, 0.12, 3, 9]); }
-    const more = flares(e, (k) => met.get(k)!), outer = at.length > 1 && !e.back ? at[1] : null;
+    const more = flares(e, (k) => met.get(k)!), outer = at.length > 1 && !e.back ? at[1] : null, inner = isMain(e) && !e.back ? at[0] : null, rivals = inner ? close(e, 30).filter(isMain) : [];
     for (const line of at) { const [o0, colour, wide, dash, off] = line; let run: number[] = []; const end = (): void => { if (run.length >= 6) lines.push([colour, wide, dash, off, ...run]); run = []; };
-      for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, s), o = o0 + (line === outer ? widened(more, s, L) : 0), x = p.x - p.dz * o, z = p.z + p.dx * o, y = heightAt(e, s); if (Math.abs(y) < 0.03) { end(); continue; }
-        const covered = mates.some((g) => { const c = on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 - (dash ? 0.1 : 0.45) && (!dash || g.width > e.width); }); if (covered) end(); else run.push(r2(x), r2(y), r2(z)); } end(); }
+      for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, s), wall = line === inner ? parted(e, s, rivals) : null, o = wall ? Math.max(o0, wall.o + 0.85) : o0 + (line === outer ? widened(more, s, L) : 0), x = p.x - p.dz * o, z = p.z + p.dx * o, y = heightAt(e, s); if (Math.abs(y) < 0.03) { end(); continue; }
+        const covered = mates.some((g) => { if (wall && rivals.includes(g)) return false; const c = on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 - (dash ? 0.1 : 0.45) && (!dash || g.width > e.width); }); if (covered) end(); else run.push(r2(x), r2(y), r2(z)); } end(); }
   }
 
   // piers, a row every thirty metres where something hangs free: never on a road, never far out in the river's bed unless there is no other way
@@ -62,9 +68,14 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   const along = (p: Line, L: number, half: number, top: (s: number) => number): void => { let last = -Infinity; for (let s = 6; s < L - 6; s += 2) { if (s - last < 28) continue; const q = pointAt(p, s); if (row(q.x, q.z, -q.dz, q.dx, half, top(s))) last = s; } };
   for (const e of low) along(e.pts, len.get(e)!, e.width / 2, (s) => heightAt(e, s) - 1.7);
   const inside = (d: Deck, x: number, z: number): boolean => { const r = d.poly.outer; let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
-  for (const e of net.edges) if (!e.elevated && e.cls !== 'pedestrian') { const L = lineLen(e.pts); let last = -Infinity; for (let s = 2; s < L - 2; s += 2) { if (s - last < 30) continue; const q = pointAt(e.pts, s); if (underHigh(q.x, q.z)) continue; if (!decks.some((d) => inside(d, q.x, q.z))) continue; if (row(q.x, q.z, -q.dz, q.dx, e.width / 2 + 1.6, -1.5, false)) last = s; } }
+  for (const e of net.edges) if (!e.elevated && e.cls !== 'pedestrian') { const L = lineLen(e.pts); let last = -Infinity; for (let s = 2; s < L - 2; s += 2) { if (s - last < 30) continue; const q = pointAt(e.pts, s); if (underHigh(q.x, q.z) || archCarried(q.x, q.z)) continue; if (!decks.some((d) => inside(d, q.x, q.z))) continue; if (row(q.x, q.z, -q.dz, q.dx, e.width / 2 + 1.6, -1.5, false)) last = s; } }
+  // south of the bend at Riverdale lower poles stand close behind the rail on both sides, every forty metres
+  for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 4; s < L - 4; s += 3) {
+    const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 0.95, x = q.x - q.dz * o, z = q.z + q.dx * o; if (z < POLES_FROM || z > 3900 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 39 && Math.sign(-(a - q.x) * q.dz + (b - q.z) * q.dx) > 0)) continue;
+    if (spanned(x, z) || decks.some((d) => [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].some(([a, b]) => inside(d, x + a!, z + b!))) || Math.abs(valleyAt(x, z) - y) > 3 || low.some((g) => g !== e && !!on(g, x, z, y, 3) && Math.abs(on(g, x, z, y, 3)!.o) < g.width / 2 + 0.7)) continue; lit.push([x, z]); masts.push([r2(x), r2(Math.min(y, valleyAt(x, z))), r2(z), r2(Math.atan2(q.dz, -q.dx))]);
+  } }
   // high masts beside the parkway, now on its one side and now on the other, where nothing passes over them
   const lawn = (x: number, z: number, y: number): boolean => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => !spanned(x + a!, z + b!) && !underHigh(x + a!, z + b!, 4) && !decks.some((d) => inside(d, x + a!, z + b!))) && Math.abs(valleyAt(x, z) - y) < 4.5 && !low.some((g) => { const q = box.get(g)!; if (x < q[0] - 20 || x > q[2] + 20 || z < q[1] - 20 || z > q[3] + 20) return false; const c = beside(g.pts, x, z); return c.s > -2 && c.s < len.get(g)! + 2 && Math.abs(c.o) < g.width / 2 + 2.6; });
-  for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 8; s < L - 8; s += 4) { const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 3.6, x = q.x - q.dz * o, z = q.z + q.dx * o; if (Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) < 60 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 92) || !lawn(x, z, y)) continue; lit.push([x, z]); masts.push([r2(x), r2(valleyAt(x, z)), r2(z), r2(Math.atan2(q.dz, -q.dx))]); } }
+  for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 8; s < L - 8; s += 4) { const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 3.6, x = q.x - q.dz * o, z = q.z + q.dx * o; if ((z > POLES_FROM - 40 && z < 3900) || Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) < 60 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 92) || !lawn(x, z, y)) continue; lit.push([x, z]); masts.push([r2(x), r2(valleyAt(x, z)), r2(z), r2(Math.atan2(q.dz, -q.dx))]); } }
   return { barriers, deckPaint: { lines, marks: [] }, masts, supports };
 }

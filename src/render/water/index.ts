@@ -8,7 +8,7 @@
  * the waves mirror. Both cost next to nothing when no water is in view.
  */
 import * as pc from 'playcanvas';
-import { valleyNow } from '../../shared/valley.ts';
+import { VALLEY, valleyNow } from '../../shared/valley.ts';
 import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
@@ -50,7 +50,7 @@ const sheltered = (open: number): number => { const t = Math.min(1, Math.max(0, 
 registerChunk('shore', `const LAKE_Y: f32 = ${LAKE_Y};\nconst QUAYS: f32 = ${AROUND.quays.toFixed(1)};\n${shoreSrc}`); registerChunk('sea', `const CELL: f32 = ${CELL};\nconst SPAN: f32 = ${SPAN}.0;\n${seaSrc}`); registerChunk('wake', `${WAKE_CONSTS}${wakeSrc}`);
 
 /** The program of WaterLight. */
-export const waterLight = (): { vertexWGSL: string; fragmentWGSL: string } => { const [vertexWGSL, fragmentWGSL] = shareStructs(QUAD, assemble(lightSrc)); return { vertexWGSL, fragmentWGSL }; };
+export const waterLight = (): { vertexWGSL: string; fragmentWGSL: string } => { const [vertexWGSL, fragmentWGSL] = shareStructs(QUAD, (VALLEY ? '#define WOODS\n' : '') + assemble(lightSrc)); return { vertexWGSL, fragmentWGSL }; };
 /** Adds the light of the water to the lit image. */
 export class LightPass extends pc.RenderPassShaderQuad {
   constructor(device: pc.GraphicsDevice) { super(device); this.name = 'WaterLight'; this.blendState = pc.BlendState.ADDBLEND; this.shader = pc.ShaderUtils.createShader(device, { uniqueName: 'WaterLight', attributes: { aPosition: pc.SEMANTIC_POSITION }, ...waterLight() } as any); }
@@ -64,7 +64,7 @@ class WaterLight extends LightPass {
     super.frameUpdate();
   }
   override before(): void {
-    const i = this.r.images, scope = this.device.scope, now: Record<string, unknown> = { ...this.bind, gbA: i.gbA, gbN: i.gbN, gbV: i.gbV, gbDepth: i.depth, shadowTex: i.shadow, volTex: i.vol, history: i.history, shadowH: i.shadowH };
+    const i = this.r.images, scope = this.device.scope, now: Record<string, unknown> = { ...this.bind, gbA: i.gbA, gbN: i.gbN, gbV: i.gbV, gbDepth: i.depth, shadowTex: i.shadow, volTex: i.vol, history: i.history, shadowH: i.shadowH }; if (this.r.canopy) now.canopy = this.r.canopy;
     for (const k in now) scope.resolve(k).setValue(now[k]);
   }
 }

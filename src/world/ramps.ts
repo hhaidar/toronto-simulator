@@ -5,7 +5,7 @@
  */
 import { bedAt } from '../shared/rail.ts';
 import type { RoadEdge, StreetsFile } from '../shared/city-types.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import { flareReach, flares, widened } from '../shared/flare.ts';
 import { buildParkway } from './parkway.ts';
 
@@ -37,6 +37,9 @@ export function clear(len: number, hit: (t: number) => boolean): [number, number
 
 /** Stretches 0..1 of a side of the pavement that have a kerb: none where a raised road goes on at the height of the street. Looked at 40 cm beyond the side, away from the pavement (outlines go round it the way src/world/ground.ts expects). */
 export const kerbless = (e: Elevated, x0: number, z0: number, x1: number, z1: number): [number, number][] => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, ox = (-(z1 - z0) / L) * 0.4, oz = ((x1 - x0) / L) * 0.4; return clear(L, (t) => e.road(x0 + (x1 - x0) * t + ox, z0 + (z1 - z0) * t + oz, 0, null, 0, 0.5)); };
+
+/** Stretches 0..1 of a side of a bridge over the valley that have a wall: open where a ramp comes up to the street, and where the next piece of the bridge begins. */
+export const walled = (e: Elevated, x0: number, z0: number, x1: number, z1: number): [number, number][] => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = (-(z1 - z0) / L) * 0.3, nz = ((x1 - x0) / L) * 0.3; return clear(L, (t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return !(valleyAt(x + nx * 4.7, z + nz * 4.7) < -0.6) || spanned(x + nx * 1.5, z + nz * 1.5) || spanned(x + nx * 4.7, z + nz * 4.7) || [2, 6, 12].some((k) => e.road(x + nx * k, z + nz * k, 0, null, 0, 0.5)); }).filter(([p, q]) => (q - p) * L > 0.3); };
 
 const CELL = 16, ROW = 8, key = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
 

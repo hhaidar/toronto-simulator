@@ -9,6 +9,7 @@ import { V_CELL, V_W, valley, valleyAt, valleyNow, valleyTris } from '../shared/
 import { M } from '../core/materials.ts';
 import type { Geo } from '../core/geo.ts';
 import type { PropSpec } from '../models/props/kit.ts';
+import { lowPole } from '../shared/masts.ts';
 import { clear, type Elevated, type RampSink, type Ribbon } from './ramps.ts';
 
 /** Thickness of a bridge (the shader of the expressway counts on it), and how far a road stands above the land from where on it is one. */
@@ -79,9 +80,15 @@ export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: num
 
 /** The masts that light the parkway: thirty metres of dark steel with a lantern like an open drum, so wide from its middle, standing on the grass. */
 const MAST = 30, DRUM = 1.3; export const HIGH_LIGHT: PropSpec['lights'] = [{ pos: [0, MAST - 0.7, 0], color: [1, 0.88, 0.72], intensity: 620, range: 82, dir: [0, -1, 0], cone: 1.2, wide: true }];
+/** The lower poles between Riverdale and the lake (src/shared/masts.ts). */
+const POLE = 13.5; export const POLE_LIGHT: PropSpec['lights'] = [{ pos: [0, POLE - 0.3, 1.2], color: [1, 0.86, 0.68], intensity: 210, range: 44, dir: [0, -1, 0], cone: 1.15, wide: true }];
 export function highMasts(s: StreetsFile, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: Column[]): void {
   for (const [x, y, z, yaw] of s.masts ?? []) {
-    const c = at(x, z), u = x - c.x, w = z - c.z, g = c.geo; columns.push([x, z, 0.42]);
+    const c = at(x, z), u = x - c.x, w = z - c.z, g = c.geo; if (lowPole(z)) { // a dark pole with a flat box that reaches out over the lanes
+      columns.push([x, z, 0.24]); const ax = Math.sin(yaw), az = Math.cos(yaw), box = (r0: number, r1: number, half: number, y0: number, y1: number): void => { const P = (r: number, k: number, h: number): [number, number, number] => [u + ax * r - az * k * half, y + h, w + az * r + ax * k * half], q = (h: number) => [P(r0, -1, h), P(r1, -1, h), P(r1, 1, h), P(r0, 1, h)] as const, a = q(y0), b = q(y1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(a[j]!, a[i]!, b[i]!, b[j]!); } g.quad(b[3], b[2], b[1], b[0]).quad(a[0], a[1], a[2], a[3]); };
+      g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.55, w], 0.3, 0.3, 12, 'top').use(M.steelDark).cylinder([u, y + 0.5, w], [u, y + POLE + 0.1, w], 0.13, 0.085, 10, 'top'); box(0, 0.75, 0.045, POLE - 0.16, POLE - 0.04); box(0.7, 1.62, 0.21, POLE - 0.24, POLE + 0.02); g.use(M.lampWarm); box(0.82, 1.5, 0.15, POLE - 0.262, POLE - 0.238); continue;
+    }
+    columns.push([x, z, 0.42]);
     g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.35, w], 0.5, 0.5, 16, 'top').use(M.steelDark).cylinder([u, y + 0.3, w], [u, y + MAST, w], 0.32, 0.12, 12, false).cylinder([u, y + MAST - 0.5, w], [u, y + MAST + 0.12, w], 0.24, 0.2, 10, 'top');
     // an open drum, dark outside and in, held by four arms: the lamps hang inside it and are seen from below only
     const N = 22, on = (i: number, r: number, h: number): [number, number, number] => { const a = yaw + (i / N) * Math.PI * 2; return [u + Math.cos(a) * r, y + MAST + h, w + Math.sin(a) * r]; };

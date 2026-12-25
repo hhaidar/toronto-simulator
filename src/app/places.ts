@@ -85,8 +85,9 @@ const ALL: readonly Spot[] = [
   { id: 'sciencecentre', sheet: 'valley', name: 'Ontario Science Centre', also: ['Science Centre', 'Moriyama', 'Omnimax', 'Dome'], blurb: 'Concrete halls and a silver dome above the valley, closed since 2024.', x: 1228, z: -2122, yaw: 2.25, pitch: 0.1 },
   { id: 'agakhan', sheet: 'valley', name: 'Aga Khan Museum', also: ['Aga Khan Park', 'Ismaili Centre', 'Wynford', 'Museum'], blurb: 'A folded white box, a cone of glass and five black pools between them.', x: 1888.5, z: -2839, yaw: -0.98, pitch: 0.06 },
   { id: 'shopsdonmills', sheet: 'valley', name: 'Shops at Don Mills', also: ['Don Mills Centre', 'Lawrence', 'Donway'], blurb: 'Shop streets around a square with a dandelion of water and a clock full of houses.', x: 1236, z: -4118, yaw: 0.25, pitch: 0.12 },
-  { id: 'leaside', sheet: 'valley', name: 'Leaside Bridge', also: ['Millwood Road', 'Overlea', 'Thorncliffe Park'], blurb: 'A long steel bridge of 1927 over the wide floor of the valley.', x: -260.9, z: -377.3, yaw: 0.8, pitch: -0.1 },
+  { id: 'leaside', sheet: 'valley', name: 'Leaside Bridge', also: ['Millwood Road', 'Overlea', 'Thorncliffe Park'], blurb: 'A long steel bridge of 1927 over the wide floor of the valley.', x: -283.4, z: -330, yaw: 0.98, pitch: -0.13 },
   { id: 'queeneast', sheet: 'valley', name: 'Queen Street Viaduct', also: ['Riverside', 'Queen East', 'Time and a clock'], blurb: 'Where Queen Street crosses the river, the railway and the parkway in one stride.', x: -1889.2, z: 3772.2, yaw: 0, pitch: 0 },
+  { id: 'riverstreet', sheet: 'valley', name: 'River Street', also: ['Regent Park', 'River and Dundas', 'Lower River Street', 'Corktown'], blurb: 'Old brick and new towers above the Don, from Gerrard down to King.', x: -2090.6, z: 3396, yaw: 0.37, pitch: 0.16 },
 ];
 const sheetOf = (p: Spot): string => p.sheet ?? SHEETS.downtown.id;
 /** Those of the sheet that is loaded. */

@@ -34,6 +34,8 @@ import cars from './wgsl/cars.wgsl' with { type: 'text' };
 import lamps from './wgsl/lamps.wgsl' with { type: 'text' };
 import carmirror from './wgsl/carmirror.wgsl' with { type: 'text' };
 import melt from './wgsl/melt.wgsl' with { type: 'text' };
+import canopy from './wgsl/canopy.wgsl' with { type: 'text' };
+import { CANOPY } from '../shared/wild.ts';
 import cabin from './wgsl/cabin.wgsl' with { type: 'text' };
 import hall from './wgsl/hall.wgsl' with { type: 'text' };
 import wear from './wgsl/wear.wgsl' with { type: 'text' };
@@ -62,6 +64,8 @@ registerChunk('hit', hit);
 registerChunk('cars', cars); registerChunk('carmirror', carmirror); registerChunk('lamps', lamps);
 registerChunk('road', road); registerChunk('concrete', `${deckWgsl()}\n${concrete}`); registerChunk('viaduct', viaduct); registerChunk('piers', piers);
 registerChunk('melt', melt);
+/** Only the sunlight on the sheet of the Don Valley asks for it. */
+registerChunk('canopy', `const CANOPY_SPOT: f32 = ${1 / CANOPY.texel};\nconst CANOPY_LOW: f32 = ${CANOPY.low.toFixed(1)};\nconst CANOPY_SPAN: f32 = ${(CANOPY.step * 255).toFixed(2)};\nconst CANOPY_TOP: f32 = 30.0;\n${canopy}`);
 registerChunk('cabin', cabin);
 registerChunk('hall', `${ledWgsl('TIFF CINEMATHEQUE * TONIGHT 6:30 METROPOLIS (1927) * 9:15 NOSFERATU (1922) * SUNDAY 1 PM THE GENERAL (1926) WITH LIVE PIANO * FIVE CINEMAS, ONE GALLERY, A LIBRARY OF FILM * ')}\n${hall}`);
 registerChunk('inst', inst);

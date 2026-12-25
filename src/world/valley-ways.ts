@@ -6,6 +6,7 @@ import { defineMaterial, M } from '../core/materials.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { footing, valleyAt } from '../shared/valley.ts';
+import { onBelleville, onRiverdale } from '../shared/spans.ts';
 import type { Column, Place } from './spans.ts';
 
 const IRON = defineMaterial('ways.iron', { color: [0.052, 0.046, 0.043], rough: 0.7 }), PIER = defineMaterial('ways.pier', { color: [0.56, 0.5, 0.4], rough: 0.92, tex: 'concrete_wall' }), RAILING = defineMaterial('ways.railing', { color: [0.13, 0.1, 0.075], rough: 0.65 });
@@ -39,7 +40,7 @@ export function wayBridges(s: StreetsFile, at: Place, columns: Column[]): void {
   const busy = (x: number, z: number, y: number, own: Track): boolean => lines.some(({ p, r, t, b }) => { if (t === own || x < b[0] || x > b[2] || z < b[1] || z > b[3]) return false; for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2]!, az = p[i - 1]!, dx = p[i]! - ax, dz = p[i + 1]! - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * k - x, az + dz * k - z) < r && (!t || t.elev[i / 2]! < y - 2)) return true; } return false; });
   for (const t of s.tracks ?? []) {
     const w = laid(t), rail = t.kind !== 'trail'; for (let i = 0; i + 1 < w.n; i++) {
-      if (!w.free[i] && !w.free[i + 1]) continue; let j = i + 1; while (j + 1 < w.n && (w.free[j] || w.free[j + 1])) j++; const L = w.run[j]! - w.run[i]!, deep = !rail ? 0.55 : L > 24 ? DEEP : 1.25;
+      if (!w.free[i] && !w.free[i + 1]) continue; let j = i + 1; while (j + 1 < w.n && (w.free[j] || w.free[j + 1])) j++; const L = w.run[j]! - w.run[i]!, deep = !rail ? 0.55 : L > 24 ? DEEP : 1.25; if (rail && L < 140 && onBelleville((w.x(i, 0) + w.x(j, 0)) / 2, (w.z(i, 0) + w.z(j, 0)) / 2)) { i = j; continue; } // (a wall with arches: rail-arches.ts)
       // girders, piece by piece along the bend
       for (let k = i; k < j; k++) {
         const cx = (w.x(k, 0) + w.x(k + 1, 0)) / 2, cz = (w.z(k, 0) + w.z(k + 1, 0)) / 2, c = at(cx, cz), g = c.geo, P = (e: number, o: number, y: number): [number, number, number] => [w.x(k + e, o) - c.x, w.y[k + e]! + y, w.z(k + e, o) - c.z];
@@ -49,6 +50,7 @@ export function wayBridges(s: StreetsFile, at: Place, columns: Column[]): void {
           g.use(RAILING); for (const o of [-t.half - 0.12, t.half + 0.12]) { for (const y of [0.2, 0.55, 0.9, 1.3]) g.tube([P(0, o, y), P(1, o, y)], y > 1 ? 0.045 : 0.025, y > 1 ? 6 : 4, false); for (const f of [0, 0.25, 0.5, 0.75]) { const x = w.x(k, o) + (w.x(k + 1, o) - w.x(k, o)) * f - c.x, z = w.z(k, o) + (w.z(k + 1, o) - w.z(k, o)) * f - c.z, y = w.y[k]! + (w.y[k + 1]! - w.y[k]!) * f; g.box(x, y + 0.45, z, 0.07, 1.7, 0.07, 'yY'); } }
         }
       }
+      if (!rail && onRiverdale(t.pts)) { i = j; continue; } // (its arches are in don-bridges.ts)
       // piers: evenly, but never on a road or on a track below; an abutment at either end
       const n = Math.max(1, Math.round(L / (rail ? BAY : 26))), spot = (m: number): { x: number; z: number; y: number; k: number } => { let k = i; while (k + 1 < j && w.run[k + 1]! < m) k++; const f = (m - w.run[k]!) / (w.run[k + 1]! - w.run[k]! || 1); return { x: w.x(k, 0) + (w.x(k + 1, 0) - w.x(k, 0)) * f, z: w.z(k, 0) + (w.z(k + 1, 0) - w.z(k, 0)) * f, y: w.y[k]! + (w.y[k + 1]! - w.y[k]!) * f, k }; };
       for (let b = 0; b <= n; b++) {

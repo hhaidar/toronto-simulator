@@ -18,7 +18,7 @@ export interface LandMap {
   /** Shares of houses, town and open water; street light. For the islands, where the houses are real: crowns, roofs, open water, street light. */ use: Uint8Array; /** its size */ uw: number; uh: number;
 }
 /** Trees of one square, `first`..`first + count` in the list; box in metres. */
-export interface Grove { first: number; count: number; x0: number; z0: number; x1: number; z1: number; top: number }
+export interface Grove { first: number; count: number; x0: number; z0: number; x1: number; z1: number; top: number; /** bushes and grass, only seen from close by */ low?: boolean }
 /** Boxes of one square: from `first` on `many[0]` large buildings, `many[1]` houses, `many[2]` wings and annexes, `many[3]` chimneys, porches, parked cars. */
 export interface TownCell { first: number; many: [number, number, number, number]; x0: number; z0: number; x1: number; z1: number; top: number }
 export interface Town {
