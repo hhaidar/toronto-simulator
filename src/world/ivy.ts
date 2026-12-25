@@ -29,11 +29,13 @@ const GREEN: readonly Green[] = downtown([ // Pitman Hall, the corner to the cou
   { a: [658.5, -1226.3], b: [658.5, -1209.75], low: 0.1, line: [[2.2, 0.4], [3.4, 5.6], [5.6, 7.4], [8, 9.4], [10.6, 11.8], [13.2, 12.6], [15, 11.6], [16.5, 11.9]], panes: [...each(4, 1.475, 4, 1.4, 1.6, 1.5), ...each(6, 0.675, 2.75, 7.15, 1.45, 1.45), ...each(6, 0.675, 2.75, 9.93, 1.45, 1.45)] },
   { a: [658.5, -1209.75], b: [698.8, -1209.75], low: 5.8, line: [[0.05, 11.6], [1.4, 10.6], [2.4, 9.4], [3.6, 9.6], [4.8, 8.2], [6.3, 6.4]], panes: [...each(14, 1.55, 2.75, 7.15, 1.45, 1.45), ...each(14, 1.55, 2.75, 9.93, 1.45, 1.45)] },
 ]);
+/** Hills and hollows between 0 and 1, one unit across: where a cover is thin. */
+const soft = (x: number, y: number): number => { const i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j, u = s * s * (3 - 2 * s), v = t * t * (3 - 2 * t), h = (p: number, q: number): number => hash2(i + p + 4001, j + q + 71); return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v; };
 export function greenWalls(R: Rand, stick: Stick): void {
   for (const { a, b, low, line, panes } of GREEN) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux, yaw = Math.atan2(-nx, -nz), cells = new Map<number, Cell>(), last = line[line.length - 1]!;
     const pane = (u: number, y: number, gap: number): number => { for (const [x, v, w, h] of panes) if (u > x - gap && u < x + w + gap && y > v - gap && y < v + h + gap) return u < x + w / 2 ? x - gap - u : x + w + gap - u; return 0; }, top = (u: number): number => { for (let i = 1; i < line.length; i++) { const [x0, y0] = line[i - 1]!, [x1, y1] = line[i]!; if (u >= x0 && u <= x1) return y0 + ((y1 - y0) * (u - x0)) / (x1 - x0); } return 0; };
-    for (let i = Math.ceil(line[0]![0] / CELL); i * CELL < Math.min(last[0], L - 0.1); i++) for (let j = Math.ceil(low / CELL); j * CELL < 14; j++) { const u = i * CELL + R.range(-0.06, 0.06), y = j * CELL + R.range(-0.06, 0.06); if (y > top(u) - 0.9 * hash2(i, 61) - 0.3 || pane(u, y, 0.12)) continue; if (low > 1 && y < low + 0.8 * hash2(i, 67)) continue; cells.set(i * ROW + j, { u, y, a: R.range(-0.4, 0.4) }); }
+    for (let i = Math.ceil(line[0]![0] / CELL); i * CELL < Math.min(last[0], L - 0.1); i++) for (let j = Math.ceil(low / CELL); j * CELL < 14; j++) { const u = i * CELL + R.range(-0.06, 0.06), y = j * CELL + R.range(-0.06, 0.06); if (y > top(u) - 0.9 * hash2(i, 61) - 0.3 || pane(u, y, 0.12) || soft(u * 0.62 + a[0], y * 0.5) > 0.46 + 0.17 * (top(u) - y)) continue; if (low > 1 && y < low + 0.8 * hash2(i, 67)) continue; cells.set(i * ROW + j, { u, y, a: R.range(-0.4, 0.4) }); }
     dress(cells, pane, L, 14, R, (kind, u, y, size, turn) => stick(kind, a[0] + ux * u + nx * 0.03, y - 0.15, a[1] + uz * u + nz * 0.03, yaw, size, -turn));
   }
 }

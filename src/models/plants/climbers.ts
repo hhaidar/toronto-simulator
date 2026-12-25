@@ -6,7 +6,7 @@ import { STUFF, unit, type Green, type Rgb, type V } from './kit.ts';
 
 const GOLD = 2.39996, wood: Rgb = [0.3, 0.24, 0.19];
 /** Leaves of one wall differ, in October most of all: deep red, rust, some still green, a few gone yellow. */
-const hue = (g: Green, s: number): Rgb => { const k = g.rnd(), c: Rgb = s === 0 ? [0.36, 0.5, 0.18] : s === 1 ? (k < 0.8 ? [0.175, 0.315, 0.11] : [0.24, 0.39, 0.13]) : k < 0.46 ? [0.37, 0.07, 0.055] : k < 0.76 ? [0.47, 0.205, 0.085] : k < 0.93 ? [0.27, 0.32, 0.12] : [0.55, 0.41, 0.15], l = 1 + g.rnd(-0.2, 0.16); return [c[0] * l, c[1] * l, c[2] * l]; };
+const hue = (g: Green, s: number): Rgb => { const k = g.rnd(), c: Rgb = s === 0 ? [0.36, 0.46, 0.2] : s === 1 ? (k < 0.8 ? [0.2, 0.275, 0.12] : [0.27, 0.35, 0.15]) : k < 0.46 ? [0.37, 0.07, 0.055] : k < 0.76 ? [0.47, 0.205, 0.085] : k < 0.93 ? [0.27, 0.32, 0.12] : [0.55, 0.41, 0.15], l = 1 + g.rnd(-0.2, 0.16); return [c[0] * l, c[1] * l, c[2] * l]; };
 const leaf = (g: Green, s: number, x: number, y: number, z: number, long: number, k: number, light = 1): void => { const c = hue(g, s), d = unit([g.rnd(-0.55, 0.55), -1, -g.rnd(0.1, 0.55)]); g.leaf([x, y + long * 0.4, z], d, [0, 0.35, -1], long, long * 0.54 * k, { shape: g.detail === 0 ? 'lobed' : 'heart', segs: 5, bend: -0.35, col: c, tip: [c[0] * 1.12, c[1] * 1.12, c[2] * 1.12], ao: [0.5 * light, light], sway: [0.05, 0.25] }); };
 const vine = (g: Green, path: V[], r: number): void => g.stem(path, [r, r * 0.6], wood, { ao: [0.75, 1], sway: [0, 0] });
 

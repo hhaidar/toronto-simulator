@@ -75,6 +75,13 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let what = input.vWhat.x; let P = plants[input.vWhat.y & SLOT]; let w = input.vW; let toCam = frame.camPos.xyz - w; let far = length(toCam); let fp = far * frame.camFwd.w * frame.res.w * 2.0; var c = toLinear(input.vCol.rgb); let u = input.vUv; var ao = input.vCol.a;
   var n = normalize(input.vN); if (what != 3u && what < 8u && dot(n, toCam) < 0.0) { n = -n; } let n0 = n; var rough = 0.62; var cls = CLS_LEAF; var keep = 0.85; var sun = 0.45 + 0.55 * ao;
   let own = hash1(u32(P.seed * 4096.0), 3u) - 0.5; c *= (1.0 + 0.22 * own) * vec3f(1.0 + 0.12 * own, 1.0, 1.0 - 0.1 * own);
+  if ((P.tint >> 24u) > 0u) { // ivy: full and thin places lie side by side on its wall, darker where one looks in between
+    let q = vec2f(w.x + w.z, w.y);
+    let full = 0.55 * vnoise(q * 0.42 + 3.1) + 0.45 * vnoise(q * 1.35 + 11.7);
+    c *= mix(0.55, 1.3, smoothstep(0.2, 0.8, full));
+    cls = CLS_STD; // behind these leaves is a wall, no light comes through
+    ao *= mix(0.7, 1.0, smoothstep(0.15, 0.6, full));
+  }
   switch (what) {
     case 0u: { let a = abs(u.x - 0.5) * 2.0; let near = smoothstep(0.0022, 0.0006, fp); let rib = smoothstep(0.12, 0.0, a); let q = abs(fract(u.y * 6.0 - a * 1.4) - 0.5) * 2.0; c *= 1.0 + near * (0.35 * rib + 0.22 * smoothstep(0.72, 1.0, q) * (1.0 - rib) - 0.06); rough = 0.56; }
     case 7u: { let a = abs(u.x - 0.5) * 2.0; let near = smoothstep(0.004, 0.0012, fp); let q = abs(fract(a * 5.0 * (1.0 - 0.25 * u.y)) - 0.5) * 2.0; c *= 1.0 + near * (0.24 * smoothstep(0.1, 0.0, a) - 0.24 * smoothstep(0.7, 1.0, q)); ao *= 1.0 - 0.12 * near * smoothstep(0.7, 1.0, q); rough = 0.46; }
@@ -98,6 +105,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     }
     default: {}
   }
+  if ((P.tint >> 24u) > 0u) { rough = max(rough, 0.86); }
   var s = Surf(min(c, vec3f(0.85)), rough, n, 0.0, vec3f(0.0), cls, sun, ao); gKeep = keep; s = applyWeather(s, w, n0, sat(0.25 + 0.75 * ao), fp); var out = writeSurf(s, s.n, velocityOf(w, input.vP)); out.color3.a = swaying(out.color3.a); return out;
 }
 #endif
