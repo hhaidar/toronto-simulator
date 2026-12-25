@@ -11,6 +11,7 @@ import { lineLen, PointGrid, pointAt, project, r2, r3 } from '../streets-geom.ts
 import { loadOsm, wayLine } from '../streets-osm.ts';
 import { LANES } from './poles.ts';
 import { yawOf, type Site, type Wall } from './site.ts';
+import { DOWNTOWN } from '../../../src/shared/sheets.ts';
 
 /** Stretch of a wall that people in a lane or on a pavement see. */
 interface Strip { w: Wall; u0: number; u1: number; /** nothing is painted above */ top: number }
@@ -60,7 +61,7 @@ export async function paintWalls(site: Site, art: ArtFile, out: ExtrasFile): Pro
 
   // ---- Graffiti Alley: wall to wall
   const done = new Set<Wall>(), laneName = new Map(LANES.map((l) => [l.name, l.line])); let big = 0, small = 0;
-  for (const s of strips(laneName.get('Rush Lane')!, 7.5)) {
+  for (const s of strips(laneName.get('Rush Lane') ?? [], 7.5)) { // (only downtown has it)
     done.add(s.w); shut(s.w, s.u0 - 0.3, s.u1 + 0.3); let u = s.u0 - 0.2, first = true; const H = Math.min(s.top, 4.4);
     while (u < s.u1 - 0.8) {
       const rest = s.u1 - u, k = R();
@@ -77,7 +78,7 @@ export async function paintWalls(site: Site, art: ArtFile, out: ExtrasFile): Pro
   // ---- the other lanes
   const osm = await loadOsm(), lanes: number[][] = []; for (const w of osm.ways.values()) if (w.tags.highway === 'service' && w.tags.service === 'alley') { const l = wayLine(osm, w); if (lineLen(l) > 14) lanes.push(l); }
   /** Where walls get tagged at all: the bank towers have guards. */
-  const rough = (x: number, z: number): number => { if (z > 330 || (x > -330 && x < 290 && z > -640)) return 0; const q = (cx: number, cz: number, rx: number, rz: number) => Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2); return Math.min(1, 0.22 + q(-1180, -520, 420, 130) + q(-1290, -1130, 260, 230) + 0.7 * q(-1000, -1000, 330, 160) + 0.6 * q(720, -560, 330, 260) + 0.45 * q(330, -900, 150, 330)); };
+  const rough = (x: number, z: number): number => { if (!DOWNTOWN) return 0.22; if (z > 330 || (x > -330 && x < 290 && z > -640)) return 0; const q = (cx: number, cz: number, rx: number, rz: number) => Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2); return Math.min(1, 0.22 + q(-1180, -520, 420, 130) + q(-1290, -1130, 260, 230) + 0.7 * q(-1000, -1000, 330, 160) + 0.6 * q(720, -560, 330, 260) + 0.45 * q(330, -900, 150, 330)); };
   let laneWalls = 0; const kit = ['gas_meter', 'vent_hood', 'downpipe', 'wall_lamp', 'wall_ac', 'conduit'];
   for (const l of lanes) for (const s of strips(l, 7)) {
     if (done.has(s.w)) continue; done.add(s.w); laneWalls++; const x = s.w.x0 + s.w.dx * s.u0, z = s.w.z0 + s.w.dz * s.u0, g = rough(x, z), len = s.u1 - s.u0;

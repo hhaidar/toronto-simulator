@@ -10,6 +10,7 @@ import { defineMaterial, Emit, M } from '../../core/materials.ts';
 import { AURA_E, AURA_W, CIBC2_LOW, CIBC2_TOP, CIBC_LOW, CIBC_TOP, flanked, PIER_E, PIER_W, SKY, SKY_CORNERS, skyRib, swell, TEN_YORK, TERRACE, terraceSide, type Plan } from '../../shared/tower-plans.ts';
 import { beam } from './kit.ts';
 import { L } from './mats.ts';
+import { DOWNTOWN } from '../../shared/sheets.ts';
 
 export interface TowerTop {
   id: string; /** Where it stands; the meshes are built around this point. */ x: number; z: number; geo: Geo; far: Geo;
@@ -146,6 +147,7 @@ function theatrePark(g: Geo, lo: boolean): void {
 
 /** All of them, in the order they are placed. */
 export function buildTowerTops(): TowerTop[] {
+  if (!DOWNTOWN) return [];
   const top = (id: string, x: number, z: number, make: (g: Geo, lo: boolean, solid: number[][]) => void, roof = false): TowerTop => { const solid: number[][] = [], [geo, far] = [false, true].map((lo) => { const g = new Geo(); make(g, lo, lo ? [] : solid); return g.transformed(m4.trs([-x, 0, -z], 0)); }) as [Geo, Geo]; return { id, x, z, geo, far, roof, solid }; };
   return [
     top('ice', -228, 534, ice, true), top('td terrace', -334, 110, terrace), top('ten york', -212, 622, tenYork), top('aura', 255, -1362, aura), top('st regis', 120.3, -293.1, regis), top('cibc square', 172, 310, cibc), top('skytower', 352, 515, sky), top('first canadian', 0, -202, firstCanadian),

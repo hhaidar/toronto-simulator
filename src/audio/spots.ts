@@ -7,6 +7,7 @@ import { weekdayOf } from '../shared/calendar.ts';
 import type { Poly, StreetsFile } from '../shared/city-types.ts';
 import { Season, type EnvState } from '../shared/env.ts';
 import { patioBusy, patioOpen, patioSeason, type PatiosFile } from '../shared/patios-types.ts';
+import { downtown } from '../shared/sheets.ts';
 
 /** How far away each kind is heard, metres. */
 export const SPOT_REACH = { site: 150, fountain: 60, patio: 26, subway: 45, flag: 32, church: 900 } as const;
@@ -15,7 +16,7 @@ export interface Spot { kind: SpotKind; x: number; z: number; /** Height of the 
 
 const inside = (r: readonly number[], x: number, z: number): boolean => { let odd = false; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, z0 = r[i + 1]!, z1 = r[j + 1]!; if (z0 > z !== z1 > z && x < ((r[j]! - r[i]!) * (z - z0)) / (z1 - z0) + r[i]!) odd = !odd; } return odd; };
 const middle = (r: readonly number[]): [number, number, number] => { let a = 0, x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, c = r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; a += c; x += (r[i]! + r[j]!) * c; z += (r[i + 1]! + r[j + 1]!) * c; } return [x / (3 * a), z / (3 * a), Math.abs(a / 2)]; };
-/** Towers with bells that strike the hour: St. James Cathedral and Old City Hall. */ const TOWERS = [[654, -205, 40], [122.7, -560, 70]] as const;
+/** Towers with bells that strike the hour: St. James Cathedral and Old City Hall. */ const TOWERS = downtown([[654, -205, 40], [122.7, -560, 70]] as const);
 /** Larger water than this lies still, smaller has a jet in it, square metres. */ const STILL = 480;
 
 /** `heightAt` tells pools on roofs from those that somebody can stand beside. */

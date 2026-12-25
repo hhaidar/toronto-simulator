@@ -9,6 +9,7 @@ import type { RGB } from '../../src/shared/city-types.ts';
 import type { Skin } from '../../src/shared/skin.ts';
 import type { Known } from './buildings-known.ts';
 import type { Arch, Look } from './buildings-style.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 export interface Clothes { name?: string; arch?: Arch; look?: Partial<Look>; skin?: Skin }
 /** Something of the same property that looks different: every block whose middle lies within r of x, z and whose top is above `over`. */
@@ -29,7 +30,7 @@ const lone = (at: Tower['at'], name: string, h: number | undefined, skin: Skin, 
 /** Pale stripes all round: the most frequent face of the waterfront. */
 const stripes = (more: Skin = {}): Skin => ({ bal: 'ring', guard: 'white', slab: 'white', band: 0.32, mull: 'thin', gloss: 2, share: 0, ...more });
 
-export const TOWERS: Tower[] = [
+export const TOWERS: Tower[] = downtown([
   // ------------------------------------------------------------------------------------------------------ Financial District
   // white glass panels since 2012, dark ribbons between them
   t('w27767627', { win: [1, 1.5], crown: 'none' }, { wall: c(238, 239, 236), glass: c(54, 62, 70) }),
@@ -170,4 +171,4 @@ export const TOWERS: Tower[] = [
     ],
   }),
   t('w1082772288', { bal: 'columns', beat: [2, 3], guard: 'clear', slab: 'tone', tone: c(150, 108, 84), band: 0.4, share: 0.35, panel: 'tone', mull: 'normal' }, { wall: c(150, 108, 84), glass: SMOKE, trim: COAL }, { name: 'FourFifty The Well' }),
-];
+]);

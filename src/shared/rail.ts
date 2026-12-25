@@ -1,4 +1,5 @@
 import { WAYS_END, WORLD } from './geo-ref.ts';
+import { downtown } from './sheets.ts';
 
 /**
  * How high the railway lies. The land of this model is flat, the railway is not: at Union Station it runs on its viaduct above the streets, west of Simcoe Street
@@ -55,7 +56,7 @@ export function throughRails(s: Rails): number[][] {
 }
 
 /** Buffer stops: where a track ends, and the direction out over its end. Reasons and sources are in tools/data/tracks-check.ts, which also checks that every one stands at the end of a track. */
-export const STOPS: readonly (readonly [x: number, z: number, dx: number, dz: number])[] = [
+export const STOPS: readonly (readonly [x: number, z: number, dx: number, dz: number])[] = downtown([
   [-1546.82, 222.83, -0.9984, 0.0574], [-1507.58, 225.24, -0.9982, 0.06], [-1503.52, 229.17, -0.9985, 0.0549], [-1626.82, 206.62, -0.9981, 0.0611], [-1630.83, 218.72, -0.9984, 0.0573], [-1635.73, 214.54, -0.9983, 0.0578],
   [-2337.94, 77.31, 0.9429, 0.333], [-2355.64, 75.3, 0.9434, 0.3316], [-2938.47, -130.92, -0.9427, -0.3337], [-3125.6, -199.2, -0.9491, -0.3149],
-];
+]);

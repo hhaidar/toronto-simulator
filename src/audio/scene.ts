@@ -7,6 +7,7 @@ import type { Around } from './space.ts';
 import type { AtWheel } from './drive.ts';
 import type { Spot } from './spots.ts';
 import type { MetroSound } from './under.ts';
+import type { FairHeard } from './fairground.ts';
 import type { Venue } from './venues.ts';
 
 export type SirenKind = 'police' | 'ambulance' | 'fire';
@@ -33,6 +34,7 @@ export interface AudioFrame {
   /** Pedestrian crossings nearby that show "walk", and the direction people cross in. */ crossings?: readonly { x: number; z: number; axis: 'ns' | 'ew' }[];
   /** The nearest patrol car, ambulance or fire truck on a call, if there is one around. */ siren?: { x: number; z: number; extra?: number; kind?: SirenKind } | null;
   /** The nearest building sites, fountain, patio, subway entrance, flag and church tower. */ spots?: readonly Spot[];
+  /** The Exhibition, while it is open and near. */ fair?: FairHeard | null;
   /** A helicopter in the air. */ rotor?: Rotorcraft | null;
   /** The nearest guitar player in the street. */ guitar?: { x: number; z: number; extra?: number } | null;
   /** Clubs, bars and terraces with music. */ venues?: readonly Venue[]; /** How far you stand among the guests of a rooftop, 0..1: their voices are up there with you. */ terrace?: number;

@@ -3,16 +3,13 @@
  * texels would otherwise stop the picture on screen for a moment.
  */
 import { ask } from '../../shared/ask.ts';
+import { AROUND } from '../../shared/around.ts';
 import { at } from '../../shared/at.ts';
 import { hire } from '../../shared/room.ts';
 import type { WaysFile } from './ways.ts';
 
-/** x0, z0, metres per texel, width, height of the two maps in harbour.png, one above the other. */
-export const WIDE = [-7200, -7200, 8, 1800, 1552] as const, FINE = [-2600, 1040, 2, 2300, 1360] as const;
-/** The same for the plan of the town around the square (town.bin). */
-export const TOWN = [-4480, -4480, 2.5, 3456, 2560] as const;
-/** Corner that the places of the boxes are measured from, and steps per metre; the same for those outside the plan. */
-export const BOXES = [-4600, -4600, 7, -7000, -7000, 4.5] as const;
+/** The two maps in harbour.png, one above the other; the plan of the town around the square (town.bin); where the places of its boxes are measured from. */
+export const { wide: WIDE, fine: FINE, plan: TOWN, boxes: BOXES } = AROUND;
 
 export interface LandMap {
   w: number; h: number;
@@ -29,7 +26,7 @@ export interface Town {
 }
 export interface LandMaps { town: Town | null; wide: LandMap; fine: LandMap; /** x, z, height, kind (0 broadleaf, 1 willow, 2 conifer, 3 poplar, 4 shrub) + random 0..1 */ trees: Float32Array; groves: Grove[]; /** x, z of street lamps */ lamps: Float32Array }
 
-interface Order { url: string; town: string; plan: readonly number[]; boxes: readonly number[]; wide: readonly number[]; fine: readonly number[]; mapped: number[]; lamps: number[]; /** buildings of the harbour, for their shade */ blocks: number[][]; towers: string; ways: WaysFile | null; hole: number[]; grove: number }
+interface Order { url: string; town: string; plan: readonly number[]; boxes: readonly number[]; wide: readonly number[]; fine: readonly number[]; mapped: number[]; lamps: number[]; /** buildings of the harbour, for their shade */ blocks: number[][]; towers: string; ways: WaysFile | null; hole: number[]; grove: number; /** where trees are planted */ planted: readonly number[] }
 
 /** The worker itself, see src/workers/land.ts. */
 export function work(): void {
@@ -44,17 +41,17 @@ export function work(): void {
   const enum Roof { Flat, Gable, Hip, Lean }
   /** Unpacks town.bin; the order of its numbers is written down in tools/data/town.ts. */
   const unpack = async (url: string) => {
-    const r = await ask(url); if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`); const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [magic, , n, lines, steps] = new Uint32Array(buf, 0, 5) as unknown as [number, number, number, number, number]; if (magic !== 0x4e574f54) throw new Error(`${url}: not a town`);
-    let o = 20; const bytes = (m: number) => { const b = new Uint8Array(buf, o, m); o += m; return b; }, words = (m: number) => { const lo = bytes(m), hi = bytes(m), w = new Uint16Array(m); for (let i = 0; i < m; i++) w[i] = lo[i]! | (hi[i]! << 8); return w; }, signed = (m: number) => new Int16Array(words(m).buffer);
-    return { n, x: signed(n), z: signed(n), hu: words(n), hv: words(n), a: bytes(n), eaves: words(n), rise: bytes(n), flags: bytes(n), lines, road: bytes(lines), points: bytes(lines), steps: signed(steps) };
+    const r = await ask(url); if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`); const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [magic, version, n, lines, steps, first] = new Uint32Array(buf, 0, 6) as unknown as [number, number, number, number, number, number]; if (magic !== 0x4e574f54) throw new Error(`${url}: not a town`);
+    let o = version > 1 ? 24 : 20; const near = version > 1 ? first : n, bytes = (m: number) => { const b = new Uint8Array(buf, o, m); o += m; return b; }, words = (m: number) => { const lo = bytes(m), hi = bytes(m), w = new Uint16Array(m); for (let i = 0; i < m; i++) w[i] = lo[i]! | (hi[i]! << 8); return w; }, signed = (m: number) => new Int16Array(words(m).buffer);
+    return { n, /** metres; what lies far out comes last and in steps twice as long */ place: (v: Int16Array, i: number) => v[i]! / (i < near ? 5 : 2.5), x: signed(n), z: signed(n), hu: words(n), hv: words(n), a: bytes(n), eaves: words(n), rise: bytes(n), flags: bytes(n), lines, road: bytes(lines), points: bytes(lines), steps: signed(steps) };
   };
   self.onmessage = async (e: MessageEvent) => {
-    const { url, wide, fine, mapped, lamps, hole, grove, plan: P, boxes: Q } = e.data as Order, raw = await unpack(e.data.town).catch((err) => { console.warn('no houses around the square:', err); return null; });
+    const { url, wide, fine, mapped, lamps, hole, grove, planted, plan: P, boxes: Q } = e.data as Order, raw = await unpack(e.data.town).catch((err) => { console.warn('no houses around the square:', err); return null; });
     const bmp = await createImageBitmap(await (await ask(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), W = bmp.width, g = new OffscreenCanvas(W, bmp.height).getContext('2d', { willReadFrequently: true })!; g.drawImage(bmp, 0, 0); bmp.close();
     const maps = [wide, fine].map((m, k) => {
       const w = m[3]!, h = m[4]!, top = k ? wide[4]! : 0, px = g.getImageData(0, top, w, h).data, cls = new Uint8Array(w * h), dry = new Uint8Array(w * h); for (let i = 0; i < cls.length; i++) { const v = px[i * 4]!; cls[i] = v >> 4; dry[i] = v & 4 ? 0 : 1; }
       if (raw && !k) for (let i = 0; i < raw.n; i++) { // whatever the map calls it: where small houses stand there are gardens
-        if (raw.flags[i]! >> 4 & 7 || raw.hu[i]! * raw.hv[i]! > 9000) continue; const u = (raw.x[i]! / 5 - m[0]!) / m[2]!, v = (raw.z[i]! / 5 - m[1]!) / m[2]!; for (let b = Math.max(0, Math.floor(v - 1.4)); b <= Math.min(h - 1, v + 1.4); b++) for (let a = Math.max(0, Math.floor(u - 1.4)); a <= Math.min(w - 1, u + 1.4); a++) if (cls[b * w + a] === C.Town) cls[b * w + a] = C.Homes; }
+        if (raw.flags[i]! >> 4 & 7 || raw.hu[i]! * raw.hv[i]! > 9000) continue; const u = (raw.place(raw.x, i) - m[0]!) / m[2]!, v = (raw.place(raw.z, i) - m[1]!) / m[2]!; for (let b = Math.max(0, Math.floor(v - 1.4)); b <= Math.min(h - 1, v + 1.4); b++) for (let a = Math.max(0, Math.floor(u - 1.4)); a <= Math.min(w - 1, u + 1.4); a++) if (cls[b * w + a] === C.Town) cls[b * w + a] = C.Homes; }
       const hw = k ? w : w >> 1, hh = k ? h : h >> 1, cover = new Uint8Array(w * h * 4), use = new Uint8Array(hw * hh * 4), a = new Uint32Array(16), b = LOOK.map((l) => l.slice(4).map((v) => v * 63.75)), sum = [0, 0, 0, 0];
       LOOK.forEach((l, i) => { a[i] = (Math.round(l[0]! * 255) | (Math.round(l[1]! * 255) << 8) | (Math.round(l[2]! * 255) << 16) | (Math.round(l[3]! * 255) << 24)) >>> 0; }); const c32 = new Uint32Array(cover.buffer); for (let i = 0; i < cls.length; i++) c32[i] = a[cls[i]!]!;
       if (k) for (let i = 0; i < cls.length; i++) { const c = cls[i]!; use[i * 4 + 1] = c === C.Roof ? 255 : 0; use[i * 4 + 2] = c === C.Water ? 255 : 0; use[i * 4 + 3] = LOOK[c]![7]! * 36; }
@@ -97,7 +94,7 @@ export function work(): void {
       for (const { half, kind, p } of roads) for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2]!, az = p[i - 1]!, dx = p[i]! - ax, dz = p[i + 1]! - az, n = Math.ceil(Math.hypot(dx, dz) / 50) || 1; for (let k = 0; k < n; k++) lay(ax + (dx * k) / n, az + (dz * k) / n, dx / n, dz / n, half, kind === 2); }
       let seed = 0;
       for (let i = 0; i < raw.n; i++) {
-        const x = raw.x[i]! / 5, z = raw.z[i]! / 5, hu = raw.hu[i]! / 10, hv = raw.hv[i]! / 10, a = (raw.a[i]! / 256) * Math.PI, eaves = raw.eaves[i]! / 10, rise = raw.rise[i]! / 20, f = raw.flags[i]!, roof = f & 3, front = (f >> 2) & 3, kind = (f >> 4) & 7, first = !(f & 128); if (first) seed = Math.floor(rnd(raw.x[i]!, raw.z[i]!, 40) * 65536);
+        const x = raw.place(raw.x, i), z = raw.place(raw.z, i), hu = raw.hu[i]! / 10, hv = raw.hv[i]! / 10, a = (raw.a[i]! / 256) * Math.PI, eaves = raw.eaves[i]! / 10, rise = raw.rise[i]! / 20, f = raw.flags[i]!, roof = f & 3, front = (f >> 2) & 3, kind = (f >> 4) & 7, first = !(f & 128); if (first) seed = Math.floor(rnd(raw.x[i]!, raw.z[i]!, 40) * 65536);
         const own = (k: number) => rnd(raw.x[i]!, raw.z[i]!, k), pitched = roof === Roof.Gable || roof === Roof.Hip, area = hu * hv * 4, small = !first && area < 45, pick = Math.floor((kind === K.House && first ? own(41) : rnd(seed, 1, 41)) ** (pitched ? 1.3 : kind === K.House ? 1 : 0.75) * 7.99), tone = roof === Roof.Lean ? 0 : pick;
         box(x, z, hu, hv, a, eaves, rise, roof, front, roof === Roof.Lean ? K.Porch : kind, tone, seed, small ? 2 : area > 420 || eaves > 11 ? 0 : 1); if (!inBox(townBox, x, z)) continue; stamp(x, z, hu, hv, a, eaves + rise * 0.55, (pitched ? shade : tar)[tone]!);
         const c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number): [number, number] => [x + u * c - v * s, z + u * s + v * c], fu = front === 0 ? 1 : front === 1 ? -1 : 0, fv = front === 2 ? 1 : front === 3 ? -1 : 0, deep = fu ? hu : hv, wide = fu ? hv : hu;
@@ -149,7 +146,7 @@ export function work(): void {
       }
     };
     const fineBox = [near.x0, near.z0, near.x0 + near.w * near.cell, near.z0 + near.h * near.cell], clear = (x: number, z: number, r: number) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (look(x + a!, z + b!, 1) > 8 || look(x + a! * 0.5, z + b! * 0.5, 0) > 124) return false; return true; };
-    plant(near, 7, fineBox, (x, z) => inBox(hole, x, z)); plant(far, 10, [-5200, -3600, 5600, 4600], (x, z) => inBox(fineBox, x, z) || inBox(hole, x, z));
+    plant(near, 7, fineBox, (x, z) => inBox(hole, x, z)); plant(far, 10, planted as number[], (x, z) => inBox(fineBox, x, z) || inBox(hole, x, z));
     if (raw) for (let i = 0; i < verge.length; i += 4) { const x = verge[i]!, z = verge[i + 1]!, r = verge[i + 3]!; if (inBox(hole, x, z) || inBox(fineBox, x, z) || !inBox(townBox, x, z) || !clear(x, z, 1.2)) continue; add(x, z, verge[i + 2]!, r < 0.06 ? 2 : 0, (r * 7.3) % 1); }
     // ---- lamps: the ones on the map, and one every forty metres along lanes that have none ----
     const posts: number[] = [], lit = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / 36) * 65536 + Math.floor(z / 36), post = (x: number, z: number) => { posts.push(x, z); lit.add(cell(x, z)); };
@@ -166,8 +163,8 @@ export function work(): void {
     // ---- boxes, sorted by square and by how far away they still matter ----
     let town: Town | null = null;
     if (raw) {
-      const N = level.length, side = 256, L = 4, key = new Uint32Array(N), start = new Uint32Array(64 * 64 * L + 1); for (let i = 0; i < N; i++) { key[i] = (Math.floor((bx[i * 4 + 1]! - Q[4]!) / side) * 64 + Math.floor((bx[i * 4]! - Q[3]!) / side)) * L + level[i]!; start[key[i]! + 1]!++; } for (let i = 1; i < start.length; i++) start[i]! += start[i - 1]!;
-      const boxes = new Uint32Array(N * 4), at = start.slice(), cells: TownCell[] = [], by = new Map<number, TownCell>(); for (let k = 0; k < 64 * 64; k++) { const a = start[k * L]!, m = [0, 1, 2, 3].map((l) => start[k * L + l + 1]! - start[k * L + l]!) as TownCell['many']; if (start[k * L + L]! > a) { const c: TownCell = { first: a, many: m, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, top: 0 }; cells.push(c); by.set(k, c); } }
+      const N = level.length, side = 256, L = 4, cols = Math.ceil(65536 / Q[5]! / side), key = new Uint32Array(N), start = new Uint32Array(cols * cols * L + 1); for (let i = 0; i < N; i++) { key[i] = (Math.floor((bx[i * 4 + 1]! - Q[4]!) / side) * cols + Math.floor((bx[i * 4]! - Q[3]!) / side)) * L + level[i]!; start[key[i]! + 1]!++; } for (let i = 1; i < start.length; i++) start[i]! += start[i - 1]!;
+      const boxes = new Uint32Array(N * 4), at = start.slice(), cells: TownCell[] = [], by = new Map<number, TownCell>(); for (let k = 0; k < cols * cols; k++) { const a = start[k * L]!, m = [0, 1, 2, 3].map((l) => start[k * L + l + 1]! - start[k * L + l]!) as TownCell['many']; if (start[k * L + L]! > a) { const c: TownCell = { first: a, many: m, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, top: 0 }; cells.push(c); by.set(k, c); } }
       for (let i = 0; i < N; i++) { const o = at[key[i]!]!++ * 4, x = bx[i * 4]!, z = bx[i * 4 + 1]!, r = bx[i * 4 + 2]!, c = by.get(Math.floor(key[i]! / L))!; for (let k = 0; k < 4; k++) boxes[o + k] = bw[i * 4 + k]!; c.x0 = Math.min(c.x0, x - r); c.x1 = Math.max(c.x1, x + r); c.z0 = Math.min(c.z0, z - r); c.z1 = Math.max(c.z1, z + r); c.top = Math.max(c.top, bx[i * 4 + 3]!); }
       town = { boxes, cells, plan };
     }
@@ -178,5 +175,5 @@ export function work(): void {
 /** `mapped`, `lamps`: trees and street lamps known to the map, in decimetres. `hole`: x0, z0, x1, z1 of the square that has trees of its own. */
 export function loadLandMaps(url: string, mapped: number[], lamps: number[], blocks: number[][], ways: WaysFile | null, hole: number[], grove: number): Promise<LandMaps> {
   const w = hire(at('/workers/land.js'), { type: 'module' }); // (a file, and not an address made for a piece of text: to get one of those the page has to wait for the browser, which took up to 300 ms while everything else was loading)
-  return new Promise<LandMaps>((done, fail) => { w.onmessage = (e) => done(e.data as LandMaps); w.onerror = (e) => fail(new Error(`land maps: ${e.message}`)); w.postMessage({ url, town: at('/data/town.bin'), plan: TOWN, boxes: BOXES, wide: WIDE, fine: FINE, mapped, lamps, blocks, towers: at('/data/horizon.json'), ways, hole, grove } satisfies Order); }).finally(() => w.terminate());
+  return new Promise<LandMaps>((done, fail) => { w.onmessage = (e) => done(e.data as LandMaps); w.onerror = (e) => fail(new Error(`land maps: ${e.message}`)); w.postMessage({ url, town: at('/data/town.bin'), plan: TOWN, boxes: BOXES, wide: WIDE, fine: FINE, mapped, lamps, blocks, towers: at('/data/horizon.json'), ways, hole, grove, planted: AROUND.trees } satisfies Order); }).finally(() => w.terminate());
 }

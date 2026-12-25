@@ -10,6 +10,7 @@ import type { Skin } from '../../src/shared/skin.ts';
 import { RISING } from '../../src/models/props/rising-plan.ts';
 import type { Fix, Part } from './buildings-repair.ts';
 import type { Look } from './buildings-style.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 const c = (r: number, g: number, b: number): RGB => [r, g, b], WHITE = c(231, 232, 228), PALE = c(214, 217, 216), COAL = c(58, 61, 66), BRICK = c(140, 84, 65), CONCRETE = c(174, 170, 162);
 const box = (x0: number, z0: number, x1: number, z1: number): number[] => [x0, z0, x0, z1, x1, z1, x1, z0];
@@ -23,7 +24,8 @@ const raw = (floorH = 3.15): Partial<Look> => ({ style: F.ConcreteSlab, wall: CO
 /** Nobody lets a shop there, and the way in is a gate in the boards. */
 export const unfinished = (b: BuildingRec): boolean => b.use === 5 && b.skin?.slab === 'raw' && b.skin.win?.[1] === BARE.win![1];
 const shafts: Partial<Look> = { style: F.Blank, wall: c(168, 165, 158), glass: c(60, 62, 64), trim: c(150, 148, 142), floorH: 3.4, groundH: 3.4, bayW: 6, balcony: 0, use: 5 };
-const site = (id: string) => RISING.find((r) => r.id === id)!;
+/** In another part of the city there are none of them: then the table below is made for nothing and dropped. */
+const NONE = { ring: [], core: [0, 0, 0, 0], y: 0, floorH: 3 } as unknown as (typeof RISING)[number], site = (id: string) => RISING.find((r) => r.id === id) ?? NONE;
 /** What carries the bare floors: storeys without glass from `from` up, and the shafts that go on through them. */
 const above = (id: string, name: string, from: number, ring?: number[]): Part[] => { const r = site(id); return [{ name, ring: ring ?? r.ring, y0: from, y1: r.y, look: raw(r.floorH), skin: BARE, tier: 2 }, { name, ring: box(...r.core), y0: r.y, y1: r.coreTop, look: shafts, tier: 2 }]; };
 
@@ -32,7 +34,7 @@ const TOP = { concord: [163.51, 222.97, 269.08], forma: [258.53, 266.55], queen:
 const SKY = condo(c(180, 186, 190), c(96, 122, 142), c(150, 156, 160), 0.4), SKYSKIN: Skin = { bal: 'bands', sides: 'N', guard: 'clear', slab: 'white', band: 0.4, share: 0.15, lay: 'columns', panel: 'tone', tone: c(168, 174, 178), mull: 'thin', gloss: 5, deep: 1.5 };
 const OLD: Partial<Look> = { style: F.BrickVictorian, wall: c(138, 80, 63), glass: c(56, 62, 66), trim: c(196, 184, 160), floorH: 3.7, groundH: 3.2, bayW: 2.2, balcony: 0, use: 5 };
 
-export const SKYLINE: Fix[] = [
+export const SKYLINE: Fix[] = downtown([
   // ------------------------------------------------------------------------------------------------ finished, or closed up to the top
   // 164.6 m, 49 storeys, topped off in August 2025: a grid of white precast, terracotta panels round the top, brick at the foot (bdp.com, skyscrapercenter.com 47151); shadow 155 to 158 m
   { osm: 'w61428504', at: [-970, -190], parts: [{ name: '400 King West', y0: 0, y1: 23.4, look: podium(BRICK, c(84, 92, 96), c(56, 58, 62), { style: F.BrickWarehouse, bayW: 4.2 }) },
@@ -86,4 +88,4 @@ export const SKYLINE: Fix[] = [
   // the tower rises where the south end of the engineering building was
   { osm: 'w23447525', at: [630, -950], top: TOP.church[0], parts: [{ name: '241 Church', ring: site('church').ring, y0: 0, y1: 21.6, look: raw(3.68), skin: BARE, tier: 2 }, above('church', '241 Church', 0)[1]!] },
   { osm: 'w23447525', at: [630, -950], top: TOP.church[1], hide: [620, -962] }, { osm: 'w23447525', at: [615.5, -950], hide: [640, -962] }, { osm: 'w23447525', at: [644, -950], hide: [620, -938] }, { osm: 'w23447525', at: [620, -933.5], hide: [640, -938] }, { osm: 'w23447525', at: [630, -969], hide: [630, -965] },
-];
+]);

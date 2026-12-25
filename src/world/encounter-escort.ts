@@ -1,7 +1,8 @@
 /**
  * Somebody known leaves a house, and a car waits at the kerb: guards at the door and by the car, a handful of people on the pavement. They come out, wave, shake
  * hands, somebody takes a picture with them, the guards walk along to the car, one opens the door in the back, they wave once more and get in, and the car goes back
- * into the traffic. The star of an evening and the premier of a day's appointment are the same scene with other people and another car.
+ * into the traffic. The star of an evening and the premier of a day's appointment are the same scene with other people and another car. Where the simulation knows neither
+ * the door nor the kerb they come down steps, a guard beside them, and the car has a drive of its own (encounter-steps.ts).
  */
 import type { EncounterPlace } from '../shared/encounter-places.ts';
 import { BOARD, DOOR, PROVINCE, SUV_SEAT, WAGON_SEAT } from '../shared/cab.ts';
@@ -13,6 +14,7 @@ import { washed } from '../sim/rare.ts';
 import { ACT, DIMS, SEATED, VFLAG, VT, WHO } from '../sim/types.ts';
 import type { Rand } from '../sim/util.ts';
 import { SHAKE } from './asks.ts';
+import { Drive, Way } from './encounter-steps.ts';
 import { Actor, Audience, CLOSE, DO, FAR, toward, type Eye, type Look, type Motions, type Onlooker, type Scene, type Show, type Town, type V3 } from './encounter-people.ts';
 import { hash1, hashU3 } from './passengers.ts';
 
@@ -35,7 +37,7 @@ const smooth = (a: number, b: number, t: number): number => { const q = Math.max
 
 /** One of the cast: which clip they stand in, and what they do and look at. */
 class Part extends Actor {
-  act: number = ACT.Idle; does: number = DO.Look; see: V3 | null = null; clock = 0; /** see `beat` in asks.ts */ beat: number | undefined; /** for a guard: seconds until they look somewhere else, and where they are to stand */ t = 0; way: [number, number, number] | null = null;
+  act: number = ACT.Idle; does: number = DO.Look; see: V3 | null = null; clock = 0; /** see `beat` in asks.ts */ beat: number | undefined; /** for a guard: seconds until they look somewhere else, and where they are to stand */ t = 0; way: [number, number, number] | null = null; /** on steps: on the way there, or standing so high above the pavement */ stairs: Way | null = null; high = 0;
   move(t: Town, close: boolean, motions: Motions): void { if (this.i < 0) return; this.pose(t, this.act); if (this.see && close) motions(this.id, this.does, this.see, this.does === DO.Shake ? this.clock : this.beat); }
 }
 /** One of those who stand there meets them: comes up, shakes hands or takes a picture, and goes back. */ interface Visit { o: Onlooker; what: 'shake' | 'picture'; step: number; t: number; side: number }
@@ -58,18 +60,20 @@ export class Escort implements Scene {
   /** The one who opens the door: 0 not yet, 1 on the way, 2 beside it, 3 opens, 4 goes round it, 5 shows the way in, 6 and 7 push it shut, 8 lets go, 9 has stepped back */ private opens = 0; private shove = 0; private pull = 0; private climb = 0; private low = 0;
 
   private constructor(readonly name: 'star' | 'premier', private readonly t: Town, private readonly r: Rand, readonly place: EncounterPlace, private readonly C: Cast, readonly guards: Part[], readonly crowd: Audience, private readonly door: number, private readonly out: number, private readonly front: readonly [number, number], private readonly car: { id: number; x: number; z: number; yaw: number; side: number }, /** seconds until they come out, or -1: when somebody is there to see it */ private start: number) { this.todo = start >= 0 || r.next() < 0.5 ? ['shake', 'shake', 'picture'] : ['shake', 'picture', 'shake', 'shake']; }
-  figure: Part | null = null;
+  figure: Part | null = null; /** the car, if it stands on a drive */ private own: Drive | null = null; private way: Way | null = null; private second = false;
+  /** The car as the scene handles it. */ private get K(): Pick<Kerb, 'find'> & Record<'doing' | 'flags' | 'fare' | 't', { [i: number]: number }> { return this.own ?? this.t.kerb!; }
 
   /** `start`: seconds until they come out; without it they wait until somebody is near. `force`: a van that stands there or is on its way has to go, whoever sees it. */
   static begin(t: Town, r: Rand, p: EncounterPlace, start = -1, force = false): Escort | null {
-    const name = p.act as 'star' | 'premier', C = CASTS[name], at = find(t, p, C.car), F = t.folk, K = t.kerb, E = t.entries; if (!at || !K || !E || (!force && (!isOpen(E.doors, at.door, t.ctx.hour) || !isOpen(E.doors, at.door, t.ctx.hour + 0.4))) || !K.on[at.bay]) return null; if (force) Escort.clear(K, at.bay); if ( K.count[at.bay] || K.from[at.bay]! >= 0) return null;
-    const D = E.doors, d = at.door, nx = D.nx[d]!, nz = D.nz[d]!, out = Math.atan2(-nx, -nz); E.place(d, 1.7, true); const front: [number, number] = [E.X, E.Z], w = F.w, car = { id: 0, x: at.car[0], z: at.car[2], yaw: at.yaw, side: at.side }, by = Escort.by(car, C.seat.at[0] + 0.25, C.seat.at[1]), back = Escort.by(car, 1.7, 2.4);
-    const taken = (x: number, z: number): boolean => beside(x, z, by, [p.x, p.z]) < 1.15 || Math.hypot(x - by[0], z - by[1]) < 1.9 || Math.hypot(x - back[0], z - back[1]) < 0.9 || beside(x, z, [p.x, p.z], front) < 1.05 || beside(x, z, front, [D.x[d]!, D.z[d]!]) < 1.4, a = new Audience(t, r, p.x, p.z, p.yaw, 1.9, taken); if (a.prepare(6 + r.int(4)) < 6 || F.crowded(p.x, p.z, 0.9, F.n)) return null;
+    const name = p.act as 'star' | 'premier', C = CASTS[name], st = p.steps, at = !st ? find(t, p, C.car) : p.car && p.drive ? { door: -1, bay: -1, car: [p.car[0], 0, p.car[1]] as V3, yaw: p.car[2], side: 1 } : null, F = t.folk, K = t.kerb, E = t.entries; if (!at || !K || !E || (!st && !force && (!isOpen(E.doors, at.door, t.ctx.hour) || !isOpen(E.doors, at.door, t.ctx.hour + 0.4))) || (!st && !K.on[at.bay])) return null; if (force && !st) Escort.clear(K, at.bay); if (!st && (K.count[at.bay] || K.from[at.bay]! >= 0)) return null;
+    const D = E.doors, d = at.door, top = st?.out.at(-1), foot = st?.down.at(-1), X = foot ? foot[0] : D.x[d]!, Z = foot ? foot[1] : D.z[d]!, nx = foot ? Math.sign(Math.round(foot[0] - top![0])) : D.nx[d]!, nz = foot ? Math.sign(Math.round(foot[1] - top![1])) : D.nz[d]!, out = Math.atan2(-nx, -nz); if (!st) E.place(d, 1.7, true); const front: [number, number] = top ? [top[0], top[1]] : [E.X, E.Z], w = F.w, car = { id: 0, x: at.car[0], z: at.car[2], yaw: at.yaw, side: at.side }, by = Escort.by(car, C.seat.at[0] + 0.25, C.seat.at[1]), back = Escort.by(car, 1.7, 2.4);
+    const taken = (x: number, z: number): boolean => beside(x, z, by, [p.x, p.z]) < 1.15 || Math.hypot(x - by[0], z - by[1]) < 1.9 || Math.hypot(x - back[0], z - back[1]) < 0.9 || beside(x, z, [p.x, p.z], front) < 1.05 || beside(x, z, front, [X, Z]) < 1.4, a = new Audience(t, r, p.x, p.z, p.yaw, 1.9, taken); if (a.prepare(6 + r.int(4)) < 6 || F.crowded(p.x, p.z, 0.9, F.n)) return null;
     const team = (t.ctx.temp < 10 && C.cold) || C.guards, me = new Escort(name, t, r, p, C, [], a, d, out, front, car, start), ok = (x: number, z: number): boolean => !w.net.road.at(x, z) && !w.noGo.at(x, z) && !w.bump(x, z, 0.3) && w.stands(x, z, 0.3);
     // one by the car, one at the door, one where they will stand and talk
     const post = (list: [number, number][], yaw: number, act: number): void => { for (const [x, z] of team[me.guards.length] ? list : []) { if (!ok(x, z) || me.guards.some((g) => Math.hypot(g.x - x, g.z - z) < 0.9)) continue; const g = me.hire(x, z, yaw, team[me.guards.length]!, act); if (g) { g.t = r.range(0, 3); me.guards.push(g); } return; } };
-    post([[1.62, 2.35], [1.7, 1.9], [1.9, 2.6]].map(([a, b]) => Escort.by(car, a!, b!)), car.yaw - (car.side * Math.PI) / 2, ACT.Idle); if (!me.guards.length) return null; post([1.5, -1.5, 2.1, -2.1].map((k) => [D.x[d]! + nx * 0.75 + nz * k, D.z[d]! + nz * 0.75 - nx * k]), out, ACT.Idle); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); post([[0.7, 1.35], [-0.7, 1.35], [1.4, 0.9], [-1.4, 0.9]].map(([a, b]) => [p.x + c * a! + s * b!, p.z - s * a! + c * b!]), p.yaw, ACT.Idle);
-    const v = K.one(at.bay, 0, C.car); K.count[at.bay] = Math.max(1, K.count[at.bay]!); K['tint'][v] = C.tint; K.id[v] = car.id = alone(C.car, C.cabin, () => K.tr.nextId++); car.x = K.x[v]!; car.z = K.z[v]!; car.yaw = K.yaw[v]!; a.fill(); me.show.see = [D.x[d]!, 1.6, D.z[d]!]; return me;
+    post([[1.62, 2.35], [1.7, 1.9], [1.9, 2.6]].map(([a, b]) => Escort.by(car, a!, b!)), car.yaw - (car.side * Math.PI) / 2, ACT.Idle); if (!me.guards.length) return null; if (!st) post([1.5, -1.5, 2.1, -2.1].map((k) => [X + nx * 0.75 + nz * k, Z + nz * 0.75 - nx * k]), out, ACT.Idle); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); post([[0.7, 1.35], [-0.7, 1.35], [1.4, 0.9], [-1.4, 0.9]].map(([a, b]) => [p.x + c * a! + s * b!, p.z - s * a! + c * b!]), p.yaw, ACT.Idle);
+    a.fill(); me.show.see = st ? [front[0], 2.2, front[1]] : [X, 1.6, Z]; if (st) { car.id = alone(C.car, C.cabin, () => K.tr.nextId++); me.own = new Drive(t, car.id, C.car, C.tint, car.x, car.z, car.yaw, p.drive!); return me; }
+    const v = K.one(at.bay, 0, C.car); K.count[at.bay] = Math.max(1, K.count[at.bay]!); K['tint'][v] = C.tint; K.id[v] = car.id = alone(C.car, C.cabin, () => K.tr.nextId++); car.x = K.x[v]!; car.z = K.z[v]!; car.yaw = K.yaw[v]!; return me;
   }
   private static clear(K: Kerb, bay: number): void { const v = K.from[bay]!; if (v >= 0) { if (K.tr.alive[v]) K.tr.unmoor(v); K.from[bay] = -1; } for (let i = K.n - 1; i >= 0; i--) if (K.bay[i] === bay) K['drop'](i); }
   /** From the middle of the car, x to the side of the kerb and z to its back, to the ground. */
@@ -81,7 +85,7 @@ export class Escort implements Scene {
   step(dt: number, eye: Eye, wet: boolean, motions: Motions): void {
     const { t, show: S } = this, f = this.figure; if (f && !f.find(t) && !this.aboard) { this.end(); return; }
     for (let k = this.guards.length - 1; k >= 0; k--) if (!this.guards[k]!.find(t)) this.guards.splice(k, 1); if (this.room) { if (this.room.find(t)) this.room.hide(t); else this.room = null; }
-    const v = t.kerb!.find(this.car.id); if (dt > 0) { this.time += dt; this.clock += dt; this.wait -= dt; this.act(dt, v, eye, wet); if (!this.over) this.watch(dt, v); } if (this.over) return;
+    this.own?.step(dt, t.vehicles, eye); const v = this.K.find(this.car.id); if (dt > 0) { this.time += dt; this.clock += dt; this.wait -= dt; this.act(dt, v, eye, wet); if (!this.over) this.watch(dt, v); } if (this.over) return;
     const m = this.figure && !this.aboard ? this.figure : null, [cx, cz] = this.at(0, 0.6); if (m) S.see = [m.x, m.y + 1.62, m.z]; else if (this.aboard) S.see = v >= 0 ? [cx, 1.4, cz] : this.away(cx, cz);
     this.near = Math.hypot((m ?? this.place).x - eye.x, (m ?? this.place).z - eye.z); const close = this.near < CLOSE; m?.move(t, close, motions); for (const g of this.guards) g.move(t, close, motions); this.keep();
     const P = this.part, hi = P === PART.Hello || P === PART.Bye || P === PART.Turns || (P === PART.Leaves && this.gone < 0); S.wave = hi ? 0.45 : P < PART.Hello ? 0 : 0.08; S.photo = P < PART.Out ? 0.08 : P >= PART.Home ? 0.05 : hi ? 0.35 : 0.5; S.applaud = P === PART.Hello ? 0.15 : 0.02;
@@ -101,14 +105,17 @@ export class Escort implements Scene {
   private settle(p: { i: number }, x: number, z: number, yaw: number, dt: number): boolean { const F = this.t.folk, i = p.i, m = 0.45 * dt, dx = x - F.x[i]!, dz = z - F.z[i]!, l = Math.hypot(dx, dz); F.stand(i, yaw); if (l > 1e-4) { const k = Math.min(1, m / l); F.x[i] = F.x[i]! + dx * k; F.z[i] = F.z[i]! + dz * k; } return l < 0.012 && Math.abs(wrap(F.yaw[i]! - yaw)) < 0.06; }
 
   private act(dt: number, v: number, eye: Eye, wet: boolean): void {
-    const { t, r } = this, F = t.folk, E = t.entries!, K = t.kerb!, f = this.figure, P = this.part; if ((P < PART.Leaves && v < 0) || (this.start < 0 && P !== PART.Home && Math.hypot(this.place.x - eye.x, this.place.z - eye.z) > FAR + 40)) { this.end(); return; } // the car is gone, or the walker is
+    const { t, r } = this, F = t.folk, E = t.entries!, K = this.K, st = this.place.steps, f = this.figure, P = this.part; if ((P < PART.Leaves && v < 0) || (this.start < 0 && P !== PART.Home && Math.hypot(this.place.x - eye.x, this.place.z - eye.z) > FAR + 40)) { this.end(); return; } // the car is gone, or the walker is
     if (f) { f.act = ACT.Idle; f.does = DO.Look; if ((this.gaze -= dt) < 0) { this.gaze = r.range(1.4, 3.2); const l = this.crowd.all.filter((o) => o.here), o = l[r.int(Math.max(1, l.length))]; f.see = o ? [o.x, o.y + 1.62, o.z] : null; } }
     if (P === PART.Inside) {
-      const q = Math.hypot(this.place.x - eye.x, this.place.z - eye.z), seen = t.ctx.inSight(this.place.x, this.place.z); this.best = Math.min(this.best, q); if (this.start < 0 && q > Math.max(75, this.best + 40) && !seen) { this.end(); return; } /* the walker has gone another way */ if (this.start >= 0 ? this.time < this.start : !((q < 60 && this.time > 6 && seen) || this.time > this.C.patience)) return; if (!E.free(this.door, true) || (F.crowded(this.front[0], this.front[1], 0.5, F.n) && this.clock < 40)) return;
+      const q = Math.hypot(this.place.x - eye.x, this.place.z - eye.z), seen = t.ctx.inSight(this.place.x, this.place.z); this.best = Math.min(this.best, q); if (this.start < 0 && q > Math.max(75, this.best + 40) && !seen) { this.end(); return; } /* the walker has gone another way */ if (this.start >= 0 ? this.time < this.start : !((q < 60 && this.time > 6 && seen) || this.time > this.C.patience)) return; if ((!st && !E.free(this.door, true)) || (F.crowded(this.front[0], this.front[1], 0.5, F.n) && this.clock < 40)) return;
+      if (st) { const g = this.enter(this.C.figure); if (!g) { if (this.clock > 60) this.end(); return; } this.figure = g; this.way = new Way(F, g.i, st.out, 1.15); this.go(PART.Out, 40); return; }
       E.inside(this.door); const g = this.hire(E.X, E.Z, this.out, this.C.figure, ACT.Idle); if (!g) { if (this.clock > 60) this.end(); return; } this.figure = g; this.stage = 0; E.start(F, g.i, this.door, true); this.go(PART.Out, 25);
     } else if (!f) return;
+    else if (P === PART.Out && st) { f.see = null; if (this.way!.step(f.i) || this.wait < 0) { this.way = null; f.high = st.out.at(-1)![2]; F.stand(f.i, toward(f.x, f.z, this.place.x, this.place.z)); this.go(PART.Hello, 3.6); } }
     else if (P === PART.Out) { f.see = null; this.stage = E.lead(F, f.i, this.door, true, this.stage, 1.7); if (this.stage > 1 || this.wait < 0) { F.stand(f.i, toward(f.x, f.z, this.place.x, this.place.z)); this.go(PART.Hello, 2.8); } }
-    else if (P === PART.Hello) { f.does = this.clock > 0.25 && this.wait > 0.45 ? DO.Wave : DO.Look; if (this.wait < 0) { this.send(f, [this.place.x, this.place.z], 0, 1.2); this.go(PART.Over, Math.max(14, 6 + Math.hypot(f.x - this.place.x, f.z - this.place.z))); } }
+    else if (P === PART.Hello) { f.does = this.clock > 0.25 && this.wait > 0.45 ? DO.Wave : DO.Look; if (st) this.perch(f); if (this.wait < 0) { if (st) { f.high = 0; this.way = new Way(F, f.i, st.down, 1.05); this.go(PART.Over, 25); } else { this.send(f, [this.place.x, this.place.z], 0, 1.2); this.go(PART.Over, Math.max(14, 6 + Math.hypot(f.x - this.place.x, f.z - this.place.z))); } } }
+    else if (P === PART.Over && this.way) { if (this.way.step(f.i) || this.wait < 0) { this.way = null; this.send(f, [this.place.x, this.place.z], 0, 1.2); this.wait = 12; } }
     else if (P === PART.Over) { if (F.left(f.i) < 0.3 || F.stuck[f.i]! > 1.5 || this.wait < 0) { F.stand(f.i, this.place.yaw); this.go(PART.Greets, 0.9); } }
     else if (P === PART.Greets) {
       if (this.visit) this.meet(this.visit, dt); else if (this.wait < 0) { const what = wet ? undefined : this.todo.shift(); if (!what || this.clock > 75) { F.stand(f.i, this.place.yaw); this.go(PART.Bye, 2.9); return; }
@@ -122,12 +129,16 @@ export class Escort implements Scene {
     else if (P === PART.In) {
       const was = this.climb, c = (this.climb += dt); f.see = null; f.act = ACT.Cab; F.done[f.i] = c < BOARD.shut + DOOR ? c / BOARD.seconds : 2; /* he will wave out of the window, see occupants.ts */ F.y[f.i] = this.low + this.C.seat.lift * smooth(1.95, 2.95, c); if (was <= BOARD.shut && c > BOARD.shut) this.leaf(v, false); if (was < BOARD.shut + DOOR && c >= BOARD.shut + DOOR) this.slam();
       if (c >= BOARD.seconds) { F.dismiss(f.i); f.i = -1; this.aboard = true; K.fare[v] = this.car.side < 0 ? 3 : 2; K.doing[v] = KERB.Go; K.t[v] = 2.2; this.go(PART.Leaves, 0); }
-    } else if (P === PART.Leaves) { if (v < 0 && this.gone < 0) this.gone = this.clock; if (this.gone >= 0 && this.clock > this.gone + 6) { this.crowd.close(); this.go(PART.Home, 60); } }
-    else if (!this.guards.length || this.wait < 0) this.end();
+    } else if (P === PART.Leaves) { if (v < 0 && this.gone < 0) this.gone = this.clock; if (this.gone >= 0 && this.clock > this.gone + 6) { this.crowd.close(); this.go(PART.Home, st ? 120 : 60); } }
+    else if (!this.own || this.own.gone ? !this.guards.length || this.wait < 0 : this.wait < -120) this.end();
   }
+  /** Somebody in the house, where nobody sees them yet. */
+  private enter(look: Look): Part | null { const [a, b] = this.place.steps!.out, g = this.hire(a![0], a![1], toward(a![0], a![1], b![0], b![1]), look, ACT.Idle); if (g) this.t.folk.floor(g.i, a![2]); return g; }
+  /** Stands above the pavement and stays there. */
+  private perch(p: Part): void { const F = this.t.folk; F.pass[p.i] = F.pass[p.i]! | PASS.Stairs; F.floor(p.i, p.high); }
   /** Which way one faces beside the door, and where one stands while it is wide open. */
   private turn(): number { return wrap(this.car.yaw + BOARD.turn * this.car.side); } private step_(): [number, number] { const S = this.C.seat.at; return this.at(S[0] + STEP[0], S[1] + STEP[1]); }
-  private leaf(v: number, open: boolean): void { const K = this.t.kerb!, bit = this.car.side < 0 ? VFLAG.DoorL : VFLAG.DoorR, F = this.t.folk; if (v >= 0) K.flags[v] = open ? K.flags[v]! | bit : K.flags[v]! & ~bit; if (open && !this.room) { const [x, z] = this.at(1.55, 0.6), i = F.hire(x, z, 0, 0, 0, WHO.Late); if (i >= 0) { this.room = new Actor(F.id[i]!); this.room.at = i; } } /* nobody walks into it: somebody unseen stands there */ else if (!open && this.room) { const i = F.find(this.room.id, this.room.at); if (i >= 0) F.dismiss(i); this.room = null; } }
+  private leaf(v: number, open: boolean): void { const K = this.K, bit = this.car.side < 0 ? VFLAG.DoorL : VFLAG.DoorR, F = this.t.folk; if (v >= 0) K.flags[v] = open ? K.flags[v]! | bit : K.flags[v]! & ~bit; if (open && !this.room) { const [x, z] = this.at(1.55, 0.6), i = F.hire(x, z, 0, 0, 0, WHO.Late); if (i >= 0) { this.room = new Actor(F.id[i]!); this.room.at = i; } } /* nobody walks into it: somebody unseen stands there */ else if (!open && this.room) { const i = F.find(this.room.id, this.room.at); if (i >= 0) F.dismiss(i); this.room = null; } }
   private slam(): void { const [x, z] = this.at(1, 0.7); this.t.ctx.emit('slam', x, z); }
 
   /** Two shake hands, or stand side by side for a picture; then the other one goes back. */
@@ -151,14 +162,15 @@ export class Escort implements Scene {
 
   /** The guards: one opens the door of the car, one walks in front, one behind; in between they keep an eye on everything. When the car has left they go in. */
   private watch(dt: number, v: number): void {
-    const { t, r, guards: G, part: P } = this, F = t.folk, f = this.figure, [a, b, c] = G, S = this.C.seat.at; if (a) this.opener(a, dt, v);
-    const put = (g: Part | undefined, x: number, z: number, yaw: number): void => { if (g && g.i >= 0 && (!g.way || Math.hypot(g.way[0] - x, g.way[1] - z) > 0.05)) { g.way = [x, z, yaw]; F.send(g.i, x, z, 0, 1.3); g.see = null; } };
+    const { t, r, guards: G, part: P } = this, F = t.folk, f = this.figure, st = this.place.steps; if (st && P === PART.Out && !this.second && this.clock > 1.3) { this.second = true; const team = t.ctx.temp < 10 && this.C.cold ? this.C.cold : this.C.guards, g = team[G.length] ? this.enter(team[G.length]!) : null; if (g) { g.stairs = new Way(F, g.i, st.out, 1.2, -1.3, st.out.length - 1); G.splice(1, 0, g); } }
+    const [a, b, c] = G, S = this.C.seat.at; if (a) this.opener(a, dt, v);
+    const put = (g: Part | undefined, x: number, z: number, yaw: number): void => { if (g && g.i >= 0 && !g.stairs && (!g.way || Math.hypot(g.way[0] - x, g.way[1] - z) > 0.05)) { g.way = [x, z, yaw]; F.send(g.i, x, z, 0, 1.3); g.see = null; } };
     if (f && !this.aboard) {
-      const s = Math.sin(this.place.yaw), k = Math.cos(this.place.yaw); if (P === PART.Over && this.clock > 0.7) put(b, this.place.x + s * 1.5 - k * 0.8, this.place.z + k * 1.5 + s * 0.8, this.place.yaw);
+      const s = Math.sin(this.place.yaw), k = Math.cos(this.place.yaw); if (st && b?.high && P === PART.Over && this.clock > 0.5) { b.high = 0; b.stairs = new Way(F, b.i, st.down, 1.15, -1.3); } if ((P === PART.Over || (st && P === PART.Greets)) && this.clock > 0.7) put(b, this.place.x + s * 1.5 - k * 0.8, this.place.z + k * 1.5 + s * 0.8, this.place.yaw);
       if (P === PART.Bye && this.clock > 0.8) { const q = this.at(1.75, -1.15); put(c, q[0], q[1], this.car.yaw - (this.car.side * Math.PI) / 2); } if (P === PART.Along && this.clock > 0.6) { const q = this.at(S[0] + 1.9, S[1] + 1.5); put(b, q[0], q[1], toward(q[0], q[1], this.place.x, this.place.z)); }
     }
     G.forEach((g, n) => {
-      if (g.i < 0) return; if (P === PART.Home) { this.home(g, n, dt); return; } if (g.way && F.left(g.i) < 0.4) { F.stand(g.i, g.way[2]); g.act = ACT.Idle; } else if (g.way && F.stuck[g.i]! > 2.5) F.stand(g.i, g.way[2]);
+      if (g.i < 0) return; if (P === PART.Home) { if (st) this.up(g, n, dt); else this.home(g, n, dt); return; } if (g.stairs) { if (g.stairs.step(g.i)) { g.stairs = null; if (P < PART.Over) g.high = st!.out.at(-1)![2]; F.stand(g.i, g.yaw); } return; } if (g.high) this.perch(g); if (g.way && F.left(g.i) < 0.4) { F.stand(g.i, g.way[2]); g.act = ACT.Idle; } else if (g.way && F.stuck[g.i]! > 2.5) F.stand(g.i, g.way[2]);
       if (n === 0 && this.opens) return; if (F.pass[g.i]! & PASS.Stay && (g.t -= dt) < 0) { g.t = r.range(1.6, 4.5); const e = (g.way?.[2] ?? g.yaw) + r.range(-1, 1); g.see = [g.x - Math.sin(e) * 6, g.y + 1.55, g.z - Math.cos(e) * 6]; }
     });
   }
@@ -166,7 +178,7 @@ export class Escort implements Scene {
     const F = this.t.folk, S = this.C.seat.at, P = this.part; if (g.i < 0) return;
     if (!this.opens) { if (P >= PART.Along && P < PART.In) { this.opens = 1; this.pull = 0; g.see = null; g.act = ACT.Idle; this.send(g, this.at(S[0], S[1]), PASS.Road | PASS.High | PASS.Blind, 1.0); g.t = 6; } return; }
     if (this.opens === 1) { if (F.left(g.i) < 0.25 || (g.t -= dt) < 0) { const q = this.at(S[0], S[1]); this.opens = 2; if (Math.hypot(q[0] - g.x, q[1] - g.z) > 1.2) this.opens = 1; } }
-    if (this.opens === 2) { const q = this.at(S[0], S[1]); if (this.settle(g, q[0], q[1], this.turn(), dt)) { F.hold(g.i, q[0], q[1], this.turn(), this.car.side < 0); F.done[g.i] = 0; g.act = ACT.Cab; this.opens = 3; this.pull = 0; if (v >= 0) this.t.kerb!.doing[v] = KERB.Fare; } return; }
+    if (this.opens === 2) { const q = this.at(S[0], S[1]); if (this.settle(g, q[0], q[1], this.turn(), dt)) { F.hold(g.i, q[0], q[1], this.turn(), this.car.side < 0); F.done[g.i] = 0; g.act = ACT.Cab; this.opens = 3; this.pull = 0; if (v >= 0) this.K.doing[v] = KERB.Fare; } return; }
     const side = this.car.side, m = this.figure, stand = (x: number, z: number, turn: number, pace: number): void => { const q = this.at(x, z); g.way = [q[0], q[1], wrap(this.car.yaw + side * turn)]; F.send(g.i, q[0], q[1], PASS.Road | PASS.Blind, pace); }; g.does = DO.Look; g.beat = undefined; if (m && m.i >= 0 && this.opens > 3) g.see = [m.x, m.y + 1.5, m.z];
     if (this.opens === 3) { // wide open: then round the leaf to its far side, and there with an open arm, half turned away from the car
       this.pull += dt; F.done[g.i] = Math.min(WIDE, this.pull) / BOARD.seconds; if (this.pull > BOARD.open) this.leaf(v, true); if (this.pull >= WIDE + 0.2) { const [x, z] = this.step_(); F.x[g.i] = x; F.z[g.i] = z; F.done[g.i] = 0; F.stand(g.i, g.yaw); g.act = ACT.Idle; stand(S[0] + 0.86, S[1] - 0.2, 2.2, 1.1); this.opens = 4; }
@@ -178,9 +190,11 @@ export class Escort implements Scene {
   }
   /** Back through the door, one after the other. */
   private home(g: Part, n: number, dt: number): void { const F = this.t.folk, E = this.t.entries!; g.see = null; if (n) { return; } if (g.t !== -1) { if (!E.free(this.door, false)) return; E.start(F, g.i, this.door, false); g.t = -1; g.clock = 0; this.stage = 0; this.wait = 40; } g.clock += dt; this.stage = E.lead(F, g.i, this.door, false, this.stage, 0); if (this.stage > 1 || g.clock > 25) { F.dismiss(g.i); g.i = -1; this.guards.splice(0, 1); } }
+  /** Up the steps and in, each a moment after the other. */
+  private up(g: Part, n: number, dt: number): void { const F = this.t.folk, st = this.place.steps!; g.see = null; if (!g.stairs) { if (this.clock < 0.6 + n * 2.4) return; g.stairs = new Way(F, g.i, [...st.out, ...st.down].reverse(), 1.25); g.clock = 0; } if (g.stairs.step(g.i) || (g.clock += dt) > 60) { F.dismiss(g.i); g.i = -1; } }
   private end(): void {
-    if (this.over) return; this.over = true; this.crowd.close(); const F = this.t.folk, K = this.t.kerb; for (const p of [this.figure, this.room, ...this.guards]) { const i = p && p.i >= 0 ? F.find(p.id, p.at) : -1; if (i >= 0) F.dismiss(i); } this.guards.length = 0;
-    const v = K ? K.find(this.car.id) : -1; if (K && v >= 0) { this.leaf(v, false); if (K.doing[v] !== KERB.Go) { K.doing[v] = KERB.Go; K.t[v] = 2; } }
+    if (this.over) return; this.over = true; this.crowd.close(); const F = this.t.folk, K = this.K; for (const p of [this.figure, this.room, ...this.guards]) { const i = p && p.i >= 0 ? F.find(p.id, p.at) : -1; if (i >= 0) F.dismiss(i); } this.guards.length = 0;
+    const v = K.find(this.car.id); if (v >= 0) { this.leaf(v, false); if (K.doing[v] !== KERB.Go) { K.doing[v] = KERB.Go; K.t[v] = 2; } }
   }
   /** The crowd draws them all. */ draw(): void {}
 }

@@ -50,6 +50,8 @@ fn flap(at: vec2f, way: vec2f, round_: f32, t: f32) -> f32 {
 fn wiping(seed: f32, t: f32) -> f32 { let falls = max(frame.wx0.x, frame.wx0.y); let u = fract(t / (2.5 + 0.9 * fract(seed * 7.3)) + seed) * 2.0; return 0.71 * (1.0 - cos(u * TAU)) * smoothstep(0.02, 0.06, falls) * select(1.0, smoothstep(0.25, 0.4, falls), u > 1.0); }
 /** Round `up` towards the roof, and with the curve of the glass. */
 fn wiped(q: vec3f, up: vec3f, rise: vec2f, a: f32) -> vec3f { let s = sin(a); let c = cos(a); return q * c + cross(q, up) * s + up * (dot(up, q) * (1.0 - c) + dot(q, q) * s * (rise.x * s + rise.y * c)); }
+/** The blade between two arms, which go from `half` on one side of the upright to `half` on the other: it keeps its attitude. `rise`: how long they are, and how far the glass comes out halfway. */
+fn carried(q: vec3f, up: vec3f, rise: vec2f, half: f32, a: f32) -> vec3f { let u = normalize(vec3f(-up.z, 0.0, up.x)); let s = sin(half - a); let e = s / sin(half); return q + rise.x * (u * (s - sin(half)) + cross(u, up) * (cos(half - a) - cos(half))) + up * (rise.y * (1.0 - e * e)); }
 /** Metres a lift has made while it gathers speed: first the push grows, then it stays, then it goes. The numbers are those of shared/cn-deck.ts. */
 fn gathered(s: f32) -> f32 {
   let a = 1.35 / 1.6; let b = 6.6 / 1.35; let r = a + b - s; let v = 0.8 * a * a;
@@ -68,6 +70,26 @@ fn slewing(own: f32, arc: f32, t: f32) -> vec3f {
   return vec3f((turn * 2.0 - 1.0) * arc, out * 2.0 - 1.0, smoothstep(0.62, 0.78, f) * (1.0 - smoothstep(0.85, 1.0, f))) * work;
 }
 fn flapped(q: vec3f, way: vec2f, a: f32) -> vec3f { return vec3f(q.x - way.x * q.y * sin(a), q.y * cos(a), q.z - way.y * q.y * sin(a)); }
+/** In the plane of the direction e and the upright, round the pivot. */
+fn tilted(q: vec3f, e: vec3f, b: f32) -> vec3f { let s = sin(b); let c = cos(b); let x = dot(q, e); return q + e * (x * c + q.y * s - x) + vec3f(0.0, q.y * c - x * s - q.y, 0.0); }
+/** The fair is closed for this thing (STAFF and SHUT in src/models/fair/mats.ts): its rides stand still, nobody sits in them or behind a counter. */
+fn closed(I: Inst) -> bool { return I.seed < 0.0015; }
+var<private> resting: bool;
+/** One go of a ride, `long` seconds with the time in which people get on and off: 0 at rest, 1 at full swing. */
+fn going(t: f32, long: f32, own: f32) -> f32 { if (resting) { return 0.0; } let u = fract(t / long + own); return smoothstep(0.12, 0.42, u) * (1.0 - smoothstep(0.78, 0.97, u)); }
+/** The big rides with more than one motion; the numbers are explained in src/models/ride.ts. */
+fn coaxed(q: vec3f, B: vec4f, t: f32, far: f32, how: u32, e: vec3f, a: f32) -> vec3f {
+  if (how == 7u) { return tilted(turned(q, fract(B.w * t / TAU) * TAU), e, B.z * going(t, 70.0, 0.3) * sin(a)); }
+  if (how == 8u) { let k = going(t, 80.0, 0.6); return tilted(turned(q, a), e, B.z * k) + vec3f(0.0, far * B.w * k, 0.0); }
+  if (how == 9u) { let k = going(t, 95.0, 0.1); let lean = select(0.0, 0.1 + 0.72 * k, B.w != 0.0); return turned(tilted(q, e, lean) - far * e * B.w, a) + far * (e * B.w + vec3f(0.0, B.z * k, 0.0)); }
+  if (how == 14u) { return tilted(q, e, B.z * going(t, 60.0, 0.8) * sin(a)); }
+  let turn = 3.0 * atan2(-e.z, e.x);
+  if (how == 13u) { let along = vec3f(-e.z, 0.0, e.x); let now = turn + 3.0 * a; let y = B.z * (sin(now) - sin(turn)); let r = turned(q - far * e * B.w, a) + far * e * B.w; return r + vec3f(0.0, far * (y + dot(q, along) * 3.0 * B.z * cos(now) / B.w), 0.0); }
+  let up = 0.17 * (1.0 - cos(0.5 * t + turn));
+  if (how == 10u) { return turned(tilted(q, -e, -up) - far * e * B.w, a) + far * e * B.w; }
+  let L = B.w - 1.0; let lift = select(vec3f(0.0), e * (L - L * cos(up)) + vec3f(0.0, L * sin(up), 0.0), how == 11u);
+  return turned(turned(q, fract(B.z * t / TAU) * TAU) + far * (lift - e * B.w), a) + far * e * B.w;
+}
 /** Rides, rotors, fountains (src/models/ride.ts): where the point q (from the pivot) is at the time t. With `far` 0 only the direction is turned, for normals. */
 fn ridden(q: vec3f, B: vec4f, t: f32, far: f32) -> vec3f {
   let how = u32(B.y); let face = fract(B.y) / 0.999 * TAU; let e = vec3f(cos(face), 0.0, -sin(face)); let a = fract(B.x * t / TAU) * TAU;
@@ -75,6 +97,7 @@ fn ridden(q: vec3f, B: vec4f, t: f32, far: f32) -> vec3f {
   if (how == 1u || how == 3u) { let b = select(a, B.z * sin(a), how == 3u); let s = sin(b); let c = cos(b); let x = dot(q, e); return q + e * (x * c + q.y * s - x) + vec3f(0.0, q.y * c - x * s - q.y, 0.0); }
   if (how == 2u) { let s = sin(a); let c = cos(a); return q + far * (e * (B.w - B.w * c - B.z * s) + vec3f(0.0, B.z - B.z * c + B.w * s, 0.0)); }
   if (how == 4u) { let s = sin(B.z); let c = cos(B.z); let x = dot(q, e); let l = q + e * (x * c + q.y * s - x) + vec3f(0.0, q.y * c - x * s - q.y, 0.0); return turned(l - far * e * B.w, a) + far * e * B.w; }
+  if (how >= 7u) { return coaxed(q, B, t, far, how, e, a); }
   if (how == 5u) { let u = fract(B.x * t); let up = smoothstep(0.1, 0.62, u); let fall = sat((u - 0.74) / 0.05); let h = select(up, 1.0 - fall * fall * (1.0 - 0.25 * fall) / 0.75 * 0.86 - 0.14 * smoothstep(0.79, 0.86, u), u > 0.74); return q + vec3f(0.0, far * B.z * sat(h), 0.0); }
   return q * select(1.0, select(0.0, 1.0, frame.wx2.y > 1.0), far > 0.0);
 }
@@ -91,12 +114,14 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
     if (k == 4u) { let t = frame.camPos.w; let a = sin(t * 1.9 + B.x) * 0.5 + sin(t * 0.73 + B.x * 2.3) * 0.5; q *= select(0.0, 1.0, frame.wx2.y > 1.0); q.y *= 0.74 + 0.3 * a + 0.05 * sin(t * 11.0 + B.x * 5.0 + p.x * 9.0); }
     if (k == 10u) { // the hand of a clock: twelve o'clock is up, seen from the front it goes to the right
       let r = vec3f(sin(B.x), 0.0, -cos(B.x)); let a = frame.misc.y * (TAU / 12.0) * B.y; let s = sin(a); let c = cos(a); let x = dot(q, r); q += r * (x * c + q.y * s - x) + vec3f(0.0, q.y * c - x * s - q.y, 0.0); let m = dot(n, r); n += r * (m * c + n.y * s - m) + vec3f(0.0, n.y * c - m * s - n.y, 0.0);
-    } else if (k == 12u) {
-      if (car && (I.bits & 0x800u) == 0u && max(frame.wx0.x, frame.wx0.y) > 0.02) { /* somebody sits in it */ let up = vec3f(B.x, sqrt(max(1.0 - B.x * B.x - B.y * B.y, 0.0)), B.y); let r = q; q = wiped(r, up, B.zw, wiping(I.seed, frame.camPos.w)); was = wiped(r, up, B.zw, wiping(I.seed, frame.camPos.w - frame.prevCamPos.w)) - q; n = select(up, -up, dot(up, turned(frame.camPos.xyz - I.pos, -I.yaw) - A.xyz) < 0.0); }
+    } else if (k == 12u || k == 16u) {
+      if (car && (I.bits & 0x800u) == 0u && max(frame.wx0.x, frame.wx0.y) > 0.02) { /* somebody sits in it */ let up = vec3f(B.x, sqrt(max(1.0 - B.x * B.x - B.y * B.y, 0.0)), B.y); let r = q; let far = 2.0 - 4.0 * fract(A.w); let a = far * wiping(I.seed, frame.camPos.w); let a0 = far * wiping(I.seed, frame.camPos.w - frame.prevCamPos.w);
+        if (k == 12u) { q = wiped(r, up, B.zw, a); was = wiped(r, up, B.zw, a0) - q; } else { q = carried(r, up, B.zw, 0.71 * far, a); was = carried(r, up, B.zw, 0.71 * far, a0) - q; }
+        n = select(up, -up, dot(up, turned(frame.camPos.xyz - I.pos, -I.yaw) - A.xyz) < 0.0); }
     } else if (k == 11u) {
       // a cabin that somebody calls or rides in is held where app/tower.ts says: one metre more than its height, now and in the last frame; less than nothing = the finer one stands in its place
       if (B.z < 0.0) { q = vec3f(0.0); } else { let held = B.z > 0.0; let y = select(lifted(B.x, B.y, frame.camPos.w), B.z - 1.0, held); q.y += y; was.y = select(lifted(B.x, B.y, frame.camPos.w - frame.prevCamPos.w), B.w - 1.0, held) - y; }
-    } else if (k == 15u) { let t = frame.camPos.w; let r = q; q = ridden(r, B, t, 1.0); was = ridden(r, B, t - frame.prevCamPos.w, 1.0) - q; n = ridden(n, B, t, 0.0);
+    } else if (k == 15u) { resting = closed(I); let t = select(frame.camPos.w, 0.0, resting); let r = q; q = ridden(r, B, t, 1.0); if (!resting) { was = ridden(r, B, t - frame.prevCamPos.w, 1.0) - q; } n = ridden(n, B, t, 0.0);
     } else if (k >= 13u) { // a crane: the jib turns, the trolley runs along it, and the ropes get longer towards the hook
       let t = frame.camPos.w; let own = fract(I.seed + B.y); let arc = select(I.steer, B.x, B.x > 0.0); let now = slewing(own, arc, t); let old = slewing(own, arc, t - frame.prevCamPos.w); let r = q; var e = q;
       if (k == 14u) { let deep = q.y / B.z; let up = -B.z - 6.0; let low = select(I.dist, up, B.x > 0.0); q += vec3f(0.0, deep * (up - now.z * low), now.y * B.w); e += vec3f(0.0, deep * (up - old.z * low), old.y * B.w); }
@@ -122,6 +147,7 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   }
   if ((I.bits & 0x40000000u) != 0u && p.y > 3.88 && I.steer > 0.0) { p.y = select(3.88 + (p.y - 3.88) * (1.0 - I.steer / 1.4), p.y - I.steer, p.y > 5.28); } // the wire hangs low: the pantograph folds, its head stays as it is
   if ((I.bits & 0x40000000u) != 0u) { let a = sprung(I.bits); if (!wheel || a.z > 0.0) { let y = vec3f(0.0, ROLL_Y * (1.0 - a.z), 0.0); p = lean(a, p - y) + y; n = lean(a, n); } }
+  if (input.aUv.y < -519.0 && closed(I)) { p = vec3f(0.0); }
   p *= sc; let m = &mats[input.aMat.x]; let loose = (I.bits & 0xD0000000u) == LOOSE; var q0 = p + was; if (loose) { let a = anchor(I); q0 = p - a; p = tumbled(p - a, I.steer); n = tumbled(n, I.steer); }
   var w = place(I, p, I.pos, I.yaw); var wp: vec3f;
   if (loose) { let old = leant(I); var J = I; J.pitch = old.x; wp = place(J, tumbled(q0, old.y), I.prev, I.prevYaw); } else { wp = place(I, q0, I.prev, I.prevYaw); }
@@ -247,6 +273,9 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     // caps of the glazing outside, as in hallView
     let g = abs(fract(uv / halls[k].pane.xy + 0.5) - 0.5) * halls[k].pane.xy; let hb = max(halls[k].pane.zw, vec2f(0.5 * fp)); let cap = (1.0 - smoothstep(hb - 0.3 * fp, hb + 0.3 * fp, g)) * halls[k].pane.zw / hb; let bar = max(cap.x, cap.y); let trim = unpackRgb(halls[k].paint.w);
     if (bar > 0.9) { return writeSurf(Surf(trim, 0.45, n, 0.5, vec3f(0.0), CLS_STD, 1.0, 1.0), n, velocityOf(w, input.vP)); }
+    if (halls[k].plan.w > 0.0) { // white pattern in the glass: what is seen of the room between the patches, and a little of its light through them
+      let white = fritAt(uv, halls[k].plan.w, fp) * (1.0 - bar); let veil = 0.075 * (1.0 - white) * (1.0 - bar); return writeSurf(Surf(vec3f(0.5, 0.52, 0.51) * white + vec3f(0.8, 1.0, 0.95) * veil + trim * bar, mix(m.rough, 0.3, white), n, 0.0, light * (0.8 * (1.0 - white) * (1.0 - bar) + 0.1 * white), CLS_GLASS, 1.0, 1.0), n, velocityOf(w, input.vP)); // three panes and their coatings: never quite dark
+    }
 #ifdef ROOMS
     let own = roomMove(); let up = select(own.x, 0.0, own.x > 1.5); let q = frame.camPos.xyz + d * own.y; let ao = select(swaying(1.0), 1.0, own.z > 0.0); /* nobody leaves a trace, as in city_mat.wgsl */
 #else
@@ -302,6 +331,14 @@ fn pitSurf(kind: u32, soil: vec3f, uv: vec2f, U: vec3f, V: vec3f, d: vec3f, fp: 
 #include "ashlar"
 #include "piers"
 #endif
+/** Lamps of the fair (src/models/fair/mats.ts, LIT): what light runs along them; `at` is their place in the row, `how` the pattern. Nothing flashes more than twice a second. */
+fn chasing(at: f32, how: f32, t: f32, fp: f32) -> vec3f {
+  if (STILL) { return vec3f(0.7); }
+  if (how > -512.5) { let u = fract((at - 1.7 * t) / 3.0); return vec3f(mix(0.12 + 1.5 * smoothstep(0.34, 0.24, abs(u - 0.5)), 0.75, smoothstep(0.5, 2.0, fp))); }
+  if (how > -513.5) { let u = 0.5 + 0.5 * sin(at * 0.7 - 1.6 * t); return mix(vec3f(0.12, 0.35, 1.2), vec3f(1.1), u * u) * (0.75 + 0.25 * sin(at * 0.21 + 0.9 * t)); }
+  if (how > -514.5) { let h = fract(at * 0.03 - 0.12 * t) * 6.0; return (0.12 + 1.1 * clamp(vec3f(abs(h - 3.0) - 1.0, 2.0 - abs(h - 2.0), 2.0 - abs(h - 4.0)), vec3f(0.0), vec3f(1.0))); }
+  return vec3f(0.55 + 0.45 * sin(at * 0.4 + 1.3 * t));
+}
 fn emitGain(ch: u32, I: Inst, phase: f32) -> f32 {
   let night = frame.sunDir.w; let t = frame.camPos.w; let dim = mix(1.0, 0.22, night); let blink = step(0.5, fract(t * 1.35 + I.seed * 7.0)); let braking = mix(2.1, 0.75, night) * f32((I.bits >> 1u) & 1u);
   switch (ch) {
@@ -386,10 +423,11 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
       let det = dx.x * dy.y - dx.y * dy.x; if (abs(det) > 1e-14) { ran = (wx * dy.y - wy * dx.y) / det * (screenRun() * frame.prevCamPos.w); }
       if (screenPrinted(id)) { s.albedo = c * 0.82 + 0.012; s.rough = 0.55; s.emissive = c * mix(0.0, 0.17, frame.sunDir.w) * (0.75 + 0.6 * uv.y); } // cloth under a row of lamps
       else { s.emissive = c * emis * mix(1.0, 0.28, frame.sunDir.w); s.albedo = vec3f(0.02); s.rough = 0.25; } }
-    else if (ch == 14u && !rides) { s.emissive = towerGlow(w.y, frame.camPos.w) * emis * frame.sunDir.w * 0.5; }
+    else if (ch == 14u && !rides) { s.emissive = ledAt(w, frame.camPos.w) * emis * frame.sunDir.w * 0.5; }
     else
 #endif
-    { s.emissive += emis * lit * gLit * emitGain(ch, I, select(0.0, 0.5, emis.z > emis.x)) * select(1.0, mix(1.0, 0.1, min(1.0, 1.6 * frame.sunDir.w)), ch == 0u && (m.flags & 32u) != 0u); } // (up in the CN Tower the lamps are turned down at night, for the view)
+    { var run = vec3f(1.0); if (ch == 1u && uv.y < -511.0) { run = chasing(uv.x, uv.y, frame.camPos.w, abs(dx.x) + abs(dy.x)); }
+      s.emissive += emis * lit * run * gLit * emitGain(ch, I, select(0.0, 0.5, emis.z > emis.x)) * select(1.0, mix(1.0, 0.1, min(1.0, 1.6 * frame.sunDir.w)), ch == 0u && (m.flags & 32u) != 0u); } // (up in the CN Tower the lamps are turned down at night, for the view)
   }
   s.n = n; gKeep = select(gShed, 0.0, (m.flags & 16u) != 0u); if ((m.flags & 96u) == 0u) { s = applyWeather(s, w, n, max(sat(0.7 + n.y) * gOpen, 0.8 * gDrip), fp); } // (32, 64: it is indoors)
   let mist = at == 3u; // water in the air is a cloud of dots, other ones in every frame: what is remembered has to average them, not to start again wherever one comes or goes

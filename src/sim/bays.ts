@@ -14,6 +14,7 @@ import { F, LANE, type Net } from './lanes.ts';
 import { DIMS, VT } from './types.ts';
 import { Buckets, clamp, csr, hypot } from './util.ts';
 import type { Walk } from './walk.ts';
+import { downtown } from '../shared/sheets.ts';
 
 export interface Bays {
   n: number;
@@ -36,7 +37,7 @@ export const STATION = /^bike_(share|ebike|dock|kiosk|map|smart)$/;
 /** How far to the side of the lane's path a body stands. */
 export const berth = (kerb: number, wide: number): number => Math.sign(kerb) * (Math.abs(kerb) - KERB - wide / 2);
 /** Union Station and the hotel across the street have no shop door: a place before each, and how many taxis wait there. */
-const GRAND = [{ x: -60, z: 160, far: 100, taxis: 7 }, { x: -100, z: 134, far: 70, taxis: 4 }];
+const GRAND = downtown([{ x: -60, z: 160, far: 100, taxis: 7 }, { x: -100, z: 134, far: 70, taxis: 4 }]);
 /** How far a driver carries a parcel, and metres of street per loading bay. */ const CARRY = 30, EVERY = 46;
 
 /** Kerbs as line pieces in cells, to measure exactly how far away they are. */

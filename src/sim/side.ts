@@ -17,6 +17,7 @@ const FREE = 8.3, CRAWL = 4.4, THROUGH = [0.4, 0.4, 0.4, 0.4, 0.4, 0.45, 0.45, 0
 
 export class SideStreets {
   /** By number of the edge: 1 for a side street. */ readonly edge: Uint8Array; /** 0 to 1: how much it is a lane of shops. */ readonly shops: Float32Array;
+  /** By number of the edge: 1 where nobody drives for the time being (fairdays.ts). */ closed: Uint8Array | null = null;
   private through = 1; private goods = 0;
   constructor(private readonly net: Net) { const E = net.streets.edges; this.edge = Uint8Array.from(E, (e) => +(e.cls === 'residential' && !e.elev)); this.shops = new Float32Array(E.length); }
   /** Counts the doors along every side street and slows down the lanes of shops. */
@@ -35,10 +36,10 @@ export class SideStreets {
   }
   tick(hour: number): void { this.through = at24(THROUGH, hour); this.goods = at24(GOODS, hour); }
   /** How many cars drive on edge e, next to what its class says. */
-  share(e: number): number { return lerp(1, this.through, this.shops[e]!); }
+  share(e: number): number { return this.closed?.[e] ? 0 : lerp(1, this.through, this.shops[e]!); }
   private vans(e: number): number { return lerp(VANS, 1, this.shops[e]! * this.goods); }
   /** Weight of turning into edge e for such a vehicle. */
-  pull(e: number, type: number): number { return !this.edge[e] || type === VT.Cyclist || type === VT.Police || type === VT.Ambulance || type === VT.Bus ? 1 : type === VT.BoxTruck ? 0 : type === VT.Van ? this.vans(e) : this.share(e); }
+  pull(e: number, type: number): number { return this.closed?.[e] ? 1e-6 : !this.edge[e] || type === VT.Cyclist || type === VT.Police || type === VT.Ambulance || type === VT.Bus ? 1 : type === VT.BoxTruck ? 0 : type === VT.Van ? this.vans(e) : this.share(e); }
   /** What starts on edge e instead of this; `r` uniform 0..1. */
   kind(e: number, type: number, r: number): number { return !this.edge[e] ? type : type === VT.BoxTruck || (type === VT.Van && r > this.vans(e)) ? VT.Hatch : type; }
   /** Can something be delivered on edge e now: 0 no, 1 by van only, 2 by truck as well. */

@@ -37,6 +37,14 @@ const WAYS: (Way | null)[] = [
 export function shadesOf(furniture: readonly (readonly [string, number, number, number, number?])[]): (x: number, z: number) => boolean {
   const x: number[] = [], z: number[] = []; for (const [id, X, Z] of furniture) if (id.includes('umbrella')) { x.push(X); z.push(Z); } for (const [X, Z] of PARASOLS) { x.push(X); z.push(Z); } const b = new Buckets(x, z, x.length, 8), R = 2.1; let px = 0, pz = 0; const hit = (i: number): boolean => (x[i]! - px) ** 2 + (z[i]! - pz) ** 2 < R * R; return (X, Z) => { px = X; pz = Z; return b.some(X, Z, R, hit); };
 }
+/** Does a wall come closer than `R` to a place? Exact, for whoever trots right beside one: the cells of the other maps are a metre wide. */
+export function wallLines(solid: readonly number[][], R: number): (x: number, z: number) => boolean {
+  const LONG = 4; let n = 0; const parts = (r: readonly number[], i: number): number => { const j = (i + 2) % r.length; return Math.max(1, Math.ceil(hypot(r[j]! - r[i]!, r[j + 1]! - r[i + 1]!) / LONG)); }; for (const r of solid) for (let i = 0; i < r.length; i += 2) n += parts(r, i);
+  const x = new Float32Array(n), z = new Float32Array(n), ex = new Float32Array(n), ez = new Float32Array(n); let o = 0; // middle of every piece, and from there to its end
+  for (const r of solid) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, k = parts(r, i), dx = (r[j]! - r[i]!) / k, dz = (r[j + 1]! - r[i + 1]!) / k; for (let q = 0; q < k; q++, o++) { x[o] = r[i]! + dx * (q + 0.5); z[o] = r[i + 1]! + dz * (q + 0.5); ex[o] = dx / 2; ez[o] = dz / 2; } }
+  const b = new Buckets(x, z, n, LONG); let px = 0, pz = 0; const hit = (i: number): boolean => { const u = px - x[i]!, w = pz - z[i]!, a = ex[i]!, c = ez[i]!, l = a * a + c * c, t = l ? Math.max(-1, Math.min(1, (u * a + w * c) / l)) : 0; return (u - a * t) ** 2 + (w - c * t) ** 2 < R * R; };
+  return (X, Z) => { px = X; pz = Z; return b.some(X, Z, R + LONG / 2, hit); };
+}
 /** Where walls are, for whoever flies: cells of a metre, and narrow walls and columns, whose middle no cell may hit, along their outline. */
 export function wallsOf(solid: readonly number[][]): Mask {
   const m = new Mask(1); for (const r of solid) {

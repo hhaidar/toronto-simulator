@@ -13,6 +13,11 @@
 .th-dkeys span { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
 .has-keys .th-dkeys { opacity: 1; }
 .has-over .th-gauge, .is-photo .th-gauge, .is-hidden .th-gauge { opacity: 0; }
+/* a line about the way on, or on how to look around, stands above the instruments */
+.th:not(.is-touch):has(.th-gauge.is-on:not(.is-seat)) :is(.th-first, .th-hintbox) { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 7.2); }
+.th:not(.is-touch):has(.th-gauge.is-on.is-seat) :is(.th-first, .th-hintbox) { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 3); }
+.is-touch:has(.th-gauge.is-on) .th-first { bottom: calc(var(--eb) + var(--u) * 3.6); }
+.th-dkeys span[hidden] { display: none; }
 /* fingers: out, the other view, the horn */
 .th-pad[data-mode='drive'] > .for-drive { display: flex; }
 .is-touch .th-gauge { bottom: calc(var(--eb) + 4px); }
@@ -23,8 +28,8 @@
 :is(.k-view, .k-horn) .th-cap { display: none; }
 .th button.th-key.k-out { position: absolute; right: calc(100% + 4px); bottom: 5px; }
 /* a car or a bike within reach */
-.k-jump[data-leap='car'] .i-car, .k-jump[data-leap='bike'] .i-bike { opacity: 1; }
-.k-jump:is([data-leap='car'], [data-leap='bike'])::before { background: #1B4FA0; box-shadow: 0 0 0 1.5px var(--light); }
-.k-jump:is([data-leap='car'], [data-leap='bike']) .th-cap { opacity: 1; }
-.th-pad:has(.k-jump:is([data-leap='car'], [data-leap='bike'])) .to-look { opacity: 0; }
+.k-jump[data-leap='car'] .i-car, .k-jump[data-leap='bike'] .i-bike, .k-jump[data-leap='way'] .i-way { opacity: 1; }
+.k-jump:is([data-leap='car'], [data-leap='bike'], [data-leap='way'])::before { background: #1B4FA0; box-shadow: 0 0 0 1.5px var(--light); }
+.k-jump:is([data-leap='car'], [data-leap='bike'], [data-leap='way']) .th-cap { opacity: 1; }
+.th-pad:has(.k-jump:is([data-leap='car'], [data-leap='bike'], [data-leap='way'])) .to-look { opacity: 0; }
 .is-driving .th-hintbox { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 5); }

@@ -260,7 +260,7 @@ export class Peds {
   private taken(p: number): boolean {
     const o = this.posts, c = this.ctx, k = o.kind[p]!, b = o.band[p]!, own = o.own[p]!, truck = o.truck[p]!; if (truck >= 0) { if (!TRUCKS_NOW.open[truck]) return false; return k === POST.Cook ? hash2(b, Math.floor(c.day)) < o.p[p]! : hash2(b, Math.floor(c.clock / 240 + hash2(b, 9))) < 1.3 * truckRush(c.hour) * (1 - 0.75 * c.rain) * clamp01((c.temp + 16) / 24) && hash2(p, Math.floor(c.clock / 90 + hash2(p, 3))) < o.p[p]!; }
     if (k >= LEISURE.Picnic) return o.edge[p]! >= 0 && hash2(b, Math.floor(c.clock / 420 + hash2(b, 9))) < o.p[p]! * spareNow(k, c, this.w.level[PULL.Run]!);
-    if (k === POST.Below) return hash2(b, Math.floor(c.clock / 300 + hash2(b, 9))) < o.p[p]! * this.below.busy(o.act[p]!);
+    if (k === POST.Below) return hash2(b, Math.floor(c.clock / 300 + hash2(b, 9))) < o.p[p]! * this.below.busy(p);
     let q = o.p[p]! * (own < 0 ? this.w.level[o.pull[p]!]! : this.atDoor(k, own));
     if (k === POST.Patio || k === POST.Server) { if (!this.served()) return false; return k === POST.Server || hash2(b, Math.floor(c.clock / 300 + hash2(b, 9))) < patioBusy(c.hour, c.temp); } // (the tables have their own hours, not those of the street)
     else if (k === POST.Bench) q *= (p >= o.yard[0] && p < o.yard[1] && !this.inSeason() ? 0 : 1) * clamp01((c.temp - 2) / 14) * clamp01(1 - 4 * c.rain) * clamp01(1 - 3 * c.wet) * clamp01(1 - 3 * c.snowCover);

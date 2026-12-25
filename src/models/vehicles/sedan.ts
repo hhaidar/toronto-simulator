@@ -106,7 +106,7 @@ export function saloon(lod: number, look: Look = SEDAN_LOOK, wheel = SEDAN_WHEEL
   wheels(b, g, wheel);
   trimmings(b, g, {
     body: look.paint.body, reg, mirror: { z: -0.7, y: 0.985, size: [0.2, 0.135, 0.12] }, handles: { z: [-0.06, 1.0], up: 0.034 },
-    plateF: 0.5, plateR: 0.838, sink: -0.006, wipers: { z0: -1.16, bow: 0.34, x: [[-0.52, 0.06], [0.1, 0.62]] }, fin: 0.92,
+    plateF: 0.5, plateR: 0.838, sink: -0.006, wipers: { z0: -1.16, bow: 0.34, x: [[-0.57, 0.32], [-0.01, 0.67]] }, fin: 0.92,
   });
   const foot = b.s.over(0, 1.725); stopLamp(g, foot.p, foot.n, 0.26, lod); // on the parcel shelf
   return { g, b, skin };

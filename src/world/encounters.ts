@@ -33,7 +33,7 @@ export class Encounters {
   /** For tests and pictures: that scene, there, now, whatever the weather and the hour of it. `start`: so many seconds later the star or the premier comes out of the door, and everything goes on without a pause; without it they wait until somebody is near. */
   begin(act: string, place = 0, start = -1): Promise<boolean> { return new Promise((resolve) => { this.wish = { act, place, start, resolve }; this.wait = 0; }); }
   /** Is it the day for it, at that place? The same answer all through three hours of a day. */
-  private today(p: EncounterPlace, env: EnvState): boolean { let h = 2166136261; for (const c of `${p.act}/${p.act === 'strong' || p.act === 'mayor' ? 0 : ENCOUNTER_PLACES.indexOf(p)}/${Math.floor(env.day)}/${Math.floor(env.hour / 3)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 < ODDS[p.act]; }
+  private today(p: EncounterPlace, env: EnvState): boolean { let h = 2166136261; for (const c of `${p.act}/${p.act === 'strong' || p.act === 'mayor' ? 0 : ENCOUNTER_PLACES.indexOf(p)}/${Math.floor(env.day)}/${Math.floor(env.hour / 3)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296 < (p.odds ?? ODDS[p.act]); }
 
   /** After the simulation's step and before cars and people are drawn. */
   step(t: Town, env: EnvState, dt: number, eye: Eye): void {

@@ -180,18 +180,18 @@ export const FASTBACK_LOOK: Look = {
 export function electric(lod: number): Geo {
   const g = new Geo(), b = buildBody(ELECTRIC_LOOK, lod, g), wheel: WheelStyle = { r: 0.335, w: 0.225, rim: 0.24, kind: 'aero', dark: true };
   wheels(b, g, wheel);
-  trimmings(b, g, { body: VM.paint, reg: 'GVEL 260', mirror: { z: -0.74, y: 0.945, size: [0.195, 0.125, 0.12] }, handles: { z: [], up: 0 }, plateF: 0.485, plateR: 0.81, sink: 0.006, wipers: { z0: -1.27, bow: 0.33, x: [[-0.54, 0.08], [0.12, 0.64]] } });
+  trimmings(b, g, { body: VM.paint, reg: 'GVEL 260', mirror: { z: -0.74, y: 0.945, size: [0.195, 0.125, 0.12] }, handles: { z: [], up: 0 }, plateF: 0.485, plateR: 0.81, sink: 0.006, wipers: { z0: -1.27, bow: 0.33, x: [[-0.6, 0.31], [0, 0.69]], blade: [0.61, 0.51] } });
   const foot = b.s.over(0, 1.9); stopLamp(g, foot.p, foot.n, 0.3, lod); return g;
 }
 export function crossover(lod: number): Geo {
   const g = new Geo(), b = buildBody(CROSSOVER_LOOK, lod, g), wheel: WheelStyle = { r: 0.356, w: 0.245, rim: 0.254, kind: 'aero', dark: true };
   wheels(b, g, wheel);
-  trimmings(b, g, { body: VM.paint, reg: 'GVBT 718', mirror: { z: -0.74, y: 1.06, size: [0.205, 0.135, 0.125] }, handles: { z: [], up: 0 }, plateF: 0.6, plateR: 0.925, sink: 0.006, wipers: { z0: -1.27, bow: 0.32, x: [[-0.55, 0.08], [0.12, 0.66]] } });
+  trimmings(b, g, { body: VM.paint, reg: 'GVBT 718', mirror: { z: -0.74, y: 1.06, size: [0.205, 0.135, 0.125] }, handles: { z: [], up: 0 }, plateF: 0.6, plateR: 0.925, sink: 0.006, wipers: { z0: -1.27, bow: 0.32, x: [[-0.61, 0.32], [0, 0.71]], blade: [0.61, 0.51] } });
   const foot = b.s.over(0, 1.36); stopLamp(g, foot.p, foot.n, 0.3, lod); return g;
 }
 export function fastback(lod: number): Geo {
   const g = new Geo(), b = buildBody(FASTBACK_LOOK, lod, g), wheel: WheelStyle = { r: 0.362, w: 0.24, rim: 0.258, kind: 'five', dark: true };
   wheels(b, g, wheel);
-  trimmings(b, g, { body: VM.paint, reg: 'GVHK 352', mirror: { z: -0.66, y: 1.075, size: [0.2, 0.13, 0.12] }, handles: { z: [], up: 0 }, plateF: 0.545, plateR: 0.915, sink: 0.006, wipers: { z0: -1.14, bow: 0.32, x: [[-0.55, 0.08], [0.12, 0.66]] } });
+  trimmings(b, g, { body: VM.paint, reg: 'GVHK 352', mirror: { z: -0.66, y: 1.075, size: [0.2, 0.13, 0.12] }, handles: { z: [], up: 0 }, plateF: 0.545, plateR: 0.915, sink: 0.006, wipers: { z0: -1.14, bow: 0.32, x: [[-0.61, 0.32], [0, 0.71]], blade: [0.61, 0.51] } });
   const foot = b.s.over(0, 1.18); stopLamp(g, foot.p, foot.n, 0.3, lod); return g;
 }

@@ -79,6 +79,7 @@ export class Room {
   /** Stands in the city once, in its true size: one picture and a mesh, nothing is fitted to a front. */ whole = false;
   /** Sides that are glass, too ('l', 'r'): the wall there is only a picture of the dark outside, the mesh of the room is open. */ sides = '';
   /** What a building has only one of, however long its hall is (the desk with the porter): x and z of a point of it, and its height if it hangs on a wall. */ once: [number, number, number?][] = [];
+  /** Screens whose pictures the city moves (`roomShow` in rooms.wgsl): metres from the left wall, above the floor, behind the glass, and their width. */ readonly shows: [number, number, number, number][] = [];
   /** Escalators whose steps the city moves (src/shared/rides.ts, `ride` in hall.ts). */ readonly rides: Ride[] = [];
   /** Where people come in, metres from the left: a building puts its doors there. Keep the floor behind it free. */ way?: number;
   /** Real height where the hall goes on above the upper edge of the picture; h is what the glass front of the building shows of it. */ top?: number;

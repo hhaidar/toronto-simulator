@@ -24,7 +24,7 @@ export function hire(url: string, o?: WorkerOptions): Worker {
   const kept: { m: unknown; own?: Transferable[]; sent: boolean }[] = []; let w: Worker, here = false, over = false, dead: ReturnType<typeof wayNow> | undefined, n = 0, most = PATIENCE, calm = (): void => {};
   const send = (all: boolean): void => { for (const k of kept) { if (k.sent) continue; if (!all && k.own?.length) return; k.sent = true; w.postMessage(k.m, k.own ?? []); } };
   const face = { onmessage: null as Worker['onmessage'], onerror: null as Worker['onerror'], postMessage(m: unknown, own?: Transferable[]) { if (here) w.postMessage(m, own ?? []); else { kept.push({ m, own, sent: false }); send(false); } }, terminate() { over = true; cameAfterAll.delete(news); calm(); hired.delete(me); w.terminate(); } }, me = face as unknown as Worker;
-  let again: (why: string) => void; const news = (u: string): void => { if (u === url && !here) again('its file has just come'); };
+  let again: (why: string) => void; const news = (u: string): void => { if (u === url.split('#')[0] && !here) again('its file has just come'); };
   const start = (): void => {
     const by = wayNow(dead), mine = (w = new Worker(url, { ...o, credentials: by, name: by })); n++; calm = patience((turn) => { if (turn) { n--; most *= 2; } dead = by; mineAgain('no answer'); }, most); for (const k of kept) k.sent = false; send(false);
     const mineAgain = (why: string): void => { if (here || over || mine !== w) return; calm(); mine.terminate(); if (n < STARTS) { console.warn(`started again: ${url}: ${why}`); start(); } else face.onerror?.call(me, new ErrorEvent('error', { message: `${url} did not arrive` })); }; again = mineAgain;

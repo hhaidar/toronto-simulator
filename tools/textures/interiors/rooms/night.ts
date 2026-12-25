@@ -20,7 +20,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Stage light comes in nearly pure basic colours, because the city lets each of them swell on its own. */
 const RED: Rgb = [1, 0.012, 0.03], GREEN: Rgb = [0.02, 1, 0.06], BLUE: Rgb = [0.035, 0.07, 1];
 /** Flat strip of light from a to b, shining along n. */
-function strip(R: Room, a: V3, b: V3, n: V3, w: number, c: Rgb, L: number): void {
+export function strip(R: Room, a: V3, b: V3, n: V3, w: number, c: Rgb, L: number): void {
   const s = v3.scale(v3.norm(v3.cross(n, v3.sub(b, a))), w / 2); R.g.use(R.mat({ c: '#000000', glow: times(c, L), lamp: true })).quad(v3.add(a, s), v3.sub(a, s), v3.sub(b, s), v3.add(b, s));
 }
 /**
@@ -111,30 +111,30 @@ const tinted = (R: Room, c: string, solid = false): M => R.mat(solid ? { c, r: 0
 const SPIRITS = ['#d98a2a', '#b5611c', '#f0e6d0', '#8a4316', '#5a8a50', '#e8c070', '#9a2226', '#4a80a4', '#f4f6f0', '#cfe0dc', '#d9b04a', '#f2f4f2'], LABELS = ['#efe4c8', '#1f1a16', '#c9a24f', '#e8e0d0', '#7a1f22', '#24384a', '#f4f0e4'], CAPS = ['#1c1c1e', '#c9a24f', '#7a1f22', '#d8d4c8', '#2a3a30'];
 const BOTTLES: [K.BottleKind, number, number][] = [['spirit', 0.083, 0.285], ['spirit', 0.083, 0.285], ['square', 0.077, 0.245], ['round', 0.125, 0.245], ['wine', 0.075, 0.306], ['burgundy', 0.083, 0.301]];
 /** Rows of spirits on a shelf of height h: small groups of the same bottle, a gap here and there. z is the middle of the front row. */
-function spirits(R: Room, x0: number, x1: number, y: number, z: number, h: number, o: { rows?: number; segs?: number; pal?: string[]; full?: number; solid?: boolean } = {}): void {
+export function spirits(R: Room, x0: number, x1: number, y: number, z: number, h: number, o: { rows?: number; segs?: number; pal?: string[]; full?: number; solid?: boolean } = {}): void {
   for (let q = 0; q < (o.rows ?? 1); q++) for (let x = x0 + R.rand(0, 0.03); x < x1 - 0.09; ) {
     if (R.r() > (o.full ?? 0.94)) { x += R.rand(0.05, 0.13); continue; } const [k, w, t] = R.pick(BOTTLES), s = Math.min(R.rand(0.98, 1.26), (h - 0.02) / t), glass = tinted(R, R.pick(o.pal ?? SPIRITS), o.solid), lab = R.mat({ c: R.pick(LABELS), r: 0.6 }), cap = R.mat({ c: R.pick(CAPS), r: 0.3 });
     for (let i = R.int(1, 4); i > 0 && x < x1 - 0.09; i--) { K.bottle(R.g, k, glass, lab, cap, x + (w * s) / 2, y, z - q * 0.1 + R.rand(-0.012, 0.012), s, o.segs ?? 10); x += w * s + R.rand(0.004, 0.022); }
   }
 }
 /** Under-counter fridge with a glass door, authored on its back with the front at z = d. */
-function barFridge(R: Room, x: number, w: number, h: number, d: number, k = 5200, lm = 420): void {
+export function barFridge(R: Room, x: number, w: number, h: number, d: number, k = 5200, lm = 420): void {
   const g = R.g, C = K.common(R), inside = R.mat({ c: '#cfd6da', r: 0.5 }); g.use(C.black).box(x, h / 2, d / 2 - 0.02, w, h, d - 0.05, 'Z'); g.use(inside).box(x, h / 2, 0.06, w - 0.06, h - 0.1, 0.02); for (const s of [-1, 1]) g.use(inside).box(x + s * (w / 2 - 0.03), h / 2, d / 2 - 0.02, 0.01, h - 0.1, d - 0.12); K.led(R, [x - w / 2 + 0.05, h - 0.07, d - 0.09], [x + w / 2 - 0.05, h - 0.07, d - 0.09], { w: 0.02, lm, k, n: v3.norm([0, -1, -0.6]) });
   for (const y of [0.09, 0.09 + (h - 0.16) / 2]) { g.use(C.steel).box(x, y, d / 2 - 0.02, w - 0.08, 0.008, d - 0.14); for (let r = 0; r < 2; r++) { let c = '#5a3214', q = 0; for (let i = 0; i < Math.floor((w - 0.1) / 0.067); i++) { if (q-- <= 0) { q = R.int(2, 5); c = R.pick(['#6a3a16', '#3f6a34', '#e8e4d0', '#7a4a1c', '#2f5a34']); } K.bottle(g, 'beer', tinted(R, c), R.mat({ c: R.pick(['#e9dfc8', '#b5322a', '#1f4f86', '#e0a92c']), r: 0.6 }), R.mat({ c: '#c9a24f', m: 1, r: 0.3 }), x - w / 2 + 0.085 + i * 0.067, y + 0.005, d - 0.13 - r * 0.08, 1.05, 8); } } }
   g.use(C.black); for (const s of [-1, 1]) { g.box(x + s * (w / 2 - 0.02), h / 2, d - 0.03, 0.04, h, 0.03); g.box(x, h / 2 + s * (h / 2 - 0.02), d - 0.03, w - 0.08, 0.04, 0.03); } g.use(R.mat({ c: '#eef5f5', glass: true })).box(x, h / 2, d - 0.03, w - 0.08, h - 0.08, 0.004, 'xXyYz'); g.use(C.steel); K.rod(g, [x - w / 2 + 0.05, h * 0.3, d + 0.012], [x - w / 2 + 0.05, h * 0.7, d + 0.012], 0.007, 7);
 }
 /** Coupe with a coloured drink. */
-function coupe(R: Room, x: number, y: number, z: number, c: string, s = 1): void { const g = R.g, t = (p: V2[]) => p.map(([a, b]) => [a * s, b * s] as V2); g.use(K.common(R).glass); K.turn(g, x, y, z, t([[0.032, 0], [0.032, 0.002], [0.005, 0.006], [0.0035, 0.05], [0.004, 0.092], [0.02, 0.1], [0.045, 0.122], [0.05, 0.146]]), 16); g.use(R.mat({ c, r: 0.12, trans: 0.3 })); K.turn(g, x, y, z, t([[0.004, 0.096], [0.019, 0.103], [0.043, 0.123], [0.046, 0.135], [0, 0.136]]), 14); }
+export function coupe(R: Room, x: number, y: number, z: number, c: string, s = 1): void { const g = R.g, t = (p: V2[]) => p.map(([a, b]) => [a * s, b * s] as V2); g.use(K.common(R).glass); K.turn(g, x, y, z, t([[0.032, 0], [0.032, 0.002], [0.005, 0.006], [0.0035, 0.05], [0.004, 0.092], [0.02, 0.1], [0.045, 0.122], [0.05, 0.146]]), 16); g.use(R.mat({ c, r: 0.12, trans: 0.3 })); K.turn(g, x, y, z, t([[0.004, 0.096], [0.019, 0.103], [0.043, 0.123], [0.046, 0.135], [0, 0.136]]), 14); }
 /** Short glass with a drink on ice. */
-function rocks(R: Room, x: number, y: number, z: number, c: string, s = 1): void { const g = R.g; g.use(K.common(R).glass); K.turn(g, x, y, z, ([[0, 0.004], [0.034, 0.004], [0.037, 0.01], [0.041, 0.09]] as V2[]).map(([a, b]) => [a * s, b * s]), 14); g.use(tinted(R, c)); K.turn(g, x, y, z, ([[0, 0.006], [0.0335, 0.008], [0.0375, 0.062], [0, 0.063]] as V2[]).map(([a, b]) => [a * s, b * s]), 12); R.at(x + 0.004, y + 0.045 * s, z, x * 7, (q) => q.use(R.mat({ c: '#f2f8f8', glass: true })).bevelBox(0, 0, 0, 0.034 * s, 0.034 * s, 0.034 * s, 0.004)); }
+export function rocks(R: Room, x: number, y: number, z: number, c: string, s = 1): void { const g = R.g; g.use(K.common(R).glass); K.turn(g, x, y, z, ([[0, 0.004], [0.034, 0.004], [0.037, 0.01], [0.041, 0.09]] as V2[]).map(([a, b]) => [a * s, b * s]), 14); g.use(tinted(R, c)); K.turn(g, x, y, z, ([[0, 0.006], [0.0335, 0.008], [0.0375, 0.062], [0, 0.063]] as V2[]).map(([a, b]) => [a * s, b * s]), 12); R.at(x + 0.004, y + 0.045 * s, z, x * 7, (q) => q.use(R.mat({ c: '#f2f8f8', glass: true })).bevelBox(0, 0, 0, 0.034 * s, 0.034 * s, 0.034 * s, 0.004)); }
 /** Pint with a head of foam, `f` = how much is left. */
-function pint(R: Room, x: number, y: number, z: number, c = '#e09a34', f = 0.92): void {
+export function pint(R: Room, x: number, y: number, z: number, c = '#e09a34', f = 0.92): void {
   const g = R.g, r = (t: number) => 0.0295 + 0.0125 * t, h = 0.15; g.use(K.common(R).glass); K.turn(g, x, y, z, [[0, 0.004], [0.029, 0.004], [0.0305, 0.012], [0.043, h]], 14); if (f < 0.05) return; const t = f * 0.9; g.use(tinted(R, c)); K.turn(g, x, y, z, [[0, 0.01], [r(0.06) - 0.0012, 0.012], [r(t) - 0.0012, h * t]], 14); g.use(R.mat({ c: '#f3ead6', r: 0.8 })); K.turn(g, x, y, z, [[r(t) - 0.0014, h * t - 0.004], [r(t + 0.08) - 0.0012, h * (t + 0.075)], [r(t) * 0.8, h * (t + 0.09)], [0, h * (t + 0.085)]], 14);
 }
 /** Glasses hanging upside down from a rack at height y. */
-function hanging(R: Room, x0: number, x1: number, y: number, z: number, n: number): void { const m = K.common(R).glass; for (let i = 0; i < n; i++) if (R.r() < 0.93) R.tilt(x0 + ((x1 - x0) * (i + 0.5)) / n, y, z, 0, PI, 0, (q) => K.wineGlass(q, m, 0, 0, 0, 1.02)); }
+export function hanging(R: Room, x0: number, x1: number, y: number, z: number, n: number): void { const m = K.common(R).glass; for (let i = 0; i < n; i++) if (R.r() < 0.93) R.tilt(x0 + ((x1 - x0) * (i + 0.5)) / n, y, z, 0, PI, 0, (q) => K.wineGlass(q, m, 0, 0, 0, 1.02)); }
 /** Shaker, strainer cup, bar spoons in a glass, on a bar mat. */
-function barTools(R: Room, x: number, y: number, z: number): void {
+export function barTools(R: Room, x: number, y: number, z: number): void {
   const g = R.g, C = K.common(R); g.use(C.rubber).bevelBox(x, y + 0.004, z, 0.44, 0.008, 0.2, 0.003); g.use(C.chrome); K.turn(g, x - 0.12, y + 0.008, z, [[0.034, 0], [0.043, 0.12], [0.043, 0.125], [0.034, 0.17], [0.024, 0.185], [0.024, 0.21], [0, 0.216]], 18); K.turn(g, x, y + 0.008, z + 0.02, [[0.03, 0], [0.044, 0.15], [0.041, 0.15], [0.028, 0.01]], 18); g.use(C.glass); K.turn(g, x + 0.12, y + 0.008, z, [[0.035, 0], [0.043, 0.13]], 14); g.use(C.steel); for (let i = 0; i < 4; i++) K.rod(g, [x + 0.12, y + 0.02, z], [x + 0.12 + Math.cos(i * 1.7) * 0.05, y + 0.27, z + Math.sin(i * 1.7) * 0.05], 0.0025, 5);
 }
 
@@ -363,7 +363,7 @@ function darts(R: Room, wood: M): void {
   for (const [x, y, c] of [[0.05, 0.13, '#c22a2a'], [-0.03, 0.1, '#c22a2a'], [0.012, 0.012, '#2a56b0'], [-0.12, -0.05, '#2a56b0']] as const) { g.use(C.steel).cylinder([x, y, 0.066], [x + 0.004, y + 0.012, 0.145], 0.0032, 0.0032, 7); g.use(R.mat({ c, r: 0.5 })); for (let k = 0; k < 2; k++) R.tilt(x + 0.006, y + 0.018, 0.168, 0, -0.14, (k * PI) / 2 + 0.4, (q) => q.box(0, 0, 0, 0.03, 0.0015, 0.042)); }
 }
 /** Long brass beer rail with n taps, handles towards +Z. */
-function tapRail(R: Room, n: number): void {
+export function tapRail(R: Room, n: number): void {
   const g = R.g, C = K.common(R), p = 0.108, w = n * p, top = 0.34; g.use(C.brass); K.rod(g, [-w / 2 - 0.02, top, 0], [w / 2 + 0.02, top, 0], 0.036, 16); for (const s of [-1, 1]) g.ellipsoid([s * (w / 2 + 0.02), top, 0], [0.046, 0.046, 0.046], 14, 10); for (const x of w > 1 ? [-w * 0.38, 0, w * 0.38] : [-w * 0.3, w * 0.3]) K.turn(g, x, 0, 0, [[0.07, 0], [0.07, 0.012], [0.04, 0.03], [0.026, 0.06], [0.026, 0.25], [0.042, 0.28], [0.03, 0.31]], 18);
   g.use(C.steel).box(0, 0.01, 0.1, w + 0.02, 0.02, 0.17); g.use(C.black); for (let i = 0; i < 24; i++) g.box(-w / 2 + (w * (i + 0.5)) / 24, 0.0205, 0.1, w / 50, 0.002, 0.14, 'y'); const cols = ['#a3202e', '#e6dcc2', '#1f4f86', '#d9992a', '#1c1c1e', '#2f6b46', '#7a4a24', '#c9561e'];
   for (let i = 0; i < n; i++) {

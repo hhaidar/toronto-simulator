@@ -2,17 +2,19 @@
  * Fire engine: a flat-fronted cab for the whole crew, its roof stepped down in front for the light bar, a pump panel, and lockers behind roller shutters.
  * Red with an amber band that starts in a chequer, as the ones in this city; it says no more than FIRE.
  */
-import { Geo, type V2, type V3, v3 } from '../../core/geo.ts';
+import { Geo, type V2, type V3 } from '../../core/geo.ts';
 import { M } from '../../core/materials.ts';
 import { type Body, buildBody, type Look, pair, shut, type Side } from './kit/body.ts';
 import { crate, type View } from './kit/crate.ts';
-import { blink, circle, faceSign, grille, sign, wheelOf, wipe } from './kit/features.ts';
+import { blink, circle, faceSign, grille, sign, wheelOf } from './kit/features.ts';
 import { VM } from './kit/mats.ts';
 import { mix, rounded } from './kit/math.ts';
-import { barProfile, handle, mount, plate, pod, sweep, type WheelStyle } from './kit/parts.ts';
+import { handle, mount, plate, pod, type WheelStyle } from './kit/parts.ts';
 import type { Patch } from './kit/patch.ts';
 import { slab } from './kit/slab.ts';
 import { box } from './kit/transit.ts';
+import { WIPERS } from './kit/wiper-list.ts';
+import { wipers } from './kit/wipers.ts';
 
 const ZF = -2.72, ZR = 2.42, R = 0.5, HALF = 1.2, SILL = 0.54;
 /** Cab from its nose to its back wall; the body behind it. */
@@ -160,8 +162,7 @@ export function fireengine(lod: number): Geo {
   });
   if (!near) return g;
   fittings(g);
-  const at = (x: number, h: number, up: number): V3 => { const q = b.s.face(Math.abs(x), h), n: V3 = [x < 0 ? -q.n[0] : q.n[0], q.n[1], q.n[2]]; return v3.add([x, q.p[1], q.p[2]], v3.scale(n, up)); }; g.use(VM.trim);
-  for (const s of [-1, 1]) { sweep(g, [at(s * 0.52, 1.56, 0.014), at(s * 0.4, 1.78, 0.034), at(s * 0.3, 1.98, 0.022)], [0, 0, -1], barProfile(0.02, 0.016), {}); sweep(g, [at(s * 0.42, 1.68, 0.016), at(s * 0.3, 1.98, 0.018), at(s * 0.18, 2.28, 0.016)], [0, 0, -1], barProfile(0.022, 0.016), {}); }
+  wipers(g, b, WIPERS.fireengine);
   g.use(VM.amber); for (const x of [-0.8, -0.2, 0, 0.2, 0.8]) { const y = b.s.face(Math.abs(x), 2.44); g.box(x, 2.45, y.p[2] - 0.004, 0.08, 0.035, 0.04, 'Z'); }
   return g;
 }

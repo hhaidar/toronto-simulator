@@ -6,6 +6,7 @@ import { rng } from '../core/geo.ts';
 import { Bank, RATE } from './bank.ts';
 import { Desk, Head } from './desk.ts';
 import { Wheel } from './drive.ts';
+import { Fairground } from './fairground.ts';
 import { Birds, Weather, Wildlife } from './nature.ts';
 import { Rotor } from './rotor.ts';
 import { Scene, smoothstep, type AudioFrame } from './scene.ts';
@@ -28,7 +29,7 @@ const SOMEWHERE: Around = { closed: 0.55, deep: 0.35, roof: 0, walls: [99, 99, 9
 
 export class Soundscape {
   private readonly bank: Bank; private readonly head = new Head(); private readonly scene = new Scene(this.head); private readonly rnd: () => number;
-  private ctx: BaseAudioContext | null; private rig: { desk: Desk; steps: Steps; street: Street; town: Town; weather: Weather; wild: Wildlife; birds: Birds; night: Nightlife; spots: Spots; rotor: Rotor; under: Under; wheel: Wheel } | null = null;
+  private ctx: BaseAudioContext | null; private rig: { desk: Desk; steps: Steps; street: Street; town: Town; weather: Weather; wild: Wildlife; birds: Birds; night: Nightlife; spots: Spots; fair: Fairground; rotor: Rotor; under: Under; wheel: Wheel } | null = null;
   private volume = 0.7; private due = STEP; private lx = NaN; private lz = 0; private asleep = 0; private clock = -1; private stuck = 0; private lead = Infinity; /** Seconds since you were somewhere else entirely. */ private here = 9;
 
   /** Pass a context only to render somewhere else than to the speakers, and a bank to wait for all of its sounds first (tests do). */
@@ -65,7 +66,7 @@ export class Soundscape {
     if (Math.hypot(f.x - this.lx, f.z - this.lz) > 45) { g.street.scatter(); this.here = 0; } else this.here += s.dt; this.lx = f.x; this.lz = f.z;
     // snow swallows the treble and the echo; so does height
     const deep = f.metro?.deep ?? 0; d.setAir(deep > 0.98 ? 15000 : (1 - 0.85 * deep) * (15000 * (1 - 0.72 * smoothstep(0.1, 1, s.snow * 0.8 + e.snow * 0.5))) * (1 - 0.91 * d.shut) / (1 + s.h / 260), this.here < 0.12 ? 0 : 1); d.setRoom(deep > 0.5 ? (f.metro!.ride || f.metro!.lift ? CAR : HALL) : f.around ?? SOMEWHERE, (1 - 0.75 * s.snow) * s.low, this.head);
-    g.under.update(s); g.street.update(s); g.town.update(s); g.weather.update(s); g.wild.update(s); g.birds.update(s); g.night.update(s); g.spots.update(s); g.rotor.update(s); g.wheel.update(s, f.drive ?? null); d.settle(); this.bank.tidy(s.dt);
+    g.under.update(s); g.street.update(s); g.town.update(s); g.weather.update(s); g.wild.update(s); g.birds.update(s); g.night.update(s); g.spots.update(s); g.fair.update(s); g.rotor.update(s); g.wheel.update(s, f.drive ?? null); d.settle(); this.bank.tidy(s.dt);
   }
 
   /**
@@ -79,7 +80,7 @@ export class Soundscape {
 
   private build(): void {
     if (this.rig || !this.ctx) return;
-    const desk = new Desk(this.ctx, this.bank, this.rnd); this.rig = { desk, steps: new Steps(desk), street: new Street(desk), town: new Town(desk), weather: new Weather(desk), wild: new Wildlife(desk), birds: new Birds(desk), night: new Nightlife(desk), spots: new Spots(desk), rotor: new Rotor(desk), under: new Under(desk), wheel: new Wheel(desk) };
+    const desk = new Desk(this.ctx, this.bank, this.rnd); this.rig = { desk, steps: new Steps(desk), street: new Street(desk), town: new Town(desk), weather: new Weather(desk), wild: new Wildlife(desk), birds: new Birds(desk), night: new Nightlife(desk), spots: new Spots(desk), fair: new Fairground(desk), rotor: new Rotor(desk), under: new Under(desk), wheel: new Wheel(desk) };
     this.settle(1.1); // rise slowly the first time
   }
   /** Bring the output level to where it should be, and let the audio thread sleep while nobody can hear it. */

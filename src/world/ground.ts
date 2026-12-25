@@ -6,6 +6,7 @@ import earcut from 'earcut';
 import { CURB_H, LAKE_Y, WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, bedAt, bedLines, diveAt, diving } from '../shared/rail.ts';
 import { FOLDS, isHilly, landAt } from '../shared/land.ts';
+import { DOWNTOWN } from '../shared/sheets.ts';
 import type { Poly, StreetsFile } from '../shared/city-types.ts';
 import { rng } from '../core/geo.ts';
 import { M, defineMaterial } from '../core/materials.ts';
@@ -14,7 +15,6 @@ import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
 import { clear, Elevated } from './ramps.ts';
 import { deckCells, deckLines } from './viaduct-lines.ts';
 import { EXACT, islands } from './islands.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
 import { FLOORS, PAVE, stepped, WALK_UP, WALK_WIDTH, WALKS } from '../shared/bentway-ground.ts';
 
 export const K = { Road: 0, Walk: 1, Plaza: 2, Grass: 3, Lot: 4, Board: 5, Kerb: 6, Deck: 7, Ballast: 8, Pool: 9, Quay: 10, Outer: 11, Side: 12, Track: 13, /** walls of the railway; v = metres below their top, or inside the cut minus the metres above their foot */ Retain: 14, /** u = metres from its edge, v = 0 sand, 1 gravel */ Sand: 15,
@@ -59,7 +59,7 @@ function paving(poly: Poly): [number, number] {
   const p = poly.outer, n = p.length / 2; let x = 0, z = 0, best = 0, a = 0;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2]! - p[i * 2]!, dz = p[j * 2 + 1]! - p[i * 2 + 1]!, l = Math.hypot(dx, dz); x += p[i * 2]! / n; z += p[i * 2 + 1]! / n; if (l > best) { best = l; a = Math.atan2(dz, dx); } }
   a -= Math.round(a / (Math.PI / 2)) * (Math.PI / 2); const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-  if (Math.abs(x - 356) < 60 && Math.abs(z + 950) < 60) return [5, 0]; if (z > 770) return [x > -1200 && x < -1000 ? 6 : h < 0.7 ? 3 : 1, a]; if (x > -230 && x < 120 && z > -800 && z < -540) return [2, a]; if (x > -170 && x < 340 && z > -430 && z < 170) return [1, a]; if (x > 430 && z > -360 && z < 430) return [h < 0.8 ? 4 : 0, a];
+  if (!DOWNTOWN) return [h < 0.5 ? 2 : h < 0.8 ? 0 : 1, a]; if (Math.abs(x - 356) < 60 && Math.abs(z + 950) < 60) return [5, 0]; if (z > 770) return [x > -1200 && x < -1000 ? 6 : h < 0.7 ? 3 : 1, a]; if (x > -230 && x < 120 && z > -800 && z < -540) return [2, a]; if (x > -170 && x < 340 && z > -430 && z < 170) return [1, a]; if (x > 430 && z > -360 && z < 430) return [h < 0.8 ? 4 : 0, a];
   return [h < 0.5 ? 0 : h < 0.72 ? 2 : h < 0.88 ? 1 : 4, a];
 }
 const flatOf = (poly: Poly) => { const f = poly.outer.slice(), h: number[] = []; for (const r of poly.holes ?? []) { h.push(f.length / 2); for (const c of r) f.push(c); } return { f, h }; };

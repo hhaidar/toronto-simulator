@@ -40,5 +40,5 @@ fn light8(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4)
     if (v.from_ == 1u) { let own = textureSampleGrad(picturesTiles, tileSampler, v.uv, (G.look >> 8u) & 15u, tx, ty); c = mix(vec4f(own.rgb, v.c.a), c, own.a); } // of a tile only what something hides from that eye
   }
   var lamp = vec3f(G.power * 0.95 * (0.35 + 0.65 * frame.sunDir.w)); if ((G.kind & 512u) != 0u) { lamp *= roomPulse(f32((G.kind >> 16u) & 7u)); }
-  return vec4f(-max(roomLight(c, lamp, roomDay()), vec3f(1e-5)), length(v.w - frame.camPos.xyz));
+  return vec4f(-max(roomShow(G.kind & 255u, v.q, roomLight(c, lamp, roomDay()), lamp), vec3f(1e-5)), length(v.w - frame.camPos.xyz));
 }

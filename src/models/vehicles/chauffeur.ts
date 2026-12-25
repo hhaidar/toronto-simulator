@@ -86,7 +86,7 @@ export function chauffeur(lod: number): Geo {
   const g = new Geo(), b = buildBody(LOOK, lod, g), skin = g.idx.length;
   trimmings(b, g, {
     bent: full, body: VM.paint, reg: 'CTVN 604', mirror: { z: -0.78, y: 1.125, size: [0.215, 0.17, 0.13] }, handles: { z: [-0.05, 0.98], up: 0.036 },
-    plateF: 0.47, plateR: 0.94, sink: 0.012, wipers: { z0: -1.17, bow: 0.28, x: [[-0.55, 0.08], [0.12, 0.66]] }, fin: 1.8,
+    plateF: 0.47, plateR: 0.94, sink: 0.012, wipers: { z0: -1.17, bow: 0.28, x: [[-0.56, 0.33], [0, 0.71]], blade: [0.66, 0.53] }, fin: 1.8,
   });
   rails(b, g, -0.15, 1.95, 0.575, VM.gloss, 0.032);
   if (lod < 2) for (const s of [1, -1]) {

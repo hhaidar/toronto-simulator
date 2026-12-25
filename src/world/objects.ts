@@ -44,7 +44,8 @@ const BLEND = 0.06, RISE = 0.14, RISE_MAX = 60;
 /** How much there is of something with radius R that comes up at the edge of sight: 1 = all of it. */
 export const coming = (reach: number, R: number, dist: number): number => Math.min(1, (reach + R - dist) / Math.min(reach * RISE, RISE_MAX));
 
-const PART_KIND = { wheel: 0, steer: 1, spin: 2, rigid: 3, jet: 4, swing: 5, roll: 6, door: 7, hang: 8, skirt: 9, hand: 10, lift: 11, wipe: 12, slew: 13, fall: 14, /** src/models/ride.ts */ ride: 15 } as const;
+const PART_KIND = { wheel: 0, steer: 1, spin: 2, rigid: 3, jet: 4, swing: 5, roll: 6, door: 7, hang: 8, skirt: 9, hand: 10, lift: 11, wipe: 12, slew: 13, fall: 14, /** src/models/ride.ts */ ride: 15, blade: 16 } as const;
+/** How far a wiper goes stands behind the point: a quarter of what is missing to 2. */ const kindOf = (p: PartDef): number => PART_KIND[p.kind] + (p.kind === 'wipe' || p.kind === 'blade' ? 0.5 - (p.turn ?? 1) / 4 : 0);
 
 const FORMAT = [
   { semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true },
@@ -98,7 +99,7 @@ export class Objects {
     const ps = lods.map((q) => (q instanceof Shelf ? q.head : packed(q))), p0 = ps[0]!, partBase = this.parts.length / 4, u = new Uint16Array(p0.buf);
     for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${id} uses material ${materialTable()[u[i]!]?.name}, which was defined after the table went to the GPU`); break; }
     for (const p of ps) if (p !== p0) sameParts(id, p, p0);
-    for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, PART_KIND[p.kind], p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
+    for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
     const shelf = LEAN && !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
     this.models.push({ id, moves: p0.parts, fine: null, late: false, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0) });

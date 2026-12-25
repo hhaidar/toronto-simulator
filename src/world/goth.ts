@@ -4,6 +4,7 @@
  * or dark red. Dark eyes and lips, a band around her neck, and she goes about her day like everybody else. goth.wgsl paints what clothes and hair colours alone cannot, with the small pictures of
  * tools/people/makeup.ts. All of them together are about one in 250 passers-by, a little more often on Queen West, in Kensington and in the evening where the clubs are.
  */
+import { downtown } from '../shared/sheets.ts';
 import { WHO } from '../sim/types.ts';
 import type { PersonModel } from './people-assets.ts';
 
@@ -15,7 +16,7 @@ const VERSIONS: readonly (readonly [id: string, often: readonly [warm: number, c
   ['w22', [3, 2], [BLACK, RED]], ['w25', [3, 2], [PURPLE, BLACK, RED]], ['w32', [3, 2], [RED, BLACK, PURPLE]], ['w33', [3, 2], [PURPLE, BLACK]],
 ];
 /** Whose faces have to be painted. */ export const GOTHS = new Set(VERSIONS.map((v) => v[0]));
-/** Around Queen and Spadina and in Kensington Market: x, z, metres, how many times as often. */ const HOME = [[-1116, -532, 420, 1.5], [-1269, -1122, 280, 1.7]] as const;
+/** Around Queen and Spadina and in Kensington Market: x, z, metres, how many times as often. */ const HOME = downtown([[-1116, -532, 420, 1.5], [-1269, -1122, 280, 1.7]] as const);
 /** One in so many. */ const ONE_IN = 65, EVENING = new Set<number>([WHO.Night, WHO.Bar, WHO.Date, WHO.DateHer]);
 
 const hash = (a: number, b: number): number => { let h = Math.imul(a ^ 0x5bd1e995, 0x85ebca6b) ^ Math.imul(b + 0x27d4eb2f, 0xc2b2ae35); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 13), 0x297a2d39); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

@@ -5,7 +5,7 @@
 import { bestOn } from './start.ts';
 import { Season } from '../shared/env.ts';
 import { aloft, type HudState, type Place, type SimApi, type Stand } from './api.ts';
-import { AREA, AREAS, openArea } from './areas.ts';
+import { AREA, AREAS } from './areas.ts';
 import type { CityMap, HudMapData } from './citymap.ts';
 import { el, Flag, svg, Txt } from './dom.ts';
 import { clockText, dateOf, degrees, minuteOf, splitStreet, WEATHER_LABEL } from './format.ts';
@@ -20,7 +20,7 @@ import { Sketch } from './sketch.ts';
 import { lastVisit } from './visit.ts';
 import { WORDMARK } from './wordmark.ts';
 
-export interface AtlasActions { /** Into the city, from the start screen. */ start(): void; /** Elsewhere, during the walk. */ go(t: Target): void; close(): void; controls(): void; /** Time and weather. */ sky(): void; /** For whoever listens to the page. */ tell(text: string): void }
+export interface AtlasActions { /** Into the city, from the start screen. */ start(): void; /** Elsewhere, during the walk. */ go(t: Target): void; close(): void; controls(): void; /** Time and weather. */ sky(): void; /** For whoever listens to the page. */ tell(text: string): void; /** To another part of the city; without a place its map asks where to begin. */ cross(area: string, place?: Place): void }
 /** Metres of the city from edge to edge when the map opens during the walk. */
 const WALK = 1350; /** Less room than this ahead, in metres, and one looks at a wall. */ const NEAR = 6;
 /** So many well-known places stand on the start screen where none is marked as one of the `first`; the others are on the plan, on M and in the search. */ const FEW = 8;
@@ -38,7 +38,7 @@ export class Atlas {
   private api: SimApi | null = null; private names: Gazetteer | null = null; private chosen: Target | null = null; /** Finds the chosen spot once more, now that the city itself can be asked where one can stand. */ private anew: (() => Target) | null = null;
   private readonly last = lastVisit(); private resumed = false; private p = -1; private minute = -1; private sky = ''; private sent = 0; private listed = ''; private size: [number, number, number, number] = [1, 1, 1, 15]; private lost = false;
 
-  constructor(private readonly places: readonly Place[], private readonly act: AtlasActions, asked: Stand | null, fov: () => number) {
+  constructor(private readonly places: readonly Place[], private readonly act: AtlasActions, asked: Stand | null, fov: () => number, /** Well-known places in other parts of the city: they are on no plan here, but in the list and in the search. */ private readonly beyond: readonly Place[] = []) {
     this.plan = new PlanView({ pick: (x, z, close) => this.pick(x, z, close), place: (id) => { const p = places.find((q) => q.id === id); if (p) this.toPlace(p, 'plan'); }, name: (x, z, close) => this.names?.name(x, z, close) ?? '' }, `Map of Toronto, ${AREA.name}. Arrow keys move it, plus and minus zoom, Enter chooses the middle.`);
     const press = (cls: string, f: () => void, attrs: Record<string, string>, ...kids: (Node | string)[]) => { const b = el('button', cls, { type: 'button', ...attrs }, ...kids); b.addEventListener('click', f); return b; };
     // the top: whose plan this is, or where one is, and the search
@@ -47,7 +47,7 @@ export class Atlas {
     this.head = el('header', 'th-top', null,
       el('div', 'th-title for-start', null, el('h1', 'th-brand', { 'aria-label': 'Toronto' }, svg(WORDMARK)), press('th-plain k-controls', () => act.controls(), { 'aria-keyshortcuts': '?' }, svg(ICON.keys, 'k-keys'), svg(ICON.stick, 'k-touch'), 'Controls')),
       el('div', 'th-title for-map', null, el('div', 'th-here', null, el('span', '', null, 'You are at'), el('strong', '', null, this.where.node)), press('th-plain k-keys', () => act.close(), { 'aria-keyshortcuts': 'M', title: 'Back to the street' }, 'Back', el('kbd', '', { 'aria-hidden': 'true' }, 'M'))),
-      AREAS.length > 1 ? el('div', 'th-seg th-areas', { role: 'group', 'aria-label': 'Part of the city' }, ...AREAS.map((a) => press('', () => { if (a.id !== AREA.id) openArea(a.id); }, { 'aria-pressed': String(a.id === AREA.id) }, a.name))) : null,
+      AREAS.length > 1 ? el('div', 'th-seg th-areas', { role: 'group', 'aria-label': 'Part of the city' }, ...AREAS.map((a) => press('', () => { if (a.id !== AREA.id) act.cross(a.id); }, { 'aria-pressed': String(a.id === AREA.id) }, a.name))) : null,
       el('div', 'th-ask for-start', null, el('h2', '', null, 'Where do you want to start?'), el('p', '', null, el('span', 'k-keys', null, 'Click'), el('span', 'k-touch', null, 'Tap'), ' the map, search, or pick a place below.')),
       el('div', 'th-find', { role: 'search' }, svg(ICON.search), this.input, clear), this.none, this.found);
     // the rest: the window, the button, and what is worth a visit
@@ -64,7 +64,7 @@ export class Atlas {
     this.listen(); this.plan.setPlaces(places.filter((p) => !(p as Stand).deck)); /* the tower has its mark already */ this.plan.show(true); this.fill();
     // where to begin when nobody says anything: where the address says, where one was last time, or in front of the first place
     const known = asked && 'id' in asked ? places.find((q) => q.id === (asked as Place).id && q.x === asked.x && q.z === asked.z) : null, p = places[0];
-    if (known) this.toPlace(known, 'quiet'); else if (asked && this.last && asked.y === undefined && Math.hypot(asked.x - this.last.x, asked.z - this.last.z) < 40) this.resume('quiet'); else if (asked) this.choose({ kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: asked }, 'quiet', () => this.name(asked)); else if (this.last) this.resume('quiet'); else if (p) this.toPlace(p, 'quiet');
+    if (known) this.toPlace(known, 'quiet'); else if (asked && !asked.car && this.last && asked.y === undefined && Math.hypot(asked.x - this.last.x, asked.z - this.last.z) < 40) this.resume('quiet'); else if (asked) this.choose({ kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: asked }, 'quiet', () => this.name(asked)); else if (this.last) this.resume('quiet'); else if (p) this.toPlace(p, 'quiet');
   }
 
   // --- what it is given ---------------------------------------------------------------------------------------------
@@ -104,38 +104,39 @@ export class Atlas {
     return { ...t, stand: { ...s, yaw, pitch: Math.abs(yaw - s.yaw) > 0.5 ? 0.05 : s.pitch } };
   }
   private pick(x: number, z: number, close: number): void { this.unfind(); const n = this.names, make = (): Target => this.clear(n!.at(x, z, close, this.fits)); if (n) this.choose(make(), 'plan', make); }
-  private toPlace(p: Place, how: 'plan' | 'list' | 'quiet'): void { const make = (): Target => this.names?.toPlace(p, this.fits) ?? { kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }; this.choose(make(), how, make); }
-  private name(s: Stand): Target { const n = this.names; if (!n) return { kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: s }; const up = s.deck && this.places.find((p) => (p as Stand).deck); if (up) return n.toPlace(up); const t = n.here(s.x, s.z, this.fits); return { ...t, stand: s.y !== undefined || this.fits(s.x, s.z) ? s : t.stand }; }
+  private toPlace(p: Place, how: 'plan' | 'list' | 'quiet'): void { if (this.beyond.includes(p)) { this.choose({ kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }, how, undefined, p); return; } const make = (): Target => this.names?.toPlace(p, this.fits) ?? { kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }; this.choose(make(), how, make); }
+  private name(s: Stand): Target { const n = this.names; if (!n) return { kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: s }; const up = s.deck && this.places.find((p) => (p as Stand).deck); if (up) return n.toPlace(up); const t = n.here(s.x, s.z, this.fits); return { ...t, stand: s.car || s.y !== undefined || this.fits(s.x, s.z) ? s : t.stand }; }
   private resume(how: 'list' | 'quiet'): void { const s = this.last; if (!s) return; const make = (): Target => (this.names ? { ...this.name(s), about: 'Your last location' } : { kind: 'spot', at: '', name: 'your last location', about: '', signs: ['Last location'], stand: s }); this.choose(make(), how, make); this.resumed = true; this.write(); }
   /** `how`: by a click on the plan, from a list, or without anybody asking. */
-  private choose(t: Target, how: 'plan' | 'list' | 'quiet', anew?: () => Target): void {
-    const was = this.resumed; this.resumed = how === 'quiet' && was; this.chosen = t; this.strayed = false; this.anew = anew ?? null; const s = t.stand; this.plan.setPin(s, t.signs, t.id, this.names?.shape(t)); this.lens.look(s, t.id); this.fChosen.set(true); this.write(); for (const li of this.list.children) { const b = li.firstElementChild!; if ((b as HTMLElement).dataset.id === t.id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
-    if (how === 'list') this.plan.fly(s.x, s.z, this.start ? 0 : 0.55); else if (how === 'plan') this.plan.reveal(s.x, s.z); if (how !== 'quiet') this.act.tell(`${this.go.textContent ?? ''}`); if (this.start) this.send();
+  private choose(t: Target, how: 'plan' | 'list' | 'quiet', anew?: () => Target, far: Place | null = null): void {
+    this.far = far; this.go.disabled = !far && !this.fReady.value && this.start; const was = this.resumed; this.resumed = how === 'quiet' && was; this.chosen = t; this.strayed = false; this.anew = anew ?? null; const s = t.stand; if (far) this.plan.setPin(null); else this.plan.setPin(s, t.signs, t.id, this.names?.shape(t)); this.lens.look(far ? null : s, t.id); this.fChosen.set(true); this.write(); for (const li of this.list.children) { const b = li.firstElementChild!; if ((b as HTMLElement).dataset.id === t.id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    if (far) { if (how !== 'quiet') this.act.tell(this.go.textContent ?? ''); return; } if (how === 'list') this.plan.fly(s.x, s.z, this.start ? 0 : 0.55); else if (how === 'plan') this.plan.reveal(s.x, s.z); if (how !== 'quiet') this.act.tell(`${this.go.textContent ?? ''}`); if (this.start) this.send();
   }
   /** The city goes there already, so that the window shows it. Not for every stop on the way through a list. */
-  private send(): void { const a = this.api, t = this.chosen; if (!a || !t || !this.start) return; const s = t.stand, l = this.there; if (l && l.x === s.x && l.z === s.z && l.yaw === s.yaw && l.y === s.y && l.pitch === s.pitch) return; this.there = s; clearTimeout(this.sent); if (!a.state.ready) { a.travel(t.stand); return; } this.lens.show(false); this.sent = window.setTimeout(() => { a.travel(t.stand); this.sent = window.setTimeout(() => { this.sent = 0; }, 170); }, 90); }
+  private send(): void { const a = this.api, t = this.chosen; if (!a || !t || !this.start || this.far) return; const s = t.stand, l = this.there; if (l && l.x === s.x && l.z === s.z && l.yaw === s.yaw && l.y === s.y && l.pitch === s.pitch) return; this.there = s; clearTimeout(this.sent); if (!a.state.ready) { a.travel(t.stand); return; } this.lens.show(false); this.sent = window.setTimeout(() => { a.travel(t.stand); this.sent = window.setTimeout(() => { this.sent = 0; }, 170); }, 90); }
 
-  /** Where the city stands already. */ private there: Stand | null = null;
+  /** Where the city stands already. */ private there: Stand | null = null; /** What is chosen lies in another part of the city. */ private far: Place | null = null;
 
   /** What the button says. */
   private write(): void {
-    const t = this.chosen; if (!t) return; const go = this.start ? (this.resumed ? 'Go on' : 'Visit') : 'Go', at = this.start ? this.resumed && t.at : t.at && 'to'; this.lead.set(this.start && !this.fReady.value ? 'Loading the city' : at ? `${go} ${at}` : go);
+    const t = this.chosen; if (!t) return; const go = this.start ? (this.resumed ? 'Go on' : 'Visit') : 'Go', at = this.start ? this.resumed && t.at : t.at && 'to'; this.lead.set(this.start && !this.fReady.value && !this.far ? 'Loading the city' : at ? `${go} ${at}` : go);
     const parts = t.kind === 'street' || t.kind === 'corner' ? t.name.split(' & ') : [], nodes = parts.length ? parts.flatMap((p, i) => { const n = splitStreet(p); return [i ? ' & ' : '', n.name, n.suffix ? el('sup', '', null, ` ${n.suffix}`) : ''] as (Node | string)[]; }) : [t.name]; this.title.replaceChildren(...nodes); this.title.classList.toggle('is-long', t.name.length > 25); this.about.set(t.about);
   }
   /** Takes the place that is chosen: into the city, or during the walk elsewhere. */
   begin(): void {
-    const t = this.chosen; if (!t) return; if (!this.start) { this.act.go(t); return; }
+    const t = this.chosen; if (!t) return; if (this.far) { this.act.cross(this.far.sheet!, this.far); return; } if (!this.start) { this.act.go(t); return; }
     if (!this.api?.state.ready) return; clearTimeout(this.sent); this.api.travel(t.stand); this.act.start(); // (no way in before everything is there: neither the button nor Enter nor a controller)
   }
 
   // --- searching ----------------------------------------------------------------------------------------------------
   private search(): void {
     const text = this.input.value, q = fold(text); this.root.classList.toggle('has-text', !!text); this.fFinding.set(true); this.input.setAttribute('aria-expanded', 'true'); this.at = -1; this.rows = [];
-    if (!q.length) { if (this.last) this.rows.push({ icon: ICON.back, name: 'Last location', note: this.ago.value, pick: () => this.resume('list'), x: this.last.x, z: this.last.z }); if (this.names) this.rows.push({ icon: ICON.die, name: 'Random place', note: 'Anywhere in the city', pick: () => this.choose(this.clear(this.names!.random(Math.random, this.fits)), 'list') }); for (const p of this.places) this.rows.push({ icon: MARK.place, name: p.name, note: p.blurb, pick: () => this.toPlace(p, 'list'), x: p.x, z: p.z }); }
-    else if (this.names) { const n = this.names; for (const e of n.search(text, this.plan.cx, this.plan.cz, 14)) this.rows.push({ icon: MARK[e.kind], name: e.name, note: n.note(e), pick: () => this.toEntry(e), x: e.x, z: e.z }); }
+    if (!q.length) { if (this.last) this.rows.push({ icon: ICON.back, name: 'Last location', note: this.ago.value, pick: () => this.resume('list'), x: this.last.x, z: this.last.z }); if (this.names) this.rows.push({ icon: ICON.die, name: 'Random place', note: 'Anywhere in the city', pick: () => this.choose(this.clear(this.names!.random(Math.random, this.fits)), 'list') }); for (const p of this.places) this.rows.push({ icon: MARK.place, name: p.name, note: p.blurb, pick: () => this.toPlace(p, 'list'), x: p.x, z: p.z }); this.rows.push(...this.beyond.map((p) => this.farRow(p))); }
+    else if (this.names) { const n = this.names; for (const e of n.search(text, this.plan.cx, this.plan.cz, 14)) this.rows.push({ icon: MARK[e.kind], name: e.name, note: n.note(e), pick: () => this.toEntry(e), x: e.x, z: e.z }); this.rows.unshift(...this.beyond.filter((p) => { const w = fold([p.name, ...(p.also ?? [])].join(' ')); return q.every((a) => w.some((b) => b.startsWith(a))); }).map((p) => this.farRow(p))); }
     this.none.textContent = this.rows.length ? '' : !this.names ? (this.lost ? 'The map could not be loaded.' : 'Still reading the map …') : text.trim() ? `Nothing here is called “${text.trim()}”. Try a street, a corner like King & Bay, or click the map.` : '';
     this.found.replaceChildren(...this.rows.map((r, i) => { const li = el('li', '', { role: 'option', id: `th-f${i}`, 'aria-selected': 'false' }, svg(r.icon), el('span', '', null, el('b', '', null, ...bold(r.name, q)), el('small', '', null, r.note))); li.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') e.preventDefault(); }); li.addEventListener('click', () => { r.pick(); this.unfind(); }); return li; })); this.found.scrollTop = 0; if (q.length && this.rows.length) this.mark(0);
   }
+  private farRow(p: Place): Row { return { icon: MARK.place, name: p.name, note: `${AREAS.find((a) => a.id === p.sheet)?.name ?? ''}. ${p.blurb}`, pick: () => this.toPlace(p, 'list') }; }
   private mark(i: number): void { const old = this.found.children[this.at], now = this.found.children[i]; old?.setAttribute('aria-selected', 'false'); this.at = i; if (now) { now.setAttribute('aria-selected', 'true'); now.scrollIntoView({ block: 'nearest' }); this.input.setAttribute('aria-activedescendant', now.id); } else this.input.removeAttribute('aria-activedescendant'); }
   private toEntry(e: Entry): void { const n = this.names!, make = (): Target => this.clear(n.go(e, this.fits)); this.choose(make(), 'list', make); }
   private unfind(): void { if (!this.fFinding.value) return; this.input.value = ''; this.root.classList.remove('has-text'); this.fFinding.set(false); this.input.setAttribute('aria-expanded', 'false'); this.input.removeAttribute('aria-activedescendant'); this.input.blur(); this.none.textContent = ''; }
@@ -162,23 +163,24 @@ export class Atlas {
   /** For a controller: moves the map under the cross, takes what is there and then goes there, walks through the well-known places. */
   readonly hand = {
     move: (dx: number, dy: number, k: number): void => { if (!this.open) return; this.plan.drift(dx, dy, k); if (dx || dy) this.strayed = true; }, aim: (): void => this.plan.aim(), press: (): void => { if (this.chosen && !this.strayed) this.begin(); else this.plan.take(); },
-    step: (d: number): void => { const l = this.places, i = l.findIndex((p) => p.id === this.chosen?.id), p = l[(Math.max(i, d > 0 ? -1 : 0) + d + l.length) % l.length]; if (p) this.toPlace(p, 'list'); }, any: (): void => { if (!this.dice.disabled) this.dice.click(); },
+    step: (d: number): void => { const l = [...this.places, ...this.beyond], i = l.findIndex((p) => p.id === this.chosen?.id), p = l[(Math.max(i, d > 0 ? -1 : 0) + d + l.length) % l.length]; if (p) this.toPlace(p, 'list'); }, any: (): void => { if (!this.dice.disabled) this.dice.click(); },
   };
   /** The map has been moved since something was chosen on it. */ private strayed = false; /** Something is chosen, and the button goes there. */ get set(): boolean { return !!this.chosen && !this.strayed; }
 
   /** The well-known places as a list: a few, and during the walk all of them for whoever asks, with the number that jumps there. */
   private fill(): void {
-    const few = this.places.filter((p) => p.first).sort((a, b) => +!!(a as Stand).deck - +!!(b as Stand).deck), some = few.length ? [this.places[0]!, ...few] : this.places.slice(0, FEW), rest = !this.start && this.places.length > some.length, list = rest && this.every ? this.places : some;
-    const key = `${list.length}${rest}`; if (this.listed === key) return; this.listed = key; const row = (p: Place) => { const n = this.places.indexOf(p) + 1, b = el('button', '', { type: 'button', title: p.blurb, 'data-id': p.id, 'aria-current': this.chosen?.id === p.id ? 'true' : null }, el('i', '', { 'aria-hidden': 'true' }, n < 10 ? String(n) : ''), el('span', '', null, p.name)); b.addEventListener('click', () => this.toPlace(p, 'list')); return el('li', p.name.length > 22 ? 'is-wide' : '', null, b); };
-    this.list.replaceChildren(...list.map(row)); if (!rest) return;
-    const more = el('button', 'th-more', { type: 'button', 'aria-expanded': String(this.every) }, el('span', '', null, this.every ? 'Fewer places' : `All ${this.places.length} places`)); more.addEventListener('click', () => { this.every = !this.every; this.fill(); (this.list.lastElementChild!.firstElementChild as HTMLElement).focus({ preventScroll: true }); }); this.list.append(el('li', 'is-wide', null, more));
+    const few = this.places.filter((p) => p.first).sort((a, b) => +!!(a as Stand).deck - +!!(b as Stand).deck), some = few.length ? [...new Set([this.places[0]!, ...few])] : this.places.slice(0, FEW), rest = !this.start && this.places.length > some.length, list = rest && this.every ? this.places : some;
+    const key = `${list.length}${rest}`; if (this.listed === key) return; this.listed = key; const row = (p: Place) => { const n = this.places.indexOf(p) + 1, b = el('button', '', { type: 'button', title: p.blurb, 'data-id': p.id, 'aria-current': this.chosen?.id === p.id ? 'true' : null }, el('i', '', { 'aria-hidden': 'true' }, n > 0 && n < 10 ? String(n) : ''), el('span', '', null, p.name)); b.addEventListener('click', () => this.toPlace(p, 'list')); return el('li', p.name.length > 22 ? 'is-wide' : '', null, b); };
+    /** An empty cell where the last row is half full, or something from under the next heading moves up into it. */ const even = (l: readonly HTMLElement[]) => (l.filter((e) => !e.classList.contains('is-wide')).length % 2 ? [...l, el('li', 'th-far', { 'aria-hidden': 'true' }, el('span'))] : l), far = this.beyond.length > 0;
+    this.list.replaceChildren(...(far ? even(list.map(row)) : list.map(row))); for (const a of AREAS) { const l = this.beyond.filter((p) => p.sheet === a.id), some = l.filter((p, i) => !i || p.first || (rest && this.every)); if (l.length) this.list.append(el('li', 'is-wide th-part th-far', null, el('span', '', null, a.name)), ...even(some.map((p) => { const r = row(p); r.classList.add('th-far'); return r; }))); } if (!rest) return;
+    const more = el('button', 'th-more', { type: 'button', 'aria-expanded': String(this.every) }, el('span', '', null, this.every ? 'Fewer places' : `All ${this.places.length + this.beyond.length} places`)); more.addEventListener('click', () => { this.every = !this.every; this.fill(); (this.list.lastElementChild!.firstElementChild as HTMLElement).focus({ preventScroll: true }); }); this.list.append(el('li', 'is-wide', null, more));
   }
   /** All places, not only a few. */ private every = false;
 
   // --- during the walk ----------------------------------------------------------------------------------------------
   show(on: boolean): void {
     if (on === this.open || this.start) return; this.open = on; this.root.classList.toggle('is-open', on); this.root.setAttribute('aria-hidden', String(!on)); this.root.inert = !on; const s = this.api?.state;
-    clearTimeout(this.forgetting); if (!on) this.forgetting = window.setTimeout(() => this.forget(), 20000); if (on && s) { this.learn(); if (this.data) this.lens.setSketch(new Sketch(this.data.streets, this.data.buildings)); this.chosen = null; this.listed = ''; this.fill(); this.fChosen.set(false); this.plan.setPin(null); this.here(s); this.plan.setYou(true); this.plan.show(true); this.measure(); this.plan.view(s.x, s.z, WALK); this.root.focus({ preventScroll: true }); } else { this.unfind(); this.plan.show(false); }
+    clearTimeout(this.forgetting); if (!on) this.forgetting = window.setTimeout(() => this.forget(), 20000); if (on && s) { this.learn(); if (this.data) this.lens.setSketch(new Sketch(this.data.streets, this.data.buildings)); this.chosen = this.far = null; this.listed = ''; this.fill(); this.fChosen.set(false); this.plan.setPin(null); this.here(s); this.plan.setYou(true); this.plan.show(true); this.measure(); this.plan.view(s.x, s.z, WALK); this.root.focus({ preventScroll: true }); } else { this.unfind(); this.plan.show(false); }
   }
   /** Where one is, in words: away from every street the map knows the park or the house. */
   private here(s: HudState): void { const t = s.street || s.nearby; if (t || !this.names) { this.where.set(t || 'Toronto'); this.hereX = NaN; return; } if (Math.hypot(s.x - this.hereX, s.z - this.hereZ) < 6) return; this.hereX = s.x; this.hereZ = s.z; this.where.set(this.names.here(s.x, s.z).name); }
@@ -198,7 +200,7 @@ export class Atlas {
     if (Math.abs(p - this.p) > 0.0015 || (p === 1 && this.p !== 1)) { this.p = p; this.progress.style.setProperty('--p', p.toFixed(4)); this.go.style.setProperty('--p', p.toFixed(4)); const pc = Math.floor(p * 100); if (this.percent.set(`${pc}%`)) { this.progress.setAttribute('aria-valuenow', String(pc)); this.progress.setAttribute('aria-valuetext', `${pc}%, ${this.step.value}`); } }
     if (!s) return; const m = minuteOf(s.env.hour); if (m !== this.minute || s.weather !== this.sky) { this.minute = m; this.sky = s.weather; this.lens.setNight(s.env.night > 0.5); this.line.set(`${dateOf(s.env.day)}, ${clockText(m)}. ${WEATHER_LABEL[s.weather]}, ${degrees(s.env.temperature)}`); }
     if (this.fReady.set(s.ready) && s.ready) { const t = this.chosen; if (t && !aloft(t.stand) && this.anew && (!this.fits(t.stand.x, t.stand.z) || (!this.resumed && t.kind !== 'place' && s.ready && this.api!.ahead(t.stand.x, t.stand.z, t.stand.yaw) < NEAR))) this.choose(this.anew(), 'quiet', this.anew); this.go.disabled = false; this.write(); } // only now the city can tell whether there is a bench in the way
-    this.lens.show(s.ready && !covered && !this.sent && !this.fFinding.value);
+    this.lens.show(s.ready && !covered && !this.sent && !this.fFinding.value && !this.far);
   }
 }
 

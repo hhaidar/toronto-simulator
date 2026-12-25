@@ -16,10 +16,11 @@ import { Mask, Rand, clamp, csr, hash2, hypot } from './util.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { CLUTTER } from '../models/landmarks/square-seats.ts';
 import { GATE_IRON } from '../shared/cow-gates.ts';
+import { DOWNTOWN, downtown } from '../shared/sheets.ts';
 
 export const SIDEWALK = 0, CROSSING = 1, PATH = 2;
-const PULLS: Pull[] = ['office', 'retail', 'night', 'home', 'leisure', 'late', 'run', 'stage'];
-export const PULL = { Office: 0, Retail: 1, Night: 2, Home: 3, Leisure: 4, Late: 5, Run: 6, /** offices by day, evenings out by night */ Stage: 7 } as const;
+const PULLS: Pull[] = ['office', 'retail', 'night', 'home', 'leisure', 'late', 'run', 'stage', 'campus'];
+export const PULL = { Office: 0, Retail: 1, Night: 2, Home: 3, Leisure: 4, Late: 5, Run: 6, /** offices by day, evenings out by night */ Stage: 7, /** Gould Street */ Campus: 8 } as const;
 /** People per metre that bars and clubs add to the pavement at their door, at midnight. */
 const LURE: Record<number, number> = { [SCENE.Club]: 0.17, [SCENE.Pub]: 0.045, [SCENE.Cocktail]: 0.05, [SCENE.Late]: 0.026 };
 
@@ -38,10 +39,12 @@ const STREETS: [RegExp, number, number, ((x: number, z: number) => number)?][] =
 const stage = (name: string, x: number): boolean => x < -290 && (/^King Street W/.test(name) || (x > -1790 && /^(Adelaide|Richmond) Street W/.test(name)));
 const BY_CLASS: Record<string, number> = { pedestrian: 0.1, service: 0.012, residential: 0.035, tertiary: 0.06, secondary: 0.08, primary: 0.08, motorway: 0 };
 /** Squares and walks: x, z, radius, density, pull. */
-const PLACES: [number, number, number, number, number][] = [
+const PLACES: [number, number, number, number, number][] = downtown([
   /* The Bentway */ [-2366, 380, 58, 0.06, PULL.Leisure], [-2264, 402, 44, 0.06, PULL.Leisure], [-2160, 434, 55, 0.065, PULL.Leisure],
+  /* Gould Street with the pond, the Quad */ [486, -1108, 104, 0.17, PULL.Campus], [510, -1205, 62, 0.05, PULL.Campus], [411, -1200, 50, 0.07, PULL.Campus],
   [-35, -735, 130, 0.09, PULL.Leisure], [322, -958, 70, 0.3, PULL.Night], [-23, 150, 110, 0.2, PULL.Office], [-612, 330, 210, 0.07, PULL.Leisure], [-560, -860, 110, 0.035, PULL.Leisure], [110, -90, 90, 0.1, PULL.Office], [560, 140, 110, 0.08, PULL.Retail],
-];
+]);
+/** Is this on the campus? */ export const campus = (x: number, z: number): boolean => PLACES.some((q) => q[4] === PULL.Campus && (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] * q[2]);
 /** Radius people keep to things on the sidewalk. */
 const SOLID: Record<string, number> = {
   hydrant: 0.2, bin: 0.36, news_box: 0.34, info_kiosk: 0.5, bench: 0.55, bike_ring: 0.22, bike_parked: 0.42, mailbox: 0.38, picnic_table: 0.95, patio_set: 1.15, flagpole: 0.2, utility_box: 0.5, bollard: 0.14, bike_share: 0.85, bike_ebike: 0.85, bike_dock: 0.35, bike_kiosk: 0.35, bike_map: 0.35, bike_smart: 0.35, parking_meter: 0.14, umbrella_pink: 0.14, umbrella_yellow: 0.14, muskoka_chair: 0.5,
@@ -49,7 +52,7 @@ const SOLID: Record<string, number> = {
 };
 
 export const CELL = 32, OCELL = 4;
-/** What the lines people walk along keep from walls, metres; and how deep inside one somebody may be to be put out again: further in they are there on purpose. */ const ROOM = 0.36, IN = 0.45; /** Two walls that far apart meet there: the numbers are only good to a tenth of a millimetre. */ const TIE = 0.002;
+/** What the lines people walk along keep from walls, metres; and how deep inside one somebody may be to be put out again: further in they are there on purpose. */ const ROOM = 0.36, IN = 0.45; /** Between a hedge and a kerb one person fits through that much, counted from middle to middle of the squares. */ const NARROW = 0.5; /** Two walls that far apart meet there: the numbers are only good to a tenth of a millimetre. */ const TIE = 0.002;
 
 export class Walk {
   readonly nN: number; readonly nE: number;
@@ -98,7 +101,7 @@ export class Walk {
     // asphalt that belongs to a street with traffic
     const driven = (x: number, z: number): boolean => { const a = Math.floor(x / G), b = Math.floor(z / G); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = grid.get((a + i) * 4096 + b + j); if (q) for (let k = 0; k < q.length; k += 5) { const px = x - q[k]!, pz = z - q[k + 1]!, ex = q[k + 3]!, ez = q[k + 4]!; if (Math.abs(px * ex + pz * ez) < 5 && Math.abs(px * ez - pz * ex) < s.edges[q[k + 2]!]!.width / 2 + 0.3) return true; } } return false; };
 
-    const strip = new Uint8Array(256);
+    const strip = new Uint8Array(256), tight = new Set<number>(); // edges between or behind beds and hedges where no straight strip is free: people go round those as they go round things
     const fit = (i: number): void => {
       const a = this.A[i]!, b = this.B[i]!, dx = this.X[b]! - this.X[a]!, dz = this.Z[b]! - this.Z[a]!, L = hypot(dx, dz) || 1e-3, ux = dx / L, uz = dz / L, half = E[i]!.width / 2, k = this.kind[i]!;
       this.ux[i] = ux; this.uz[i] = uz; this.len[i] = L; const mx = (this.X[a]! + this.X[b]!) / 2, mz = (this.Z[a]! + this.Z[b]!) / 2; this.kerb[i] = this.lane[i] = this.shut[i] = 0;
@@ -111,7 +114,7 @@ export class Walk {
         for (let o = -M; o <= M; o++) { let ok = 1; const out = o < -H || o > H; for (let t = 0; t <= steps && ok; t++) { const x = px + dx * (t / steps) - uz * o * 0.25, z = pz + dz * (t / steps) + ux * o * 0.25; if ((road.at(x, z) && (!lane || driven(x, z))) || wet.at(x, z) || (out && lawn.at(x, z))) ok = 0; } strip[o + M] = ok; }
         const widest = (): void => { best = 1e9; from = 1; to = 0; for (let o = 0; o <= 2 * M; o++) { if (!strip[o]) continue; let q = o; while (q < 2 * M && strip[q + 1]) q++; const u = (o - M) * 0.25, v = (q - M) * 0.25, d = u > 0 ? u : v < 0 ? -v : 0; if (d < best) { best = d; from = u; to = v; } o = q; } };
         widest(); if (thick && from <= to) { // clear of beds and shrubs too, if that leaves room for two to pass
-          const u = from, v = to, n = Math.max(2, Math.ceil(L / 0.4)); for (let o = -M; o <= M; o++) for (let t = 0; t <= n && strip[o + M]; t++) if (thick.at(px + dx * (t / n) - uz * o * 0.25, pz + dz * (t / n) + ux * o * 0.25)) strip[o + M] = 0; widest(); if (best > 0.6 || to - from < Math.min(k === SIDEWALK ? 1.3 : 1, v - u)) { from = u; to = v; } }
+          const u = from, v = to, n = Math.max(2, Math.ceil(L / 0.4)); for (let o = -M; o <= M; o++) for (let t = 0; t <= n && strip[o + M]; t++) if (thick.at(px + dx * (t / n) - uz * o * 0.25, pz + dz * (t / n) + ux * o * 0.25)) strip[o + M] = 0; widest(); if (to - from < Math.min(k === SIDEWALK ? 1.3 : 1, v - u) && (best > 0.6 || to - from < NARROW)) { from = u; to = v; tight.add(i); } else if (best > 0.6) { from = u; to = v; tight.add(i); } else tight.delete(i); }
         if (from > to) { from = to = 0; let on = 0; for (let t = 0; t <= steps; t++) if (road.at(px + dx * (t / steps), pz + dz * (t / steps))) on++; let inside = 0; for (let q = 0.125; q < L; q += 0.25) if (wet.at(px + ux * q, pz + uz * q)) inside += 0.25; if ((on / (steps + 1)) * L > 4 || inside > 1) this.shut[i] = 1; } // (along a carriageway, through a wall)
         // keep a hand's breadth from kerbs and walls, and stay inside the mapped width unless the buildings are known
         const end = solid.length ? M * 0.25 - 0.01 : half + 0.6, kerbR = to < end, kerbL = from > -end, mid = (from + to) / 2, reach = solid.length ? half + (k === SIDEWALK ? 1.9 : 0.9) : half - 0.2;
@@ -128,7 +131,7 @@ export class Walk {
     for (let i = 0; i < m; i++) fit(i);
     // nodes drawn too close to a wall or a kerb leave no room to walk: move them to where there is some
     const touch = csr(((r) => { E.forEach((e, i) => { r[e.a]!.push(i); if (e.b !== e.a) r[e.b]!.push(i); }); return r; })(Array.from({ length: n }, (): number[] => []))), moved = new Set<number>();
-    const clear = (x: number, z: number): number => { let d = 1.6; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const q = 0.5 * hypot(i, j); if (q < d && (road.at(x + i * 0.5, z + j * 0.5) || wet.at(x + i * 0.5, z + j * 0.5))) d = q; } return d; };
+    const clear = (x: number, z: number): number => { let d = 1.6; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const q = 0.5 * hypot(i, j); if (q < d && (road.at(x + i * 0.5, z + j * 0.5) || wet.at(x + i * 0.5, z + j * 0.5) || thick?.at(x + i * 0.5, z + j * 0.5))) d = q; } return d; };
     for (let i = 0; i < m; i++) if (this.kind[i] !== CROSSING && !this.shut[i] && !this.lane[i] && this.hi[i]! - this.lo[i]! < 0.3) for (const q of [this.A[i]!, this.B[i]!]) {
       if (moved.has(q)) continue; let fixed = false; for (let k = touch.start[q]!; k < touch.start[q + 1]!; k++) { const e = touch.list[k]!; if (this.kind[e] === CROSSING || this.lane[e]) fixed = true; } if (fixed) continue; moved.add(q);
       const x = this.X[q]!, z = this.Z[q]!; let best = clear(x, z), bx = x, bz = z; for (let r = 0.4; r <= 1.7; r += 0.4) for (let k = 0; k < 12; k++) { const g = (k * Math.PI) / 6, X = x + r * Math.cos(g), Z = z + r * Math.sin(g), c = clear(X, Z) - 0.3 * r; if (c > best + 0.05) { best = c; bx = X; bz = Z; } } this.X[q] = bx; this.Z[q] = bz;
@@ -141,7 +144,7 @@ export class Walk {
       // how busy, and when
       let d = 0.012, p: number = PULL.Leisure; const place = PLACES.find((q) => (q[0] - mx) ** 2 + (q[1] - mz) ** 2 < q[2] * q[2]);
       if (k === PATH) { if (place) { d = place[3]; p = place[4]; } else if (mz > 620) d = 0.045; }
-      else { const e = street(mx, mz, ux, uz); if (e >= 0) { const r = rule[e]; if (r) { d = r[1] * (r[3] ? r[3](mx, mz) : 1); p = r[2] === PULL.Office && stage(s.edges[e]!.name ?? '', mx) ? PULL.Stage : r[2]; } else { d = BY_CLASS[s.edges[e]!.cls]!; p = s.edges[e]!.cls === 'residential' || s.edges[e]!.cls === 'service' ? PULL.Home : PULL.Office; } } if (place && place[3] > d) { d = place[3]; p = place[4]; } }
+      else { const e = street(mx, mz, ux, uz); if (e >= 0) { const r = rule[e]; if (r) { d = r[1] * (DOWNTOWN && r[3] ? r[3](mx, mz) : 1); p = r[2] === PULL.Office && stage(s.edges[e]!.name ?? '', mx) ? PULL.Stage : r[2]; } else { d = BY_CLASS[s.edges[e]!.cls]!; p = s.edges[e]!.cls === 'residential' || s.edges[e]!.cls === 'service' ? PULL.Home : PULL.Office; } } if (place && place[3] > d) { d = place[3]; p = place[4]; } }
       if (k === CROSSING || this.shut[i]) d = 0;
       this.dens[i] = d; this.pull[i] = p; this.green[i] = (k === PATH && mz > 560) || (k !== CROSSING && mz > 690) ? 1 : 0;
       // runners like the lake and the parks, and on the way there they keep to the quieter streets
@@ -173,6 +176,8 @@ export class Walk {
     for (const f of s.furniture) { const r = SOLID[f[0]]; if (r) { put(f[1], f[2], r); if (STATION.test(f[0])) { const d = r > 0.5 ? 1.5 : 1; put(f[1] - Math.sin(f[3]) * d, f[2] - Math.cos(f[3]) * d, 0.75); } /* nor in the strip between docks and kerb: whoever is there would have to climb over the row at its end */ } else if (f[0] === 'transit_shelter') { const cx = Math.cos(f[3]), cz = -Math.sin(f[3]); for (const o of [-1.6, -0.8, 0, 0.8, 1.6]) put(f[1] + cx * o + Math.sin(f[3]) * 0.55, f[2] + cz * o + Math.cos(f[3]) * 0.55, 0.42); } else if (f[0] === 'subway_entrance') for (const o of [-1.4, 0, 1.4]) put(f[1] - Math.sin(f[3]) * o, f[2] - Math.cos(f[3]) * o, 1.15); }
     for (const [x, z] of TUBS) put(x, z, TUB.r); for (const [x, z, r] of CLUTTER) put(x, z, r); for (const [x, z, r] of GATE_IRON) put(x, z, r); // pots, benches and chairs that belong to the model of a square, gates
     for (const q of (s as unknown as { columns?: [number, number, number][] }).columns ?? []) put(q[0], q[1], 0.75); for (const [x, z, r, foot] of s.pillars ?? []) if (foot < 1) put(x, z, r);
+    if (thick) { const had = new Set<number>(); for (const e of tight) { if (this.shut[e]) continue; const X = this.X[this.A[e]!]!, Z = this.Z[this.A[e]!]!, ux = this.ux[e]!, uz = this.uz[e]!; for (let s = 0; s <= this.len[e]!; s += 0.4) for (let l = this.lo[e]! - 0.5; l <= this.hi[e]! + 0.5; l += 0.4) {
+      const x = X + ux * s - uz * l, z = Z + uz * s + ux * l; if (!thick.at(x, z) || road.at(x, z)) continue; const i = Math.floor((x - thick.x0) / 0.5), j = Math.floor((z - thick.z0) / 0.5), key = i * 65536 + j; if (had.has(key)) continue; had.add(key); put(thick.x0 + (i + 0.5) * 0.5, thick.z0 + (j + 0.5) * 0.5, 0.28); } } }
     if (thick) for (let i = 0; i < wet.bits.length; i++) wet.bits[i] = wet.bits[i]! | (thick.bits[i]! & ~road.bits[i]!); // from here on nobody steps into them
     this.obX = Float32Array.from(ox); this.obZ = Float32Array.from(oz); this.obR = Float32Array.from(or); this.sort(); this.strips();
 
@@ -239,10 +244,16 @@ export class Walk {
     from[m] = list.length / 2; this.blS = from; this.bl = Float32Array.from(list);
   }
   /** More things in people's way, put up after the paths were laid out (works.ts): x, z, radius. */
-  block(more: readonly (readonly [number, number, number])[]): void {
+  block(more: readonly (readonly [number, number, number])[], about = more): void {
     const n = this.obX.length, grow = (a: Float32Array, k: number) => { const b = new Float32Array(n + more.length); b.set(a); more.forEach((q, i) => (b[n + i] = q[k]!)); return b; }, some = new Set<number>(); this.obX = grow(this.obX, 0); this.obZ = grow(this.obZ, 1); this.obR = grow(this.obR, 2);
-    for (let e = 0; e < this.nE; e++) { const a = this.A[e]!, b = this.B[e]!, x0 = Math.min(this.X[a]!, this.X[b]!) - 7, x1 = Math.max(this.X[a]!, this.X[b]!) + 7, z0 = Math.min(this.Z[a]!, this.Z[b]!) - 7, z1 = Math.max(this.Z[a]!, this.Z[b]!) + 7; if (more.some((q) => q[0] > x0 && q[0] < x1 && q[1] > z0 && q[1] < z1)) some.add(e); }
+    for (let e = 0; e < this.nE; e++) { const a = this.A[e]!, b = this.B[e]!, x0 = Math.min(this.X[a]!, this.X[b]!) - 7, x1 = Math.max(this.X[a]!, this.X[b]!) + 7, z0 = Math.min(this.Z[a]!, this.Z[b]!) - 7, z1 = Math.max(this.Z[a]!, this.Z[b]!) + 7; if (about.some((q) => q[0] > x0 && q[0] < x1 && q[1] > z0 && q[1] < z1)) some.add(e); }
     this.sort(); this.strips(some);
+  }
+  private guests: [from: number, many: number] | null = null;
+  /** The same for what stands there only for some days: `null` takes it away again. */
+  detour(round: readonly (readonly [number, number, number])[] | null): void {
+    const g = this.guests; if (g) { const cut = (a: Float32Array): Float32Array => { const b = new Float32Array(a.length - g[1]); b.set(a.subarray(0, g[0])); b.set(a.subarray(g[0] + g[1]), g[0]); return b; }, was = Array.from({ length: g[1] }, (_, i): [number, number, number] => [this.obX[g[0] + i]!, this.obZ[g[0] + i]!, 0]); this.obX = cut(this.obX); this.obZ = cut(this.obZ); this.obR = cut(this.obR); this.guests = null; if (!round) { this.sort(); this.block([], was); } }
+    if (round) { this.guests = [this.obX.length, round.length]; this.block(round); }
   }
   /** Is there something solid within r of the point? */
   bump(x: number, z: number, r: number): boolean {

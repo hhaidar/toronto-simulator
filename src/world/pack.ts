@@ -12,8 +12,14 @@ export interface PackedGeo {
 }
 
 /** Interleave the vertices and split the triangles into opaque and cut-out ones. */
+/** What is drawn apart from the plain solid surfaces, by number of the material: 1 cut out or see-through, 2 glass of a cabin, 3 glass before a hall, 4 an open door of a vehicle. Thousands of models ask, so every material is looked at once. */
+let known = new Uint8Array(4096), knows = 0;
+function sorts(): Uint8Array {
+  const T = materialTable(); if (T.length > known.length) { const more = new Uint8Array(T.length * 2); more.set(known); known = more; }
+  for (; knows < T.length; knows++) { const m = T[knows]!; known[knows] = isCutout(m) ? 1 : isCabin(m) ? 2 : isHall(m) ? 3 : isDoorway(m) ? 4 : 0; } return known;
+}
 export function packGeo(g: Geo): PackedGeo {
-  const n = g.vertexCount, buf = new ArrayBuffer(n * 28), f = new Float32Array(buf), i8 = new Int8Array(buf), u16 = new Uint16Array(buf), T = materialTable(), cutout = T.map(isCutout), cabin = T.map(isCabin), hall = T.map(isHall), way = T.map(isDoorway), { pos, nrm, uv, mat, part, idx } = g;
+  const n = g.vertexCount, buf = new ArrayBuffer(n * 28), f = new Float32Array(buf), i8 = new Int8Array(buf), u16 = new Uint16Array(buf), sort = sorts(), { pos, nrm, uv, mat, part, idx } = g;
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, r = 0;
   for (let i = 0; i < n; i++) {
     const o = i * 7, b = i * 28 + 12, x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!; f[o] = x; f[o + 1] = y; f[o + 2] = z;
@@ -21,11 +27,11 @@ export function packGeo(g: Geo): PackedGeo {
     i8[b] = Math.round(nrm[i * 3]! * 127); i8[b + 1] = Math.round(nrm[i * 3 + 1]! * 127); i8[b + 2] = Math.round(nrm[i * 3 + 2]! * 127);
     f[o + 4] = uv[i * 2]!; f[o + 5] = uv[i * 2 + 1]!; u16[i * 14 + 12] = mat[i]!; u16[i * 14 + 13] = part[i] ?? 0;
   }
-  let c = 0, panes = 0, halls = 0, ways = 0; for (let t = 0; t < idx.length; t += 3) { const m = mat[idx[t]!]!; if (cutout[m]) c += 3; else if (cabin[m]) panes += 3; else if (hall[m]) halls += 3; else if (way[m]) ways += 3; }
+  let c = 0, panes = 0, halls = 0, ways = 0; for (let t = 0; t < idx.length; t += 3) { const m = sort[mat[idx[t]!]!]!; if (m === 1) c += 3; else if (m === 2) panes += 3; else if (m === 3) halls += 3; else if (m === 4) ways += 3; }
   const make = (k: number) => (n < 65536 ? new Uint16Array(k) : new Uint32Array(k)), opaque = make(idx.length - c), cut = make(c); let a = 0, b = 0, h = opaque.length - halls, q = h - panes, d = q - ways;
   for (let t = 0; t < idx.length; t += 3) {
-    const m = mat[idx[t]!]!, i = idx[t]!, j = idx[t + 1]!, k = idx[t + 2]!;
-    if (cutout[m]) { cut[b++] = i; cut[b++] = j; cut[b++] = k; } else if (cabin[m]) { opaque[q++] = i; opaque[q++] = j; opaque[q++] = k; } else if (hall[m]) { opaque[h++] = i; opaque[h++] = j; opaque[h++] = k; } else if (way[m]) { opaque[d++] = i; opaque[d++] = j; opaque[d++] = k; } else { opaque[a++] = i; opaque[a++] = j; opaque[a++] = k; }
+    const m = sort[mat[idx[t]!]!]!, i = idx[t]!, j = idx[t + 1]!, k = idx[t + 2]!;
+    if (m === 1) { cut[b++] = i; cut[b++] = j; cut[b++] = k; } else if (m === 2) { opaque[q++] = i; opaque[q++] = j; opaque[q++] = k; } else if (m === 3) { opaque[h++] = i; opaque[h++] = j; opaque[h++] = k; } else if (m === 4) { opaque[d++] = i; opaque[d++] = j; opaque[d++] = k; } else { opaque[a++] = i; opaque[a++] = j; opaque[a++] = k; }
   }
   return { buf, n, min: [x0, y0, z0], max: [x1, y1, z1], opaque: opaque.length ? opaque : null, panes, halls, ways, cut: b ? cut : null, tris: g.triangleCount, r: Math.sqrt(r), parts: g.parts };
 }

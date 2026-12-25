@@ -6,18 +6,18 @@ import type { Ctx } from './ctx.ts';
 import { nightOf, nightOut } from '../shared/nightlife.ts';
 import { Below, type Low } from './below.ts';
 import type { Walk } from './walk.ts';
-import { PATH, PULL, SIDEWALK } from './walk.ts';
+import { campus, PATH, PULL, SIDEWALK } from './walk.ts';
 import { ACT } from './types.ts';
 import { CHAIRS, SEATS } from '../models/landmarks/square-seats.ts';
 import { PERCHES } from '../shared/bentway-ground.ts';
 import { FLOOR, GAP, HALF } from '../shared/food-trucks.ts';
 import { laySpare } from './spare.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
+import { DOWNTOWN, downtown } from '../shared/sheets.ts';
 import { clamp, csr, hash2, hypot } from './util.ts';
 
 export const POST = { Bench: 0, Stop: 1, Chat: 2, Photo: 3, Alone: 4, Vendor: 5, Shelter: 6, /** in line at a door */ Queue: 7, /** door staff */ Door: 8, /** smoking, laughing, eating outside a bar */ Out: 9, /** after closing time */ Spill: 10, /** looking into a shop window or at a menu */ Window: 11, /** guest of a patio */ Patio: 12, /** walking between its tables */ Server: 13, /** outside for a smoke, back to the wall: at offices, hotels, where people live */ Smoke: 14, /** at work in a food truck, in line before it, eating beside it */ Cook: 15, Line: 16, Eat: 17, /** on a floor below the streets, see below.ts */ Below: 18 } as const;
 /** Things worth a picture: x, z of the thing, from which distance, how many at the best hour. */
-const SIGHTS: [number, number, number, number, number][] = [[-612, 327, 45, 190, 26], [-35, -753, 45, 120, 16], [322, -958, 12, 60, 12], [-23, 178, 40, 75, 8], [330, 100, 25, 60, 5]];
+const SIGHTS: [number, number, number, number, number][] = downtown([[-612, 327, 45, 190, 26], [-35, -753, 45, 120, 16], [322, -958, 12, 60, 12], [-23, 178, 40, 75, 8], [330, 100, 25, 60, 5]]);
 
 export class Posts {
   readonly n: number;
@@ -49,7 +49,7 @@ export class Posts {
     const h = (i: number, k: number) => hash2(i, seed * 31 + k), free = (x: number, z: number, r = 0.34) => !w.net.road.at(x, z) && w.stands(x, z, 0.3) && !w.bump(x, z, r);
     s.furniture.forEach(([kind, x, z, yaw], i) => {
       const c = Math.cos(yaw), q = Math.sin(yaw), at = (lx: number, lz: number, turn: number, k: number, act: number, pull: number, p: number, b: number) => put(x + lx * c + lz * q, z - lx * q + lz * c, yaw + turn, k, act, pull, p, b);
-      if (kind === 'bench') { const b = band++, two = h(i, 1) < 0.5; for (const m of [-1, 1]) at(m * 0.43, 0.02, 0, POST.Bench, ACT.Sit, PULL.Leisure, 0.34, two ? b : band++); }
+      if (kind === 'bench') { const b = band++, two = h(i, 1) < 0.5; for (const m of [-1, 1]) at(m * 0.43, 0.02, 0, POST.Bench, ACT.Sit, campus(x, z) ? PULL.Campus : PULL.Leisure, campus(x, z) ? 0.62 : 0.34, two ? b : band++); }
       else if (kind === 'transit_shelter') { for (const [k, lx] of [-1.0, -0.25, 0.42].entries()) at(lx, 0.33, 0, POST.Shelter, ACT.Sit, PULL.Home, 0.26, band++ + k * 0); }
       else if (kind === 'food_truck') { // people who eat on their feet, a little apart; whoever works and buys there: stalls.ts
         const t = trucks++, kerb = -(HALF + GAP), one = (lx: number, lz: number, turn: number, k: number, act: number, p: number, b: number) => { T[X.length] = t; at(lx, lz, turn, k, act, PULL.Retail, p, b); }, look = (lx: number, lz: number, tx: number, tz: number) => Math.atan2(lx - tx, lz - tz);
@@ -98,6 +98,7 @@ export class Posts {
     if (fronts) this.outside(w, fronts, seed, (x, z, yaw, kind, act, p, b, f) => { O[X.length] = f; M[X.length] = fronts.scene[f]!; put(x, z, yaw, kind, act, PULL.Late, p, b); }, () => band++, X, Z);
     this.rugs = laySpare(w, seed, SIGHTS, (...a) => { put(...a); return X.length - 1; }, () => band++);
     if (DOWNTOWN) for (const [x, z, yaw, bench] of PERCHES) put(x, z, yaw, POST.Bench, ACT.Sit, PULL.Leisure, 0.5, band + bench); // The Bentway; last, so that everybody else in town stays where they were
+    if (DOWNTOWN) Below.market((x, z, yaw, act, p, b, low) => { this.low.set(X.length, low); put(x, z, yaw, POST.Below, act, PULL.Leisure, p, -1 - b); }); // STACKT, last for the same reason
     this.own = Int16Array.from({ length: X.length }, (_, i) => O[i] ?? -1); this.busy = fronts?.busy ?? new Float32Array(0); this.scene = Uint8Array.from({ length: X.length }, (_, i) => M[i] ?? 0);
     if (fronts) for (let i = 0; i < X.length; i++) if (!this.scene[i] && (K[i] === POST.Chat || K[i] === POST.Alone || K[i] === POST.Smoke)) for (let f = 0; f < fronts.n; f++) if (fronts.scene[f]! <= SCENE.Cocktail && hypot(fronts.x[f]! - X[i]!, fronts.z[f]! - Z[i]!) < 10) { this.scene[i] = fronts.scene[f]!; break; } // whoever stands about at the door of a bar belongs to it
     this.n = X.length; this.x = Float32Array.from(X); this.z = Float32Array.from(Z); this.yaw = Float32Array.from(Y); this.kind = Uint8Array.from(K); this.act = Uint8Array.from(A); this.truck = Int16Array.from({ length: X.length }, (_, i) => T[i] ?? -1); this.pull = Uint8Array.from(U); this.p = Float32Array.from(P); this.band = Int32Array.from(B); this.edge = new Int32Array(this.n).fill(-1);

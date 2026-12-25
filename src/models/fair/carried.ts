@@ -1,0 +1,19 @@
+/** What people take along at the fair: a big prize in both arms, balloons on a string, a stroller. The feet of whoever has it are at the origin, front to -z, so it is put where they walk (world/fair.ts). */
+import { Geo, type V3 } from '../../core/geo.ts';
+import { F } from './mats.ts';
+import { bar } from './rides.ts';
+
+/** A bear, a rabbit or a frog, 0.6 m, held before the belly and looking ahead. */
+export function plush(look: number, hi: boolean): Geo {
+  const g = new Geo(), fur = F.fur[look]!, a = hi ? 12 : 5, b = hi ? 8 : 3, z = -0.36, e = (x: number, y: number, dz: number, rx: number, ry: number, rz: number, m = fur): void => { g.use(m); g.ellipsoid([x, y, z + dz], [rx, ry, rz], a, b); }; e(0, 1.05, 0, 0.155, 0.19, 0.13); e(0, 1.02, -0.05, 0.1, 0.13, 0.1, F.fur[3]); e(0, 1.34, -0.01, 0.135, 0.125, 0.12); for (const s of hi ? [-1, 1] : []) { if (look === 1) e(s * 0.06, 1.55, 0.01, 0.035, 0.14, 0.025); else e(s * 0.1, 1.45, 0, 0.05, 0.05, 0.03); e(s * 0.17, 1.12, -0.06, 0.05, 0.12, 0.055); e(s * 0.09, 0.86, -0.1, 0.065, 0.07, 0.12); } if (!hi) return g; e(0, 1.31, -0.11, 0.055, 0.04, 0.04, F.fur[3]); g.use(F.black); g.ellipsoid([0, 1.325, z - 0.15], [0.017, 0.012, 0.01], 6, 4); for (const s of [-1, 1]) g.ellipsoid([s * 0.05, 1.37, z - 0.12], [0.012, 0.014, 0.008], 6, 4); g.use([F.red, F.blue, F.yellow, F.red][look]!); for (const s of [-1, 1]) g.ellipsoid([s * 0.045, 1.215, z - 0.125], [0.045, 0.028, 0.018], 7, 4); return g;
+}
+/** Two or three balloons above the right shoulder. */
+export function balloons(look: number, hi: boolean): Geo {
+  const g = new Geo(), c = [[F.red, F.yellow, F.blue], [F.pink, F.silver, F.teal]][look]!, hand: V3 = [0.27, 0.84, 0.02], at: V3[] = [[0.3, 2.42, 0.1], [0.5, 2.62, 0.02], [0.14, 2.68, 0.2]]; at.slice(0, look ? 3 : 2).forEach((p, i) => { g.use(c[i]!); g.ellipsoid(p, [0.135, 0.17, 0.135], hi ? 14 : 7, hi ? 10 : 5); if (hi) { g.cylinder([p[0], p[1] - 0.195, p[2]], [p[0], p[1] - 0.165, p[2]], 0.022, 0.008, 6, true); g.use(F.white); bar(g, hand, [p[0], p[1] - 0.19, p[2]], 0.0025, 3); } }); return g;
+}
+/** Stroller with somebody small in it; the bar for the hands is 1.1 m high. */
+export function stroller(look: number, hi: boolean): Geo {
+  const g = new Geo(), c = [F.black, F.navy][look]!, n = hi ? 12 : 6; g.use(F.black); bar(g, [-0.22, 1.09, -0.36], [0.22, 1.09, -0.36], 0.016, 6); g.use(F.steel); for (const s of [-1, 1]) { bar(g, [s * 0.22, 1.09, -0.36], [s * 0.24, 0.42, -0.78], 0.013, hi ? 6 : 3); bar(g, [s * 0.24, 0.42, -0.78], [s * 0.25, 0.13, -1.22], 0.013, hi ? 6 : 3); bar(g, [s * 0.24, 0.55, -0.7], [s * 0.26, 0.13, -0.6], 0.013, hi ? 6 : 3); g.use(F.rubber); for (const [z, r] of [[-1.22, 0.11], [-0.6, 0.13]] as const) g.cylinder([s * 0.25 - 0.02, r, z], [s * 0.25 + 0.02, r, z], r, r, n, true); g.use(F.steel); }
+  g.use(c); g.quad2([-0.2, 0.42, -0.72], [0.2, 0.42, -0.72], [0.2, 0.92, -0.62], [-0.2, 0.92, -0.62]); g.box(0, 0.41, -0.9, 0.42, 0.05, 0.36); g.box(0, 0.2, -0.85, 0.4, 0.14, 0.4); const m = hi ? 7 : 3, p = (k: number): [number, number] => [0.86 + 0.3 * Math.sin((k / m) * 1.9), -0.62 - 0.36 * (1 - Math.cos((k / m) * 1.9)) * 0.9]; for (let k = 0; k < m; k++) { const [y0, z0] = p(k), [y1, z1] = p(k + 1); g.quad2([-0.22, y0, z0], [0.22, y0, z0], [0.22, y1, z1], [-0.22, y1, z1]); for (const s of [-1, 1]) { g.face3([s * 0.22, 0.86, -0.66], [s * 0.22, y0, z0], [s * 0.22, y1, z1]); g.face3([s * 0.22, 0.86, -0.66], [s * 0.22, y1, z1], [s * 0.22, y0, z0]); } }
+  g.use(F.shirt[look ? 0 : 6]!); g.ellipsoid([0, 0.58, -0.78], [0.1, 0.15, 0.09], n, 6); g.use(F.skin[look * 2]!); g.ellipsoid([0, 0.79, -0.79], [0.075, 0.085, 0.08], n, 6); g.use(F.hair[look]!); g.ellipsoid([0, 0.815, -0.775], [0.08, 0.075, 0.08], n, 6); g.use(F.grey); for (const s of [-1, 1]) bar(g, [s * 0.05, 0.47, -0.85], [s * 0.06, 0.4, -1.1], 0.035, hi ? 6 : 4); return g;
+}

@@ -6,18 +6,19 @@ import { CURB_H } from '../../../src/shared/geo-ref.ts';
 import type { ExtrasFile } from '../../../src/world/extras-types.ts';
 import { PointGrid, pointAt, lineLen, project, r2, slice } from '../streets-geom.ts';
 import { yawOf, type Site } from './site.ts';
+import { downtown } from '../../../src/shared/sheets.ts';
 
 /** Side streets whose electricity still hangs in the air: name and, where only a part of the street has it, a box x0, z0, x1, z1. */
-const STREETS: [string, [number, number, number, number]?][] = [
+const STREETS: [string, [number, number, number, number]?][] = downtown([
   ['Kensington Avenue'], ['Augusta Avenue'], ['Baldwin Street'], ['Nassau Street'], ['Huron Street'], ['Beverley Street'], ["D'Arcy Street"], ['Grange Avenue'], ['Sullivan Street'], ['Phoebe Street'], ['Cecil Street'],
   ['Henry Street'], ['Cameron Street'], ['Larch Street'], ['Vanauley Street'], ['Saint Andrew Street'], ['St. Andrew Street'], ['Willison Square'], ['Brant Street'], ['Camden Street'], ['Bulwer Street'], ['Soho Street'], ['Stephanie Street'], ['John Street', [-760, -1000, -600, -560]],
   ['Widmer Street'], ['Mercer Street'], ['Oxley Street'], ['Dalhousie Street'], ['Mutual Street'], ['Pembroke Street'], ['George Street', [600, -1400, 1180, -330]], ['Britain Street'], ['Bond Street'], ['McGill Street'], ['McCaul Street', [-760, -1400, -500, -1060]], ['Ross Street'], ['Orde Street'],
   ['Denison Avenue'], ['Wolseley Street'], ['Ryerson Avenue'], ['Carr Street'], ['Portland Street', [-1400, -1160, -1200, -20]], ['Stewart Street'], ['Niagara Street'], ['Maud Street'], ['Lippincott Street'], ['Leonard Avenue'], ['Wales Avenue'], ['Oxford Street'], ['Robert Street'], ['Ross Street'], ['Glasgow Street'], ['Berkeley Street'], ['Ontario Street'], ['Seaton Street'], ['Sackville Street'],
-];
+]);
 /** Lanes behind the shops, as polylines, and how far apart their poles stand. */
-export const LANES: { name: string; line: number[] }[] = [
+export const LANES: { name: string; line: number[] }[] = downtown([
   { name: 'Rush Lane', line: [-1376, -502.8, -1282, -502, -1221, -501, -1149, -500] },
-];
+]);
 const REACH = 58;
 
 interface Post { x: number; z: number; yaw: number; at: number; short: boolean }

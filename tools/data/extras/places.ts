@@ -4,6 +4,7 @@ import { CURB_H } from '../../../src/shared/geo-ref.ts';
 import type { ArtFile, ExtrasFile } from '../../../src/world/extras-types.ts';
 import { lineLen, pointAt, PointGrid, r2, r3 } from '../streets-geom.ts';
 import { yawOf, type Site, type Wall } from './site.ts';
+import { DOWNTOWN, downtown } from '../../../src/shared/sheets.ts';
 
 const LIT = 4;
 /** Crossings with a way down to the walkway. */
@@ -12,8 +13,8 @@ const CROSSINGS: [string, string][] = [
   ['York Street', 'Front Street West'], ['York Street', 'Wellington Street West'], ['York Street', 'King Street West'], ['York Street', 'Adelaide Street West'], ['York Street', 'Richmond Street West'], ['University Avenue', 'King Street West'], ['University Avenue', 'Adelaide Street West'], ['Simcoe Street', 'Wellington Street West'], ['Simcoe Street', 'King Street West'],
   ['Yonge Street', 'King Street West'], ['Yonge Street', 'Queen Street West'], ['Yonge Street', 'Dundas Street West'], ['Yonge Street', 'Adelaide Street West'], ['John Street', 'King Street West'], ['John Street', 'Wellington Street West'], ['Victoria Street', 'King Street East'],
 ];
-const BUSKERS: [number, number, string][] = [[-1110, -532, 'Queen and Spadina'], [345, -930, 'Yonge and Dundas'], [300, -560, 'Yonge and Queen'], [-60, 128, 'Union Station'], [-318, 940, 'the harbour'], [560, 60, 'the market'], [-1276, -1120, 'Kensington Avenue'], [-10, -585, 'City Hall'], [-420, 175, 'the way to the tower'], [-560, -170, 'the theatres']];
-const FESTOONS: [string, number, number, number, number][] = [['Kensington Avenue', -1400, -1400, -1150, -1000], ['Baldwin Street', -1420, -1400, -1130, -1100], ['Baldwin Street', -830, -1400, -600, -1100], ['Market Street', 400, -200, 900, 300], ['Augusta Avenue', -1500, -1290, -1300, -1150]];
+const BUSKERS: [number, number, string][] = downtown([[-1110, -532, 'Queen and Spadina'], [345, -930, 'Yonge and Dundas'], [300, -560, 'Yonge and Queen'], [-60, 128, 'Union Station'], [-318, 940, 'the harbour'], [560, 60, 'the market'], [-1276, -1120, 'Kensington Avenue'], [-10, -585, 'City Hall'], [-420, 175, 'the way to the tower'], [-560, -170, 'the theatres']]);
+const FESTOONS: [string, number, number, number, number][] = downtown([['Kensington Avenue', -1400, -1400, -1150, -1000], ['Baldwin Street', -1420, -1400, -1130, -1100], ['Baldwin Street', -830, -1400, -600, -1100], ['Market Street', 400, -200, 900, 300], ['Augusta Avenue', -1500, -1290, -1300, -1150]]);
 
 export function places(site: Site, art: ArtFile, out: ExtrasFile): void {
   const { streets, R, claim, fits, walls, wallGrid, solid, paths, pool } = site, pic = (id: string) => art.pictures.findIndex((p) => p.id === id), aspect = (i: number) => art.pictures[i]!.w / art.pictures[i]!.h;
@@ -76,7 +77,7 @@ export function places(site: Site, art: ArtFile, out: ExtrasFile): void {
   // ---- winter
   const segs = new PointGrid<string>(12); for (const e of named) for (let s = 0, L = lineLen(e.pts); s <= L; s += 4) { const p = pointAt(e.pts, s); segs.add(p.x, p.z, e.name); } const streetAt = (x: number, z: number, d: number): string => { let n = '', b = d; for (const q of segs.within(x, z, d)) if (q.d < b) { b = q.d; n = q.v; } return n; };
   const share: Record<string, number> = { 'King Street West': 0.75, 'King Street East': 0.35, 'Front Street East': 0.65, 'Queen Street West': 0.45, 'Yonge Street': 0.6, 'Wellington Street West': 0.2, 'Front Street West': 0.45, 'Bay Street': 0.2, 'Market Street': 1, 'Kensington Avenue': 0.8, 'University Avenue': 0.1, 'Queens Quay West': 0.12, 'Clarence Square': 0.4, 'Baldwin Street': 0.25 };
-  for (const [x, z, h, , sp] of streets.trees) { if (sp === 5 || sp === 6 || h > 13.5) continue; const square = x > -92 && x < 60 && z > -705 && z < -560; if (square) { if (R() < 0.8) out.litTrees.push([x, z]); continue; }
+  for (const [x, z, h, , sp] of streets.trees) { if (sp === 5 || sp === 6 || h > 13.5) continue; const square = DOWNTOWN && x > -92 && x < 60 && z > -705 && z < -560; if (square) { if (R() < 0.8) out.litTrees.push([x, z]); continue; }
     // whole stretches of a street are lit, not single trees
     const n = streetAt(x, z, 14), stretch = rng(Math.floor(x / 70) * 7919 + Math.floor(z / 70) * 104729 + n.length * 31); stretch(); if (stretch() < (share[n] ?? 0) && R() < 0.94) out.litTrees.push([x, z]); }
   const hung = new PointGrid<number>(6); for (const q of out.things.banner_arms ?? []) hung.add(q[0]!, q[2]!, 1);

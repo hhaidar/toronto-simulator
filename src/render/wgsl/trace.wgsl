@@ -133,7 +133,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let hc = historyAt(worldAt(sh.xy, sh.z)); if (hc.a > 0.0) { c = hc.rgb; hitT = sh.w; done = true; }
   }
 #ifdef CARS
-  if (!done && tc > 0.0) { c = frame.ambUp.rgb * select(0.2, 0.015, under); hitT = tc; done = true; }
+  if (!done && tc > 0.0) { // a vehicle outside the picture: its paint, windows and lamps, as in a mirror
+    c = frame.ambUp.rgb * select(0.2, 0.015, under); hitT = tc; done = true;
+    if (!under) { var skin = vec3f(0.0); let t = carSeen(ro, rd, min(h.t, tc + 8.0), &skin); if (t > 0.0) { c = min(skin, vec3f(60.0)); hitT = t; } }
+  }
 #endif
   if (!done) { c = shadeRay(h, ro, rd, cone, r); }
   let l = lum(c); let cap = select(60.0, mix(12.0, mix(6.0, 0.8, smoothstep(0.2, 0.45, rough)), frame.sunDir.w), rough > 0.1); if (l > cap) { c *= cap / l; }

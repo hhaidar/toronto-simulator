@@ -8,6 +8,7 @@ import { WORLD } from '../shared/geo-ref.ts';
 import type { PropId } from '../shared/prop-ids.ts';
 import { roofLevel, roofRing, slopeOf } from './city.ts';
 import { barOn, COVER, coverOf, covers, crests, inRing, POOLS } from './covers.ts';
+import { downtown } from '../shared/sheets.ts';
 
 const edgeDist = (r: readonly number[], x: number, z: number) => { let m = 1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j]!, az = r[j + 1]!, dx = r[i]! - ax, dz = r[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - ax - t * dx, z - az - t * dz)); } return m; };
 
@@ -15,7 +16,7 @@ export interface RoofItem { id: PropId; x: number; y: number; z: number; yaw: nu
 /** A tree in a bed: x, y, z, height, width of its crown, TreeSpecies. */
 export type RoofTree = [number, number, number, number, number, number];
 /** Hospitals where helicopters land (Sick Children, St. Michael's): middle, which way the ramp leads down, size. */
-const PADS: readonly (readonly [number, number, number, number])[] = [[-200.2, -1202.7, Math.PI / 2, 1], [427.4, -704.1, 0, 0.75]];
+const PADS: readonly (readonly [number, number, number, number])[] = downtown([[-200.2, -1202.7, Math.PI / 2, 1], [427.4, -704.1, 0, 0.75]]);
 /** From this height on a tower carries a red lamp, from the second one on two. */ const LAMP = 95, LAMPS = 150;
 const SMALL_TREES = [T.HoneyLocust, T.Birch, T.HoneyLocust, T.Maple, T.Pine, T.Birch] as const;
 

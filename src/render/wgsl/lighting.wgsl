@@ -184,11 +184,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 #endif
   let cell = worldCell(P.xz);
   if (cell >= 0 && frame.sunDir.w > 0.01) {
-    let lc = lightCells[cell];
+    let lc = lightCells[cell]; // (in front of these lists: how far every lamp gets before a building stops it, reach.ts)
     for (var i = 0u; i < min(lc.y, 24u); i++) {
-      let lt = lights[lightIdx[lc.x + i]]; let d = lt.pos - P; let d2 = dot(d, d); if (d2 > lt.range * lt.range) { continue; }
+      let li = lightIdx[lc.x + i]; let lt = lights[li]; let d = lt.pos - P; let d2 = dot(d, d); if (d2 > lt.range * lt.range) { continue; }
       let l = d / sqrt(d2); var att = sq(sat(1.0 - sq(d2 / (lt.range * lt.range)))) / (d2 + 0.6); if (lt.cosCone > -0.99) { let cs = dot(-l, lt.dir); if (lt.kind > 0.5) { att *= smoothstep(lt.cosCone, lt.cosCone + 0.27, cs) * min(4.0, 1.0 / (cs * cs)); } else { att *= smoothstep(lt.cosCone, lt.cosCone + 0.35, cs); } } // the lens of a street lamp throws most of its light far along the road
       if (att <= 1e-6 || (oneSided && dot(N, l) <= 0.0)) { continue; } // outside its cone or behind the wall: spare the shading
+      let far = max(abs(d.x) + abs(d.z), 1e-4); let ax = -d.x / far; let turn = clamp(select(3.0 + ax, 1.0 - ax, d.z <= 0.0) * 16.0, 0.0, 63.999); let w0 = u32(turn); let w1 = (w0 + 1u) & 63u;
+      let wall = far * mix(f32((lightIdx[li * 32u + (w0 >> 1u)] >> ((w0 & 1u) * 16u)) & 65535u), f32((lightIdx[li * 32u + (w1 >> 1u)] >> ((w1 & 1u) * 16u)) & 65535u), fract(turn)) / 65535.0; // above 1: behind the first wall
+      if (wall > 1.0) { att *= 1.0 - smoothstep(0.6, 1.6, length(d.xz) * (1.0 - 1.0 / wall)); if (att <= 1e-6) { continue; } }
       var q = lt.color * att * shade(S, l, 0.09);
 #ifdef CARS
       if (beside) { q *= besideCars(P, l, sqrt(d2)); }
@@ -239,7 +242,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 #ifdef METRO
   let soft = u.gi;
 #else
-  let soft = skyIrr(normalize(mix(R, N, S.rough))) * 0.35 * sky + u.gi * 0.65;
+  // how much of the sky this spot sees: the light that really arrives against the light under an open sky. Without it the road under an expressway and the back of a porch shone as if nothing stood above them
+  let free = sat(1.25 * lum(u.gi) / max(lum(skyIrr(N)) * sky, 1e-6));
+  let soft = mix(u.gi, skyIrr(normalize(mix(R, N, S.rough))) * sky, 0.35 * free);
 #endif
   let sharp = mix(soft, u.refl.rgb, u.refl.a * (1.0 - smoothstep(0.48, 0.6, rough))) * mix(1.0, ao, sat(rough * 1.5));
   if (cls == 3u) { let fc = S.clear * (S.coat + (1.0 - S.coat) * pow5(1.0 - nv)); c += (u.gi * alb * ao3 + soft * ao * envBRDF(f0, S.rough, nv)) * (1.0 - fc) + sharp * fc; }

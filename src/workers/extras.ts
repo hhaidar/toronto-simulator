@@ -13,6 +13,7 @@ import { fetchLines } from '../shared/lines.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
+import { clearThings } from '../shared/own-ground.ts';
 import { lampsKey, type ExtrasFile } from '../world/extras-types.ts';
 import { buffersOf, packGeo, type PackedGeo } from '../world/pack.ts';
 import { layGrime } from '../world/grime-places.ts';
@@ -41,6 +42,7 @@ function pack(names: Iterable<string>, tiles: Iterable<{ x: number; z: number; l
 async function things(): Promise<PackedThings> {
   const [file, streets] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchLines<StreetsFile>('/data/streets.json')]);
   if (file.lamps !== lampsKey(streets.lamps)) throw new Error('extras.json was made for other street lamps, run: bun tools/data/extras.ts');
+  clearThings(file);
   // every tub gets its filling of cut spruce
   file.winter.tub_winter = TUBS.map(([x, z]) => [x, TUB.soil, z, x * 7.3, 1]); file.winter.tub_winter_square = streets.furniture.filter((f) => f[0] === 'planter').map(([, x, z, yaw]) => [x, CURB_H + landAt(x, z) + 0.51, z, yaw + (Math.floor(Math.abs(x * 7 + z * 3)) % 4) * (Math.PI / 2), 1]);
   if (DOWNTOWN) for (const [id, x, y, z, yaw] of WINTER) (file.winter[id] ??= []).push([x, y, z, yaw, 1]); // the hut beside the skate trail

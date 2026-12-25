@@ -22,7 +22,7 @@ export class Player {
   /** Metres walked since start, drives footsteps. */ dist = 0;
   /** While true, input is ignored (menus, photo mode still allows looking). */ frozen = false;
   running = false;
-  /** Something here answers to the key E, and to the button under the thumb. */ deed: (() => void) | null = null; /** What the button under the thumb shows for it. */ deedAs: 'lift' | 'car' | 'bike' = 'lift'; /** No jumping in a lift. */ still = false; /** 0 to 1: the floor hums. */ tremble = 0; private hum = 0;
+  /** Something here answers to the key E, and to the button under the thumb. */ deed: (() => void) | null = null; /** What the button under the thumb shows for it. */ deedAs: 'lift' | 'car' | 'bike' | 'way' = 'lift'; /** No jumping in a lift. */ still = false; /** 0 to 1: the floor hums. */ tremble = 0; private hum = 0;
   /** The browser will not capture the mouse (some pages inside a frame may not): it looks around while its button is held. */ drag = false; private held = false;
 
   private keys = new Set<string>();
@@ -54,7 +54,7 @@ export class Player {
 
   get active(): boolean { return this.keys.size > 0 || !!this.touch?.right || !!this.touch?.ahead || !!this.pad?.right || !!this.pad?.ahead; }
   /** Does what can be done right here, such as calling the elevator. True if there was something. */
-  act(): boolean { if (!this.deed || this.mode !== 'walk' || this.frozen) return false; this.deed(); return true; }
+  act(): boolean { if (!this.deed || (this.mode !== 'walk' && this.mode !== 'drive') || this.frozen) return false; this.deed(); return true; }
   /** How hard the feet have just come down, m/s; whoever has felt it sets it back. */ thud = 0; /** Just got up on something. */ hauledUp = false;
   /** A button on the glass stands in for a key. */
   hold(key: HoldKey, on: boolean): void { if (on) { this.loose.delete(key); this.keys.add(key); } else if (this.keys.has(key)) this.loose.add(key); }
@@ -159,12 +159,12 @@ export class Player {
   }
   // --- at the wheel (src/drive/driving.ts) ---
   /** Takes a seat: whatever was going on on foot is over, and one looks that way. */
-  board(yaw: number, pitch: number): void { this.on = this.up = null; this.mx = this.mz = this.vx = this.vy = this.vz = this.speed = 0; this.air = this.inside = false; this.mode = 'drive'; this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; this.idle = 9; for (const k of ['KeyE', 'KeyC', 'Space']) this.keys.delete(k); }
+  board(yaw: number, pitch: number): void { this.on = this.up = this.deed = null; this.mx = this.mz = this.vx = this.vy = this.vz = this.speed = 0; this.air = this.inside = false; this.mode = 'drive'; this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; this.idle = 9; for (const k of ['KeyE', 'KeyC', 'Space']) this.keys.delete(k); }
   /** Seconds since somebody last looked around. */ private idle = 9;
   /** Hands and feet, −1 to 1; `out` and `view` once for every time they are asked for. */
   wheel(): { right: number; ahead: number; hand: boolean; horn: boolean; out: boolean; view: boolean; soft: boolean } {
     const K = this.keys, T = this.touch, P = this.pad?.on ? this.pad : null, on = (a: string, b: string) => (K.has(a) || K.has(b) ? 1 : 0), key = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), foot = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), stop = this.frozen, once = (k: string) => { const had = K.has(k); K.delete(k); this.loose.delete(k); return had && !stop; };
-    const clip = (v: number) => (stop ? 0 : Math.max(-1, Math.min(1, v))), soft = !!T?.on || !!P, thumb = !!T?.on && once('Space'); const out = { right: clip(key + (T?.right ?? 0) + (P?.right ?? 0)), ahead: clip(foot + (T?.ahead ?? 0) + (P?.climb ?? 0)), hand: !stop && K.has('Space'), horn: !stop && (K.has('KeyQ') || (P?.down('l3') ?? 0) > 0.5), out: once('KeyE') || thumb, view: once('KeyC') || !!P?.fresh.includes('r3'), soft: soft && !key && !foot }; this.settle(); return out;
+    const clip = (v: number) => (stop ? 0 : Math.max(-1, Math.min(1, v))), soft = !!T?.on || !!P, thumb = !!T?.on && once('Space'); const out = { right: clip(key + (T?.right ?? 0) + (P?.right ?? 0)), ahead: clip(foot + (T?.ahead ?? 0) + (P?.climb ?? 0)), hand: !stop && K.has('Space'), horn: !stop && (K.has('KeyQ') || (P?.down('l3') ?? 0) > 0.5), out: once('KeyE') || (thumb && !this.act()), view: once('KeyC') || !!P?.fresh.includes('r3'), soft: soft && !key && !foot }; this.settle(); return out;
   }
   /** The head goes along with a vehicle that has turned by `by`, and after a moment looks that way again, `rate` a second. */
   ride(by: number, yaw: number, pitch: number, rate: number, dt: number): void { this.yaw += by; this.sYaw += by; if (!rate || (this.idle += dt) < 1.4) return; const k = 1 - Math.exp(-dt * rate); let a = yaw - this.sYaw; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI; this.sYaw += a * k; this.yaw += a * k; this.sPitch += (pitch - this.sPitch) * k; this.pitch += (pitch - this.pitch) * k; }

@@ -10,6 +10,7 @@
 import type { BuildingRec, BuildingsFile } from '../shared/city-types.ts';
 import { defineMaterial, Emit, M } from '../core/materials.ts';
 import { Geo, type V3 } from '../core/geo.ts';
+import { downtown } from '../shared/sheets.ts';
 
 // ---- the page ------------------------------------------------------------------------------------------------------------
 export const SCREENS_PAGE = 2048;
@@ -65,7 +66,7 @@ export interface ScreenOptions {
 /** Wanted boards: a point near the wall, the way the wall faces, centre height, size. `lift` puts it on the roof edge instead. */
 interface Site { x: number; z: number; n: [number, number]; y: number; w: number; h: number; lift?: number; list: number }
 /** The boards round Yonge–Dundas Square hang on models of their own (src/models/landmarks); these are the others. */
-const SITES: Site[] = [
+const SITES: Site[] = downtown<Site>([
   // Bay & Front
   { x: 136.3, z: 134.7, n: [0, 1], y: 16.6, w: 12.8, h: 7.2, list: 15 }, { x: 128.7, z: 127.1, n: [-1, 0], y: 16.6, w: 12.8, h: 7.2, list: 15 },
   { x: 84, z: 129.5, n: [0, 1], y: 17.6, w: 14.2, h: 8, list: 16 },
@@ -73,7 +74,7 @@ const SITES: Site[] = [
   { x: -706.5, z: -166.8, n: [0, 1], y: 16.4, w: 13.6, h: 7.6, list: 17 }, { x: -698.6, z: -174.6, n: [1, 0], y: 16.4, w: 13.6, h: 7.6, list: 17 },
   { x: -669, z: -169.6, n: [0, 1], y: 12.7, w: 14.2, h: 8, list: 18 },
   { x: -703.2, z: -148.9, n: [0, -1], y: 0, w: 8.4, h: 5.6, lift: 1.5, list: 19 },
-];
+]);
 
 const inside = (r: readonly number[], x: number, z: number) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
 

@@ -19,6 +19,7 @@ import { shareStructs } from './material.ts';
 import { noiseTable } from './noise.ts';
 import './chunks.ts';
 import { MAX_LIGHTS, MAX_LISTED } from '../world/lights.ts';
+import { REACH_DIRS } from '../world/reach.ts';
 import traceSrc from './wgsl/trace.wgsl' with { type: 'text' };
 import denoiseSrc from './wgsl/denoise.wgsl' with { type: 'text' };
 import sunSrc from './wgsl/sunshadow.wgsl' with { type: 'text' };
@@ -59,6 +60,8 @@ const BOX_AT = 32 * 32 * 2, MAX_BOXES = 420;
 const DYN_SLOTS = 12;
 /** Cells of 16 m that know which lamps reach them, `worldCell` in the shaders. */
 const LAMP_CELLS = worldGrid(16);
+/** Fixed lamps that lighting.wgsl looks at in one cell. */
+const LAMPS_A_CELL = 24;
 
 /** Metres after which the way of the wind begins anew: everything that flutters by it is then where it was, see `blow` in frame.ts. */
 const GUSTS = 1600 * Math.PI;
@@ -139,7 +142,7 @@ export class Renderer {
     this.frame = new FrameData(device); this.metro = new MetroLight(device); noiseTable(device);
     this.lights = storage(device, 48 * MAX_LIGHTS);
     this.lightCells = storage(device, LAMP_CELLS.w * LAMP_CELLS.h * 8);
-    this.lightIdx = storage(device, 4 * MAX_LISTED);
+    this.lightIdx = storage(device, 4 * MAX_LISTED + MAX_LIGHTS * REACH_DIRS * 2);
     this.exposure = storage(device, 32); this.dynCells = storage(device, this.dynData); this.cars = storage(device, this.carData);
     const hf = (n: string) => tex2D(device, n, HF_W, HF_H, pc.PIXELFORMAT_R32F, { storage: true });
     this.shadowH = [hf('shadowH0'), hf('shadowH1'), hf('shadowH2')];
@@ -188,7 +191,7 @@ export class Renderer {
     this.k.gi!.set({ ...hitShade, ...cars }); this.k.refl!.set({ ...hitShade, ...cars, screensAtlas: w.screens });
     this.k.sun!.set({ ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, sm0: this.shadowTex[0]!, sm1: this.shadowTex[1]! });
     this.k.light!.set({ ...common, ...cars, lights: this.lights, lightCells: this.lightCells, lightIdx: this.lightIdx, dynCells: this.dynCells, dynOrigin: [0, 0, 0.125, 32], skyMap: this.sky.map, skySH: this.sky.sh, skyDisc: this.sky.discs });
-    this.k.vol!.set({ lampMap: w.lampMap, skyMap: this.sky.map });
+    this.k.vol!.set({ lampMap: w.lampMap, skyMap: this.sky.map, lights: this.lights });
   }
   /** Fetches what draws the subway, once: whoever never goes near it never pays for it. Until that is done `metro.state` has to stay 0. */
   descend(): Promise<void> {
@@ -470,8 +473,9 @@ export class Renderer {
     f.vec('shadowInfo', radii[0]!, radii[1]!, (2 * radii[0]!) / SHADOW_SIZE, (2 * radii[1]!) / SHADOW_SIZE);
   }
 
-  /** Light list: 12 floats each (pos, range, colour, cosCone, dir, kind). */
-  setStaticLights(data: Float32Array, count: number): void {
+  /** Light list: 12 floats each (pos, range, colour, cosCone, dir, kind). `reach`: how far each of them gets, reach.ts; it lies in front of the lists of the cells. */
+  setStaticLights(data: Float32Array, count: number, reach: Uint16Array): void {
+    const first = (MAX_LIGHTS * REACH_DIRS) / 2; upload(this.lightIdx, new Uint32Array(reach.buffer, reach.byteOffset, reach.byteLength / 4));
     this.staticCount = count; upload(this.lights, data, 0, count * 12);
     const { w: G, h: H } = LAMP_CELLS, lists: number[][] = Array.from({ length: G * H }, () => []);
     for (let i = 0; i < count; i++) {
@@ -484,8 +488,14 @@ export class Renderer {
       }
     }
     const cells = new Uint32Array(G * H * 2), idx: number[] = [];
-    lists.forEach((l, i) => { cells[i * 2] = idx.length; cells[i * 2 + 1] = l.length; idx.push(...l); });
-    upload(this.lightCells, cells); upload(this.lightIdx, new Uint32Array(idx.slice(0, MAX_LISTED)));
+    lists.forEach((l, i) => {
+      if (l.length > LAMPS_A_CELL) { // lighting.wgsl looks at no more than these: the ones that matter most to the cell, not those that happen to stand first in the list
+        const cx = WORLD.minX + (i % G) * 16 + 8, cz = WORLD.minZ + Math.floor(i / G) * 16 + 8, weight = (q: number) => (data[q * 12 + 4]! + data[q * 12 + 5]! + data[q * 12 + 6]!) / (1 + Math.max(0, Math.hypot(data[q * 12]! - cx, data[q * 12 + 2]! - cz) - 8) ** 2);
+        const w = new Map(l.map((q) => [q, weight(q)])); l.sort((p, q) => w.get(q)! - w.get(p)!); l.length = LAMPS_A_CELL;
+      }
+      cells[i * 2] = first + idx.length; cells[i * 2 + 1] = l.length; idx.push(...l);
+    });
+    upload(this.lightCells, cells); upload(this.lightIdx, new Uint32Array(idx.slice(0, MAX_LISTED)), first * 4);
   }
   /** Moving lights, binned into 8 m cells of a 256 m square around the camera. A full cell keeps the lights that matter most to it. */
   setDynamicLights(data: Float32Array, count: number): void {
@@ -505,7 +515,13 @@ export class Renderer {
       }
       upload(this.dynCells, D);
     }
-    this.dynCount = count; this.k.light!.set({ dynOrigin: [ox, oz, 1 / S, N] });
+    this.dynCount = count; this.k.light!.set({ dynOrigin: [ox, oz, 1 / S, N] }); this.beams(data, count, p.x, p.z);
+  }
+  /** The eight headlights whose beams fog and rain show, known by their narrow cone: the nearest ones. The last of them fades before the next one takes its place. */
+  private beams(data: Float32Array, count: number, x: number, z: number): void {
+    const near: { i: number; d: number }[] = []; for (let i = 0; i < count; i++) if (data[i * 12 + 7]! > 0.8) { const d = Math.hypot(data[i * 12]! - x, data[i * 12 + 2]! - z); if (d < 110) near.push({ i, d }); }
+    near.sort((a, b) => a.d - b.d); const edge = Math.min(110, near[8]?.d ?? 110), v = Array.from({ length: 16 }, (_, k) => { const b = near[k >> 1]; return k & 1 ? (b ? Math.max(0, Math.min(1, (edge - b.d) / 12)) : 0) : b ? this.staticCount + b.i : -1; });
+    this.k.vol!.set({ beam0: v.slice(0, 4), beam1: v.slice(4, 8), beam2: v.slice(8, 12), beam3: v.slice(12, 16) });
   }
 
   /** Vehicles as boxes for bounce light, reflections and lamps: centre x, underside, centre z, top, cos yaw, sin yaw, half width, half length, front and rear axle along the vehicle, half track, radius of the tyres. */

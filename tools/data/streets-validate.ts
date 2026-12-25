@@ -76,6 +76,8 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     for (const e of n.edges) if (!f.edges[e]) bad('node', `${i} lists edge ${e}`); else if (f.edges[e]!.a !== i && f.edges[e]!.b !== i) bad('node', `${i} lists edge ${e} which does not touch it`);
     if (!n.edges.length) bad('node', `${i} has no edges`);
   });
+  /** Ground is drawn up to 60 m past the sheet. On the other sheets a street runs along that rim (Mount Pleasant Road beside Queen's Park): only what has ground to lie on is asked whether it lies on it. Downtown is asked everywhere. */
+  const RIM = 56, drawn = (x: number, z: number): boolean => x > WORLD.minX - RIM && x < WORLD.maxX + RIM && z > WORLD.minZ - RIM && z < WORLD.maxZ + RIM;
   const CLS = ['motorway', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'pedestrian'], out: number[][] = f.nodes.map(() => []), inn: number[][] = f.nodes.map(() => []), any: number[][] = f.nodes.map(() => []);
   f.edges.forEach((e, i) => {
     const id = `${i} ${e.name}`, A = f.nodes[e.a], B = f.nodes[e.b], n = e.pts.length;
@@ -95,8 +97,8 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     any[e.a]!.push(e.b); any[e.b]!.push(e.a); if (e.fwd) { out[e.a]!.push(e.b); inn[e.b]!.push(e.a); } if (e.back) { out[e.b]!.push(e.a); inn[e.a]!.push(e.b); }
     if (e.elev) { let last = 0; for (let k = 1; k < n / 2; k++) { const l = Math.hypot(e.pts[k * 2]! - e.pts[k * 2 - 2]!, e.pts[k * 2 + 1]! - e.pts[k * 2 - 1]!); last = Math.max(last, Math.abs(e.elev[k]! - e.elev[k - 1]!) / (l || 1)); } if (last > 0.13) soft('grade', `${id} climbs at ${(last * 100).toFixed(0)} %`); }
     else {
-      const q = resample(e.pts, 2); let off = 0, off2 = 0; const c = q.length / 2, h = Math.max(1, e.width / 2 - 1.2);
-      for (let k = 0; k < q.length; k += 2) if (Math.abs(q[k]!) < 1e5) { if (!road.inside(q[k]!, q[k + 1]!)) off++; const a = Math.max(0, k - 2), b = Math.min(q.length - 2, k + 2), dx = q[b]! - q[a]!, dz = q[b + 1]! - q[a + 1]!, l = Math.hypot(dx, dz) || 1; for (const s of [h, -h]) if (!road.inside(q[k]! - (dz / l) * s, q[k + 1]! + (dx / l) * s)) off2++; }
+      const q = resample(e.pts, 2); let off = 0, off2 = 0, c = DOWNTOWN ? q.length / 2 : 0; const h = Math.max(1, e.width / 2 - 1.2);
+      for (let k = 0; k < q.length; k += 2) if (DOWNTOWN ? Math.abs(q[k]!) < 1e5 : drawn(q[k]!, q[k + 1]!)) { if (!DOWNTOWN) c++; if (!road.inside(q[k]!, q[k + 1]!)) off++; const a = Math.max(0, k - 2), b = Math.min(q.length - 2, k + 2), dx = q[b]! - q[a]!, dz = q[b + 1]! - q[a + 1]!, l = Math.hypot(dx, dz) || 1; for (const s of [h, -h]) if (!road.inside(q[k]! - (dz / l) * s, q[k + 1]! + (dx / l) * s)) off2++; }
       if (off > Math.max(1, c * 0.06)) bad('off road', `${id} has ${off} of ${c} samples outside the carriageway near ${p0(e.pts[2]!, e.pts[3]!)}`);
       if (off2 > c * 0.24) soft('narrow', `${id} is said to be ${e.width} m wide but its outer lanes leave the road ${Math.round((off2 / c) * 50)} % of the way (${p0(e.pts[2]!, e.pts[3]!)})`);
     }

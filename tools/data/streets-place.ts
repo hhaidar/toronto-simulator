@@ -24,6 +24,9 @@ import { EAVES } from '../../src/models/landmarks/grounds.ts';
 import { bedded } from '../../src/models/landmarks/beds.ts';
 import type { Crosswalk } from './streets-cross.ts';
 import { Field, PointGrid, clamp, inter, lineLen, offset, pointAt, polySet, polysToSet, project, resample, setArea, toPolys, union, yawOf, type Line, type Paths } from './streets-geom.ts';
+import { DOWNTOWN, downtown, onSheet } from '../../src/shared/sheets.ts';
+import { ringArea } from '../../src/models/landmarks/kit.ts';
+import { PLANTED } from '../../src/models/landmarks/uoft-circle-plan.ts';
 
 type Out = Pick<StreetsFile, 'trees' | 'lamps' | 'signals' | 'furniture' | 'stops'> & Required<Pick<StreetsFile, 'flags'>>;
 /** Ground that is spoken for: stairs, landmark models; and the shops, to put café tables in front of. */
@@ -45,7 +48,7 @@ export async function place(o: Osm, net: Network, g: Ground, walk: Walk, dk: Dec
   const roadF = new Field(g.road), landF = new Field(union(g.land, g.boardwalk)), wallF = new Field(g.buildings), poolF = new Field(g.pool), keepF = new Field(union(g.trail, set.landmarks, ...g.sites, ...set.stairs.map((q) => q.body)));
   const deckF = new Field(offset(polysToSet(dk.filter((d) => d.kind !== 'under' && d.kind !== 'bridge').map((d) => d.poly)), 1.2)), /** no tree grows on a bridge either */ treeF = new Field(offset(polysToSet(dk.map((d) => d.poly)), 1.2)), paths = Field.lines(walk.edges.map((e) => { const a = walk.nodes[e.a]!, b = walk.nodes[e.b]!; return [a.x, a.z, b.x, b.z]; }));
   const taken = new PointGrid<number>(5), R = rng(20261222);
-  const own = new Field(polysToSet([{ outer: FURNISHED }])); // the model of Yonge–Dundas Square brings its own benches and lights
+  const own = new Field(polysToSet(downtown([{ outer: FURNISHED }]))); // the model of Yonge–Dundas Square brings its own benches and lights
   const inMap = (x: number, z: number, m = REACH - 4) => x > WORLD.minX - m && x < WORLD.maxX + m && z > WORLD.minZ - m && z < WORLD.maxZ + m;
   const clearOf = (x: number, z: number, r: number): boolean => { for (const q of taken.within(x, z, r + 3)) if (q.d < r + q.v) return false; return true; };
   const claim = (x: number, z: number, r: number) => taken.add(x, z, r);
@@ -128,7 +131,7 @@ export async function place(o: Osm, net: Network, g: Ground, walk: Walk, dk: Dec
   // paths through parks and along the harbour that the inventory leaves dark
   for (const e of walk.edges) {
     if (e.kind !== 2) continue; const a = walk.nodes[e.a]!, b = walk.nodes[e.b]!, L = Math.hypot(b.x - a.x, b.z - a.z), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; if (L < 2 || !inMap(x, z, 0) || lampAt.any(x, z, 23) || deckF.inside(x, z)) continue;
-    const park = parkF.inside(x, z) || z > 700; if (!park && L < 6) continue; const nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L, off = e.width / 2 + 0.35;
+    const park = parkF.inside(x, z) || (DOWNTOWN && z > 700); if (!park && L < 6) continue; const nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L, off = e.width / 2 + 0.35;
     for (const s of [1, -1]) { const px = x + nx * off * s, pz = z + nz * off * s; if (!fits(px, pz, 0.14, 0.25) || own.inside(px, pz)) continue; put('park_lamp', px, pz, yawOf(-nx * s, -nz * s), 0.35); lampAt.add(px, pz, 1); break; }
   }
 
@@ -259,7 +262,8 @@ export async function trees(o: Osm, g: Pick<Ground, 'parks' | 'grass'>, out: Pic
   const inv = (await city('trees')).slice().sort((a, b) => Number(b.props.TREE_SIZE_DBH ?? 0) - Number(a.props.TREE_SIZE_DBH ?? 0) || Number(a.props._id) - Number(b.props._id));
   for (const t of inv) { const [x, z] = t.pts![0]!; if (/stump|shrub/i.test(t.props.SPECIES_COMMON_NAME ?? '')) continue; add(x, z, t.props.SPECIES_COMMON_NAME ?? 'maple', Number(t.props.TREE_SIZE_DBH ?? 0), /Pit|Container/.test(t.props.GROWING_ENVIRONMENT_TYPE ?? ''), false); }
   const guess = ['maple', 'honey locust', 'linden', 'oak', 'elm', 'maple', 'honey locust', 'birch', 'maple', 'pine'];
-  for (const n of o.nodes) if (n.tags.natural === 'tree') { const t = n.tags, nm = t.species ?? t['species:en'] ?? t.genus ?? t.taxon ?? '', latin: Record<string, string> = { Acer: 'maple', Quercus: 'oak', Gleditsia: 'honey locust', Tilia: 'linden', Ulmus: 'elm', Pinus: 'pine', Picea: 'spruce', Thuja: 'cedar', Betula: 'birch', Ginkgo: 'ginkgo', Platanus: 'plane', Fraxinus: 'ash', Celtis: 'hackberry' }; const key = Object.keys(latin).find((q) => nm.includes(q)); add(n.x, n.z, key ? latin[key]! : t.leaf_type === 'needleleaved' ? 'spruce' : nm || guess[Math.floor(k.R() * guess.length)]!, Number(t.diameter_crown) * 4.5 || 14 + k.R() * 22, false, true); }
+  /** The new beds round King's College Circle were planted with flowering cherries, still young; the old trees there were drawn from aerial pictures. */ const young = new Field(polysToSet(onSheet('queenspark', PLANTED).map((outer) => ({ outer: [...outer] }))));
+  for (const n of o.nodes) if (n.tags.natural === 'tree') { const t = n.tags; if (t.source !== 'Bing' && young.inside(n.x, n.z)) { add(n.x, n.z, 'cherry', 12 + k.R() * 6, false, true); continue; } const nm = t.species ?? t['species:en'] ?? t.genus ?? t.taxon ?? '', latin: Record<string, string> = { Acer: 'maple', Quercus: 'oak', Gleditsia: 'honey locust', Tilia: 'linden', Ulmus: 'elm', Pinus: 'pine', Picea: 'spruce', Thuja: 'cedar', Betula: 'birch', Ginkgo: 'ginkgo', Platanus: 'plane', Fraxinus: 'ash', Celtis: 'hackberry' }; const key = Object.keys(latin).find((q) => nm.includes(q)); add(n.x, n.z, key ? latin[key]! : t.leaf_type === 'needleleaved' ? 'spruce' : nm || guess[Math.floor(k.R() * guess.length)]!, Number(t.diameter_crown) * 4.5 || 14 + k.R() * 22, false, true); }
   // Parks the inventories leave empty get more trees, but only below crowns that the City's land cover of 2018 shows: lawns and playing fields stay open. The single trees of its survey are left to yards.ts, which puts them where they stand
   const raw = join(import.meta.dir, '../../data/raw/region'), box: Frame = { x0: WORLD.minX - REACH, z0: WORLD.minZ - REACH, cell: 1, w: WORLD.maxX - WORLD.minX + 2 * REACH, h: WORLD.maxZ - WORLD.minZ + 2 * REACH }, cover = landCover(raw, box), crown = (x: number, z: number): boolean => { const i = Math.floor(x - box.x0), j = Math.floor(z - box.z0); return i >= 0 && j >= 0 && i < box.w && j < box.h && cover[j * box.w + i] === 1; };
   const fields = new Field(union(...areas(o, (t) => t.leisure === 'pitch').map((a) => a.set))), known = new PointGrid<number>(12), survey = await cityTrees(raw); for (let i = 0; i < survey.length; i += 3) if (survey[i + 2]! >= 3 && k.inMap(survey[i]!, survey[i + 1]!)) known.add(survey[i]!, survey[i + 1]!, survey[i + 2]!);
@@ -291,12 +295,12 @@ function scenes(o: Osm, net: Network, g: Ground, out: Out, k: SceneKit): void {
       for (let q = 0; q < c; q++) { const a = (q - (c - 1) / 2) * 1.05, cx = px + a, cz = pz + 0.75 + k.R() * 0.3; if (f.inside(cx, cz) && k.fits(cx, cz, 0.35, 0.2)) k.put('muskoka_chair', cx, cz, base + (k.R() - 0.5) * 0.3, 0.42); }
     }
   };
-  beach(980, 720, 130, 'umbrella_pink', 36); beach(-860, 800, 130, 'umbrella_yellow', 16); beach(-1020, 790, 120, 'umbrella_yellow', 12);
+  if (DOWNTOWN) { beach(980, 720, 130, 'umbrella_pink', 36); beach(-860, 800, 130, 'umbrella_yellow', 16); beach(-1020, 790, 120, 'umbrella_yellow', 12); }
 
   // hot-dog carts: Queen Street in front of Nathan Phillips Square, City Hall on Bay, Front at Union, Yonge-Dundas, and a few corners
-  for (const [x, z] of [[-78, -550], [-12, -550], [48, -640], [48, -704], [-45, 128], [30, 128], [330, -925], [380, -975], [-600, 120], [276, -560], [165, -300]] as const) { const c = k.curbside(x, z, 1.0, 0.8, 16, 0.05); if (c) k.put('hotdog_cart', c.x, c.z, c.yaw + Math.PI, 1.3); }
+  for (const [x, z] of (DOWNTOWN ? [[-78, -550], [-12, -550], [48, -640], [48, -704], [-45, 128], [30, 128], [330, -925], [380, -975], [-600, 120], [276, -560], [165, -300]] as const : [])) { const c = k.curbside(x, z, 1.0, 0.8, 16, 0.05); if (c) k.put('hotdog_cart', c.x, c.z, c.yaw + Math.PI, 1.3); }
   // Food trucks stand at the kerb with the window towards the pavement (shared/food-trucks.ts). In the lay-by before Nathan Phillips Square it looks at City Hall; the others stand in parking lanes that are wide enough for them beside the traffic: the ballpark, the hospitals, Sugar Beach. (Bay Street and Front Street by the tower have none: cars drive along the kerb there, see drive-clear.ts.) The best places come first.
-  for (const [x, z] of [[-51, -547.4], [-23, -547.3], [-37, -547.3], [-65, -547.4], [22, -547.1], [-576.8, 418], [961, 660.5], [-237.4, -1326.5], [-267.4, -1182]] as const) {
+  for (const [x, z] of (DOWNTOWN ? [[-51, -547.4], [-23, -547.3], [-37, -547.3], [-65, -547.4], [22, -547.1], [-576.8, 418], [961, 660.5], [-237.4, -1326.5], [-267.4, -1182]] as const : [])) {
     const q = k.kerb(x, z, 6); if (!q) continue; const things: [number, number, number][] = [...out.furniture.filter((f) => !/^(manhole|pigeon|gull)$/.test(f[0])).map(([id, a, b]): [number, number, number] => [a, b, id === 'hydrant' ? 1 : 0]), ...out.lamps.map(([a, b]): [number, number, number] => [a, b, 0]), ...out.signals.map(([a, b]): [number, number, number] => [a, b, 0]), ...out.trees.map(([a, b]): [number, number, number] => [a, b, 0])];
     for (const s of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 2.8, -2.8, 3.5, -3.5, 4.5, -4.5]) {
       const c = k.kerb(q.x - q.nz * s - q.nx * 0.4, q.z + q.nx * s - q.nz * 0.4, 3); if (!c) continue; const off = HALF + GAP, cx = c.x - c.nx * off, cz = c.z - c.nz * off;
@@ -311,9 +315,9 @@ function scenes(o: Osm, net: Network, g: Ground, out: Out, k: SceneKit): void {
   for (const w of toPolys(g.land)) for (const ring of [w.outer, ...(w.holes ?? [])]) { const q = resample([...ring, ring[0]!, ring[1]!], 9); const lake = new Field(g.lake); for (let i = 0; i < q.length - 2; i += 2) { const n = lake.near(q[i]!, q[i + 1]!, 0.6); if (n.d > 0.6 || !k.inMap(q[i]!, q[i + 1]!, 0)) continue; const dx = q[i + 2]! - q[i]!, dz = q[i + 3]! - q[i + 1]!, l = Math.hypot(dx, dz) || 1; for (const s of [1, -1]) { const x = q[i]! - (dz / l) * 0.6 * s, z = q[i + 1]! + (dx / l) * 0.6 * s; if (!lake.inside(x, z) && k.fits(x, z, 0.2, 0.5)) { k.put('bollard_dock', x, z, 0, 0.3); break; } } } break; }
 
   // planters around paved squares
-  for (const p of toPolys(g.plaza, 900)) { const q = resample([...p.outer, p.outer[0]!, p.outer[1]!], 11); for (let i = 0; i < q.length - 2; i += 2) { const dx = q[i + 2]! - q[i]!, dz = q[i + 3]! - q[i + 1]!, l = Math.hypot(dx, dz) || 1; if (k.R() < 0.45) continue; const x = q[i]! + (dz / l) * 1.6, z = q[i + 1]! - (dx / l) * 1.6; if (k.fits(x, z, 0.6, 0.35, 0.8)) k.put('planter', x, z, yawOf(dz / l, -dx / l), 0.75); } }
+  for (const p of toPolys(g.plaza, 900)) { if (!DOWNTOWN && Math.abs(ringArea(p.outer)) > 20000) continue; /* the circle has beds of its own */ const q = resample([...p.outer, p.outer[0]!, p.outer[1]!], 11); for (let i = 0; i < q.length - 2; i += 2) { const dx = q[i + 2]! - q[i]!, dz = q[i + 3]! - q[i + 1]!, l = Math.hypot(dx, dz) || 1; if (k.R() < 0.45) continue; const x = q[i]! + (dz / l) * 1.6, z = q[i + 1]! - (dx / l) * 1.6; if (k.fits(x, z, 0.6, 0.35, 0.8)) k.put('planter', x, z, yawOf(dz / l, -dx / l), 0.75); } }
 
   // pigeons where the crumbs are, gulls on the quays
-  for (const [x, z, n] of [[-40, -620, 26], [357, -950, 18], [-23, 150, 14], [489, 25, 12], [714, -236, 12]] as const) for (let i = 0; i < n; i++) { const a = k.R() * 6.283, r = 2 + k.R() * 14, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (k.fits(px, pz, 0.05, 0)) out.furniture.push(['pigeon', px, pz, k.R() * 6.283]); }
+  for (const [x, z, n] of (DOWNTOWN ? [[-40, -620, 26], [357, -950, 18], [-23, 150, 14], [489, 25, 12], [714, -236, 12]] as const : [])) for (let i = 0; i < n; i++) { const a = k.R() * 6.283, r = 2 + k.R() * 14, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (k.fits(px, pz, 0.05, 0)) out.furniture.push(['pigeon', px, pz, k.R() * 6.283]); }
   const lake = new Field(g.lake); let gulls = 0; for (let i = 0; i < 3000 && gulls < 60; i++) { const x = WORLD.minX + k.R() * WORLD.sizeX, z = 700 + k.R() * 320; if (!lake.inside(x, z) && lake.near(x, z, 5).d < 5 && k.fits(x, z, 0.08, 0)) { out.furniture.push(['gull', x, z, k.R() * 6.283]); gulls++; } }
 }

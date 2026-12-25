@@ -102,6 +102,6 @@ export const SUPERCAR_LOOK: Look = {
 export function supercar(lod: number): Geo {
   const g = new Geo(), b = buildBody(SUPERCAR_LOOK, lod, g), wheel = (r: number, w: number): WheelStyle => ({ r, w, rim: r - 0.082, kind: 'twin', dark: true });
   wheels(b, g, wheel(0.336, 0.25), wheel(0.352, 0.315), 0.812, VM.yellow);
-  trimmings(b, g, { body: VM.paint, reg: 'CWRX 604', mirror: { z: -0.6, y: 0.915, size: [0.2, 0.1, 0.11], mat: VM.gloss }, handles: { z: [], up: 0 }, plateF: 0.33, plateR: 0.5, sink: -0.002, wipers: { z0: -0.98, bow: 0.4, x: [[-0.5, 0.12], [0.16, 0.6]] } });
+  trimmings(b, g, { body: VM.paint, reg: 'CWRX 604', mirror: { z: -0.45, y: 0.9, size: [0.2, 0.108, 0.115], mat: VM.gloss }, handles: { z: [], up: 0 }, plateF: 0.33, plateR: 0.5, sink: -0.002, wipers: { z0: -0.98, bow: 0.4, x: [[-0.5, 0.31], [0, 0.65]], blade: [0.6, 0.5] } });
   const foot = b.s.over(0, 1.84); stopLamp(g, foot.p, foot.n, 0.3, lod); return g;
 }

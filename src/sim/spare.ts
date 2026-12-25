@@ -6,7 +6,8 @@ import { landAt } from '../shared/land.ts';
 import type { Ctx } from './ctx.ts';
 import { ACT, WHO } from './types.ts';
 import { hash2, hypot } from './util.ts';
-import { PATH, PULL, type Walk } from './walk.ts';
+import { campus, PATH, PULL, type Walk } from './walk.ts';
+import { downtown } from '../shared/sheets.ts';
 
 /** Goes on where ACT ends; 60 to 79 are free for this. */
 export const SPARE = { /** a book, on a seat */ Read: 60, /** the same on the grass */ GrassRead: 61, /** on the grass, with others */ Grass: 62, /** leaning back on both hands */ Rest: 63, Lie: 64, /** a laptop on the knees */ Type: 65, SitPhone: 66, /** taking a picture */ Photo: 67, Selfie: 68, /** with a map of the city */ Map: 69, /** tying a shoelace */ Shoe: 70, /** stretching before a run */ Lunge: 71, Guitar: 72 } as const;
@@ -21,13 +22,14 @@ export const SPARE_CLIPS: Readonly<Record<number, readonly string[]>> = { 60: ['
 export const CAN = { rest: true };
 
 /** Lawns where people lie about on a warm day: x, z, radius, how many picnics and how many others there is room for. */
-const PARKS: readonly (readonly [number, number, number, number, number])[] = [
+const PARKS: readonly (readonly [number, number, number, number, number])[] = downtown([
   /* Trinity Bellwoods */ [-2543, -735, 330, 24, 26], /* Grange */ [-694, -847, 95, 7, 8], /* Berczy */ [450, 27, 60, 3, 3], /* HTO, both */ [-823, 815, 95, 4, 5], [-1011, 809, 70, 2, 3], /* Sugar Beach */ [928, 728, 90, 3, 7], /* Harbour Square */ [138, 862, 120, 5, 6],
   /* Music Garden */ [-1348, 759, 85, 3, 3], /* St. James */ [728, -221, 95, 6, 7], /* Moss */ [1024, -653, 110, 3, 4], /* Coronation */ [-2316, 787, 270, 8, 10], /* Canoe Landing */ [-1459, 496, 110, 3, 4], /* Alexandra */ [-1680, -928, 110, 4, 6], /* Stanley */ [-2321, -112, 90, 3, 3],
+  /* the Quad of Kerr Hall */ [507, -1210, 52, 3, 5],
   /* Little Norway */ [-1740, 923, 85, 3, 3], /* Roundhouse */ [-449, 492, 110, 2, 4], /* Trinity Square */ [163, -803, 60, 1, 2], /* Love Park */ [-112, 694, 50, 1, 2], /* 50 Queens Quay */ [536, 596, 60, 1, 2],
-];
+]);
 /** Where the case of a street musician stands open (busker_spot in public/data/extras.json: x, z, yaw), as far as somebody plays there: Sankofa Square, Queen at Yonge. */
-const BUSKERS: readonly (readonly [number, number, number])[] = [[348, -930, 0.52], [317.7, -568.19, 1.57]];
+const BUSKERS: readonly (readonly [number, number, number])[] = downtown([[348, -930, 0.52], [317.7, -568.19, 1.57]]);
 
 /** Sand lies a little higher than the lawns, and so does whoever lies on it: by how much, for post p. */
 export function onSand(rugs: Float32Array, p: number): number { for (let o = 0; o < rugs.length; o += RUG.size) if (p >= rugs[o + 5]! && p < rugs[o + 5]! + rugs[o + 6]!) return rugs[o + 8]!; return 0; }
@@ -40,7 +42,7 @@ export function laySpare(w: Walk, seed: number, sights: readonly (readonly [numb
   s.furniture.forEach(([kind, x, z, yaw], i) => {
     if (kind !== 'muskoka_chair' && kind !== 'picnic_table') return; const c = Math.cos(yaw), q = Math.sin(yaw), at = (lx: number, lz: number, turn: number, k: number, act: number, p: number, b: number): number => put(x + lx * c + lz * q, z - lx * q + lz * c, yaw + turn, k, act, PULL.Leisure, p, b);
     if (kind === 'muskoka_chair') { at(0, -0.12, 0, LEISURE.Chair, ACT.Sit, 0.4, band()); return; }
-    const b = band(), side = h(i, 1) < 0.5 ? 1 : -1, m = 1 + Math.floor(h(i, 2) * 3.4); for (let k = 0; k <= Math.min(3, m); k++) { const front = k % 2 ? -1 : 1; at((k < 2 ? side : -side) * 0.42, front * 0.69, front > 0 ? 0 : Math.PI, LEISURE.Table, ACT.Table, 0.42, b); }
+    const b = band(), side = h(i, 1) < 0.5 ? 1 : -1, m = 1 + Math.floor(h(i, 2) * 3.4); for (let k = 0; k <= Math.min(3, m); k++) { const front = k % 2 ? -1 : 1; at((k < 2 ? side : -side) * 0.42, front * 0.69, front > 0 ? 0 : Math.PI, LEISURE.Table, ACT.Table, campus(x, z) ? 0.75 : 0.42, b); }
   });
   // on the grass: far enough from the path to be out of the way, near enough to walk off along it
   const lawns = [...s.grass, ...(s.sand ?? [])].map((p, n) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const o = p.outer; for (let i = 0; i < o.length; i += 2) { x0 = Math.min(x0, o[i]!); x1 = Math.max(x1, o[i]!); z0 = Math.min(z0, o[i + 1]!); z1 = Math.max(z1, o[i + 1]!); } return { rings: [o, ...(p.holes ?? [])], x0, z0, x1, z1, sand: n >= s.grass.length }; });

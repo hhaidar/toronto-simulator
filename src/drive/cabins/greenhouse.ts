@@ -26,6 +26,13 @@ const inside = (l: readonly V2[], x: number, y: number): boolean => { let c = fa
 /** Triangles of the fields between the windows on the right side, for whoever wants to put something on them. */
 export interface House { tri: readonly (readonly [V3, V3, V3])[]; /** How far from the middle the trim is at this height and length. */ at(y: number, z: number): number; /** The pillar behind the side window with this number: from where to where at that height. */ post(i: number, y: number): readonly [number, number]; /** The middle of the pillar beside the windscreen at that height. */ front(y: number): V3 }
 
+/** Where the panes begin along the car: how far from the middle their lower edge is at a length, and how high. In front of the corner of the windscreen (`front`) the height is that of the windscreen's edge, and the width stays. */
+export function brim(kind: Glazed): (z: number) => { x: number; y: number; front: boolean } {
+  const O = open(kind), [a, ...rest] = O.panes as readonly Pane[], w = read(a!.edge).map((q) => q.p), c = w.reduce((k, p, i) => (p[0] > w[k]![0] ? i : k), 0), front = w.slice(c).sort((p, q) => p[2] - q[2]), sides = rest.filter((o) => !o.half).map((o) => read(o.edge).map((q) => q.p));
+  const l: V3[] = [...front]; for (const q of sides) { const z0 = Math.min(...q.map((p) => p[2])), z1 = Math.max(...q.map((p) => p[2])); for (let i = 0; i <= 16; i++) { const z = mix(z0 + 0.002, z1 - 0.002, i / 16); let r: V3 | null = null; q.forEach((p, j) => { const b = q[(j + 1) % q.length]!; if ((p[2] - z) * (b[2] - z) > 0 || p[2] === b[2]) return; const v = v3.lerp(p, b, (z - p[2]) / (b[2] - p[2])); if (!r || v[1] < r[1]) r = v; }); if (r && z > l[l.length - 1]![2]) l.push(r); } }
+  return (z) => { let i = 0; while (i < l.length - 2 && l[i + 1]![2] < z) i++; const p = l[i]!, q = l[i + 1]!, t = Math.max(0, Math.min(1, (z - p[2]) / (q[2] - p[2] || 1))); const ahead = z < w[c]![2]; return { x: ahead ? w[c]![0] : mix(p[0], q[0], t), y: mix(p[1], q[1], t), front: ahead }; };
+}
+
 export function greenhouse(g: Geo, kind: Glazed, m: Trim): House {
   const first = g.vertexCount, O = open(kind), E: V3 = [O.eye[0]! / 1000, O.eye[1]! / 1000, O.eye[2]! / 1000];
   // seen from the eye: straight up is the middle, so directions become places on a disc

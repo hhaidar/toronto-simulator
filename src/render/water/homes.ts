@@ -5,6 +5,7 @@
 import * as pc from 'playcanvas';
 import { registerChunk, storage, upload } from '../gpu.ts';
 import { wgslMaterial } from '../material.ts';
+import { AROUND } from '../../shared/around.ts';
 import { BOXES, type Town, type TownCell } from './landmaps.ts';
 import homesSrc from './homes.wgsl' with { type: 'text' };
 import townSrc from './town.wgsl' with { type: 'text' };
@@ -13,7 +14,7 @@ registerChunk('town', townSrc);
 
 const BATCH = 32, CORNERS = 22;
 /** How far away large buildings, houses, their wings, and chimneys, porches and parked cars are drawn, in metres. */
-const REACH = [7600, 3400, 1500, 600] as const;
+const REACH = [AROUND.reach, 3400, 1500, 600] as const;
 /** Triangles of one box: end wall, both gables or hips, side wall, two slopes. */
 const TRIS = [0, 1, 2, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 10, 12, 13, 14, 15, 16, 14, 16, 17, 18, 19, 20, 18, 20, 21];
 

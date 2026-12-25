@@ -9,8 +9,8 @@ const BAKED = /^\/data\/(?!art\.)([a-z]+\.(?:json|png|bin))$/;
 export const dataPath = (path: string): string => (SHEET.folder ? path.replace(BAKED, `/data/${SHEET.folder}$1`) : path);
 /** What a file is called in a finished build: a new content has a new name, so a browser may keep what it has for good. */
 export const marked = (path: string, mark: string): string => `f/${path.replace(/(\.\w+)$/, `.${mark}$1`)}`;
-/** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet is meant, before anything in them is worked out. */
-export const at = (path: string): string => { const p = dataPath(path).replace(/^\//, ''), mark = FILES[p]; return new URL((mark ? marked(p, mark) : p) + (!DOWNTOWN && path.startsWith('/workers/') ? `?sheet=${SHEET.id}` : ''), page).href; };
+/** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet is meant, before anything in them is worked out; it stands behind a #, so that a browser takes the same file for every sheet. */
+export const at = (path: string): string => { const p = dataPath(path).replace(/^\//, ''), mark = FILES[p]; return new URL((mark ? marked(p, mark) : p) + (!DOWNTOWN && path.startsWith('/workers/') ? `#sheet=${SHEET.id}` : ''), page).href; };
 /** A worker has no page of its own and is told by whoever starts it. */
 export const pageIs = (address: string): void => { page = address; };
 /** Path of the small copy of a picture, which stands in until there is time for the large one (render/late.ts). Null when there is none, as while developing. */

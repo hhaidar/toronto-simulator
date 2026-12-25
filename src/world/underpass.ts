@@ -10,18 +10,19 @@ import { Geo, type V2 } from '../core/geo.ts';
 import { defineMaterial, Emit, M } from '../core/materials.ts';
 import { PrimKind, primFlags, type PrimList } from '../render/bvh.ts';
 import { LightList } from './lights.ts';
+import { downtown } from '../shared/sheets.ts';
 
 type Line = readonly (readonly [z: number, x: number])[];
 /** `glazed`: arches at the kerb with window frames, behind them the way into the station; `blind`: arches on the wall; `columns`: round columns at the kerb. */
 type Side = 'glazed' | 'blind' | 'columns';
 interface Street { id: string; /** a point below the bridge */ at: V2; /** Middle between the innermost lanes, where a row of arches divides the road. */ row?: Line; /** The same where there is only a low paved strip. */ strip?: Line; west: Side; east: Side; beams: boolean; edge: 'steel' | 'brackets' | 'smooth'; lamp: 'amber' | 'pale'; round?: boolean }
 
-const STREETS: Street[] = [
+const STREETS: Street[] = downtown<Street>([
   { id: 'York', at: [-167, 288], row: [[236, -167.02], [270, -167.12], [310, -167.24], [342, -167.34]], west: 'blind', east: 'glazed', beams: true, edge: 'steel', lamp: 'amber' },
   { id: 'Bay', at: [114, 288], row: [[236, 113.62], [270, 113.86], [310, 114.12], [339, 114.33]], west: 'glazed', east: 'blind', beams: true, edge: 'steel', lamp: 'amber' },
   { id: 'Yonge', at: [310, 300], row: [[262, 309.42], [285, 309.55], [315, 309.7], [338, 309.84]], west: 'blind', east: 'blind', beams: false, edge: 'brackets', lamp: 'pale', round: true },
   { id: 'Lower Simcoe', at: [-380, 280], strip: [[246, -378.92], [260, -379.11], [290, -379.15], [307, -379.16]], west: 'columns', east: 'columns', beams: false, edge: 'smooth', lamp: 'pale' },
-];
+]);
 
 const inside = (name: string, color: [number, number, number], rough: number, more: object = {}): number => defineMaterial(`underpass.${name}`, { color, rough, noSnow: true, ...more });
 const S = {

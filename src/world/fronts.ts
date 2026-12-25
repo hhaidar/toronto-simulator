@@ -31,6 +31,8 @@ const P = {
   forest: ['#1b3a2a', 0.34], bottle: ['#10261c', 0.28], burgundy: ['#4a161b', 0.32], navy: ['#18253f', 0.34], teal: ['#174a4e', 0.36], mustard: ['#b5852b', 0.4], red: ['#8c1c20', 0.36], cream: ['#d8ccb0', 0.45], sage: ['#7e917a', 0.45], plum: ['#3d2140', 0.36], slate: ['#3b444c', 0.42], powder: ['#7d9cad', 0.45], rose: ['#c58d92', 0.45], rust: ['#a34e22', 0.42], sky: ['#3f7fa8', 0.42], mint: ['#a3c4b1', 0.45], oak: ['#a2703f', 0.5], walnut: ['#55351f', 0.46], cedar: ['#8f5a33', 0.5], stone: ['#a39b8c', 0.6], lemon: ['#d9b84a', 0.45],
 } satisfies Record<string, Paint>;
 type Tone = keyof typeof P;
+/** Frames that a photograph shows, for single doors: OpenStreetMap id of the house, its edge, whole metres along it. These doors have hinges. */
+const SHOWN: Record<string, Tone> = { 'w537274899:1:22': 'brass' };
 
 interface Dress { /** looks with their chance */ looks: Partial<Record<Look, number>>; frames?: Tone[]; paints?: Tone[]; base?: Cover[]; tiles?: string[]; flags?: Partial<Record<Flag, number>>; sill?: [number, number]; recess?: number; /** colours of neon, light tape and cloth */ glow?: string[] }
 const DARK: Tone[] = ['black', 'black', 'bronze', 'anthracite', 'alu'], PUB: Tone[] = ['bottle', 'forest', 'burgundy', 'navy', 'jet', 'black', 'walnut'], SOFT: Tone[] = ['sage', 'cream', 'powder', 'teal', 'mint', 'rose', 'navy', 'forest'], NEON = ['#ff2d6f', '#19c8ff', '#8a3dff', '#ff7a1a', '#ff3b30'], TILE = ['#e4e2d8', '#e4e2d8', '#1f4a3a', '#20466b', '#7a1f22', '#c98a2c', '#1c1d1f', '#8fb0a6'];
@@ -89,7 +91,7 @@ export function buildFronts(placed: readonly PlacedShop[], rooms: RoomsFile | nu
     // which kind of front
     const chance = Object.entries(D.looks).map(([k, v]) => [k as Look, v * (k === 'wood' && !old ? 0.22 : k === 'garage' && (W < 4.5 || low) ? 0 : k === 'glass' && old ? 0.7 : 1)] as const), all = chance.reduce((a, [, v]) => a + v, 0) || 1; let k = r(0) * all, look: Look = chance[0]![0]; for (const [l, v] of chance) { if (v > 0) { look = l; if (k < v) break; k -= v; } }
     const has = (x: Flag, salt: number) => r(salt) < (D.flags?.[x] ?? 0), board = glazing?.boards.get(i), wood = look === 'wood', night = look === 'night', flags = new Set<Flag>();
-    const frameTone = wood || night ? pick(D.paints ?? D.frames ?? DARK, 1) : pick(D.frames ?? DARK, 1), same = wood && board && luma(board) < 0.5 && r(2) < 0.75, frame: Paint = same ? [board, 0.34] : P[frameTone];
+    const frameTone = wood || night ? pick(D.paints ?? D.frames ?? DARK, 1) : pick(D.frames ?? DARK, 1), same = wood && board && luma(board) < 0.5 && r(2) < 0.75, shown = SHOWN[`${b.osm}:${s.e}:${Math.floor(s.u0)}`], frame: Paint = shown ? P[shown] : same ? [board, 0.34] : P[frameTone];
     const covers = D.base ?? ['panel'], cover: Cover = wood ? (r(3) < 0.75 ? 'raised' : pick(covers, 4)) : night && r(3) < 0.6 ? 'panel' : pick(covers, 4), tiled = cover === 'subway' || cover === 'mosaic';
     const coverTone = tiled ? pick(D.tiles ?? TILE, 5) : cover === 'brick' ? pick(['#6b3a2a', '#7a4632', '#3a2a24', '#8a6a4e'], 5) : cover === 'granite' ? pick(['#2b2c2e', '#4a4644', '#6b5a52', '#1c1d1f', '#77726b'], 5) : cover === 'marble' ? pick(['#d8d5cd', '#cfc9bd', '#2a2b2d'], 5) : cover === 'boards' ? pick([P.oak[0], P.walnut[0], P.cedar[0], '#1f1f20', '#6f6a62'], 5) : cover === 'raised' ? frame[0] : r(5) < 0.7 ? frame[0] : pick(['#8f9294', '#3a3c3f', '#c9c7c0'], 6);
     // measures
@@ -100,7 +102,7 @@ export function buildFronts(placed: readonly PlacedShop[], rooms: RoomsFile | nu
     // extras
     for (const [x, salt] of [['grille', 20], ['strip', 21], ['cafe', 22], ['drapes', 23], ['pulse', 24], ['blind', 25], ['film', 26], ['nightlight', 27], ['ajar', 28], ['paper', 29]] as const) if (has(x, salt)) flags.add(x);
     if (look === 'garage' || look === 'slats') { flags.delete('cafe'); flags.delete('film'); flags.delete('blind'); } if (wood) { flags.delete('strip'); if (r(18) < 0.8) flags.add('cornice'); } if (transom > 0 && has('leaded', 29)) flags.add('leaded'); if (pilaster) flags.add('pilaster');
-    if (door.w > 1.4) flags.add('two'); if (door.w > 1.4 && !wood && !night && has('slide', 30)) flags.add('slide');
+    if (door.w > 1.4) flags.add('two'); if (door.w > 1.4 && !wood && !night && !shown && has('slide', 30)) flags.add('slide');
     // the room: natural size, cut where the shop is narrower. Much wider shops show one end of it left of a bar or the door, and the other end right of it
     const room: RoomName = shopRoom(s), facts = rooms?.rooms[room], size = facts?.room ?? [6, 3.4, 7], fixed = facts?.mirror === false; if (!fixed && r(31) < 0.5) flags.add('mirror'); if (W > size[0] * 1.16) flags.add('double'); if (facts?.pulse) flags.add('pulse');
     const layer = rooms ? Math.max(0, rooms.order.indexOf(room)) : ROOM_NAMES.indexOf(room), [open, close] = shopHours(s);

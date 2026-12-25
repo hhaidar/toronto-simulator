@@ -1,9 +1,10 @@
 /** A slow camera flight through the best views, for leaning back. */
 import type * as pc from 'playcanvas';
+import { DOWNTOWN } from '../shared/sheets.ts';
 
 type K = [x: number, y: number, z: number, lookX: number, lookY: number, lookZ: number];
 interface Shot { s: number; k: K[] }
-const SHOTS: Shot[] = [
+const SHOTS: Shot[] = DOWNTOWN ? [
   { s: 15, k: [[-640, 70, 1650, -300, 110, 200], [-330, 58, 1500, -250, 120, 100], [40, 48, 1360, -150, 130, 0]] }, // skyline over the harbour
   { s: 12, k: [[367, 2.2, -949, 318, 15, -1000], [348, 3, -940, 306, 19, -1008], [326, 5.4, -932, 300, 26, -1020]] }, // Yonge and Dundas
   { s: 14, k: [[-150, 2.4, 147, -40, 12, 168], [-128, 4, 147, -20, 13, 168], [-100, 10, 146, 5, 14, 168]] }, // Front Street between Union Station and the old railway hotel
@@ -22,7 +23,7 @@ const SHOTS: Shot[] = [
   { s: 12, k: [[330, 2.4, 124, 292, 9, 98], [324, 4, 121, 290, 10, 97], [316, 8, 118, 288, 11, 96]] }, // the old bank with the hockey trophies
   { s: 13, k: [[926, 2.6, 735, 700, 60, 400], [912, 8, 730, 650, 70, 380], [890, 18, 722, 600, 80, 360]] }, // Sugar Beach
   { s: 15, k: [[900, 330, 700, 150, 120, -200], [600, 300, 900, 0, 120, -200], [200, 280, 1050, -150, 120, -250]] }, // from the air
-];
+] : [{ s: 22, k: [[0, 130, 760, 0, 40, 0], [240, 95, 430, 0, 40, -120], [320, 60, 90, 0, 40, -260]] }];
 const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
 export class Tour {

@@ -129,7 +129,7 @@ export function suv(lod: number): Geo {
   rails(b, g, -0.12, 1.72, 0.55, VM.trim);
   trimmings(b, g, {
     body: VM.paint, reg: 'DKRM 260', mirror: { z: -0.76, y: 1.108, size: [0.21, 0.155, 0.13] }, handles: { z: [-0.05, 0.98], up: 0.036 },
-    plateF: 0.56, plateR: 0.96, sink: 0.012, wipers: { z0: -1.17, bow: 0.3, x: [[-0.55, 0.08], [0.12, 0.66]] }, fin: 1.66,
+    plateF: 0.56, plateR: 0.96, sink: 0.012, wipers: { z0: -1.17, bow: 0.3, x: [[-0.59, 0.33], [0, 0.71]], blade: [0.66, 0.53] }, fin: 1.66,
   });
   return g;
 }
@@ -169,7 +169,7 @@ export function police(lod: number): Geo {
   trimmings(b, g, {
     bent: full,
     body: VM.paint, reg: 'CMPB 158', mirror: { z: -0.76, y: 1.108, size: [0.21, 0.155, 0.13], mat: VM.trim }, handles: { z: [-0.05, 0.98], up: 0.036, mat: VM.trim },
-    plateF: 0.5, plateR: 0.96, sink: 0.012, wipers: { z0: -1.17, bow: 0.3, x: [[-0.55, 0.08], [0.12, 0.66]] },
+    plateF: 0.5, plateR: 0.96, sink: 0.012, wipers: { z0: -1.17, bow: 0.3, x: [[-0.59, 0.33], [0, 0.71]], blade: [0.66, 0.53] },
   });
   lightBar(g, b.s.over(0, 0.1).p[1] + 0.03, 0.1, 1.16, lod);
   if (!lod) {

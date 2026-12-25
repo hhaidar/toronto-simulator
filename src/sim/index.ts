@@ -3,6 +3,7 @@
  * Pure computation: no rendering, no DOM, deterministic for a seed, and no allocation once running.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
+import { FairDays } from './fairdays.ts';
 import { atOnce, inTurns } from '../shared/breathe.ts';
 import type { EnvState } from '../shared/env.ts';
 import { Buses } from './buses.ts';
@@ -63,7 +64,7 @@ export class CitySim {
   private started = false; private refill = true;
   /** The hour the people outside belong to, the hour of the last frame, and for how long the clock has run evenly. */ private crowdHour = -1; private lastHour = -1; private even = 0; /** Called before everybody is exchanged because the clock was moved. */ onChange: (() => void) | null = null; private lastX = 0; private lastZ = 0;
   /** Blankets on the grass (RUG in spare.ts), and whether somebody is on one. */ get rugs(): Float32Array { return this.folk.posts.rugs; } onRug(k: number): boolean { return this.folk.held(this.rugs[k * RUG.size + 5]!, this.rugs[k * RUG.size + 6]!); }
-  private readonly maxVehicles: number; private readonly maxPeds: number; private readonly most: number; private share = 1; /** The hour that the far traffic was last put in order for. */ private farHour = -1;
+  /** The Exhibition in late August. */ readonly fair: FairDays; private readonly maxVehicles: number; private readonly maxPeds: number; private readonly most: number; private share = 1; /** The hour that the far traffic was last put in order for. */ private farHour = -1;
 
   /** Its parts take some hundred milliseconds together, so they are put together one after the other. */
   private static *parts(streets: StreetsFile, opts: SimOptions) {
@@ -92,7 +93,7 @@ export class CitySim {
     this.own = new Owned(ctx, parts.parked); traffic.own = this.own; parts.folk.own = this.own; parts.trail.own = this.own;
     this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb);
     traffic.onExit = (v) => { if (traffic.tram[v]! >= 0) this.trams.exit(v); else this.flow.remove(v); };
-    ctx.clock = 1000 + (opts.seed % 97) * 7;
+    ctx.clock = 1000 + (opts.seed % 97) * 7; this.fair = new FairDays(streets, traffic.side, parts.walk);
   }
 
   /** Light shown to traffic arriving at `node` through `edge`: 0 red, 1 amber, 2 green, 3 green that flashes quickly while the other side still has red. */
@@ -125,7 +126,7 @@ export class CitySim {
       if (this.crowdHour < 0) this.crowdHour = env.hour; const gap = by(env.hour, this.crowdHour), slow = dt / 50; this.crowdHour = (this.crowdHour + (Math.abs(gap) < slow ? gap : Math.sign(gap) * slow) + 24) % 24;
       if (this.started && Math.abs(gap) > 0.7 && (Math.abs(step) > 0.7 || this.even > 0.35)) { this.onChange?.(); this.started = false; }
     }
-    if (!this.started || jump > 90) { atOnce(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
+    this.fair.update(env); if (!this.started || jump > 90) { atOnce(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
     const steps = Math.min(6, Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6))), h = Math.min(dt, MAX_STEP * 6) / steps;
     c.begin(h, cam, env);
     for (let i = 0; i < steps; i++) { if (i) c.step(h); this.step(h); }
@@ -137,7 +138,7 @@ export class CitySim {
     this.buses.update(dt); this.jams.update(dt); this.yields.update(); this.traffic.update(dt); this.kerb?.update(dt); this.trams.update(dt); this.trains.update(dt); this.flow.update(); this.far.bikes = this.flow.bikes; this.far.update(dt); this.patrol.update(); this.trail.update(dt, this.peds); this.folk.flapN = 0; this.loads?.update(dt); this.fares?.update(dt); this.visits?.update(dt); this.nights?.update(dt); this.stalls.update(dt); this.eateries.update(dt); this.hall.update(dt); this.platforms.update(dt); this.entries?.update(dt); this.works?.update(dt); this.folk.update(dt);
   }
   /** Fills the surroundings of the place where the visitor will begin, in stretches, so that the first frame does not have to. Nothing else may ask for a step meanwhile. */
-  async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
+  async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.fair.update(env); this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
   /** Fill the surroundings at once, with everybody already on their way. */
   private *warm(cam: SimCamera, env: EnvState): Generator<undefined, void> {
     const c = this.ctx, SECONDS = 24, h = 0.1;

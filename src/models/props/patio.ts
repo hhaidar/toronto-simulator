@@ -14,7 +14,7 @@ import { bistroChair, parasol } from './vendors.ts';
 import { picnic_table } from './waterfront.ts';
 
 const CANDLE = defineMaterial('patio.candle', { color: [0.9, 0.7, 0.45], rough: 0.3, emissive: [1, 0.55, 0.18], emit: 6, channel: Emit.Night, noSnow: true });
-const TAU = Math.PI * 2;
+const BLOOM = defineMaterial('patio.bloom', { color: [0.78, 0.12, 0.26], rough: 0.8 }), TAU = Math.PI * 2;
 /** Chairs of a table: how far from its middle. */ export const CHAIR = 0.6, STOOL = 0.53;
 
 const foot = (k: Kit, top: number): void => { k.mat(P.charcoal).turn(0, 0, [[0.23, 0], [0.22, 0.015], [0.03, 0.05], [0.028, top - 0.04], [0.09, top - 0.02]], k.pick(14, 8, 5)); };
@@ -77,6 +77,11 @@ const planter = spec((k) => {
   k.mat(P.charcoal).slab(0, 0, 0.1, 0, 0.92, 0.34, 0.01); k.mat(P.slat).slab(0, 0.1, 0.62, 0, 0.9, 0.32, 0.012); k.mat(P.mulch).slab(0, 0.6, 0.63, 0, 0.84, 0.26, 0, 'y');
   if (k.near) for (let i = 0; i < 3; i++) k.plant(i % 2 ? 'boxwood' : 'grass', -0.28 + i * 0.28, 0.62, 0, 0.36, 3, i + 2, 0.05); else k.mat(P.plant).slab(0, 0.62, 0.86, 0, 0.82, 0.24, 0);
 }, 0);
+/** Tall square tub with flowers, as pubs put them along a rail. */
+const tub = spec((k) => {
+  k.mat(P.charcoal).slab(0, 0, 0.7, 0, 0.36, 0.36, 0.012); k.mat(P.mulch).slab(0, 0.68, 0.705, 0, 0.31, 0.31, 0, 'y'); if (!k.near) { k.mat(P.plant).slab(0, 0.7, 0.95, 0, 0.3, 0.3, 0); return; }
+  k.plant('boxwood', 0, 0.69, 0, 0.3, 3, 1, 0.05).plant('accent', 0.06, 0.69, 0.05, 0.26, 3, 2, 0.1).plant('trailing', -0.1, 0.45, 0.17, 0.2, 1, 0, 0.05); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 0.05 + (i % 3) * 0.045; k.mat(i % 3 ? BLOOM : P.orange).ball([Math.cos(a) * q, 0.98 + ((i * 5) % 4) * 0.03, Math.sin(a) * q], [0.03, 0.02, 0.03], 6, 4); }
+}, 0.2, [12, 40]);
 /** Post that holds the strings of bulbs. */
 const post = spec((k) => { k.mat(P.charcoal).slab(0, 0, 0.05, 0, 0.26, 0.26, 0.008).cyl([0, 0.04, 0], [0, 2.75, 0], 0.028, 0.022, k.pick(8, 5, 4)); }, 0.12, [20, 60], 160);
 const menu = spec((k) => {
@@ -109,5 +114,5 @@ export const PATIO_SETS: Record<string, readonly { look: string; x: number; z: n
 export const PATIO_PROPS: Record<string, PropSpec> = {
   two, four, high, two_shut: stacked(2, true), four_shut: stacked(4, false), high_shut: stacked(0, true),
   um_cream: umbrella(P.clothCream), um_navy: umbrella(P.clothNavy), um_red: umbrella(P.clothRed), um_yellow: umbrella(P.clothYellow), um_shut: furled,
-  deck, planter, post, menu, bar, rail: patio_rail, box: patio_box, heater: patio_heater, picnic: picnic_table, picnic_laid: picnicLaid, ...SHADE_PROPS,
+  deck, planter, tub, post, menu, bar, rail: patio_rail, box: patio_box, heater: patio_heater, picnic: picnic_table, picnic_laid: picnicLaid, ...SHADE_PROPS,
 };

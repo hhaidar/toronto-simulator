@@ -13,6 +13,7 @@
  */
 import { Season, type WeatherKind } from '../shared/env.ts';
 import type { HudState, Place, SimApi, Stand } from './api.ts';
+import { openArea } from './areas.ts';
 import { Atlas } from './atlas.ts';
 import { CityMap, type HudMapData } from './citymap.ts';
 import { Controls } from './controls.ts';
@@ -94,9 +95,9 @@ export function showUnsupported(root: HTMLElement, reason?: string): void {
 }
 
 /** The start screen, before there is an engine. `asked` = where the address says that the walk begins; `fov` = how much the camera will take in from top to bottom, degrees. */
-export function openStart(root: HTMLElement, map: HudMapData | Promise<HudMapData>, places: readonly Place[], asked: Stand | null = null, fov = (): number => 62): void {
+export function openStart(root: HTMLElement, map: HudMapData | Promise<HudMapData>, places: readonly Place[], asked: Stand | null = null, fov = (): number => 62, /** Well-known places in other parts of the city. */ beyond: readonly Place[] = [], /** Somebody who comes from another part of the city, where the place was chosen: in as soon as it stands. */ atOnce = false): void {
   if (!navigator.gpu) { showUnsupported(root); return; }
-  current = new Interface(dress(root), places, asked, map, fov);
+  current = new Interface(dress(root), places, asked, map, fov, beyond, atOnce);
 }
 
 export function createHud(root: HTMLElement, api: SimApi, map: HudMapData | Promise<HudMapData>): Hud {
@@ -124,9 +125,9 @@ class Interface implements Hud {
   /** Direction of a held [ or ] and when it was pressed. */ private sweep = 0; private sweepAt = 0;
   /** Somebody who has never walked here: where they stood, and how far they turned, until they have got the hang of it. */ private newcomer = recall('to.walked') !== '1'; private fromX = NaN; private fromZ = 0; private fromYaw = 0;
 
-  constructor(private readonly host: HTMLElement, places: readonly Place[], asked: Stand | null, map: HudMapData | Promise<HudMapData>, fov: () => number) {
+  constructor(private readonly host: HTMLElement, places: readonly Place[], asked: Stand | null, map: HudMapData | Promise<HudMapData>, fov: () => number, beyond: readonly Place[], private atOnce: boolean) {
     const back = () => this.go('none'); this.controls = new Controls(back, places.some((p) => (p as Stand).deck));
-    this.atlas = new Atlas(places, { start: () => this.enter(), go: (t) => this.travel(t), close: back, controls: () => this.go('help'), sky: () => this.go('panel', true, 'world'), tell: (t) => { this.tell.textContent = t; } }, asked, fov);
+    this.atlas = new Atlas(places, { start: () => this.enter(), go: (t) => this.travel(t), close: back, controls: () => this.go('help'), sky: () => this.go('panel', true, 'world'), tell: (t) => { this.atOnce = false; this.tell.textContent = t; }, cross: (area, place) => { if (this.joined) this.api.cross(area, place); else openArea(area, place?.id); } }, asked, fov, beyond);
     this.hintBox = el('div', 'th-hintbox', null, el('div', 'th-toast', null, this.hint.node, el('span', 'th-flykeys', null, ...[['E', 'up'], ['Q', 'down'], ['F', 'land']].map(([k, t]) => el('span', '', null, el('kbd', '', null, k), t))))); this.fFly = new Flag(this.hintBox, 'is-fly');
     const tool = (icon: string, t: string, k: string, to: Over) => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon), el('span', '', null, t), el('kbd', '', { 'aria-hidden': 'true' }, k)); b.addEventListener('click', (e) => { e.stopPropagation(); this.go(to); }); return b; };
     this.bar = el('nav', 'th-corner k-keys', { 'aria-label': 'Menu' }, tool(ICON.menu, 'Menu', 'Tab', 'panel'));
@@ -179,7 +180,7 @@ class Interface implements Hud {
     this.pads.frame(); const s = this.api.state, env = s.env, touch = s.touch.on; if (this.fTouch.set(touch)) this.resized = true;
     if (this.resized) this.measure();
     if (!this.inside) {
-      this.atlas.frame(dt, s, this.over === 'help' || (this.over === 'panel' && !this.wide)); if (s.ready && s.locked) this.enter(true); // the app let itself in
+      this.atlas.frame(dt, s, this.over === 'help' || (this.over === 'panel' && !this.wide)); if (s.ready && (s.locked || (this.atOnce && this.over === 'none'))) this.enter(true); // the app let itself in, or everything was said before
     } else {
       if (this.fNight.value ? env.night < 0.42 : env.night > 0.58) this.night(!this.fNight.value); if (this.over === 'map') this.atlas.frame(dt, s, false);
     }
@@ -196,7 +197,7 @@ class Interface implements Hud {
     if (this.over === 'panel') this.panel.frame(s, now);
     // a mouse that is free finds buttons at the top; the first moments show them too, with their keys. And after a moment a word on how to look around again
     const bare = this.bare, loose = street && !s.locked && !bare; this.fLoose.set(loose || (street && !bare && now - this.enteredAt < 9000));
-    if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (now - this.freeSince > 700 && now > this.hintUntil) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
+    if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (!s.prompt && now - this.freeSince > 700 && now > this.hintUntil) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
     this.fHint.set(now < this.hintUntil); const free = street && now > this.hintUntil, ask = s.prompt; if (ask && ask !== this.asked) this.offer(s.touch.on ? ask.replace(/: press [A-Z]$/, '') : ask); this.asked = ask; this.fAsk.set(!!ask && free);
     if (this.newcomer) this.teach(s, free && !ask && now - this.enteredAt > 1100 && s.mode === 'walk');
   }

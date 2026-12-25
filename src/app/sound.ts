@@ -18,7 +18,7 @@ export function createSoundscape(): SoundLike | null {
     return {
       resume: () => s.resume(), setVolume: (v) => s.setVolume(v),
       update(dt, w, me, env, frozen) { ears ??= new Ears(w.streets, w.ground.kindAt, findVenues(w.buildings, w.patios?.file), w, (spots = findSpots(w.streets, w.patios?.file, w.heightAt, w.metro?.doors))); const works = w.sim?.works; if (!dug && works?.sites.length) { dug = true; for (const q of works.sites) if (q.dig) spots.push({ kind: 'site', x: q.dig.x, z: q.dig.z, y: 1.2, size: 1, seed: 0.5, busy: () => works.busy(q) }); }
-        const f = ears.hear(dt, me, env, w.sim, frozen, w.crowd?.gestures.habits.heard); f.drive = me.drive ?? null; f.rotor = w.chopper?.heard(me, w.heightAt, dt) ?? null; f.metro = w.lift.heard(me) ?? w.tower?.heard(me) ?? w.metro?.heard(me) ?? null; if (f.metro && f.metro.deep > 0.6) f.surface = f.metro.ride ? 'metal' : f.metro.lift ? 'wood' : 'stone'; s.update(dt, f); },
+        const f = ears.hear(dt, me, env, w.sim, frozen, w.crowd?.gestures.habits.heard); f.drive = me.drive ?? null; f.rotor = w.chopper?.heard(me, w.heightAt, dt) ?? null; f.fair = w.fair?.heard(me) ?? null; if (f.fair) { f.crowd = Math.max(f.crowd, f.fair.crowd); } f.metro = w.lift.heard(me) ?? w.tower?.heard(me) ?? w.metro?.heard(me) ?? null; if (f.metro && f.metro.deep > 0.6) f.surface = f.metro.ride ? 'metal' : f.metro.lift ? 'wood' : 'stone'; s.update(dt, f); },
     };
   } catch (err) { console.warn('no sound:', err); return null; }
 }

@@ -89,6 +89,34 @@ fn roomLight(c: vec4f, lamp: vec3f, day: vec3f) -> vec3f { let a = min(c.a, 0.94
 fn roomGlow(c: vec3f) -> vec3f { let m = max(c.r, max(c.g, c.b)); return c * select(1.0, (0.7 - 0.42 * log(1.0 - min((m - 0.7) / 0.3, 0.985))) / max(m, 1e-3), m > 0.7); }
 /** The light of a dance floor swells and fades, its three colours one after the other. */
 fn roomPulse(seed: f32) -> vec3f { return 1.0 + 0.55 * sin(vec3f(5.1, 3.7, 4.3) * frame.camPos.w + vec3f(0.0, 2.1, 4.2) + seed); }
+/** One number between 0 and 1 for a shot and a thing in it. */
+fn showHash(a: f32, b: f32) -> f32 { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }
+/** What a screen in a room shows, u from its lower left corner: a ball game from the stands, a landscape, a talk in a studio. Drawn here, no real programme; a new shot every few seconds. */
+fn showing(u: vec2f, i: u32) -> vec3f {
+  let T = frame.camPos.w + f32(i) * 11.3; let shot = floor(T / 7.0); let t = fract(T / 7.0); let h = showHash(shot, f32(i)); let p = (u - 0.5) * vec2f(1.78, 1.0); let kind = (i + u32(shot / 9.0)) % 3u;
+  if (kind == 0u) {
+    let pan = (h - 0.5) * 2.4 + (t - 0.5) * (h - 0.4) * 1.6; let near = 1.0 + 0.7 * showHash(shot, 3.0); let q = vec2f(p.x * 1.9 / near + pan, (p.y + 0.1) * 1.9 / near);
+    var c = mix(vec3f(0.055, 0.17, 0.04), vec3f(0.075, 0.22, 0.055), step(0.5, fract(q.x * 1.4 + q.y * 0.35)));
+    c = mix(c, vec3f(0.62), max(smoothstep(0.022, 0.012, abs(q.x + 0.3 * q.y)), smoothstep(0.022, 0.012, abs(length(vec2f(q.x, q.y * 1.7)) - 0.42))) * 0.75);
+    for (var j = 0; j < 8; j++) { let k = f32(j); let way = vec2f(sin(T * (0.5 + 0.09 * k) + k * 2.1), 0.5 * cos(T * 0.6 + k * 1.7)) * 0.16; let at = vec2f(pan * 0.7 + (showHash(k, shot) - 0.5) * 2.2, (showHash(shot, k + 9.0) - 0.5) * 1.0) + way; let e = (q - at) / vec2f(0.03, 0.075); c = mix(c, select(vec3f(0.72, 0.70, 0.66), vec3f(0.05, 0.08, 0.20), (j & 1) == 0), smoothstep(1.25, 0.8, length(e))); }
+    let crowd = 0.05 + 0.13 * showHash(floor(u.x * 90.0 + pan * 20.0), floor(u.y * 50.0) + floor(T * 2.0) * 0.01); c = mix(c, vec3f(crowd, crowd * 0.95, crowd * 1.05), step(0.36, p.y));
+    if (u.x > 0.05 && u.x < 0.27 && u.y > 0.86 && u.y < 0.94) { c = select(vec3f(0.04, 0.05, 0.09), vec3f(0.55), u.x > 0.13 && u.x < 0.19); } return c;
+  }
+  if (kind == 1u) {
+    let warm = showHash(shot, 5.0); var c = mix(mix(vec3f(0.55, 0.34, 0.18), vec3f(0.42, 0.55, 0.66), warm), mix(vec3f(0.12, 0.13, 0.26), vec3f(0.10, 0.24, 0.46), warm), clamp(u.y * 1.2 - 0.1, 0.0, 1.0));
+    for (var j = 0; j < 3; j++) { let k = f32(j); let x = p.x * (1.0 + k * 0.6) + t * 0.10 * (k + 1.0) + h * 9.0 + k * 4.0; let rise = 0.60 - 0.17 * k + 0.09 * sin(x * 2.1) + 0.045 * sin(x * 5.3 + 1.0) + 0.018 * sin(x * 13.0); c = mix(c, mix(vec3f(0.20, 0.22, 0.27), vec3f(0.035, 0.055, 0.045), k * 0.5) * (0.6 + 0.6 * warm), smoothstep(0.012, 0.0, u.y - rise)); }
+    return c;
+  }
+  var c = mix(vec3f(0.03, 0.07, 0.17), vec3f(0.09, 0.18, 0.32), (0.5 + 0.5 * sin(p.x * 5.0 + T * 0.35)) * u.y); let lean = 0.012 * sin(T * 1.9);
+  for (var j = 0; j < 2; j++) { let x = p.x - (f32(j) - 0.5) * 0.86 - lean * (f32(j) * 2.0 - 1.0); let body = max(smoothstep(1.03, 0.97, length(vec2f(x / 0.11, (p.y - 0.12) / 0.15))), smoothstep(1.03, 0.97, length(vec2f(x / 0.25, (p.y + 0.34) / 0.30)))); c = mix(c, vec3f(0.17, 0.15, 0.15) * (1.0 + 0.5 * f32(j)), body); }
+  c = mix(c, vec3f(0.24, 0.16, 0.10), step(u.y, 0.24)); if (u.y < 0.13) { c = mix(vec3f(0.42, 0.42, 0.45), vec3f(0.07, 0.08, 0.13), step(0.35, showHash(floor(u.x * 26.0 + T * 1.6), 7.0)) * step(abs(u.y - 0.065), 0.025)); } return c;
+}
+/** Screens go on moving in front of the still picture of their room. q = place in the room (metres from its left wall, above its floor, behind the glass), was = what the picture shows there. */
+fn roomShow(layer: u32, q: vec3f, was: vec3f, lamp: vec3f) -> vec3f {
+  let own = ROOM_SHOWS[layer]; if (own.y == 0u) { return was; } let wide = ROOM_SIZES[layer].x; let x = fract(q.x / wide) * wide;
+  for (var i = own.x; i < own.x + own.y; i++) { let a = ROOM_SHOW[i]; let u = vec2f(x - a.x, (q.y - a.y) / 0.5625) / a.w + 0.5; if (abs(q.z - a.z) < 0.25 && all(u > vec2f(0.004)) && all(u < vec2f(0.996))) { return showing(u, i) * lamp * 1.5; } }
+  return was;
+}
 /** A hall goes on to the left and right: brings a place in the picture back into the copy that the eye looks at straight. n = nearness; a copy is n wide there. */
 fn roomCopy(x: f32, n: f32, open: bool) -> f32 { return select(0.0, floor((x - 0.5) / n + 0.5) * n, open); }
 /** fp = size of a pixel on the glass. What lies deep in the room is small in the picture, a floor seen at a flat angle is not: the pixel above tells how much of the picture one pixel covers. */
@@ -243,7 +271,7 @@ fn roomSeen(layer: u32, slot: u32, fade: f32, p: vec3f, d: vec3f, R: vec3f, back
   // a ray that leaves the mesh of a hall behind its last copy looks far along the front: the picture for the distance does there, a search would take a hundred steps
   let gone = d.x * roomExit(p, vec3f(0.0, d.yz), vec3f(R.x, max(R.y, ROOM_TOP[layer]), R.z)); let past = select(0.0, smoothstep(0.3, 0.99, solid), ROOM_OPEN[layer] > 0u && (gone < gEnds.x || gone > gEnds.y));
   if (slot > 0u && fade > 0.0 && past < 1.0 && (R.x < 13.3 || ROOM_OPEN[layer] > 0u)) { // halls in their true size are a mesh, or a picture
-    gTaken = roomEye(R.x); let s = (slot & 15u) - 1u; let open = ROOM_OPEN[layer] > 0u; var h: vec4f; if (open) { h = roomHit(s, p, d, R, max(R.y, ROOM_TOP[layer]), true); } else { h = shopHit(s, p, d, R, max(R.y, ROOM_TOP[layer])); } near = roomLight(roomNear(s, slot >> 4u, h, R, fp), lamp, day);
+    gTaken = roomEye(R.x); let s = (slot & 15u) - 1u; let open = ROOM_OPEN[layer] > 0u; var h: vec4f; if (open) { h = roomHit(s, p, d, R, max(R.y, ROOM_TOP[layer]), true); } else { h = shopHit(s, p, d, R, max(R.y, ROOM_TOP[layer])); } near = roomLight(roomNear(s, slot >> 4u, h, R, fp), lamp, day); near = roomShow(layer, vec3f((h.x - 0.5) * R.x / h.z + R.x * 0.5, (h.y * R.y - EYE_Y) / h.z + EYE_Y, gTaken * (1.0 / h.z - 1.0)), near, lamp);
     let g = select(all, vec4f(0.0), all.r < 0.0); // somebody in front of what stands there, or the shade at their feet
     let far = (gOut + back) / max(into, 1e-3) + roomWay(p, d, h, R, open); gSeen = far;
     if (door || g.a != 0.0) {

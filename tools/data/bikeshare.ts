@@ -21,9 +21,9 @@ import { Walk } from '../../src/sim/walk.ts';
 import { flags } from '../lib/browser.ts';
 import { loadSite } from './extras/site.ts';
 import { Field, PointGrid, polysToSet, project, r3, yawOf } from './streets-geom.ts';
-import { baked } from '../lib/where.ts';
+import { baked, listFor } from '../lib/where.ts';
 
-const LIST = join(import.meta.dir, 'bikeshare.tsv'), PATH = baked('streets.json'), { f } = flags(), OURS = /^bike_(share|ebike|dock|kiosk|map|smart)$/;
+const LIST = listFor(join(import.meta.dir, 'bikeshare')), PATH = baked('streets.json'), { f } = flags(), OURS = /^bike_(share|ebike|dock|kiosk|map|smart)$/;
 
 // ---- the list ----
 if (f.fetch) {

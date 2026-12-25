@@ -89,7 +89,7 @@ fn mean(id: vec2u, uv: vec2f, now: f32) -> f32 {
 }
 #ifndef METRO
 /** On the floor of the Great Hall of Union Station: under a roof, but the sun comes in through real windows. Its middle in the world and its half size, from HX, ZN, ZS in src/models/landmarks/union-hall.ts and the place of the station in union-station.ts: whoever moves the hall moves this. */
-fn halled(p: vec2f) -> bool { return all(abs(p - vec2f(-23.9, 203.7)) < vec2f(40.0, 14.0)); }
+fn halled(p: vec2f) -> bool { return DOWNTOWN && all(abs(p - vec2f(-23.9, 203.7)) < vec2f(40.0, 14.0)); }
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= frame.res.xy)) { return; }

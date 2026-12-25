@@ -7,10 +7,11 @@ import { ask } from './ask.ts';
 import { at } from './at.ts';
 import { LEAN } from './device.ts';
 import { FILES } from './files.ts';
+import { DOWNTOWN } from './sheets.ts';
 
-/** What is in which, by the path of the file: signs change with the map, the others hardly ever. */
+/** What is in which, by the path of the file: signs change with the map, the others hardly ever. Those of the other sheets (signs-…) go alone: most people never see them, and whoever is there does without the bundle, which is nearly all shop signs of downtown. */
 const KINDS = {
-  signs: /^small\/textures\/[^/]+$/, plain: /^textures\/(nature\/coat_\d+|grime|screens|flags)\.webp$|^assets\/people\/wear\.webp$/, small: /^small\/(?!textures\/[^/]+$)/,
+  signs: /^small\/textures\/(?!signs-)[^/]+$/, plain: /^textures\/(nature\/coat_\d+|grime|screens|flags)\.webp$|^assets\/people\/wear\.webp$/, small: /^small\/(?!textures\/[^/]+$)/,
   women: /^assets\/people\/f\d+\.bin$/, men: /^assets\/people\/m\d+\.bin$/, others: /^assets\/people\/(?![fm]\d+\.)[^/]+\.bin$/,
 } as const;
 export type Bundle = keyof typeof KINDS;
@@ -36,7 +37,7 @@ interface Open { files: Map<string, { ok(b: Blob | null): void; blob: Promise<Bl
 const open = new Map<Bundle, Open | null>();
 /** Whoever wants a file may say so at any time; the line is theirs when this is done. */ let turn: Promise<unknown> = Promise.resolve();
 function start(b: Bundle): Open | null {
-  const had = open.get(b); if (had !== undefined) return had; if (LEAN || !FILES[nameOf(b)]) { open.set(b, null); return null; }
+  const had = open.get(b); if (had !== undefined) return had; if (LEAN || (b === 'signs' && !DOWNTOWN) || !FILES[nameOf(b)]) { open.set(b, null); return null; }
   let listed!: () => void; const o: Open = { files: new Map(), taken: new Set(), listed: new Promise<void>((ok) => { listed = ok; }), rest: Infinity, heard: new Set() }; open.set(b, o);
   const read = untie((list) => { o.rest = list.reduce((n, [, bytes]) => n + bytes, 0); for (const [p] of list) { let ok!: (b: Blob | null) => void; const blob = new Promise<Blob | null>((q) => { ok = q; }); o.files.set(p, { ok, blob }); } listed(); }, (p, bytes) => { o.rest -= bytes.length; o.files.get(p)!.ok(new Blob([bytes])); });
   void (async () => {

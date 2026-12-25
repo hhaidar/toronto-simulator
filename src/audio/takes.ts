@@ -18,6 +18,8 @@ export const TAKES = {
   hiphop: { file: 'hiphop.ogg', loop: 31.992, channels: 2, rate: 24000, late: true },
   jazz: { file: 'jazz.ogg', loop: 32, channels: 2, rate: 24000, late: true },
   guitar: { file: 'guitar.ogg', loop: 42.88, channels: 1, rate: 24000 },
+  organ: { file: 'organ.ogg', loop: 42.624, channels: 2, rate: 24000, late: true },
+  rides: { file: 'rides.ogg', loop: 32, channels: 2, rate: 24000, late: true },
   clubSlow: { file: 'clubSlow.ogg', loop: 16, channels: 2, rate: 24000, late: true },
   clubIsland: { file: 'clubIsland.ogg', loop: 16, channels: 2, rate: 32000, late: true },
   rainLight: { file: 'rainLight.ogg', loop: 16, channels: 2, rate: 32000 },

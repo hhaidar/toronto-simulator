@@ -25,7 +25,9 @@ export function giveGrounds(f: BuildingsFile, log: (s: string) => void = () => {
     const b = f.buildings[at]!; Object.assign(b, { outer: g.ring.map((v) => Math.round(v * 100) / 100), y0: 0, y1: g.y1, groundH: g.groundH, floorH: g.floorH ?? g.y1, bayW: g.bayW, style: g.style, wall: g.wall, trim: g.trim, hall: g.hall, frontage: g.frontage, roof: 0, tier: 0 }); delete b.holes;
     const r = (v: number) => Math.round(v * 100) / 100, want = g.bays.flatMap((q): ShopRec[] => { const kind = q.kind ?? 'other'; return q.name ? [{ name: q.name, kind, b: at, e: q.e, u0: r(q.u0), u1: r(q.u1), real: true, type: q.type ?? typeOf(q.name, kind, {}) }] : []; }), have = f.shops.filter((s) => s.b === at); n += want.length;
     // shops that are as they should be keep their numbers: signs count on them
-    if (have.length !== want.length || !want.every((s) => have.some((o) => o.name === s.name && o.kind === s.kind && o.e === s.e && o.u0 === s.u0 && o.u1 === s.u1 && o.type === s.type))) f.shops = [...f.shops.filter((s) => s.b !== at), ...want];
+    if (have.length === want.length && want.every((s) => have.some((o) => o.name === s.name && o.kind === s.kind && o.e === s.e && o.u0 === s.u0 && o.u1 === s.u1 && o.type === s.type))) continue;
+    // new ones take the places of the old ones as far as there are any, the rest goes to the end: nobody else's number moves unless there are fewer than before
+    const left = [...want]; f.shops = [...f.shops.flatMap((s) => (s.b === at ? left.splice(0, 1) : [s])), ...left];
   }
   log(`ground floors: ${GROUNDS.length} under landmarks, ${n} shops`);
 }

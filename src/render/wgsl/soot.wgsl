@@ -8,7 +8,7 @@ var<private> gRuns: f32 = 0.5;
 /** How much of all this there is here. Whoever asks for a wall sets it to `tidyAt` before. */
 var<private> gTidy: f32 = 1.0;
 /** Around Bay and King the walls are washed; the same corners as in `roughness`, src/world/grime-places.ts. */
-fn tidyAt(p: vec2f) -> f32 { let e = max(abs(p - vec2f(-20.0, -155.0)) - vec2f(310.0, 485.0), vec2f(0.0)); return mix(0.22, 1.0, smoothstep(0.0, 60.0, max(e.x, e.y))); }
+fn tidyAt(p: vec2f) -> f32 { if (!DOWNTOWN) { return 1.0; } let e = max(abs(p - vec2f(-20.0, -155.0)) - vec2f(310.0, 485.0), vec2f(0.0)); return mix(0.22, 1.0, smoothstep(0.0, 60.0, max(e.x, e.y))); }
 /** 0 to 1: how long ago somebody washed this house. */
 fn unkempt(style: u32, seed: u32) -> f32 {
   let k = hash1(seed, 25u); if (style <= 2u || style == 5u) { return 0.12 + 0.14 * k; } // glass and steel

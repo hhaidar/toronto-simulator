@@ -7,7 +7,9 @@ import type { FacadeStyleId, RGB, ShopKind } from '../../shared/city-types.ts';
 import { FacadeStyle } from '../../shared/city-types.ts';
 import type { ShopType } from '../../shared/shops.ts';
 import { ringRect, worldRing } from './kit.ts';
+import { GROUND_BACK as LOBLAWS_BACK, GROUND_NORTH as LOBLAWS_NORTH, GROUND_RING as LOBLAWS_RING, NORTH_END, SOUTH_BAYS, V as LOBLAWS_V, WEST_BAYS } from './loblaws-plan.ts';
 import { STATION_ROOFS, STATION_SHOPS } from './stations-plan.ts';
+import { downtown } from '../../shared/sheets.ts';
 
 /** One unit: edge of the ring, extent along it. Without a name the bay shows the hall. */
 export interface Bay { e: number; u0: number; u1: number; name?: string; kind?: ShopKind; type?: ShopType }
@@ -67,7 +69,11 @@ export const PAI_HOUSE = { y1: 13.12, groundH: 4.5, front: 9, bays: [2.56, 7.69,
 /** 414 Queen Street West: outline, and which walls look at the street, at the lower neighbour in the east and at the back. */
 export const TO_NE_HOUSE = { y1: 15.85, groundH: 4.5, front: 4, east: 5, back: 0, ring: [-1245.18, -567.11, -1250.81, -567.1, -1250.73, -554.66, -1249.48, -554.69, -1249.46, -553.52, -1245.3, -553.62] } as const;
 
-export const GROUNDS: readonly Ground[] = [
+/** Shops of the Loblaws block: a unit for each bay that has glass down to the pavement; some run on behind the piers. The offices have their door at the back of the open porch. */
+const LOBLAWS_BAYS: Bay[] = ((): Bay[] => { const S = SOUTH_BAYS, W = WEST_BAYS, a = 0.01, one = (e: number, b: { u0: number; u1: number }, c: { u0: number; u1: number }, n: Unit): Bay => unit(e, b.u0 + a, c.u1 - a, n), m = (S[3]!.u0 + S[3]!.u1) / 2;
+  return [one(0, W[0]!, W[0]!, ['Loblaws', 'grocery', 'grocery']), one(0, W[2]!, W[3]!, ['Shoppers Drug Mart', 'pharmacy', 'pharmacy']), one(0, W[4]!, W[5]!, ['Joe Fresh', 'fashion', 'fashion']), one(1, S[0]!, S[2]!, ['Joe Fresh', 'fashion', 'fashion']), unit(1, m - 1.58, m + 1.58, ['Shoppers Drug Mart', 'pharmacy', 'pharmacy']), one(1, S[11]!, S[11]!, ['Sister Sister Mobile Cafe', 'cafe', 'cafe']), unit(LOBLAWS_BACK, 7.3, 11.9, ['Loblaw Digital', 'other', 'bureau']), unit(LOBLAWS_NORTH, 82, NORTH_END - 0.1, ['Loblaws', 'grocery', 'grocery'])]; })();
+
+export const GROUNDS: readonly Ground[] = downtown([
   { id: 'st-lawrence-market', osm: 'w24626769', at: [784, 20], ring: worldRing(K.ox, K.oz, K.yaw)([-21, -44, -21, K.zs, 21, K.zs, 21, -44, 20.2, -44, 20.2, -51.3, -20.2, -51.3, -20.2, -44]), y1: K.up, groundH: K.up, style: FacadeStyle.BrickWarehouse, wall: [142, 88, 70], trim: [38, 82, 66], hall: 'market', bayW: K.bay, frontage: [0, 1, 2], bays: market },
   hall(769, ringRect(-H.hw + 0.35, H.zn + 0.2, -6.5, H.zs - 0.4), [unit(3, 0.55, 6.5, ['Biagio Ristorante', 'restaurant', 'italian']), unit(3, 7.5, 13.6)]),
   hall(796, ringRect(6.5, H.zn + 0.2, H.hw - 0.35, H.zs - 0.4), [unit(3, 0.75, 6.85, ['RBC Royal Bank', 'bank']), unit(3, 7.85, 13.8)]),
@@ -85,11 +91,13 @@ export const GROUNDS: readonly Ground[] = [
   { id: 'leckie-150-lobby', at: [-1588, 380], ring: [-1590.42, 374.2, -1590.43, 386.92, -1573.8, 387.14, -1573.8, 384.39, -1585.77, 384.38, -1585.77, 376.42, -1585.61, 376.42, -1585.61, 374.23], y1: 9.77, floorH: 4.57, ...LECKIE, bayW: 2.6, frontage: [2], bays: [] },
   { id: 'pai-duncan', osm: 'w161832299', at: [-575, -268], ring: [...PAI_HOUSE.ring], y1: PAI_HOUSE.groundH, groundH: PAI_HOUSE.groundH, style: FacadeStyle.Blank, wall: [160, 122, 76], trim: [40, 36, 34], hall: 'foyer', bayW: 5.1, frontage: [PAI_HOUSE.front], bays: [unit(PAI_HOUSE.front, 1.12, 14.25, ['Pai', 'restaurant', 'bistro'])] },
   { id: 'to-ne-queen', osm: 'w122204948', at: [-1248, -560], ring: [...TO_NE_HOUSE.ring], y1: TO_NE_HOUSE.groundH, groundH: TO_NE_HOUSE.groundH, style: FacadeStyle.BrickHouse, wall: [104, 70, 56], trim: [186, 184, 176], hall: 'foyer', bayW: 4.1, frontage: [TO_NE_HOUSE.front], bays: [unit(TO_NE_HOUSE.front, 0.1, 4.06, ['to-ne Sushi', 'restaurant', 'sushi'])] },
+  // Loblaws, 500 Lake Shore Boulevard West: the shops behind the stone piers; what lies between them is glass of the model (loblaws.ts). The way in to the store is at the north end of Bathurst Street and around the corner in the courtyard
+  { id: 'loblaws', osm: 'w537274899', at: [-1717, 631], ring: [...LOBLAWS_RING], y1: LOBLAWS_V.open, groundH: LOBLAWS_V.open, style: FacadeStyle.Blank, wall: [186, 172, 147], trim: [40, 42, 44], hall: 'foyer', bayW: 6.1, frontage: [0, 1, LOBLAWS_BACK, LOBLAWS_NORTH], bays: LOBLAWS_BAYS },
   // the two low rows on the parking lot of the Metro: 75 and 61 Hanna Avenue, order and widths of the shops after the landlord's plan of December 2026
   { id: 'hanna-75', osm: 'w31812627', at: [-3155, -130], ring: [-3183.64, -150.43, -3189.68, -133.38, -3124.96, -110.47, -3121.83, -119.31, -3122.98, -119.72, -3120.07, -127.93], y1: 4.73, groundH: 4.1, ...HANNA, bayW: 4.3, frontage: [1], bays: [unit(1, 0.4, 13.9, ['Kitchen Stuff Plus', 'home', 'furniture']), unit(1, 13.9, 27.4, ['Kitchen Stuff Plus', 'home', 'furniture']), unit(1, 28.1, 34.1, ['Spotless Drycleaners', 'other', 'cleaners']), unit(1, 34.7, 41.3, ["Harvey's", 'fastfood', 'burger']), unit(1, 41.9, 59.7, ['Global Pet Foods', 'grocery', 'market']), unit(1, 60.3, 68.2, ['Convenience K', 'convenience', 'convenience'])] },
   { id: 'hanna-61', osm: 'w112648038', at: [-3162, -78], ring: [-3183.21, -98.97, -3189.01, -94.86, -3168.29, -64.21, -3154.83, -45.25, -3150.6, -48.24, -3154.06, -53.13, -3142.72, -84.45], y1: 5.93, groundH: 4.6, ...HANNA, bayW: 4.3, frontage: [5, 6], bays: [unit(5, 0.4, 6.3, ['Purpel', 'cafe', 'cafe']), unit(5, 19.5, 32.9, ['TD Canada Trust', 'bank', 'bank']), unit(6, 0.4, 17, ['TD Canada Trust', 'bank', 'bank']), unit(6, 17.6, 27.3, ["Pop's Cannabis", 'cannabis', 'cannabis']), unit(6, 27.9, 32.4, ['Rogers', 'electronics', 'electronics']), unit(6, 37.2, 42.6, ['Pi Co.', 'restaurant', 'pizza'])] },
   ...STATION_SHOPS,
-];
+]);
 
 /** Canopies of landmarks that reach over the pavement, and the view of the news truck in the wall of 299 Queen Street West (world rings): street trees keep their crowns off them (tools/data/streets-place.ts). */
-export const EAVES: readonly number[][] = [ringRect(-505.1, -169.6, -488.9, -166.1), ringRect(-653.3, -169.5, -618.5, -167.2), ringRect(-757, -173.6, -697.5, -166.7), ringRect(-701.4, -212.7, -697.5, -166.7), ringRect(-636.6, -530.9, -631, -518), ringRect(-749.6, -443.4, -704, -437), ringRect(-707, -447, -692.6, -424.8), ...STATION_ROOFS];
+export const EAVES: readonly number[][] = downtown([ringRect(-505.1, -169.6, -488.9, -166.1), ringRect(-653.3, -169.5, -618.5, -167.2), ringRect(-757, -173.6, -697.5, -166.7), ringRect(-701.4, -212.7, -697.5, -166.7), ringRect(-636.6, -530.9, -631, -518), ringRect(-749.6, -443.4, -704, -437), ringRect(-707, -447, -692.6, -424.8), ...STATION_ROOFS]);

@@ -230,6 +230,24 @@ Looked at on Wikimedia Commons, not included:
 
 Left out: works of art that were there for a season (the rings and crosses of light, the threads between the pillars), names of sponsors, the retaining wall north of the trail. The panels between the grasses show drawings of our own. Guessed: how the trail runs east of x = -2160, what grows on its long island, the exact places of the tubs and the depth of the platform on the Staging Grounds, where the curves and discs of paint lie. The deck is about half as high here as the real one, because the whole expressway of the model is.
 
+### Toronto Metropolitan University round Gould Street
+
+Volumes, folds and levels: City of Toronto, 3D Massing 2026 (Open Government Licence – Toronto); outlines, paths and names: © OpenStreetMap contributors (ODbL). Everything else was drawn for this project after photographs that were only looked at; nothing of them is in the city.
+
+- Student Learning Centre (2015): facts from https://www.archdaily.com/771491/ and https://www.architecturalrecord.com/articles/7683 ; photographs on https://www.snohetta.com and on Wikimedia Commons, "Student Learning Centre at TMU, May 22 2026", "TMU SLC Yonge street entrance populated", "TMU SLC Main entrance green wall" (23 March 2023), "Ceiling of Ryerson Student Learning Centre" and "Fragment of Ryerson Student Learning Centre" (7 May 2022). Guessed: what lies behind the glass of each floor, the shops, the bridge to the library.
+- The Image Centre and the School of Image Arts (2012): https://www.architecturalrecord.com/articles/10223 ; photographs on Wikimedia Commons, "Ryerson Image Centre drizzle" (12 March 2012), "Devonian Square in Toronto 08 2025", "Heaslip House 2024". The long print over the pond is an invention of ours, the real one shows portraits. Guessed: the south side, which colours glow when.
+- Lake Devo (1978) and Gould Street: the same photographs and "Gould Street in Toronto, October 26 2026 (05)", "Reflections off Lake Devo"; the street without cars after https://www.torontomu.ca (campus core revitalization, 2020). Guessed: the shape of each boulder, where benches and tables stand.
+- Kerr Hall (1958-63) and the front of the Toronto Normal School (1851, Cumberland and Ridout): https://en.wikipedia.org/wiki/Kerr_Hall ; the City's 3D massing 2026; photographs on Wikimedia Commons, "Kerr Hall.JPG" (27 December 2005), "Kerr Hall Quad, October 26 2026", "Kerr Hall Lawn 2023", "Portal to street" (13 February 2018), "Rac center1", "Ryerson University" views of 2018. The statue in front came down in 2021 and is not shown. Guessed: the windows of the wings one by one, the entrances of the east, west and north wings and their lettering, what the small reliefs show, the rooms. The green glass storey and the lattice mast on the east wing after "Radio Mast - panoramio" and "Kerr Hall Lawn 2023".
+- Library (1974, Webb Zerafa Menkes Housden), podium and Jorgenson Hall: the City's 3D massing 2026; photographs on Wikimedia Commons, "Ryer lib brut.jpg", "Ryerson library2008.jpg", "TMU Library Building 2025" (15 October 2025) and a winter view of Mandela Walk. Guessed: the west side towards the lane, the north side, how the windows of Jorgenson Hall are divided, the rooms.
+- Oakham House (1848, William Thomas; red wing about 1900) and the Student Campus Centre: the City's 3D massing 2026; photographs on Wikimedia Commons, "Oakham House.JPG" and "Oakham House facing southwest (1956)". Guessed: the south side, the tracery in detail, the back of the campus centre, its rooms.
+- Victoria Street at the pond: the back of 10 Dundas Street East with the campus store, Heaslip House (2005) and the older stone house at 297 Victoria Street: the City's 3D massing 2026; photographs on Wikimedia Commons, "Frosty urban trees 1 (40530654502)" (2 March 2018), "Reflections off Lake Devo (46314727234)", "Heaslip House 2024", "Heaslip House Entrance 2024 March", "Devonian Square in Toronto 08 2025". Guessed: the sides to Gould Street, the south and east sides of Heaslip House and all inner rooms.
+- Daphne Cockwell Health Sciences Complex (Perkins&Will, 2019): the City's 3D massing 2026 with all storeys; https://www.architectmagazine.com/?p=306769 and https://perkinswill.com/?p=24297 ; the residence after photographs on Wikimedia Commons, "Kerr Hall Quad, October 26 2026 (03)" "Kerr Hall Lawn 2023" and "Devonian Square in Toronto 08 2025". The lower blocks, the orange end wall and the School of Interior Design (brick, blue north wall) after "Daphne Cockwell Health Sciences Complex 2025". Guessed: the windows of the fronts that no photograph shows and the glazed storeys behind the posts.
+- George Vari Engineering and Computing Centre (Moriyama & Teshima, 2004): the City's 3D massing 2026 for the outline, the roof and the plant; https://en.wikipedia.org/wiki/George_Vari_Engineering_and_Computing_Centre ; photographs on Wikimedia Commons, "George Vari Engineering and Computing Centre 2022" and "Ryerson Centre for Computing and Engineering". Guessed: which panes are dark, how far the bays lean, the south half of the front to Church Street and the walls to the yard.
+- Ted Rogers School of Management (Zeidler, 2006) at Bay and Dundas Streets, from outside: the City's 3D massing 2026; https://en.wikipedia.org/wiki/Ted_Rogers_School_of_Management ; the shops after OpenStreetMap; photographs on Wikimedia Commons, "Ted Rogers School of Management - 20250713", "Ted Rogers School of Management" (19 August 2009), "Pano of Bay and Dundas, 2017 10 07". The names of the university and of the school stand where the photograph of July 2025 shows them, in letters of our own. Guessed: the order of the windows, the walls to the lane, the wing in the south.
+- Bond Street: Heidelberg Centre and O'Keefe House (1855 and after 1879): the City's 3D massing 2026; https://en.wikipedia.org/wiki/O%27Keefe_House ; photographs on Wikimedia Commons, "Heidelberg Centre", "Heidelberg Centre RU sw corner", "O'Keefe House 2024", "Gould Street on the campus of Ryerson University (6529605245)", "O'Keefe House in Toronto, October 26 2026" (scaffolding stood there then; the model shows the house without it). Heights of the old house measured from the photograph of 2024. Guessed: every side that faces away from the streets.
+- East of Church Street: Rogers Communications Centre with its bridge and Pitman Hall: the City's 3D massing 2026; photographs on Wikimedia Commons, "TMU - Rogers Communication Centre & The Creative School 2022", "TMU RCC 2024Feb", "Sunny day on campus (27432415828)", "Pitman Hall Residence at Toronto Metropolitan University 2025", "Pitman Hall (38957662312)". Guessed: the fronts to the east and to the lanes, the rhythm of the windows there. The architecture building (325 Church Street) and the Victoria Building (285 Victoria Street) keep the plain form of the city data, because no free photograph shows their fronts.
+- Sally Horsfall Eaton Centre with Eric Palin Hall (2002): the City's 3D massing 2026; photograph on Wikimedia Commons, "Sally Horsfall Eaton Centre 2023". Guessed: the south and west sides and how many windows stand in a row.
+
 ## Fire Station 334 and the fireboat, 339 Queens Quay West
 
 Outline from the City's 3D massing (already credited) and [OpenStreetMap](https://www.openstreetmap.org/way/57743553) (© OpenStreetMap contributors, ODbL). Heights, doors, windows, joints and the frame of the tower were measured in four of the photographs below; none of them is included.
@@ -257,6 +275,24 @@ The model is written for this project (`src/models/landmarks/fire-346.ts`). Noth
 - Archive photograph and history: Exhibition Place, Architecture Spotlight, https://www.explace.on.ca/about/story-heritage/architecture-spotlight/
 - History: CNE Heritage, https://cneheritage.com/?p=1302, and Canada's Historic Places, Early Exhibition Buildings, https://historicplaces.ca/en/rep-reg/place-lieu.aspx?id=10470
 
+## STACKT market, 28 Bathurst Street
+
+The containers, their rooms, goods, plants and the winter pieces are written for this project (`src/models/landmarks/stackt*.ts`), the plan in `stackt-plan.ts`; `tools/data/stackt-room.ts` clears the ground. Nothing of the photographs is in them; they were looked at, and places, colours and heights were measured in them beside containers, which are 2.44 m wide and 6.06 or 12.19 m long. Shown as in summer 2026 and, from the middle of November to the beginning of March, as in the festival of the winter. The market is open; its lease was extended in June 2024 for ten years.
+
+- Outline of the site, courts and ways: © OpenStreetMap contributors, ODbL ([around the market](https://www.openstreetmap.org/#map=19/43.64130/-79.40210)); boxes, stairs and terraces after aerial photographs that were looked at
+- Rooms, opening hours, clubhouse, games and the map of the winter festival: the market's own pages, https://stacktmarket.com/visit/toronto/, https://stacktmarket.com/directory/, https://stacktmarket.com/leisure/ and https://stacktmarket.com/event/holiday-hills-stackt-rediscover-the-magic/ (looked at; no picture, sign or drawing of theirs is included)
+- How it was built and by whom (LGA Architectural Partners, opened in April 2019): https://newatlas.com/architecture/stackt-lga-architectural-partners, https://urbannext.net/stackt-market/, https://ellisdon.com/projects/stackt-market
+- The lease: https://www.businesswire.com/news/home/20240605215831/en/STACKT-Secures-10-Year-Lease-Extension-and-Expands-Nationally-with-New-Venture-STACKT%CB%A3, https://nowtoronto.com/culture/torontos-stackt-market-secures-decade-long-lease-extension-announces-canadian-expansion/
+
+Looked at on Wikimedia Commons, not included:
+
+- "Andrea Au Stackt Market" (May 2019) by Au.andrea, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Andrea_Au_Stackt_Market.jpg (the court: stacked and turned boxes, struts, stripes)
+- "Vertical shot of Bathurst St (outside of STACKt market)" by TooMuchFrixion, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Vertical_shot_of_Bathurst_St_%28outside_of_STACKt_market%29.jpg (front on Bathurst Street)
+- "Entrance to STACKT Market in Toronto, 2026", "Inside STACKT Market, Toronto 2026", "Inside STACKT Market looking west, Toronto 2026" (01 and 02), "Crowd of people at STACKT Market, Toronto 2026", "People at STACKT Market, Toronto 2026", "Interior of STACKT Market Clubhouse, Toronto 2026", "DJ Xavier Pineda at the STACKT Market Clubhouse, Toronto 2026", "MASA Mexico City Tacos stand, Toronto 2026", "Maison Perrier stand, STACKT Market Toronto 2026" and "Lucha libre stage and audience at STACKT Market, Toronto 2026 (01)" by Chicken4War, CC BY-SA 4.0, for example https://commons.wikimedia.org/wiki/File:Entrance_to_STACKT_Market_in_Toronto,_2026.jpg (gate, lane, sails, tables, clubhouse, stands)
+- "Crokicurl ice and rocks" by Mmoreshead, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Crokicurl_ice_and_rocks.jpg (rings, pegs and discs of the ice game)
+
+Left out: names, signs and goods of the tenants (they change with the season; the trades are the ones the market has), murals and works of art, for which there are patterns of our own, sponsors, the stage and ring of single events. Guessed: which trade is in which box, what stands on the shelves, the height of the lookout, the exact place of the stand and of the pieces of the winter.
+
 ## The elevators of the CN Tower
 
 The model is written for this project (`src/models/landmarks/tower-lifts.ts`, `tower-top.ts`), and so are motor, bell and doors (`src/audio/hoist.ts`). Nothing of the photographs is in it; they were looked at.
@@ -281,6 +317,7 @@ Guessed: how rails and brackets are laid out, the place of the counterweights, t
 - The rides, booths and stands of the fair (`src/models/fair`) are drawn from scratch; the names on them are invented or say what is sold.
 - The shields on the attic of Union Station stay blank: the railway emblems carved on them are left out. The names of the railways and of the station appear in plain lettering.
 - The platforms of Union Station lie where OpenStreetMap has them. Their looks and those of the airport train's hall follow photographs on Wikimedia Commons, which were only looked at: "UP Express Station at Toronto Union Station, November 13 2026" (CC BY-SA 4.0), "UP EXPRESS Union DSC 1868" (CC BY-SA 4.0), "UPX's Union Station and train from SkyWalk" (CC BY 2.0), "Toronto Union Station train shed" (CC BY 2.0), "View from platform 3, inside Union Station" (public domain). The hall carries its name in plain letters, no emblem.
+- The carving on the Legislative Building is worked out by a formula: knots and leaves instead of the coats of arms, faces and beasts of the real one. The bronzes in Queen's Park are plain figures in a similar posture, without a likeness and without names.
 - The painted wall of the schools at Canoe Landing shows a pattern of our own in similar colours, not the mural that is there. The floats, the canoe and the benches in the park are simplified forms after the works by Douglas Coupland. The posters on the pillars at Dan Leckie Way are left out.
 - The churches are models of our own. Their plans, eaves, ridges, towers and, at St. Michael's, the single windows follow the City of Toronto's 3D Massing 2026 (Open Government Licence – Toronto). Looks follow photographs that were only looked at; nothing of them is in the textures.
   - St. Michael's Cathedral Basilica: photographs on Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Stmichaelscathedral_toronto1.jpg , https://commons.wikimedia.org/wiki/File:2018_-_St._Michael%27s_Cathedral_Basilica_-_01.jpg , https://commons.wikimedia.org/wiki/File:Cathedral_Sunset_(2764297068).jpg , https://commons.wikimedia.org/wiki/File:Church,_east_side.jpg
@@ -292,3 +329,221 @@ Guessed: how rails and brackets are laid out, the place of the counterweights, t
   - Church of the Holy Trinity: photographs on https://www.waymarking.com/waymarks/WM8VH0_THE_CHURCH_OF_THE_HOLY_TRINITY_1847_Toronto , https://www.doorsopenontario.on.ca/toronto/church-of-the-holy-trinity and https://tclf.org/landscapes/trinity-square ; the turrets' height and the ridge from the City's survey, the heights between them scaled from the frontal view there.
   - Cathedral Church of St. James: photographs on Wikimedia Commons, https://commons.wikimedia.org/wiki/File:NE_corner_of_Church_and_King,_2014_07_06_(2).JPG_-_panoramio.jpg , https://commons.wikimedia.org/wiki/File:Cathedral_Church_of_St._James_(54589536702).jpg , https://commons.wikimedia.org/wiki/File:Cathedral_Church_of_St._James_(54590607164).jpg , https://commons.wikimedia.org/wiki/File:2018_-_The_Cathedral_Church_of_St._James_-_03.jpg .
 - Old City Hall: colours of the stone, the grey roofs, clock, belfry and the lights at night follow photographs on Wikimedia Commons that were only looked at; nothing of them is in the textures: https://commons.wikimedia.org/wiki/File:Old_city_hall_-night.jpg (CC BY-SA 3.0), https://commons.wikimedia.org/wiki/File:Gargoyle_peering_down_on_Queen_Street.jpg (Bryce Edwards, CC BY 2.0), https://commons.wikimedia.org/wiki/File:Lights_on_old_city_hall.jpg (Robert Taylor, CC BY 2.0), https://commons.wikimedia.org/wiki/File:Old_City_Hall_Toronto_(8029598479).jpg and https://commons.wikimedia.org/wiki/File:Old_City_Hall_Toronto_2_(8029601449).jpg (Tony Hisgett, CC BY 2.0), https://commons.wikimedia.org/wiki/File:Old_Toronto_City_Hall_and_York_County_Court_House.JPG (Milind Gharat, CC BY-SA 3.0).
+Ontario Legislative Building and Queen's Park. The outline and the parts come from OpenStreetMap, the wings and roofs also from the 3D Massing; the heights of the south front, the four towers and the great roof were worked out from the photographs below by measuring angles in them, because the Massing has the middle of the building in a wrong place:
+
+- A J Butler, "Ontario Legislature viewed from UC Tower, University of Toronto, 1987 - panoramio", CC BY 3.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislature_viewed_from_UC_Tower,_University_of_Toronto,_1987_-_panoramio.jpg
+- Daderot, "North facade, Ontario Legislative Building - Toronto, Canada - DSC00229", CC0, https://commons.wikimedia.org/wiki/File:North_facade,_Ontario_Legislative_Building_-_Toronto,_Canada_-_DSC00229.jpg
+- DXR, "Ontario Legislative Building, Toronto, South view 20170417 1", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building,_Toronto,_South_view_20170417_1.jpg
+- Sarbjit Bahga, "Legislative Assembly of Ontario, Toronto. View from north-east", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Legislative_Assembly_of_Ontario,_Toronto._View_from_north-east.jpg
+- Sarbjit Bahga, "Legislative Assembly of Ontario, Toronto. View from north-west", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Legislative_Assembly_of_Ontario,_Toronto._View_from_north-west.jpg
+- Dillan Payne, "Ontario Legislative Building, August 26 2025 (01)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building,_August_26_2025_(01).jpg
+- Dillan Payne, "Ontario Legislative Building, May 22 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building,_May_22_2026.jpg
+- Dillan Payne, "Ontario Legislative Building - Front Entrance Arches, October 12 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building_-_Front_Entrance_Arches,_October_12_2026.jpg
+- Dillan Payne, "Ontario Legislative Building - East Wing Exterior, October 12 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building_-_East_Wing_Exterior,_October_12_2026.jpg
+- Dillan Payne, "Ontario Legislative Building - West Wing Exterior, October 12 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Legislative_Building_-_West_Wing_Exterior,_October_12_2026.jpg
+- https://en.wikipedia.org/wiki/Ontario_Legislative_Building (dates, architects, fire of 1909, lease of the park)
+
+- The carving on the Legislative Building is worked out by a formula: knots and leaves instead of the coats of arms, faces and beasts of the real one. The bronzes in Queen's Park are plain figures in a similar posture, without a likeness and without names.
+
+Royal Ontario Museum. The leaning planes of the Crystal were worked out from the photographs below: the places of the cameras and the corners of the planes together, by measuring the same points in up to eight pictures, checked against the City's 3D Massing. The old wings take their outline from the Massing and OpenStreetMap and their heights and windows from the same pictures. Shown is the state of 2021: the entrance on Bloor Street has been under reconstruction since 2024 and is to open again in 2027 (https://www.rom.on.ca/about-rom/openrom). The carving round the entrance on Queen's Park is of our own drawing and does not copy the reliefs of 1933:
+
+- Aptd, "Crystal.view.from.west", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Crystal.view.from.west.JPG
+- Ian Irving from Toronto, Canada, "ROM Crystal East", CC BY 2.0, https://commons.wikimedia.org/wiki/File:ROM_Crystal_East.jpg
+- Owen Byrne, "ROM view looking southeast", CC BY 2.0, https://commons.wikimedia.org/wiki/File:ROM_view_looking_southeast.jpg
+- Mb1000 at English Wikipedia, "ROM Crystal", Public domain, https://commons.wikimedia.org/wiki/File:ROM_Crystal.jpg
+- Pemolo, "Exterior of the Royal Ontario Museum, March 2010", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Exterior_of_the_Royal_Ontario_Museum,_March_2010.jpg
+- Maksim Sokolov (maxergon.com), "Queen's Park Entrance of the Royal Ontario Museum", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Queen%27s_Park_Entrance_of_the_Royal_Ontario_Museum.jpg
+- Ken Lund from Reno, Nevada, USA, "Royal Ontario Museum, Toronto, Ontario (29376605293)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Royal_Ontario_Museum,_Toronto,_Ontario_(29376605293).jpg
+- Jim.henderson, "Weston (east) entrance ROM 2023 jeh", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Weston_(east)_entrance_ROM_2023_jeh.jpg
+- Dillan Payne, "The Royal Ontario Museum, June 24 2025 (01)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:The_Royal_Ontario_Museum,_June_24_2025_(01).jpg
+- Maksim Sokolov (Maxergon), "Royal Ontario Museum in Fall 2021", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Royal_Ontario_Museum_in_Fall_2021.jpg
+- Wladyslaw, "Exterior of the Michael Lee-Chin Crystal, September 2008", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Exterior_of_the_Michael_Lee-Chin_Crystal,_September_2008.jpg
+- Maksim Sokolov (Maxergon), "Staircase of the Michael Lee-Chin Crystal", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Staircase_of_the_Michael_Lee-Chin_Crystal.jpg
+- JasonParis from Toronto, Canada, "Nuit Blanche Toronto (5048324555)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Nuit_Blanche_Toronto_(5048324555).jpg
+- Tony Hisgett from Birmingham, UK, "Royal Ontario Museum 2 (8032232645)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Royal_Ontario_Museum_2_(8032232645).jpg
+- John, "ROM interior", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:ROM_interior.jpg
+- Raysonho, "MichaelLee-ChinCrystalEntrance", CC0, https://commons.wikimedia.org/wiki/File:MichaelLee-ChinCrystalEntrance.jpg
+
+University of Toronto, the north, west and east of the St. George campus. All of it is drawn from scratch: outlines come from OpenStreetMap, heights and roofs from the City's 3D Massing 2026, looks from the photographs named below, which were only looked at; nothing of them is in the textures. No crests, no inscriptions; carving is left as plain blocks. Sides that no photograph shows are built in the manner of the others.
+
+Robarts Library with the Fisher library and Robarts Common:
+
+- squirrel brand from toronto, Kanada, "End of the day in Toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:End_of_the_day_in_Toronto.jpg
+- Maksim Sokolov (maxergon.com), "John P. Robarts Research Library", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:John_P._Robarts_Research_Library.jpg
+- Maksim Sokolov (maxergon.com), "Looking up at John P. Robarts Research Library building", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Looking_up_at_John_P._Robarts_Research_Library_building.jpg
+- Jean.paul.xiao, "Robarts summer", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Robarts_summer.jpg
+- Maksim Sokolov (Maxergon), "Robarts Research Library, Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Robarts_Research_Library,_Toronto.jpg
+- Daamoy, "Robarts Library viewed from 13th floor", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Robarts_Library_viewed_from_13th_floor.JPG
+- Maksim Sokolov (maxergon.com), "Fragment of Robarts Research Library in early May", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Fragment_of_Robarts_Research_Library_in_early_May.jpg
+- 松林 Ｌ, "Another image of St. George Street", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Another_image_of_St._George_Street.jpg
+- A J Butler, "Robart's Library - panoramio", CC BY 3.0, https://commons.wikimedia.org/wiki/File:Robart%27s_Library_-_panoramio.jpg
+- https://en.wikipedia.org/wiki/Robarts_Library , https://www.archdaily.com/605338 and https://www.acotoronto.ca (building 1604) for dates, plan and materials
+
+Soldiers' Tower and Hart House:
+
+- JustSomePics, "U of T Soldiers Tower mem1418 2", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:U_of_T_Soldiers_Tower_mem1418_2.jpg
+- Ken Lund, "Soldiers' Tower, University of Toronto, Toronto, Ontario (30003263655)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Soldiers%27_Tower,_University_of_Toronto,_Toronto,_Ontario_(30003263655).jpg
+- Ken Eckert, "Soldier's Tower Ceiling, University of Toronto, Canada", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Soldier%27s_Tower_Ceiling,_University_of_Toronto,_Canada.jpg
+- Ivan Hernández, "Harthouse toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Harthouse_toronto.jpg
+- marc falardeau, "Hart House, University of Toronto - April 2011", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Hart_House,_University_of_Toronto_-_April_2011.jpg
+- A J Butler, "Hart House viewed from UC Tower, University of Toronto, 1987 - panoramio", CC BY 3.0, https://commons.wikimedia.org/wiki/File:Hart_House_viewed_from_UC_Tower,_University_of_Toronto,_1987_-_panoramio.jpg
+- Blok 70, "Hart House (University of Toronto) - south entrance and facade view (23430892043)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Hart_House_(University_of_Toronto)_-_south_entrance_and_facade_view_(23430892043).jpg
+- Ken Lund, "Hart House, University of Toronto, Toronto, Ontario (29375659014)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Hart_House,_University_of_Toronto,_Toronto,_Ontario_(29375659014).jpg
+- Ken Lund, "Hart House, University of Toronto, Toronto, Ontario (29375659434)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Hart_House,_University_of_Toronto,_Toronto,_Ontario_(29375659434).jpg
+- Ken Lund, "Hart House, University of Toronto, Toronto, Ontario (30003264235)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Hart_House,_University_of_Toronto,_Toronto,_Ontario_(30003264235).jpg
+- Maksim Sokolov, "A view from the Back Campus of the University of Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_view_from_the_Back_Campus_of_the_University_of_Toronto.jpg
+
+Daniels Building, 1 Spadina Crescent:
+
+- GTD Aquitaine, "CLRVs on Spadina", public domain, https://commons.wikimedia.org/wiki/File:CLRVs_on_Spadina.jpg
+- James Esson, "Knox College, Toronto (I0021642)", public domain, https://commons.wikimedia.org/wiki/File:Knox_College,_Toronto_(I0021642).jpeg
+- SchwerinG, "1spadinacres", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:1spadinacres.jpg
+- unnamed photographer, "Knox College, Toronto (I0021691)", public domain, https://commons.wikimedia.org/wiki/File:Knox_College,_Toronto_(I0021691).jpeg
+- Danielle Scott, "The Spadina street car line has a separate right of way", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:The_Spadina_street_car_line_has_a_separate_right_of_way.jpg
+- Vladislav Litvinov, "View to Daniels Building from the Department of Physics building of University of Toronto", CC0, https://commons.wikimedia.org/wiki/File:View_to_Daniels_Building_from_the_Department_of_Physics_building_of_University_of_Toronto.jpg
+- https://www.e-architect.com, page on the Daniels Building, for the new northern part
+
+Trinity College:
+
+- Maksim Sokolov (maxergon.com), "Trinity College, Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Trinity_College,_Toronto.jpg
+- Wachowich (assumed), "Doorstostrachaninwinter", public domain, https://commons.wikimedia.org/wiki/File:Doorstostrachaninwinter.jpg
+- Maksim Sokolov (maxergon.com), "Trinity College Window", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Trinity_College_Window.jpg
+- Wachowich (assumed), "Fatherstoweronwintersnight", public domain, https://commons.wikimedia.org/wiki/File:Fatherstoweronwintersnight.jpg
+- Robert Taylor, "Trinity College Quadrangle Toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Trinity_College_Quadrangle_Toronto.jpg
+
+Victoria College (Old Vic) and Emmanuel College with the Birge-Carnegie library:
+
+- Maksim Sokolov (Maxergon), "The Old Vic, Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:The_Old_Vic,_Toronto.jpg
+- Ivan Hernández, "Vic uoft", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Vic_uoft.jpg
+- Maksim Sokolov (maxergon.com), "The Old Vic through an arch", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:The_Old_Vic_through_an_arch.jpg
+- SimonP, "Emmanuel College, University of Toronto", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Emmanuel_College,_University_of_Toronto.jpg
+- Jeff Hitchcock, "Emmanuel College (37284563590)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Emmanuel_College_(37284563590).jpg
+
+St. Basil's Church and Odette Hall:
+
+- VV Nincic, "Bay Street at Irwin Avenue west view looking from 1033 Bay St building (33516547021)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Bay_Street_at_Irwin_Avenue_west_view_looking_from_1033_Bay_St_building_(33516547021).jpg
+- Pjposullivan, "St. Basil's Church, Toronto, southeastern side", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:St._Basil%27s_Church,_Toronto,_southeastern_side.JPG
+- Pjposullivan, "St. Basil's Church, Toronto, west side", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:St._Basil%27s_Church,_Toronto,_west_side.JPG
+- Kenn Chaplin, "StBasilsChurch toronto", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:StBasilsChurch_toronto.jpg
+- MarcusObal, "St. Basil's Church at the University of Toronto", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:St._Basil%27s_Church_at_the_University_of_Toronto.JPG
+- Jason F. Voll, "St. Basil's Catholic Church, Toronto - panoramio", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:St._Basil%27s_Catholic_Church,_Toronto_-_panoramio.jpg
+
+Leslie Dan Pharmacy Building:
+
+- Taxiarchos228, "Toronto - ON - Leslie L. Dan Pharmacy Building", CC BY 3.0, https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_Leslie_L._Dan_Pharmacy_Building.jpg
+
+Varsity Stadium and Varsity Arena:
+
+- Maksim Sokolov (maxergon.com), "Varsity Stadium, Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Varsity_Stadium,_Toronto.jpg
+- Cmm3, "2021 Red and Blue Bowl (03)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:2021_Red_and_Blue_Bowl_(03).jpg
+- DoubleBlue, "Lions at Varsity Blues 2008", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Lions_at_Varsity_Blues_2008.jpg
+- Can Pac Swire, "Varsity Stadium, U of T St. George (4448136129)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Varsity_Stadium,_U_of_T_St._George_(4448136129).jpg
+- SimonP, "Varsity Centre", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Varsity_Centre.JPG
+- Cmm3, "2021 Red and Blue Bowl (06)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:2021_Red_and_Blue_Bowl_(06).jpg
+- Ibagli, "Presentation of Colours consecration", public domain, https://commons.wikimedia.org/wiki/File:Presentation_of_Colours_consecration.JPG
+- GTD Aquitaine, "Varsity Centre Toronto", public domain, https://commons.wikimedia.org/wiki/File:Varsity_Centre_Toronto.jpg
+- Fiona C, "Varsity running track Toronto 2010", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Varsity_running_track_Toronto_2010.jpg
+- B Sutherland, "Varsity Stadium, University of Toronto (5769852483)", CC0, https://commons.wikimedia.org/wiki/File:Varsity_Stadium,_University_of_Toronto_(5769852483).jpg
+
+Massey College:
+
+- Maksim Sokolov (maxergon.com), "Massey College, University of Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Massey_College,_University_of_Toronto.jpg
+- Ilnyckyj, "Free-Massey-quad-at-night", CC0, https://commons.wikimedia.org/wiki/File:Free-Massey-quad-at-night.jpg
+- Joey Coleman, "Massey College in the University of Toronto - 51288423406", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Massey_College_in_the_University_of_Toronto_-_51288423406.jpg
+- Joey Coleman, "Massey College in the University of Toronto", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Massey_College_in_the_University_of_Toronto.jpg
+
+Exam Centre, McCaul Street:
+
+- SimonP, "Exam Centre", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Exam_Centre.JPG
+- Loozrboy, "Exam Centre (3558082299)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Exam_Centre_(3558082299).jpg
+
+Sidney Smith Hall, Bahen Centre, Myhal Centre and Rotman School of Management:
+
+- SimonP, "Sidney Smith Hall", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Sidney_Smith_Hall.JPG
+- Robert B. Moffatt, "Sidney Smith Hall, University of Toronto, John B. Parkin Associates", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Sidney_Smith_Hall,_University_of_Toronto,_John_B._Parkin_Associates.jpg
+- stu_spivack, "University of Toronto (3153159899)", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:University_of_Toronto_(3153159899).jpg
+- Nat, "Sid Smith Building, University of Toronto", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Sid_Smith_Building,_University_of_Toronto.jpg
+- Sabrerider, "Bahen Front View", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Bahen_Front_View.jpg
+- Raysonho, "EngineeringScienceBahenBuilding", CC0, https://commons.wikimedia.org/wiki/File:EngineeringScienceBahenBuilding.jpg
+- 松林 Ｌ, "Bahen centre (1776417440)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Bahen_centre_(1776417440).jpg
+- Maksim Sokolov, "A view at the University of Toronto (at the Myhal Centre)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_view_at_the_University_of_Toronto_(at_the_Myhal_Centre).jpg
+- Jason Zhang, "Myhal Centre south facade, October 2023", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Myhal_Centre_south_facade,_October_2023.jpg
+- SimonP, "Rotman School", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Rotman_School.JPG
+- B Sutherland, "Rotman School of Management building", CC0, https://commons.wikimedia.org/wiki/File:Rotman_School_of_Management_building.jpg
+- Sergei Mutovkin, "Rotman building, UofT (2001) (50944910028)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Rotman_building,_UofT_(2001)_(50944910028).jpg
+- https://urbantoronto.ca/news/2012/05/photo-day-kpmbs-expansion-rotman-school.5625 (street front of the addition of 2012)
+
+University of Toronto, St. George campus. Outlines, parts and heights from OpenStreetMap and the City's 3D Massing; the fronts were measured in the photographs below, which were only looked at: nothing of them is in the models or textures.
+
+- GoginkLobabi, "Toronto University College 1", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Toronto_University_College_1.jpg
+- Maksim Sokolov (maxergon.com), "University College Portal (University of Toronto)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:University_College_Portal_(University_of_Toronto).jpg
+- Ken Eckert, "University College Lawn, University of Toronto, Canada", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:University_College_Lawn,_University_of_Toronto,_Canada.jpg
+- Rémi Carreiro from Toronto, Canada, "University college toronto quad", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:University_college_toronto_quad.jpg
+- Richard Ha, "Pride at University College, Toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Pride_at_University_College,_Toronto.jpg
+- Nat, "University College, University of Toronto", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:University_College,_University_of_Toronto.jpg
+- Benson Kua from Toronto, Canada, "Spectators - Toronto 2010", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Spectators_-_Toronto_2010.jpg
+- Jiaqian AirplaneFan, "The University of Toronto - panoramio", CC BY 3.0, https://commons.wikimedia.org/wiki/File:The_University_of_Toronto_-_panoramio.jpg
+- Sarbjit Bahga, "St. George College. View from east", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:St._George_College._View_from_east.jpg (creeper on the buttresses)
+- https://en.wikipedia.org/wiki/University_College,_Toronto (dates, architects, fire of 1890)
+- The carving of the portal of University College is worked out by formulas: beads, scallops, zigzags and plain bosses instead of the real scrolls and arms. The rooms behind the west range, the library wing of 1964 and the sides nobody photographed are simplified.
+
+Convocation Hall, Simcoe Hall and King's College Circle:
+
+- ?? ? from Toronto, Canada, "Convocation Hall in Toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Convocation_Hall_in_Toronto.jpg
+- Nat, "Simcoehall", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Simcoehall.JPG
+- Ryan Tir from Vaughan, ON, Canada, "Toronto Time", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Toronto_Time.jpg
+- 天王星, "多伦多大学广场 - panoramio", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:%E5%A4%9A%E4%BC%A6%E5%A4%9A%E5%A4%A7%E5%AD%A6%E5%B9%BF%E5%9C%BA_-_panoramio.jpg
+- 天王星, "多伦多大学花坛 - panoramio", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:%E5%A4%9A%E4%BC%A6%E5%A4%9A%E5%A4%A7%E5%AD%A6%E8%8A%B1%E5%9D%9B_-_panoramio.jpg
+- Reading Tom from Reading, UK, "University of Toronto (2936331784)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:University_of_Toronto_(2936331784).jpg
+- Jeff Hitchcock, "Simcoe Hall (University of Toronto) (1)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Simcoe_Hall_(University_of_Toronto)_(1).jpg
+- City of Toronto, notice of intention to designate Simcoe Hall and Convocation Hall, 2026, with photographs of 2025 (state and colour of the brick, west side, roofs): https://www.toronto.ca/legdocs/mmis/2026/pb/bgrd/backgroundfile-289429.pdf
+- The circle as it is since 2024: https://updc.utoronto.ca/project/the-landmark-project/ , https://www.mvvainc.com/projects/university-of-toronto , https://www.kpmb.com/project/landscape-of-landmark-quality-university-of-toronto/ , https://www.azuremagazine.com/article/university-of-toronto-landscape-kpmb-mvva/ and https://president.utoronto.ca/the-landmark-project-realizes-a-bold-new-vision-for-one-of-u-of-ts-most-iconic-spaces/
+- No free photograph shows the finished circle as a whole: the places of beds, seats, lamps and trees follow the map and the descriptions, their exact form is a guess.
+
+Knox College and the Prichard Alumni House:
+
+- Maksim Sokolov (maxergon.com), "Window of Knox College, Toronto (monochrome version)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Window_of_Knox_College,_Toronto_(monochrome_version).jpg
+- Maksim Sokolov (maxergon.com), "Window of Knox College, Toronto", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Window_of_Knox_College,_Toronto.jpg
+- Glogger, "Knox College", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Knox_College.jpg
+- R Prazeres, "Knox College DSCF0687", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Knox_College_DSCF0687.jpg
+- The original uploader was Nephron at English Wikipedia ., "Knox College 5218", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Knox_College_5218.jpg
+- Ivan Hernández from Toronto, Canada, "Knoxcollege toronto2", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Knoxcollege_toronto2.jpg
+- 松林 Ｌ, "A view from UofT", CC BY 2.0, https://commons.wikimedia.org/wiki/File:A_view_from_UofT.jpg
+- Raysonho @ Open Grid Scheduler / Grid Engine, "RobertPrichardAlumniHouse", CC0, https://commons.wikimedia.org/wiki/File:RobertPrichardAlumniHouse.jpg
+- The sides of Knox College towards its courts and the sides and back of the Alumni House are guessed.
+
+Medical Sciences Building:
+
+- David Van Horn from Boston, MA, USA, "University Sculpture Toronto 2010", CC BY 2.0, https://commons.wikimedia.org/wiki/File:University_Sculpture_Toronto_2010.jpg
+- bobistraveling, "2 Towers at 5 Kings College Cir Toronto CA 2036 (4025447349)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:2_Towers_at_5_Kings_College_Cir_Toronto_CA_2036_(4025447349).jpg
+- City of Toronto, notice of intention to designate 1 King's College Circle, 2025, with photographs of 2023 and 2025: https://www.toronto.ca/legdocs/mmis/2025/pb/bgrd/backgroundfile-259202.pdf
+- City of Toronto, report on alterations, 2026 (aerial view, west wing): https://www.toronto.ca/legdocs/mmis/2026/pb/bgrd/backgroundfile-286558.pdf
+- The relief on the concrete panels is a pattern of our own in the same spirit; the sculpture of concrete before it, "Helix of Life" by Ted Bieler, stands there in a simplified form of its own.
+
+Gerstein library:
+
+- author named on the page, "GersteinScienceLibraryUniversityOfTorontoCanada", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:GersteinScienceLibraryUniversityOfTorontoCanada.JPG
+- Sarbjit Bahga, "Entrance to Sigmund Samuel Library", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Entrance_to_Sigmund_Samuel_Library.jpg
+- SimonP, "Sig Sam", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Sig_Sam.JPG
+- Raysonho @ Open Grid Scheduler / Grid Engine, "GersteinScienceInformationCentre4", CC0, https://commons.wikimedia.org/wiki/File:GersteinScienceInformationCentre4.jpg
+- Raysonho @ Open Grid Scheduler / Grid Engine, "GersteinScienceInformationCentre5", CC0, https://commons.wikimedia.org/wiki/File:GersteinScienceInformationCentre5.jpg
+- https://exhibits.library.utoronto.ca/exhibits/show/utl125/library-buildings/sigmund-samuel-gerstein , https://en.wikipedia.org/wiki/Gerstein_Science_Information_Centre and https://magazine.utoronto.ca/campus/places/u-of-t-gerstein-library-addition-morrison-pavilion/ (dates, architects, wings)
+- The tower stands after the older photograph, its roof grey as in the City's pictures of 2025. The sides towards the ravine and the Canadiana house are simplified.
+
+Sandford Fleming Building and Pratt Building:
+
+- Sarbjit Bahga, "King's College Road. View from north", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:King%27s_College_Road._View_from_north.jpg
+- alexander.s.farley, "Sandford Fleming Building 2011 Toronto", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Sandford_Fleming_Building_2011_Toronto.jpg
+- 松林 Ｌ from Toronto, Canada, "Toronto IMG 3832 (2269663811)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Toronto_IMG_3832_(2269663811).jpg
+- South and west side of both are guessed.
+
+Gateway at College Street:
+
+- 松林 Ｌ from Toronto, Canada, "Toronto IMG 3821 (2270452404)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Toronto_IMG_3821_(2270452404).jpg
+- 松林 Ｌ from Toronto, Canada, "Toronto IMG 4125 (2346339032)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Toronto_IMG_4125_(2346339032).jpg
+- The crest and the inscription cut into the tall posts are left out.
+
+- The fair at Exhibition Place (the Canadian National Exhibition): what stands where follows the organisers' public handout maps of 2023 and 2026, the accessibility guide of 2025 and the map on https://www.theex.com/map/ , which were only looked at; the list with every address is in src/models/fair/plan.ts. Rides, stands and their lights follow photographs on Wikimedia Commons, also only looked at: "CNE 2026 midway from Skyride 02" (Qviri, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:CNE_2026_midway_from_Skyride_02.jpg ), "Canadian National Exhibition at dusk, August 2014" (Vbmyco, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Canadian_National_Exhibition_at_dusk,_August_2014.jpg ), "CNE fairgrounds at night, 2008" (Neal Jennings, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:CNE_fairgrounds_at_night,_2008.jpg ), "Candy retailer at the CNE" (Loozrboy, CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Candy_retailer_at_the_CNE.jpg ). Names of rides and stands, their pictures and the music are our own.
+
+- 212 King Street West, the Union Building with the pub Elephant & Castle: see `places-king-212.md`.
+- 831 Dundas Street West, the bar Dundas Video as it was until December 2024: see `places-dundas-831.md`.

@@ -10,6 +10,7 @@ import type { FontDef } from './fonts.ts';
 import { planCity } from './plan.ts';
 import { roadPicture } from './road-art.ts';
 import { screensPage } from './screens-art.ts';
+import { DOWNTOWN, SIGN_PAGES } from '../../src/shared/sheets.ts';
 
 interface Slot { s: Sprite; k: number; page: number; x: number; y: number; w: number; h: number; id: number }
 const PAGE = 4096, DENS = [0.64, 0.72, 0.85, 1, 1.08], gut = (s: Sprite) => (s.cut ? 2 : 4);
@@ -64,7 +65,7 @@ function paint(q: Slot, out: Uint8ClampedArray): void {
 (async () => {
   const say = (s: string) => console.log(s), t0 = performance.now(), opt = (await (await fetch('/options')).json()) as { maxPages: number; fonts: FontDef[]; only?: number[]; screensOnly?: boolean };
   await loadFonts(opt.fonts, (f) => `/font/${f.file}`); say(`fonts ready ${(performance.now() - t0) | 0} ms`);
-  if (!opt.only) { await fetch('/screens', { method: 'POST', body: screensPage((m) => console.error(m)) as BufferSource as Uint8Array<ArrayBuffer> }); if (opt.screensOnly) { await fetch('/done', { method: 'POST' }); return; } }
+  if (!opt.only && DOWNTOWN) { await fetch('/screens', { method: 'POST', body: screensPage((m) => console.error(m)) as BufferSource as Uint8Array<ArrayBuffer> }); if (opt.screensOnly) { await fetch('/done', { method: 'POST' }); return; } }
   const b = (await (await fetch('/buildings')).json()) as BuildingsFile, st = await fetch('/streets').then((r) => (r.status === 200 ? (r.json() as Promise<StreetsFile>) : null)), only = opt.only ? new Set(opt.only) : null;
   const doors = await fetch('/doors').then((r) => (r.status === 200 ? r.text() : '')), plan = planCity(b, st, { doors, ...(only ? { only: (i: number) => only.has(i) } : {}) }); say(`planned ${plan.length} shops ${(performance.now() - t0) | 0} ms`);
 
@@ -101,7 +102,7 @@ function paint(q: Slot, out: Uint8ClampedArray): void {
     await fetch(`/page/${p}`, { method: 'POST', body: buf }); say(`painted page ${p} ${(performance.now() - t0) | 0} ms`);
   }
   const file: SignsFile = {
-    pages: Array.from({ length: got.pages }, (_, i) => `/textures/signs${i}.webp`), pageSize: PAGE, signs: signs.map((q) => ({ shop: q.shop, ...rect(q.slot), style: q.style, lit: q.lit })), road: Object.fromEntries(road.map(({ id, p, q }) => [id, { ...rect(q), mw: p.w, mh: p.h }])),
+    pages: Array.from({ length: got.pages }, (_, i) => `/textures/${SIGN_PAGES}${i}.webp`), pageSize: PAGE, signs: signs.map((q) => ({ shop: q.shop, ...rect(q.slot), style: q.style, lit: q.lit })), road: Object.fromEntries(road.map(({ id, p, q }) => [id, { ...rect(q), mw: p.w, mh: p.h }])),
     extras: Object.fromEntries([...xs].map(([n, q]) => [n, { ...rect(q), mw: extras.get(n)!.w, mh: extras.get(n)!.h }])), rects: slots.flatMap((q) => [q.page, q.x, q.y, q.w, q.h]), numbers: numbers.flatMap(([n, q]) => [n, q.id, Math.round(q.s.w * 100), Math.round(q.s.h * 100)]), parts, ranks, stamp: shopStamp(b),
   };
   const uses: Record<string, number> = {}, fonts: Record<string, number> = {}, rk = [0, 0, 0, 0, 0], dist: Record<string, number> = {}; for (const p of plan) { uses[p.made.id] = (uses[p.made.id] ?? 0) + 1; fonts[p.made.font] = (fonts[p.made.font] ?? 0) + 1; rk[p.rank]!++; dist[p.district] = (dist[p.district] ?? 0) + 1; }

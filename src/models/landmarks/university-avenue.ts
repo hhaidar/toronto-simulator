@@ -17,7 +17,7 @@ const BRONZE = defineMaterial('lm.ua.bronze', { color: [0.2, 0.235, 0.19], rough
 const WATER = defineMaterial('lm.ua.water', { color: [0.93, 0.95, 0.98], rough: 0.25, translucent: 0.12, emissive: [0.8, 0.92, 1], emit: 0.7, channel: Emit.Always, noSnow: true, atlas: 'spray' }), SHEEN = defineMaterial('lm.ua.sheen', { color: [0.3, 0.33, 0.34], rough: 0.08, noSnow: true });
 
 /** Somebody in a long robe or a greatcoat, 1.8 m tall, looking along +z. `arms`: elbow and hand of the right (+x) and of the left one. */
-const figure = (arms: [V3, V3][], coat = false, hat = false): Solid => (x, y, z) => {
+export const figure = (arms: [V3, V3][], coat = false, hat = false): Solid => (x, y, z) => {
   const fold = coat ? 0 : 0.014 * Math.sin(Math.atan2(x, z) * 9 + y * 2) * Math.min(1, Math.max(0, (0.95 - y) * 3)), Z = z * 1.22;
   let d = coat ? melt(Math.max(limb(x, y, Z, [0, 0.2, 0], [0, 1.02, 0], 0.25, 0.16), 0.44 - y), Math.min(limb(x, y, z, [-0.1, 0.03, 0.03], [-0.09, 0.45, 0], 0.075, 0.1), limb(x, y, z, [0.11, 0.03, 0.08], [0.09, 0.45, 0], 0.075, 0.1)), 0.03) : limb(x, y, Z, [0, 0.1, 0], [0, 0.98, 0], 0.27 + fold, 0.15);
   d = melt(d, limb(x, y, Z, [0, 1, 0], [0, 1.34, 0], 0.15, 0.175), 0.12); d = melt(d, limb(x, y, z, [-0.17, 1.42, -0.01], [0.17, 1.42, -0.01], 0.07, 0.07), 0.12); d = melt(d, limb(x, y, z, [0, 1.42, 0], [0, 1.62, 0.02], 0.06, 0.05), 0.05); d = melt(d, egg(x, y, z, 0, 1.7, 0.02, 0.085, 0.115, 0.1), 0.03);
@@ -25,7 +25,7 @@ const figure = (arms: [V3, V3][], coat = false, hat = false): Solid => (x, y, z)
   arms.forEach(([e, h], i) => { const s: V3 = [i ? -0.2 : 0.2, 1.4, 0]; d = melt(d, limb(x, y, z, s, e, 0.066, 0.052), 0.05); d = melt(d, limb(x, y, z, e, h, 0.052, 0.036), 0.03); }); return Math.max(d, 0.004 - y);
 };
 /** The bronzes stand on y0; far away, or for rays, a coarse skin is enough. */
-function statue(g: Geo, hi: boolean, f: Solid, x: number, y0: number, z: number, size: number, turn = 0, cell = 0.056, reach = 0.55, top = 1.95): void {
+export function statue(g: Geo, hi: boolean, f: Solid, x: number, y0: number, z: number, size: number, turn = 0, cell = 0.056, reach = 0.55, top = 1.95): void {
   const p = new Geo(); p.use(BRONZE); sculpt(p, f, [-reach, -0.03, -0.42], [reach, top, 0.62], hi ? cell : cell * 2.6); g.append(p, m4.mul(m4.translate(x, y0, z), m4.mul(m4.rotY(turn), m4.scale(size))));
 }
 

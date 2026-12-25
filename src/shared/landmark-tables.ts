@@ -9,6 +9,7 @@ import { CHAIRS, PARASOLS } from '../models/landmarks/square-seats.ts';
 import { hash2 } from '../sim/util.ts';
 import { CURB_H } from './geo-ref.ts';
 import type { PatiosFile } from './patios-types.ts';
+import { downtown } from './sheets.ts';
 
 /** From the middle of a table to the hips of a guest: on a chair, on the bench of a picnic table; and how far along the bench. */ const CHAIR = 0.6, BENCH = 0.64, ALONG = 0.42;
 /** Floors above the street, metres: nobody of the simulation gets up there, so nobody sits there either. */ const UPSTAIRS = 1;
@@ -31,13 +32,21 @@ function roundhouse(): Table[] {
   return out;
 }
 const four = (x: number, y: number, z: number, yaw: number, shade: string): Table => ({ kind: 'four', x, y, z, yaw, shade });
-const tables = (): Table[] => [
+const tables = (): Table[] => downtown<Table>([
   ...market(), ...roundhouse(),
   ...[0, 1, 2, 3].map((i) => four(-675.5, 0.165, 105.6 + i * 2.95, 0.12 * (i % 3) - 0.1, 'um_market')), // sports bar in the Canadian Broadcasting Centre
   ...[0, 1, 2, 3, 4, 5].map((i) => four(199.3 + i * 2.9, CURB_H, -806.1, 0, 'um_market')), ...[-806.6, -803.4].map((z) => four(192.9, CURB_H, z, 0, 'um_market')), // trattoria along the wall of the mall
   ...([[362.4, -998.7], [366.3, -998], [370, -997.4], [373.2, -994.9], [376.7, -992.6], [380.2, -990.2], [383.6, -987.8], [387.4, -985.9]] as const).map(([x, z], i) => four(x, 15.9, z, 0.62 + 0.05 * (i % 4), 'um_teal')), // roof of the Tenor
+  four(-412.4, CURB_H, -169.84, 0, 'um_red'), four(-409.8, CURB_H, -169.84, 0, 'um_red'), // King Street before the Union Building
   four(-3533.08, 3.43, 482.90, 0.4, 'um_market'), four(-3533.79, 3.43, 479.02, 1.1, 'um_market'), // terrace of the fire hall on the Exhibition grounds
-];
+]);
+
+/** Terrace of the pub at King and Simcoe Street: small tables in one row along the wall of the Union Building, a black rail with tubs of flowers towards the walkers. */
+function simcoe(file: PatiosFile, put: (set: Record<string, number[][]>, id: string, x: number, y: number, z: number, yaw: number) => void, band: () => number): void {
+  const wall = -389.16, x = wall + 0.56, rail = wall + 1.2, turn = Math.PI / 2, z0 = -182.4, n = 12, before = file.seats.length; for (let i = 0; i < n; i++) put(file.things, 'rail', rail, CURB_H, z0 - 0.75 - i * 1.5, turn); for (let i = 0; i <= n; i += 3) put(file.things, 'tub', rail - 0.26, CURB_H, z0 - i * 1.5 + (i ? 0 : -0.25), turn);
+  for (let i = 0; i < 8; i++) { const z = z0 - 1.1 - i * 2.2, b = band(), h = hash2(i, 947); put(file.open, 'two', x, CURB_H, z, turn); put(file.shut, 'two_shut', x, CURB_H, z, turn); if (i % 3 === 1) put(file.open, 'heater', x, CURB_H, z - 1.1, 0); if (h < 0.72) for (const s of [1, -1]) file.seats.push({ x, z: z - s * CHAIR, yaw: s > 0 ? Math.PI : 0, kind: 0, band: b }); }
+  put(file.things, 'menu', rail - 0.1, CURB_H, z0 + 0.35, turn); file.solid.push([wall, z0, rail + 0.08, z0, rail + 0.08, z0 - n * 1.5, wall, z0 - n * 1.5]); file.places.push({ name: '', x: Math.round(x), z: Math.round(z0 - n * 0.75), kind: 'tables', seats: file.seats.length - before });
+}
 
 export function addLandmarkTables(file: PatiosFile): void {
   let band = file.seats.reduce((a, s) => Math.max(a, s.band), 0) + 1; const put = (set: Record<string, number[][]>, id: string, x: number, y: number, z: number, yaw: number): void => { (set[id] ??= []).push([x, y, z, yaw]); };
@@ -53,6 +62,7 @@ export function addLandmarkTables(file: PatiosFile): void {
     }
     file.places.push({ name: '', x: Math.round(x), z: Math.round(z), kind: 'tables', seats: file.seats.length - before }); // one by one: works.ts keeps its building sites away, and no table is big enough for music of its own
   }
+  simcoe(file, put, () => band++);
   for (const [x, z] of [[364.15, -999.4], [371.75, -998.1], [378.45, -993.3], [385.35, -988.5]] as const) put(file.things, 'palm', x, 15.9, z, x); // between the tables on that roof
   // the square: chairs stay out all season, whoever sits there comes from sim/posts.ts
   for (const [x, z, turn] of PARASOLS) { put(file.open, 'um_plaza', x, 0.151, z, turn); put(file.shut, 'um_shut_plaza', x, 0.151, z, turn); } for (const q of CHAIRS) put(file.things, COLOURS[q.colour]!, q.x, 0.151, q.z, q.yaw);

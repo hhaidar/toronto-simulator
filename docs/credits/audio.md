@@ -2,7 +2,7 @@
 
 All sounds in `public/audio/` are cut and mixed from recordings that their authors released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). CC0 asks for no credit; they get it here with thanks.
-Thirteen sounds are our own: the eight pieces that clubs, bars and rooftop patios play (tools/audio/music.ts), what the guitar players in the street play, the two signals at pedestrian crossings, the cooing of the pigeons, and the
+Fifteen sounds are our own: the eight pieces that clubs, bars and rooftop patios play (tools/audio/music.ts), the organ and the rides of the fair (tools/audio/fair.ts), what the guitar players in the street play, the two signals at pedestrian crossings, the cooing of the pigeons, and the
 helicopter, which is calculated while you play (src/audio/rotor.ts).
 
 | Recording | Author | Source | Used for |

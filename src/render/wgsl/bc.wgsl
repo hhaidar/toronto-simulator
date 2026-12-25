@@ -25,6 +25,13 @@ fn shrink(id: vec2u, colours: bool) -> vec4f {
   for (var k = 0; k < 4; k++) { let c = textureLoad(srcTex, min(vec2i(id) * 2 + vec2i(k & 1, k >> 1), top), 0); s += vec4f(select(c.rgb, toLin(c.rgb), colours), c.a) * 0.25; }
   return vec4f(select(s.rgb, toSrgb(s.rgb), colours), s.a);
 }
+/** Next smaller level of a surface map (slope x, slope y, roughness, shade of the cavities): what the averaged slopes lose in relief comes back as roughness, or stone, metal and wet ground far away would shine as if they were polished. */
+fn coarser(id: vec2u) -> vec4f {
+  let top = vec2i(textureDimensions(srcTex)) - 1; var s = vec4f(0.0); var q = vec2f(0.0); var a = 0.0;
+  for (var k = 0; k < 4; k++) { let c = textureLoad(srcTex, min(vec2i(id) * 2 + vec2i(k & 1, k >> 1), top), 0); let n = c.xy * 2.0 - 1.0; s += c * 0.25; q += n * n * 0.25; a += c.z * c.z * c.z * c.z * 0.25; }
+  let m = s.xy * 2.0 - 1.0; let v = max(q - m * m, vec2f(0.0));
+  return vec4f(s.xy, sqrt(sqrt(min(1.0, a + 0.5 * (v.x + v.y)))), s.a);
+}
 /** A small picture at a larger size, for the levels above it until the large picture is here. */
 fn enlarge(id: vec2u) -> vec4f {
   let n = vec2i(textureDimensions(srcTex)); let p = (vec2f(id) + 0.5) / vec2f(job.src.zw) * vec2f(n) - 0.5; let i = vec2i(floor(p)) + n; let f = fract(p); let j = (i + 1) % n; let k = i % n;
@@ -35,7 +42,8 @@ fn enlarge(id: vec2u) -> vec4f {
   if (any(id.xy >= job.src.zw)) { return; } var c = vec4f(0.0);
   switch (job.dst.w) {
     case 0u: { c = compose(id.xy); }
-    case 1u, 2u: { c = shrink(id.xy, job.dst.w == 1u); }
+    case 1u: { c = shrink(id.xy, true); }
+    case 2u: { c = coarser(id.xy); }
     case 3u: { c = enlarge(id.xy); }
     default: { c = vec4f(textureLoad(srcTex, job.src.xy + id.xy, 0).rg, textureLoad(srcTex, vec2u(job.share.xy) + id.xy / 2u, 0).rg); } // two depth pictures as one: red and green of picture A, and behind them those of the half-size picture B. job.src = A, job.share.xy = corner of B
   }

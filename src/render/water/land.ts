@@ -19,6 +19,7 @@ import { Boats } from './boats.ts';
 import type { Wakes } from './wakes.ts';
 import { at } from '../../shared/at.ts';
 import { cutToLand } from '../../shared/rise.ts';
+import { DOWNTOWN } from '../../shared/sheets.ts';
 import type { Sea } from './waves.ts';
 import { Works } from './works.ts';
 import surfaceSrc from './surface.wgsl' with { type: 'text' };
@@ -141,7 +142,7 @@ export class Land {
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
     await rest(); this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
     await rest(); this.works = new Works(device, file, LAND_Y, { frame: r.frame.buffer, leafNoise: this.noise }, maps.lamps); this.parts.push(...this.works.parts);
-    await rest(); this.boats = new Boats(device, { frame: r.frame.buffer, leafNoise: this.noise }, this.sea, this.wakes, this.calm); this.parts.push(...this.boats.parts);
+    await rest(); if (DOWNTOWN) { this.boats = new Boats(device, { frame: r.frame.buffer, leafNoise: this.noise }, this.sea, this.wakes, this.calm); this.parts.push(...this.boats.parts); } // (their courses run between its quays)
     r.gLayer.addMeshInstances(this.parts, true);
     console.info(`land: ${(g.idx.length / 3) | 0} triangles, ${maps.trees.length / 4} trees in ${maps.groves.length} groves, ${(town?.boxes.length ?? 0) / 4} boxes of houses, ${Math.round(performance.now() - t0)} ms on the main thread`);
   }

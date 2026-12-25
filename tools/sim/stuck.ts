@@ -8,7 +8,7 @@
 import { CitySim } from '../../src/sim/index.ts';
 import { AREAS, env, load } from './town.ts';
 
-const arg = (k: string): string | undefined => { const i = process.argv.indexOf(k); return i < 0 ? undefined : process.argv[i + 1]; }, T = Number(process.argv.slice(2).find((q) => /^\d+$/.test(q)) ?? 150), one = arg('--at')?.split(',').map(Number), only = arg('--only')?.split(','), day = arg('--date'), max = arg('--max')?.split(',').map(Number), S = await load();
+const arg = (k: string): string | undefined => { const i = process.argv.indexOf(k); return i < 0 ? undefined : process.argv[i + 1]; }, T = Number(process.argv.slice(2).find((q, i, l) => /^\d+$/.test(q) && !l[i - 1]?.startsWith('--')) ?? 150), one = arg('--at')?.split(',').map(Number), only = arg('--only')?.split(','), day = arg('--date'), max = arg('--max')?.split(',').map(Number), S = await load();
 const KINDS = ['runners who stay within 1.2 m for more than 8 s', 'others who walk but stay within 0.8 m for more than 20 s', 'people who walk in circles or to and fro', 'pairs of strangers who hold each other up for more than 10 s'];
 interface Held { kind: number; place: string; x: number; z: number; why: string; info: string }
 const list: Held[] = []; /** Who turned to the stairs of the subway and got onto them, gave up before, arrived below; who came up. */ let down = 0, lost = 0, gone = 0, up = 0; let runs = 0, people = 0, walked = 0;

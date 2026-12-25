@@ -16,7 +16,8 @@ import { buildSigns, type SignsFile } from '../../src/world/signs.ts';
 import { flags, launch, relay } from '../lib/browser.ts';
 import { bundle } from '../lib/bundle.ts';
 import { ensureFonts, fontCredits, fontPath, FONTS } from './fonts.ts';
-import { BAKED } from '../lib/where.ts';
+import { BAKED, listFor } from '../lib/where.ts';
+import { DOWNTOWN, SHEET, SIGN_PAGES } from '../../src/shared/sheets.ts';
 
 const ROOT = resolve(import.meta.dir, '../..'), { f } = flags(), t0 = performance.now(), say = (s: string) => console.log(`[${((performance.now() - t0) / 1000).toFixed(1).padStart(5)} s] ${s}`);
 const TEX = f.out ? join(f.out, 'textures') : join(ROOT, 'public/textures'), DATA = f.out ? join(f.out, 'data') : BAKED, PAGE = 4096, BUDGET = 219_900;
@@ -28,7 +29,7 @@ say(`fonts: ${await ensureFonts()} fetched, ${FONTS.length} in use`);
 const js = await bundle(join(import.meta.dir, 'client.ts')); if (!js.ok) throw new Error(js.error);
 const pages: string[] = [], jobs: Promise<void>[] = [], ready: string[] = [], part = (p: string) => { ready.push(p); return `${p}.part`; }; let done: { file: SignsFile; scale: number; info: Record<string, unknown>; names: unknown[] } | null = null;
 const encode = async (i: number, raw: Uint8Array): Promise<void> => {
-  const img = sharp(raw, { raw: { width: PAGE, height: PAGE, channels: 4 } }), out = part(join(TEX, `signs${i}.webp`));
+  const img = sharp(raw, { raw: { width: PAGE, height: PAGE, channels: 4 } }), out = part(join(TEX, `${SIGN_PAGES}${i}.webp`));
   const r = await img.clone().webp({ quality: 88, alphaQuality: 92, exact: true, smartSubsample: true, effort: 4 }).toFile(out); pages[i] = `${(r.size / 1e6).toFixed(2)} MB`;
   if (f.debug) await img.clone().flatten({ background: '#7f8790' }).png({ compressionLevel: 3 }).toFile(join(f.debug, `page${i}.png`));
 };
@@ -44,10 +45,10 @@ const server = Bun.serve({
     idle = 0; const p = decodeURIComponent(new URL(q.url).pathname);
     if (p === '/') return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/client.js"></script>', { headers: { 'content-type': 'text/html' } });
     if (p === '/client.js') return new Response(js.code, { headers: { 'content-type': 'text/javascript' } });
-    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? 7), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
+    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? (DOWNTOWN ? 7 : 4)), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
     if (p.startsWith('/font/')) { const d = FONTS.find((x) => x.file === p.slice(6)); return d ? new Response(Bun.file(fontPath(d))) : new Response('', { status: 404 }); }
     if (p === '/buildings') return new Response(Bun.file(src));
-    if (p === '/doors') return new Response(Bun.file(join(ROOT, 'tools/data/shops-doors.tsv')));
+    if (p === '/doors') return new Response(Bun.file(listFor(join(ROOT, 'tools/data/shops-doors'))));
     if (p === '/roadsigns') { const q = Bun.file(join(FROM, 'roadsigns.json')); return (await q.exists()) ? new Response(q) : new Response('', { status: 204 }); }
     if (p === '/streets') return existsSync(streets) ? new Response(Bun.file(streets)) : new Response('', { status: 204 });
     if (p.startsWith('/page/')) { const raw = new Uint8Array(await q.arrayBuffer()); jobs.push(encode(Number(p.slice(6)), raw)); return new Response('ok'); }
@@ -60,7 +61,7 @@ const server = Bun.serve({
 const { page, close } = await launch({ width: 800, height: 600 }), errors = relay(page, true);
 try {
   const watch = setInterval(() => { if (errors.length) over(errors[0]); else if (++idle > 300) over('the page stopped answering'); }, 1000);
-  try { await page.goto(`http://localhost:${server.port}/`); await end; } finally { clearInterval(watch); }
+  try { await page.goto(`http://localhost:${server.port}/${DOWNTOWN ? '' : `?sheet=${SHEET.id}`}`); await end; } finally { clearInterval(watch); }
   await Promise.all(jobs);
 } catch (e) { for (const p of ready) rmSync(`${p}.part`, { force: true }); throw e; } finally { await close(); server.stop(true); }
 const publish = () => { for (const p of ready.splice(0)) renameSync(`${p}.part`, p); };
@@ -72,7 +73,7 @@ const { file, info, names, scale } = done as { file: SignsFile; scale: number; i
 const city = (await Bun.file(src).json()) as BuildingsFile; let tris = 0;
 for (const d of [[2, 2, 2, 2, 2], [1, 1, 2, 2, 2], [1, 1, 1, 2, 2], [0, 1, 1, 2, 2], [1, 1, 1, 1, 2], [0, 1, 1, 1, 2], [0, 0, 1, 1, 2], [0, 0, 1, 1, 1], [0, 0, 0, 1, 1], [0, 0, 0, 0, 0]]) { file.detail = d; const g = buildSigns(city, file); tris = g.triangleCount; if (tris <= BUDGET) { g.validate("signs"); break; } }
 await Bun.write(part(join(DATA, 'signs.json')), JSON.stringify(file)); publish();
-for (const n of readdirSync(TEX)) { const m = /^signs(\d+)\.webp$/.exec(n); if (m && Number(m[1]) >= file.pages.length) rmSync(join(TEX, n)); }
+for (const n of readdirSync(TEX)) { const m = new RegExp(`^${SIGN_PAGES}(\\d+)\\.webp$`).exec(n); if (m && Number(m[1]) >= file.pages.length) rmSync(join(TEX, n)); }
 if (f.debug) await Bun.write(join(f.debug, 'names.json'), JSON.stringify(names));
 say(`pages ${pages.join(', ')}; scale ${scale.toFixed(3)} → ${(scale * 100).toFixed(0)} px/m on the main strips; signs.json ${(Bun.file(join(DATA, 'signs.json')).size / 1e6).toFixed(2)} MB`);
 say(`${file.signs.length} signs, ${file.parts!.length} pieces, ${tris} triangles at detail ${file.detail!.join('')}, ${Object.keys(file.road ?? {}).length} pictures for the signs of the streets`);

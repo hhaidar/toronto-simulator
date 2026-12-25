@@ -24,10 +24,10 @@ export class Lens {
   }
   setSketch(s: Sketch | null): void { this.sketch = s; this.draw(); }
   setNight(n: boolean): void { if (n !== this.night) { this.night = n; this.draw(); } }
-  /** `id` = the well-known place that is. */
-  look(at: Stand, id = ''): void { this.at = at; this.draw(); if (id === this.id) return; this.id = id; this.photo.classList.remove('is-there'); if (id) this.photo.src = file(`/assets/places/${id}.avif`); else this.photo.removeAttribute('src'); }
+  /** `id` = the well-known place that is. Without `at` it lies in another part of the city: then there is only its picture. */
+  look(at: Stand | null, id = ''): void { this.at = at; if (!at) this.paper.width = this.paper.height = 0; this.draw(); this.reveal(); if (id === this.id) return; this.id = id; this.photo.classList.remove('is-there'); if (id) this.photo.src = file(`/assets/places/${id}.avif`); else this.photo.removeAttribute('src'); }
   setBright(on: boolean): void { if (on !== this.bright) { this.bright = on; this.reveal(); } }
-  private reveal(): void { const p = this.photo; p.classList.toggle('is-there', this.bright && !!this.id && p.complete && p.naturalWidth > 0); }
+  private reveal(): void { const p = this.photo; p.classList.toggle('is-there', (this.bright || !this.at) && !!this.id && p.complete && p.naturalWidth > 0); }
   /** As large as the city itself will be in this window, and never smaller than the window. */
   private frameUp(): void {
     const { k, x, y, w, h, W, H } = this.cut, p = this.photo, a = p.naturalWidth / (p.naturalHeight || 1); if (!k || !a) return; const cx = (W / 2 - x) * k, cy = (H / 2 - y) * k, high = Math.max((H * k * TALL) / Math.tan((this.fov() * Math.PI) / 360), 2 * Math.max(cy, h - cy), (2 * Math.max(cx, w - cx)) / a);

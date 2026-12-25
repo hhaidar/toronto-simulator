@@ -4,6 +4,7 @@
  */
 import type { EnvState } from './env.ts';
 import { patioSeason } from './patios-types.ts';
+import { downtown } from './sheets.ts';
 
 export type RoofMusic = 'house' | 'deep' | 'disco' | 'rock' | 'hiphop' | 'jazz';
 export interface RoofBar {
@@ -15,7 +16,7 @@ export interface RoofBar {
   music: RoofMusic; /** 0.5 a quiet restaurant, 1 a bar, 1.2 a party */ loud: number;
 }
 /** Addresses, floors and hours: docs/credits/rooftops.md. */
-export const ROOF_BARS: readonly RoofBar[] = [
+export const ROOF_BARS: readonly RoofBar[] = downtown([
   { name: 'Lavelle', x: -1668, z: -149, y: 47.69, size: 800, seats: 90, open: 11.5, close: 26, season: 'all', music: 'house', loud: 1.2 },
   { name: 'KŌST', x: -937, z: -77.5, y: 126.43, size: 240, seats: 30, open: 8, close: 23, season: 'summer', music: 'deep', loud: 0.7 },
   { name: "Harriet's Rooftop", x: -1732.5, z: -58, y: 44.7, size: 420, seats: 70, open: 12, close: 26, season: 'all', music: 'house', loud: 1.1 },
@@ -26,7 +27,7 @@ export const ROOF_BARS: readonly RoofBar[] = [
   { name: 'Bar Caña', x: -346, z: 386, y: 18.85, size: 900, seats: 64, open: 16, close: 23, season: 'summer', music: 'disco', loud: 0.9 },
   { name: 'The Chase', x: 275, z: -393, y: 20.22, size: 350, seats: 44, open: 11.5, close: 23, season: 'summer', music: 'jazz', loud: 0.5 },
   { name: 'Gusto 101', x: -1532.7, z: -247.9, y: 3.95, size: 75, seats: 32, open: 11.5, close: 23, season: 'all', music: 'disco', loud: 0.5 },
-];
+]);
 
 /** Share of the seats that are taken, 0 = closed. Guests, lamps and music all ask here. */
 export function roofBusy(b: RoofBar, e: Pick<EnvState, 'hour' | 'day' | 'season' | 'rain' | 'wet' | 'temperature'>): number {

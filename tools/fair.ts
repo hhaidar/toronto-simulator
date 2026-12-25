@@ -1,0 +1,26 @@
+/**
+ * Does everything at the fair have room? Looks at the places in src/models/fair/layout.ts: nothing may stand in anything else, on a lamp, a tree, street furniture, in a building or on a street that stays open.
+ * `bun tools/fair.ts [out.svg]`: with a file name it also writes the plan as svg elements (x and z in metres).
+ */
+import { KINDS, type Kind } from '../src/models/fair/layout.ts';
+import { LANDMARKS } from '../src/models/landmarks/index.ts';
+import type { BuildingsFile, StreetsFile } from '../src/shared/city-types.ts';
+
+type P = [number, number]; interface Shape { who: string; ring: P[]; x: number; z: number; r: number }
+const s = (await Bun.file('public/data/streets.json').json()) as StreetsFile, b = (await Bun.file('public/data/buildings.json').json()) as BuildingsFile;
+const shapes: Shape[] = [], put = (k: Kind, i: number): void => { const [x, z, yaw] = k.at[i]!, c = Math.cos(yaw), n = Math.sin(yaw), w = (a: number, d: number): P => [x + c * a + n * d, z - n * a + c * d]; for (const q of k.solid) { const ring = q.length === 3 ? Array.from({ length: 12 }, (_, j) => w(q[0] + (Math.cos((j / 12) * 6.2832) * q[2]) / 0.966, q[1] + (Math.sin((j / 12) * 6.2832) * q[2]) / 0.966)) : [w(q[0], q[1]), w(q[2], q[1]), w(q[2], q[3]), w(q[0], q[3])], mx = ring.reduce((a, p) => a + p[0], 0) / ring.length, mz = ring.reduce((a, p) => a + p[1], 0) / ring.length; shapes.push({ who: `${k.id}#${i}`, ring, x: mx, z: mz, r: Math.max(...ring.map((p) => Math.hypot(p[0] - mx, p[1] - mz))) }); } };
+for (const k of KINDS) k.at.forEach((_, i) => put(k, i));
+const inside = (r: readonly P[], x: number, z: number): boolean => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i]!, d = r[j]!; if (a[1] > z !== d[1] > z && x < ((d[0] - a[0]) * (z - a[1])) / (d[1] - a[1]) + a[0]) c = !c; } return c; };
+const dist = (r: readonly P[], x: number, z: number): number => { if (inside(r, x, z)) return 0; let m = 1e9; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ax, az] = r[j]!, dx = r[i]![0] - ax, dz = r[i]![1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return m; };
+const between = (p: readonly P[], q: readonly P[]): number => Math.min(...p.map((v) => dist(q, v[0], v[1])), ...q.map((v) => dist(p, v[0], v[1])));
+const rings = (l: readonly { outer: number[]; holes?: number[][] }[]): P[][] => l.map((q) => Array.from({ length: q.outer.length / 2 }, (_, i) => [q.outer[i * 2]!, q.outer[i * 2 + 1]!] as P));
+const bad: string[] = [], say = (t: string): void => { if (!bad.includes(t)) bad.push(t); };
+for (let i = 0; i < shapes.length; i++) for (let j = 0; j < i; j++) { const p = shapes[i]!, q = shapes[j]!; if (p.who === q.who || Math.hypot(p.x - q.x, p.z - q.z) > p.r + q.r + 0.3) continue; const d = between(p.ring, q.ring); if (d < 0.3) say(`${p.who} and ${q.who} at ${p.x.toFixed(1)},${p.z.toFixed(1)}: ${d.toFixed(2)} m apart`); }
+const near = (x: number, z: number, room: number, what: string): void => { for (const p of shapes) if (Math.hypot(p.x - x, p.z - z) < p.r + room) { const d = dist(p.ring, x, z); if (d < room) say(`${p.who}: ${what} at ${x.toFixed(1)},${z.toFixed(1)} is ${d.toFixed(2)} m away`); } };
+for (const [x, z] of s.trees) near(x, z, 0.8, 'tree'); for (const [x, z] of s.lamps) near(x, z, 0.35, 'lamp'); for (const f of s.furniture) if (f[0] !== 'manhole' && f[0] !== 'parking_meter') near(f[1], f[2], 0.4, f[0]);
+const lots = (await Bun.file('public/data/parking.json').json()) as { things: [string, number, number][] }; for (const [k, x, z] of lots.things) if (k !== 'stop' && k !== 'dropkerb') near(x, z, k === 'hut' || k === 'snowpile' ? 1.6 : 0.4, k);
+const walls = [...rings(b.buildings), ...LANDMARKS.filter((l) => Math.hypot(l.x + 3200, l.z - 600) < 900).flatMap((l) => l.build().solid.map((r) => Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2]!, r[i * 2 + 1]!] as P)))].filter((r) => r.some(([x, z]) => x > -3900 && x < -2500 && z > 300 && z < 950));
+for (const p of shapes) for (const r of walls) if (r.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < p.r + 60) && between(p.ring, r) < 0.4) say(`${p.who} stands in a building at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
+const ground = (['grass', 'lake', 'pool'] as const).flatMap((k) => rings((s as unknown as Record<string, { outer: number[] }[]>)[k] ?? []).map((r) => [k, r] as const)); const lawn = new Map<string, number>(); for (const p of shapes) for (const [k, r] of ground) if (k !== 'grass' ? inside(r, p.x, p.z) : inside(r, p.x, p.z) && p.r > 1.3) lawn.set(p.who, 1);
+console.log(`${shapes.length} solid pieces, ${KINDS.reduce((a, k) => a + k.at.length, 0)} things, ${bad.length} conflicts, ${lawn.size} on grass: ${[...lawn.keys()].join(' ')}`); for (const l of bad) console.log(' ', l);
+const out = process.argv[2]; if (out) await Bun.write(out, shapes.map((p) => `<path d="M${p.ring.map(([x, z]) => `${x.toFixed(2)} ${z.toFixed(2)}`).join('L')}Z" fill="#d22" fill-opacity="0.45" stroke="#800" stroke-width="0.15"/>${p.r > 5 ? `<text x="${p.x}" y="${p.z}" font-size="4">${p.who.replace(/#.*/, '')}</text>` : ''}`).join('')); if (bad.length) process.exit(1);

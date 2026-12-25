@@ -12,8 +12,8 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { BEAST, DOES, DOG_MAX, KINDS, WILD_MAX, makeState } from './beasts.ts';
 import type { Ctx } from './ctx.ts';
 import { Den } from './den.ts';
-import { Dogs } from './dogs.ts';
-import { Flocks, shadesOf, wallsOf } from './flocks.ts';
+import { Dogs, FLANK } from './dogs.ts';
+import { Flocks, shadesOf, wallLines, wallsOf } from './flocks.ts';
 import { ACT, type PedState, type VehicleState } from './types.ts';
 import { Mask, Rand, TAU, boundsOf, clamp, hash2, hypot, smooth, wrap, yawOf } from './util.ts';
 import { lowDown } from './spare.ts';
@@ -64,7 +64,7 @@ export class Wildlife {
     H.forEach((h, i) => { this.hk[i] = h.kind; this.hx[i] = this.cx[i] = h.x; this.hz[i] = this.cz[i] = h.z; this.hr[i] = h.r; this.hn[i] = h.n; this.hw[i] = h.water ? 1 : h.air ? 2 : 0; h.trees?.forEach((t, k) => { if (k < TREES) this.ht[i * TREES + k] = t; }); });
     for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.low.fill({ outer: r }); } for (const l of [s.lake, s.pool]) for (const p of l) this.low.fill(p); // walls and water once more in cells of half a metre: small feet stand close to them. Only now, so that all homes stay where they were
     yield; const leafy = new Mask(2); for (const [x, z, , crown] of s.trees) for (let a = -crown; a <= crown; a += 2) for (let b = -crown; b <= crown; b += 2) if (a * a + b * b < 0.64 * crown * crown) leafy.set(Math.floor((x + a - leafy.x0) / 2), Math.floor((z + b - leafy.z0) / 2));
-    yield; const walls = wallsOf(solid); yield; this.flocks = new Flocks({ state: this.state, home: this.home, hk: this.hk, hx: this.hx, hz: this.hz, hr: this.hr, cx: this.cx, cz: this.cz, awake: this.awake, hw: this.hw, hn: this.hn, lamps: s.lamps, free: (x, z) => this.free(x, z) && !walls.at(x, z) }, c, { wall: (x, z) => walls.at(x, z), shade: shadesOf(s.furniture), thing: (x, z) => this.low.at(x, z), top: (x, z) => (this.sky ? this.sky(x, z) - landAt(x, z) : 0), leaf: (x, z) => leafy.at(x, z) }, seed);
+    yield; const walls = wallsOf(solid); yield; this.dogs.close = wallLines(solid, FLANK); yield; this.flocks = new Flocks({ state: this.state, home: this.home, hk: this.hk, hx: this.hx, hz: this.hz, hr: this.hr, cx: this.cx, cz: this.cz, awake: this.awake, hw: this.hw, hn: this.hn, lamps: s.lamps, free: (x, z) => this.free(x, z) && !walls.at(x, z) }, c, { wall: (x, z) => walls.at(x, z), shade: shadesOf(s.furniture), thing: (x, z) => this.low.at(x, z), top: (x, z) => (this.sky ? this.sky(x, z) - landAt(x, z) : 0), leaf: (x, z) => leafy.at(x, z) }, seed);
   }
   private block(x: number, z: number, r: number): void { const m = this.low, i0 = Math.floor((x - r - m.x0) / m.cell), i1 = Math.floor((x + r - m.x0) / m.cell), j1 = Math.floor((z + r - m.z0) / m.cell); for (let j = Math.floor((z - r - m.z0) / m.cell); j <= j1; j++) for (let i = i0; i <= i1; i++) m.set(i, j); }
 

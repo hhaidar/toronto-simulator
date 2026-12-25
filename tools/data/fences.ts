@@ -15,11 +15,13 @@ import { landAt } from '../../src/shared/land.ts';
 import { fenceKind, grounded, SOLID_KINDS, type FenceLine, type FencesFile } from '../../src/world/fences-types.ts';
 import { flags } from '../lib/browser.ts';
 import { loadSite, ROOT } from './extras/site.ts';
+import { baked } from '../lib/where.ts';
 import { LEFT_OUT_IDS, LOTS } from './fences-seen.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import type { HomesFile } from '../../src/world/homes-types.ts';
 import { Elevated } from '../../src/world/ramps.ts';
 import { Field, offset, PointGrid, polySet, r2, simplifyLine } from './streets-geom.ts';
+import { downtown, onSheet } from '../../src/shared/sheets.ts';
 
 const { f } = flags(), t0 = performance.now(), site = await loadSite({ fences: false, yards: true }), { streets, road, solid, paths, land, grass, pool, clear } = site;
 type V2 = [number, number];
@@ -38,10 +40,13 @@ const useOf = (t: Tags): string => t.amenity ?? t.leisure ?? t.landuse ?? '', zo
 /** Ways for cars onto a lot; aisles inside it do not matter. */
 const drives = Field.lines(osm.ways.filter((w) => w.tags.highway === 'service').map((w) => moved(w.pts)));
 /** Landmarks bring their own: Union Station (between its columns), Osgoode Hall, Campbell House, the garden of the brewery in the roundhouse, the lot beside the record man. */
-const OWN: readonly [number, number, number, number][] = [[-52, 178, 0, 181], [-296, -672, -152, -543], [-384, -602, -334, -545], [-545, 440, -400, 575], [355, -962, 372, -928]], owned = (x: number, z: number): boolean => OWN.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+const OWN: readonly [number, number, number, number][] = downtown([[-52, 178, 0, 181], [-296, -672, -152, -543], [-384, -602, -334, -545], [-545, 440, -400, 575], [355, -962, 372, -928]]), owned = (x: number, z: number): boolean => OWN.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+
+/** Walls of stone that the map does not call so: the court of Hart House. */
+const STONE = onSheet<readonly [number, number, number, number]>('queenspark', [[-250, 466, -122, 545]]), stony = (x: number, z: number): boolean => STONE.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
 
 /** Car parks as tools/data/parking.ts has laid them out, if it has run: stalls, what stands about, and where the kerb is lowered. */
-const parking = (await Bun.file(join(ROOT, 'public/data/parking.json')).json().catch(() => null)) as { stalls: number[][]; things: [string, number, number, number][] } | null;
+const parking = (await Bun.file(baked('parking.json')).json().catch(() => null)) as { stalls: number[][]; things: [string, number, number, number][] } | null;
 const stalls = new PointGrid<number[]>(4), stuff = new PointGrid<number>(3), ways = new PointGrid<number[]>(6), ROOM: Record<string, number> = { hut: 1.25, paymachine: 0.5, lotsign: 0.45, lamp: 0.4 };
 for (const s of [...(parking?.stalls ?? []), ...(streets.yards?.stalls ?? [])]) stalls.add(s[0]!, s[1]!, s); for (const [id, x, z, yaw] of parking?.things ?? []) if (id === 'dropkerb') { const nx = -Math.sin(yaw), nz = -Math.cos(yaw); for (let d = -1; d <= 11; d += 1) ways.add(x - nx * d, z - nz * d, [nx, nz]); } else if (ROOM[id]) stuff.add(x, z, ROOM[id]!);
 /** On a stall, in a hut, or across the way in. */
@@ -64,7 +69,7 @@ const emit = (w: Want, ax: number, az: number, bx: number, bz: number): void => 
   }
 };
 /** Front gardens and steps of houses have fences and hedges of their own (homes.json, written by `extras.ts --first`). */
-const homes = (await Bun.file(join(ROOT, 'public/data/homes.json')).json().catch(() => null)) as HomesFile | null, gardens = homes?.yards.length ? new Field(offset(polySet(homes.yards.map((y) => [y])), 0.25)) : null;
+const homes = (await Bun.file(baked('homes.json')).json().catch(() => null)) as HomesFile | null, gardens = homes?.yards.length ? new Field(offset(polySet(homes.yards.map((y) => [y])), 0.25)) : null;
 /** Why nothing can stand here: '' = it can. */
 const against = (w: Want, x: number, z: number): string => {
   if (x < WORLD.minX + 1.5 || x > WORLD.maxX - 1.5 || z < WORLD.minZ + 1.5 || z > WORLD.maxZ - 1.5 || owned(x, z)) return 'edge'; if (solid.inside(x, z)) return 'house'; if (gardens?.inside(x, z)) return 'garden'; if (road.inside(x, z) || road.near(x, z, w.kerb ?? 0.2).d < Infinity || !land.inside(x, z)) return 'road'; if (pool.inside(x, z)) return 'pool';
@@ -108,7 +113,7 @@ const railish = (x: number, z: number): boolean => streets.decks.some((d) => (d.
 for (const w of osm.ways.filter((q) => q.tags.barrier && !LEFT_OUT_IDS.has(q.id)).sort((a, b) => lenOf(b.pts) - lenOf(a.pts))) {
   const t = w.tags, b = t.barrier!, p = moved(w.pts), k = Math.floor(p.length / 4) * 2, x = p.length > 4 ? p[k]! : (p[0]! + p[2]!) / 2, z = p.length > 4 ? p[k + 1]! : (p[1]! + p[3]!) / 2, type = t.fence_type ?? (/railing|iron|patio/i.test(t.note ?? '') ? 'bars' : ''), tall = parseFloat(t.height ?? '') || 0, near = (re: RegExp): boolean => (w.closed && re.test(useOf(t))) || [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([a, c]) => zoneAt(x + a!, z + c!, re)), base = { line: w.closed ? p.slice(0, -2) : p, closed: w.closed };
   if (b === 'hedge') { lay({ ...base, kind: 'hedge', h: tall || 1, path: 0.7, near: 0.5, what: 'mapped hedges' }); continue; }
-  if (b === 'wall') { lay(settle({ ...base, kind: /stone|concrete/.test(t.material ?? '') || near(/park|garden/) ? 'wall_stone' : 'wall_brick', h: Math.min(tall || 1, 1.6), path: 0.8, what: 'mapped walls' }, 0.9)); continue; }
+  if (b === 'wall') { lay(settle({ ...base, kind: /stone|concrete/.test(t.material ?? '') || near(/park|garden/) || stony(x, z) ? 'wall_stone' : 'wall_brick', h: Math.min(tall || 1, 1.6), path: 0.8, what: 'mapped walls' }, 0.9)); continue; }
   if (b === 'rope' || (b === 'fence' && type === 'chain') || b === 'chain') { lay({ ...base, kind: 'sag', h: 0.85, path: 0.8, what: 'mapped chains' }); continue; } if (b !== 'fence') continue;
   const platform = type === 'railing' && !near(/park|garden/), want = ((): Pick<Want, 'kind' | 'h' | 'gate'> | null => {
     if (type === 'barbed_wire' && !near(/school/)) return { kind: 'chain-barbs', h: 2.1, gate: 'gate' }; if (/wood|slatted/.test(type) || t.material === 'wood') return tall && tall < 1.3 ? { kind: 'fence_board_low', h: tall } : { kind: 'fence_board', h: 1.8 };
@@ -139,5 +144,5 @@ for (const { osm: id, kind, h } of LOTS) { const w = osm.ways.find((q) => q.id =
 const meet = (a: readonly number[], b: readonly number[]): boolean => { const o = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number => (bx - ax) * (cz - az) - (bz - az) * (cx - ax), [p, q, r, s] = a as [number, number, number, number], [t, u, v, w] = b as [number, number, number, number]; return o(p, q, r, s, t, u) * o(p, q, r, s, v, w) < 0 && o(t, u, v, w, p, q) * o(t, u, v, w, r, s) < 0; };
 const ground = [...file.runs.filter(grounded).map((q) => [q[2]!, q[4]!, q[5]!, q[7]!]), ...file.solids.map((q) => q.slice(2, 6)), ...file.hedges], faults: string[] = []; { const cell = new PointGrid<number>(8); ground.forEach((g, i) => { const L = Math.hypot(g[2]! - g[0]!, g[3]! - g[1]!); for (let u = 0; u <= L; u += 4) cell.add(g[0]! + ((g[2]! - g[0]!) * u) / (L || 1), g[1]! + ((g[3]! - g[1]!) * u) / (L || 1), i); }); const cross = (a: number[], what: string): void => { const L = Math.hypot(a[2]! - a[0]!, a[3]! - a[1]!), seen = new Set<number>(); for (let u = 0; u <= L + 4; u += 4) { const t = Math.min(1, u / (L || 1)); for (const q of cell.within(a[0]! + (a[2]! - a[0]!) * t, a[1]! + (a[3]! - a[1]!) * t, 7)) if (!seen.has(q.v)) { seen.add(q.v); if (meet(a, ground[q.v]!)) faults.push(`${what} crosses a fence at ${ground[q.v]!.slice(0, 2).map(Math.round)}`); } } };
   for (const e of streets.walkEdges) { const a = streets.walkNodes[e.a]!, b = streets.walkNodes[e.b]!; cross([a.x, a.z, b.x, b.z], 'walking line'); } for (const e of streets.edges) if (!e.elev) for (let i = 2; i < e.pts.length; i += 2) cross([e.pts[i - 2]!, e.pts[i - 1]!, e.pts[i]!, e.pts[i + 1]!], 'street'); for (const t of streets.tram) for (let i = 2; i < t.length; i += 2) cross([t[i - 2]!, t[i - 1]!, t[i]!, t[i + 1]!], 'streetcar'); }
-const path = join(f.out ?? join(ROOT, 'public/data'), 'fences.json'), text = JSON.stringify(file); await Bun.write(path, text);
+const path = f.out ? join(f.out, 'fences.json') : baked('fences.json'), text = JSON.stringify(file); await Bun.write(path, text);
 console.log(`${path}: ${(text.length / 1024).toFixed(0)} KB in ${((performance.now() - t0) / 1000).toFixed(1)} s; ${file.runs.length} runs, ${file.solids.length} solid lines, ${file.hedges.length} hedges; metres: ${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}`); for (const q of [...new Set(faults)].slice(0, 20)) console.log('  FAULT', q); if (faults.length) console.log(`${faults.length} faults`);

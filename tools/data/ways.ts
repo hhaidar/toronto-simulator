@@ -6,13 +6,15 @@
 import { join } from 'node:path';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import type { WaysFile } from '../../src/render/water/ways.ts';
+import { AROUND, edges } from '../../src/shared/around.ts';
 import { WAYS_END, WORLD } from '../../src/shared/geo-ref.ts';
 import { GATE_X } from '../../src/shared/rail.ts';
+import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import { FAR_REACH } from './streets-graph.ts';
 import { baked } from '../lib/where.ts';
 
-const ROOT = join(import.meta.dir, '../..'), BOX: [number, number, number, number] = [-4480, -4480, 4160, 1920];
+const ROOT = join(import.meta.dir, '../..'), BOX = edges(AROUND.plan);
 /** Where the streets of the square end, west and east. */
 const { west: WEST, east: EAST } = WAYS_END, RIM = [WORLD.minX - 60, WORLD.maxX + 60] as const;
 /** Heights of the two viaducts, how steeply they may come down, and what counts as a street that needs room below. */
@@ -21,10 +23,10 @@ const RAIL_Y = 5.5, ROAD_Y = 9, GROUND = 0, STREET = /^(primary|secondary|tertia
 const SHIFT = { rail: 0.88, road: 0.75 };
 
 const streets = JSON.parse(await Bun.file(baked('streets.json')).text()) as StreetsFile;
-const osm = readOsm(`${ROOT}/data/raw/osm/Toronto.osm.pbf`, BOX, (t, k) => k === 'w' && (t.railway === 'rail' || !!t.highway && (STREET.test(t.highway) || /^motorway/.test(t.highway))) && t.tunnel !== 'yes');
+const osm = readOsm(`${ROOT}/data/raw/osm/Toronto.osm.pbf`, [...BOX], (t, k) => k === 'w' && (t.railway === 'rail' || !!t.highway && (STREET.test(t.highway) || /^motorway/.test(t.highway))) && t.tunnel !== 'yes');
 type P = { x: number; z: number; y: number; open: number };
 interface Line { pts: P[]; tags: Tags; lanes: number }
-const corridor = (z: number) => z > 100 && z < 460, key = (x: number, z: number) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
+const corridor = (z: number) => DOWNTOWN && z > 100 && z < 460, key = (x: number, z: number) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
 
 /** Cuts away what the square shows itself; the cut ends are moved onto the ends of the square's own lines. */
 function outer(kind: 'rail' | 'road', ends: [number, number][]): Line[] {
@@ -82,7 +84,7 @@ const road = outer('road', streets.edges.filter((e) => e.cls === 'motorway').fla
 /** Real viaducts, not the short bridges over a creek or a street. */
 const span = new Map<Line, number>(); { const group = new Map<string, string>(), root = (k: string): string => { const g = group.get(k); if (g === undefined || g === k) { group.set(k, k); return k; } const r = root(g); group.set(k, r); return r; }, sum = new Map<string, number>(), over = road.filter((l) => l.tags.bridge && l.tags.bridge !== 'no'); for (const l of over) for (const p of l.pts) group.set(root(key(p.x, p.z)), root(key(l.pts[0]!.x, l.pts[0]!.z))); for (const l of over) { const r = root(key(l.pts[0]!.x, l.pts[0]!.z)); sum.set(r, (sum.get(r) ?? 0) + long(l.pts)); } for (const l of over) span.set(l, sum.get(root(key(l.pts[0]!.x, l.pts[0]!.z)))!); }
 for (const l of road) divide(l, 30);
-settle(road, (p, l) => (p.x === WEST || p.x === EAST || (p.z > 200 && (span.get(l) ?? 0) > 400) ? ROAD_Y : 0), 0.045);
+settle(road, (p, l) => ((DOWNTOWN && (p.x === WEST || p.x === EAST)) || ((!DOWNTOWN || p.z > 200) && (span.get(l) ?? 0) > 400) ? ROAD_Y : 0), 0.045);
 for (const l of road) for (const p of l.pts) p.open = p.y > 3.4 ? 1 : 0;
 
 // ---- the parts of the square's own viaducts that reach beyond its ground ---------------------------------------------

@@ -111,10 +111,18 @@ fn towerHue(k: u32, y: f32, t: f32) -> vec3f {
 }
 fn towerGlow(y: f32, t: f32) -> vec3f { let p = t / 85.0; let k = u32(floor(p)); return mix(towerHue(k % 4u, y, t), towerHue((k + 1u) % 4u, y, t), smoothstep(0.96, 1.0, fract(p))); }
 
+/** What a surface of programmed lamps shows at a point of the world: on The Image Centre at Gould and Bond Street every pane of milky glass has a colour of its own, which drifts slowly round the building; everywhere else the lights of the tower. */
+fn ledAt(w: vec3f, t: f32) -> vec3f {
+  if (w.x < 450.0 || w.x > 497.0 || w.z < -1112.0 || w.z > -1020.0 || w.y > 20.0) { return towerGlow(w.y, t); }
+  let s = floor((w.x - w.z) / 0.9); let v = floor(w.y / 2.4); let h = 0.54 + 0.3 * sin(s * 0.055 + t * 0.045) * sin(s * 0.017 - t * 0.021) + 0.035 * sin(s * 0.31 + v * 1.7 + t * 0.12);
+  let c = sat3(abs(fract(vec3f(h) + vec3f(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0); return mix(c * c, vec3f(1.0), 0.13) * (0.8 + 0.2 * sin(s * 1.9 + v * 2.6 + t * 0.08));
+}
+
 fn toYCoCg(c: vec3f) -> vec3f { return vec3f(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
 fn fromYCoCg(c: vec3f) -> vec3f { let t = c.x - c.z; return vec3f(t + c.y, c.x + c.z, t - c.y); }
 /** The stretch of a ray that runs through the Great Hall of Union Station, from x to y metres (y <= x: none): the haze of a rainy day stays outdoors. The rectangle of `halled` in sunshadow.wgsl. */
 fn hallSpan(ro: vec3f, rd: vec3f) -> vec2f {
+  if (!DOWNTOWN) { return vec2f(1.0, 0.0); }
   let inv = 1.0 / select(rd, vec3f(1e-6), abs(rd) < vec3f(1e-6)); let m = (vec3f(-23.9, 10.5, 203.7) - ro) * inv; let h = vec3f(40.0, 17.0, 14.0) * abs(inv);
   return vec2f(max(max(m.x - h.x, m.y - h.y), max(m.z - h.z, 0.0)), min(m.x + h.x, min(m.y + h.y, m.z + h.z)));
 }

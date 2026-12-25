@@ -13,8 +13,8 @@ var lampMap: texture_2d<f32>;
 #endif
 #include "world"
 
-/** Colour of the CN Tower's lights at a height, the same as the object shader draws them. */
-fn ledGlow(y: f32) -> vec3f { return towerGlow(y, frame.camPos.w) * frame.sunDir.w * 0.5; }
+/** Colour of programmed lamps, the same as the object shader draws them. */
+fn ledGlow(p: vec3f) -> vec3f { return ledAt(p, frame.camPos.w) * frame.sunDir.w * 0.5; }
 fn skyAt(d: vec3f, lod: f32) -> vec3f {
   let e = normalize(vec3f(d.x, max(d.y, 0.002), d.z));
   return textureSampleLevel(skyMap, skyMapSampler, skyUV(e), lod).rgb;
@@ -110,7 +110,7 @@ fn shadeRay(h: Hit, ro: vec3f, rd: vec3f, cone: f32, rnd: f32) -> vec3f {
     } else { c = litDiffuse(a, p, n, 0.9); }
     let ch = (m.flags >> 8u) & 15u;
     c += m.emis * select(select(0.0, 1.0, ch == 0u || ch == 15u), frame.sunDir.w, ch == 1u || ch == 11u || ch == 12u);
-    if (ch == 14u) { c += m.emis * ledGlow(p.y); }
+    if (ch == 14u) { c += m.emis * ledGlow(p); }
   }
   return mix(c, skyAt(vec3f(rd.x, 0.03, rd.z), 5.0), 1.0 - exp(-h.t * (0.00011 + 0.003 * frame.wx1.y)));
 }

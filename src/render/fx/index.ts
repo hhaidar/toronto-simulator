@@ -13,7 +13,7 @@ import { storage, upload } from '../gpu.ts';
 import { WORLD_WGSL } from '../world-wgsl.ts';
 import { NOISE_SIZE, bakeNoise } from './noise.ts';
 export { noiseAhead } from './noise.ts';
-import common from '../wgsl/common.wgsl' with { type: 'text' };
+import { COMMON } from '../common.ts';
 import vnoise from '../wgsl/vnoise.wgsl' with { type: 'text' };
 import shared from './fx.wgsl' with { type: 'text' };
 import rainSrc from './rain.wgsl' with { type: 'text' };
@@ -54,7 +54,7 @@ const FX_SMOKE_ROW: u32 = ${SMOKE.row}u;
 const FX_SMOKE_QUADS: u32 = ${SMOKE.quads}u;
 const FX_SMOKE_STEP: f32 = ${SMOKE.step};
 `;
-const PREFIX = `${FRAME_WGSL}\n${common}\n${vnoise}\n${WORLD_WGSL}\n${CONSTANTS}\n${shared}\n`;
+const PREFIX = `${FRAME_WGSL}\n${COMMON}\n${vnoise}\n${WORLD_WGSL}\n${CONSTANTS}\n${shared}\n`;
 
 const CODE = { veil: veilSrc, steam: steamSrc, smoke: smokeSrc, splash: splashSrc, snow: snowSrc, rain: rainSrc };
 export type FxName = keyof typeof CODE;

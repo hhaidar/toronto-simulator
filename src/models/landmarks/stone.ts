@@ -10,6 +10,7 @@ export interface Stone {
   /** Height of the first level joint above the foot of the model. */ lift?: number;
   /** How far the tones of the blocks lie apart. */ tone: number;
   /** Dirt at the feet, soot and runs below the ledges: 0 to 1. */ feet?: number; soot?: number;
+  /** How far some blocks lean to purple, others to green. */ hue?: number;
   /** Rock-faced blocks, left rough by the chisel: how far they swell out, 0 to 1. */ rough?: number;
   /** Heights of up to four ledges that rain runs down from. */ ledges?: readonly number[];
 }
@@ -19,6 +20,8 @@ export const US = { plinth: 1.55, top: 12.65, cornice: 15.52, wing: 18.6, attic:
 const LEDGES = [US.top + 0.95, US.cornice, US.attic - 0.35, US.hall - 0.1];
 
 const STONES: Record<string, Stone> = {
+  'lm.rom.stone': { kind: 'wall', len: 0.78, high: 0.205, joint: 0.006, lift: 0.1, tone: 0.24, feet: 0.4, soot: 0.4, rough: 0.45, ledges: [17.9] },
+  'lm.rom.cut': { kind: 'wall', len: 1.1, high: 0.56, joint: 0.004, lift: 0.1, tone: 0.06, feet: 0.5, soot: 0.4, ledges: [6.6, 15.2] },
   'lm.us.limestone': { kind: 'wall', len: 1.34, high: 0.555, joint: 0.004, lift: 0.1, tone: 0.075, feet: 0.55, soot: 0.8, ledges: LEDGES },
   'lm.us.limestone.smooth': { kind: 'mould', len: 1.96, high: 99, joint: 0.004, tone: 0.055, feet: 0.4, soot: 0.5, ledges: LEDGES },
   'lm.us.shaft': { kind: 'drums', len: 99, high: 3.45, joint: 0.005, lift: 1.55, tone: 0.05, feet: 0.5, soot: 0.5, ledges: [12.05] },
@@ -28,6 +31,13 @@ const STONES: Record<string, Stone> = {
   'lm.ht.panel': { kind: 'wall', len: 0.95, high: 0.472, joint: 0.006, lift: 0.05, tone: 0.045, soot: 0.35, ledges: [5.4, 13.9, 19.6, 25.2] },
   'lm.oc.sandstone': { kind: 'wall', len: 0.74, high: 0.36, joint: 0.007, lift: 0.1, tone: 0.13, feet: 0.4, soot: 0.5, rough: 1, ledges: [9.6, 19.6, 25.6, 60.2] },
   'lm.oc.brownstone': { kind: 'wall', len: 0.86, high: 0.36, joint: 0.007, lift: 0.1, tone: 0.1, feet: 0.5, soot: 0.4, rough: 1, ledges: [9.6, 19.6, 25.6, 60.2] },
+  'lm.uc.stone': { kind: 'wall', len: 0.56, high: 0.2, joint: 0.009, lift: 0.1, tone: 0.24, feet: 0.45, soot: 0.45, rough: 0.8, ledges: [10.3, 15.4, 22, 30.5] },
+  'lm.ut.setts': { kind: 'slabs', len: 0.5, high: 0.2, joint: 0.003, tone: 0.08, hue: 1 },
+  'lm.kx.stone': { kind: 'wall', len: 0.62, high: 0.19, joint: 0.008, lift: 0.1, tone: 0.27, feet: 0.35, soot: 0.3, rough: 0.7, ledges: [12.2, 7.4, 18.2, 24] },
+  'lm.ax.stone': { kind: 'wall', len: 0.75, high: 0.13, joint: 0.007, lift: 0.05, tone: 0.3, feet: 0.2, soot: 0.25, rough: 0.6, ledges: [8.95, 4.55, 0.75, 9] },
+  'lm.gl.rubble': { kind: 'wall', len: 0.6, high: 0.22, joint: 0.008, lift: 0.1, tone: 0.2, feet: 0.3, soot: 0.25, rough: 0.45, ledges: [10, 11.4, 7, 9] },
+  'lm.gt.stone': { kind: 'wall', len: 0.96, high: 0.615, joint: 0.006, lift: 0.34, tone: 0.07, feet: 0.4, soot: 0.35 },
+  'lm.ms.panel': { kind: 'mould', len: 1.24, high: 99, joint: 0.011, tone: 0.06, feet: 0.35, soot: 0.4, ledges: [12.9, 11.5, 34, 28.4] },
   'lm.in.stone': { kind: 'wall', len: 1.9, high: 0.92, joint: 0.0035, lift: 0.17, tone: 0.085 },
   'lm.in.trim': { kind: 'mould', len: 2.4, high: 99, joint: 0.0025, tone: 0.045 },
   'lm.in.floor': { kind: 'herring', len: 0.92, high: 0.46, joint: 0.0014, tone: 0.13 },
@@ -40,5 +50,5 @@ export const STONE = -16;
 /** The table for the shader. */
 export function stonesWgsl(): string {
   const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-  return `struct Stone { kind: u32, len: f32, high: f32, gap: f32, lift: f32, tone: f32, feet: f32, soot: f32, rough: f32, ledge: vec4f }\nconst STONES = array<Stone, ${NAMES.length}>(${NAMES.map((n) => { const s = STONES[n]!, l = s.ledges ?? []; return `Stone(${KIND[s.kind]}u, ${[s.len, s.high, s.joint, s.lift ?? 0, s.tone, s.feet ?? 0, s.soot ?? 0, s.rough ?? 0].map(f).join(', ')}, vec4f(${[0, 1, 2, 3].map((i) => f(l[i] ?? -99)).join(', ')}))`; }).join(', ')});`;
+  return `struct Stone { kind: u32, len: f32, high: f32, gap: f32, lift: f32, tone: f32, feet: f32, soot: f32, rough: f32, hue: f32, ledge: vec4f }\nconst STONES = array<Stone, ${NAMES.length}>(${NAMES.map((n) => { const s = STONES[n]!, l = s.ledges ?? []; return `Stone(${KIND[s.kind]}u, ${[s.len, s.high, s.joint, s.lift ?? 0, s.tone, s.feet ?? 0, s.soot ?? 0, s.rough ?? 0, s.hue ?? 0].map(f).join(', ')}, vec4f(${[0, 1, 2, 3].map((i) => f(l[i] ?? -99)).join(', ')}))`; }).join(', ')});`;
 }

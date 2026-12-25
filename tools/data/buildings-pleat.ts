@@ -12,6 +12,7 @@
  */
 import type { BuildingRec, RGB } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 type Pt = readonly [number, number];
 const round = (v: number): number => Math.round(v * 100) / 100;
@@ -38,7 +39,7 @@ interface Tower { osm: string; /** outline of the ground floor, and which of its
  * north tower's at 76.6,24.8 to 26.42 and 28.18,74.84); the thin wall at the south-west ends two panes blunt instead, on the same two lines (x + z = 149.6, z = 113.4).
  * Along the hall it reaches ten metres, by eye from the photo off the CN Tower, on the other side as far as the glass beside it. Its back is hidden in the glass.
  */
-const TOWERS: readonly Tower[] = [
+const TOWERS: readonly Tower[] = downtown([
   {
     osm: 'w27767625', frontage: [8, 9, 10],
     ground: [87.2, 62.9, 39.9, 110.2, 38.9, 111.2, 38.8, 112.2, 39, 112.9, 39.6, 113, 41, 113, 45.69, 113.43, 45.88, 129.47, 94.89, 129.49, 94.76, 91.3, 94.4, 68.26, 88.7, 68.29, 88.6, 63.6],
@@ -57,7 +58,7 @@ const TOWERS: readonly Tower[] = [
     ],
     stone: [[26.49, 66.1, 26.49, 74.84, 28.18, 74.84, 35.25, 67.77, 33.8, 66], [67.7, 24.8, 68.2, 32.2, 69.53, 33.49, 76.6, 26.42, 76.6, 24.8]],
   },
-];
+]);
 /** Where the ground floor ends, where the gold begins above a dark folded storey, and how much taller than the glass the stone is (by eye, from the same photos). */
 const FROM = 9.6, GOLD = 13.5, TALLER = 1;
 type Look = Partial<BuildingRec>;

@@ -5,6 +5,7 @@
 import type { RGB } from '../../src/shared/city-types.ts';
 import { RoofKind } from '../../src/shared/city-types.ts';
 import type { Arch, Look } from './buildings-style.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 export interface Known {
   ids: string[];
@@ -144,13 +145,13 @@ const TABLE: Known[] = [
 ];
 
 /** Towers newer than their map outline: anything taller than `above` metres near the spot. */
-export const SPOTS: { x: number; z: number; r: number; above: number; name?: string; known: Known }[] = [
+export const SPOTS: { x: number; z: number; r: number; above: number; name?: string; known: Known }[] = downtown([
   { x: 267, z: -1196, r: 34, above: 70, name: '8 Elm', known: condo('spot', c(110, 128, 136), 0.5, { h: 219 }, c(212, 210, 204)) },
   // the office towers that rise out of the Eaton Centre
   { x: 180, z: -610, r: 48, above: 80, name: 'Cadillac Fairview Tower', known: k('spot', 'office_stone', c(216, 216, 210), c(80, 90, 96), undefined, { look: { bayW: 2.8, floorH: 3.9 } }) },
   { x: 225, z: -925, r: 46, above: 80, name: 'One Dundas West', known: curtain('spot', c(140, 156, 164), {}, c(206, 210, 210)) },
   { x: 268, z: -780, r: 45, above: 80, name: '250 Yonge Street', known: curtain('spot', c(84, 112, 132), {}, c(110, 130, 144)) },
-];
+]);
 
 /** Finished since the last survey and drawn by hand: boxes as shares [x0, z0, x1, z1] of the mapped outline's bounding box; null = the outline itself. */
 export interface Extra { osm: string; name: string; blocks: { box: [number, number, number, number] | null; y0: number; y1: number }[]; known: Known }
