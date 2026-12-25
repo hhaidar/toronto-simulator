@@ -8,6 +8,7 @@
 import { Geo, v3, type V2, type V3 } from '../core/geo.ts';
 import { defineMaterial, Emit, type MatDef } from '../core/materials.ts';
 import type { BuildingRec, BuildingsFile } from '../shared/city-types.ts';
+import { liftAt } from '../shared/rise.ts';
 import type { Glazing } from './fronts.ts';
 
 export interface AtlasRect { page: number; x: number; y: number; w: number; h: number }
@@ -100,7 +101,9 @@ class Pen {
   private ox = 0; private oz = 0; private rx = 1; private rz = 0;
   constructor(readonly g: Geo, readonly rects: ArrayLike<number>, readonly ps: number) {}
   frame(x: number, z: number, dx: number, dz: number): this { this.ox = x; this.oz = z; this.rx = dx; this.rz = dz; return this; }
-  p(x: number, y: number, z: number): V3 { return [this.ox + this.rx * x - this.rz * z, y, this.oz + this.rz * x + this.rx * z]; }
+  /** From here on everything belongs to a shop whose signs hang level, see `Hang`; null: as the wall runs. */
+  hang: Hang | null = null;
+  p(x: number, y: number, z: number): V3 { const X = this.ox + this.rx * x - this.rz * z, Z = this.oz + this.rz * x + this.rx * z; return [X, this.hang ? this.hang.y(X, y, Z) : y, Z]; }
   dir(x: number, y: number, z: number): V3 { return [this.rx * x - this.rz * z, y, this.rz * x + this.rx * z]; }
   quad(a: V3, b: V3, c: V3, d: V3, uv?: [V2, V2, V2, V2]): void { this.g.quad(this.p(...a), this.p(...b), this.p(...c), this.p(...d), uv); }
   /** Part of picture `r`: f = 0..1 across, t = 0..1 upwards. */
@@ -130,6 +133,17 @@ class Pen {
 }
 
 type P = number[];
+/** A sign is screwed on with a spirit level, however the street in front of it climbs. A long one would leave its place above the windows at the ends: more than so many metres it does not move, the rest of the slope stays. */
+const ENDS = 0.22;
+/** Everything that hangs at a shop is lifted by the land under the middle of the shop (`tile`: where the tile of the signs has its zero), so that signs, awnings and lamps of one shop stay together. Null on level ground, and where the house stands level anyway. */
+export class Hang {
+  private constructor(private readonly tx: number, private readonly tz: number, private readonly h: number, private readonly share: number) {}
+  static at(x: number, z: number, dx: number, dz: number, half: number, tx: number, tz: number): Hang | null {
+    const up = (u: number): number => liftAt(x + dx * u - dz * 0.1, HUNG, z + dz * u + dx * 0.1), h = up(0), most = Math.max(Math.abs(up(-half) - h), Math.abs(up(half) - h)); return most < 0.015 ? null : new Hang(tx, tz, h, Math.min(1, ENDS / most));
+  }
+  y(x: number, y: number, z: number): number { return y + (this.h - liftAt(x + this.tx, y, z + this.tz)) * this.share; }
+}
+/** Height at which most of it hangs. */ const HUNG = 3.4;
 const cm = (p: P, i: number) => p[i]! / 100, mm = (p: P, i: number) => p[i]! / 1000;
 const body = (i: number) => BODY_ID[BODIES[i]!], face = (i: number) => FACE[FACES[i]!];
 
@@ -277,13 +291,14 @@ export function glazingOf(s: SignsFile): Glazing {
 }
 function emit(b: BuildingsFile, s: SignsFile, o: SignOptions, to: Emitter): void {
   if (!warned && s.stamp !== undefined && s.stamp !== shopStamp(b)) { warned = true; console.warn('signs.json belongs to an older buildings.json: run `bun tools/signs/build.ts`'); }
-  const { parts, rects } = s.parts && s.rects ? { parts: s.parts, rects: s.rects } : plainParts(b, s), pens = new Map<Geo, Pen>(), skipped = new Map<number, boolean>(), lv = s.detail ?? [1, 1, 1, 1, 2];
+  const { parts, rects } = s.parts && s.rects ? { parts: s.parts, rects: s.rects } : plainParts(b, s), pens = new Map<Geo, Pen>(), skipped = new Map<number, boolean>(), lv = s.detail ?? [1, 1, 1, 1, 2]; let of = -1, hang: Hang | null = null;
   for (const p of parts) {
     const shop = b.shops[p[1]!]; if (!shop || behindGlass(p)) continue;
     if (o.skip) { let k = skipped.get(shop.b); if (k === undefined) skipped.set(shop.b, (k = o.skip(b.buildings[shop.b]!, shop.b))); if (k) continue; }
     const r = b.buildings[shop.b]!.outer, m = r.length / 2, i = shop.e, j = (i + 1) % m, x = r[i * 2]!, z = r[i * 2 + 1]!, dx = r[j * 2]! - x, dz = r[j * 2 + 1]! - z, L = Math.hypot(dx, dz) || 1, c = (shop.u0 + shop.u1) / 2 / L;
     const t = to(p[1]!, x + dx * c, z + dz * c); if (!t) continue; let pen = pens.get(t.g); if (!pen) pens.set(t.g, (pen = new Pen(t.g, rects, s.pageSize)));
-    const det = o.detail ?? lv[s.ranks?.[p[1]!] ?? 1] ?? 1; DRAW[p[0]!]!(pen.frame(x - t.dx, z - t.dz, dx / L, dz / L), p, det);
+    const det = o.detail ?? lv[s.ranks?.[p[1]!] ?? 1] ?? 1; if (p[1] !== of) { of = p[1]!; const half = (shop.u1 - shop.u0) / 2; hang = Hang.at(x + dx * c, z + dz * c, dx / L, dz / L, half, t.dx, t.dz); }
+    pen.hang = hang; DRAW[p[0]!]!(pen.frame(x - t.dx, z - t.dz, dx / L, dz / L), p, det);
   }
 }
 

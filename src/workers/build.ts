@@ -28,7 +28,8 @@ import type { PackedTile } from './extras.ts';
 import { insideAny } from '../world/rings.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
 import type { MetroStation } from '../shared/metro.ts';
-import { setLand, type RiseFile } from '../shared/rise.ts';
+import { LAND_PATH, LAND_PHONE, type LandFile, setLand, type RiseFile } from '../shared/rise.ts';
+import { LAND_FINE } from '../shared/sheets.ts';
 import { digStation } from '../world/metro-dig.ts';
 import { PEOPLE, readParts, type PeopleManifest } from '../world/people-assets.ts';
 
@@ -52,7 +53,8 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   finest(id: ModelId) { const geo = packGeo(buildFinest(id)); return { value: { geo, mats: materialTable() }, transfer: buffersOf(geo) }; },
   /** Shop signs cut into tiles, with the signs of the streets between them. `clear` = ground taken over by landmarks. */
   async signs(clear: number[][]) {
-    const [b, s, road] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<SignsFile>('/data/signs.json'), fetchLines<RoadSignsFile>('/data/roadsigns.json').catch((err: unknown) => { console.warn('the streets have no signs:', err); return null; })]); scope.postMessage({ early: s.pages });
+    const [b, s, road, land] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<SignsFile>('/data/signs.json'), fetchLines<RoadSignsFile>('/data/roadsigns.json').catch((err: unknown) => { console.warn('the streets have no signs:', err); return null; }), LAND_FINE ? fetchLines<LandFile>(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null) : null]); if (land) setLand(land); // (a sign hangs level where the street climbs)
+    scope.postMessage({ early: s.pages });
     const of = LEAN ? 6 : 1, loose = LEAN ? null : new Cutter<SignTile>(3), tiles: { x: number; z: number; lods: ReturnType<typeof packGeo>[] }[] = []; // (phones: a sixth of the city after the other)
     let cuts: CutList | null = null;
     for (let k = 0; k < of; k++) { const cut = buildSignTiles(b, s, { skip: (q) => insideAny(clear, q.outer), columns: [k, of] }); if (road) addRoadSigns(cut, road, s, 120, [k, of], loose); if (loose) cuts = loose.list(cut); for (const t of cut) tiles.push({ x: t.x, z: t.z, lods: t.lods.map(packGeo) }); }

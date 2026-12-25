@@ -9,7 +9,8 @@
  */
 import type { BuildingsFile, StreetsFile } from '../../src/shared/city-types.ts';
 import { LAND } from '../../src/shared/land-box.ts';
-import type { LevelBody } from '../../src/shared/level.ts';
+import { type LevelBody, levelFull, OVERHEAD, ROOM, smaller, SMALLER } from '../../src/shared/level.ts';
+import { HILL_BOX } from '../../src/shared/canoe-ground.ts';
 import { landAt } from '../../src/shared/land.ts';
 import { bedAt, railAt, RAIL_H, VIADUCT_X } from '../../src/shared/rail.ts';
 import { joinSquares, type LandFile, planeAt, type RiseFile, setLand } from '../../src/shared/rise.ts';
@@ -37,6 +38,11 @@ const LINES: readonly (readonly [number, number, number, number, number, number]
   [-2553, -20, 85, -2553, 60, 84.8], [-2553, 225, 86, -2553, 280, 85.8], [-3850, 300, 88.7, -3850, 350, 88.7], // over the railway
   [-908, 236, 84.5, -928, 297, 84.6], [-880, 244, 86, -880, 284, 87], [-845, 256, 85.6, -845, 284, 86.6], // Blue Jays Way and the terrace beside it, which is higher still in reality
 ];
+/**
+ * Where the true height would look wrong, because what is steep there is narrower than a square of ours: x and z from, to, and metres above the sea at most. Around it the land may rise from there by `SOFT` metres
+ * a metre until it meets the survey again. The plateau with the fountain at Exhibition Place ends in a bank of two metres right beside Lake Shore Boulevard, which tipped the outer lane.
+ */
+const GENTLE: readonly (readonly [number, number, number, number, number])[] = [[-3722, 752, -3686, 802, 77.4]], SOFT = 0.045;
 /** Large buildings that stand level (src/shared/level.ts): from so many square metres on, where the land falls by so many metres along their walls and they reach well above the storey that follows the land. */
 const LARGE = 4000, FALLS = 1.3, LOW = 4.5, HIGH = 12;
 /** Landmarks whose outline takes in open ground or more than one house: `ring` = the part that is one building, x z x z ...; null: it stays on the land. */
@@ -82,9 +88,11 @@ for (const s of metro.stations) strip([s.x - s.hx * s.half, s.z - s.hz * s.half,
 
 // ---- samples: x, z, height, weight
 const smp: number[] = [], on = (x: number, z: number): boolean => x >= LAND.minX && z >= LAND.minZ && x <= LAND.maxX && z <= LAND.maxZ;
-const take = (x: number, z: number, w: number, not: number): void => { const k = cellOf(x, z); if (!on(x, z) || k < 0 || mask[k]! & not || byLine(x, z, w > 0.2 ? 14 : 30)) return; const h = sea(x, z) - landAt(x, z); if (!Number.isNaN(h)) smp.push(x, z, h, w); };
+const soft = (x: number, z: number, h: number): number => { for (const [x0, z0, x1, z1, y] of GENTLE) h = Math.min(h, y - BASE + SOFT * Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))); return h; };
+const take = (x: number, z: number, w: number, not: number): void => { const k = cellOf(x, z); if (!on(x, z) || k < 0 || mask[k]! & not || byLine(x, z, w > 0.2 ? 14 : 30)) return; const h = soft(x, z, sea(x, z)) - landAt(x, z); if (!Number.isNaN(h)) smp.push(x, z, h, w); };
 for (const e of streets.edges) { if (e.elev) continue; const w = e.cls === 'service' || e.cls === 'pedestrian' ? 0.25 : 1, p = e.pts; for (let i = 2; i < p.length; i += 2) { const dx = p[i]! - p[i - 2]!, dz = p[i + 1]! - p[i - 1]!, n = Math.max(1, Math.round(Math.hypot(dx, dz) / 8)); for (let k = 0; k < n; k++) take(p[i - 2]! + (dx * (k + 0.5)) / n, p[i - 1]! + (dz * (k + 0.5)) / n, w, TRACKS | WET); } }
 const open = smp.length / 4; for (const [a, b, p, c, d, q] of LINES) { const n = Math.ceil(Math.hypot(c - a, d - b) / 8), l = Math.hypot(c - a, d - b); for (let k = 0; k <= n; k++) for (const o of a > -3310 && c < -2990 ? [-16, -8, 0, 8, 16] : [-7, 0, 7]) smp.push(a + ((c - a) * k) / n - ((d - b) / l) * o, b + ((d - b) * k) / n + ((c - a) / l) * o, p + ((q - p) * k) / n - BASE, 1); }
+for (const [x0, z0, x1, z1, y] of GENTLE) for (let z = z0; z <= z1; z += 10) for (let x = x0; x <= x1; x += 10) smp.push(x, z, y - BASE, 1);
 const onStreets = smp.length / 4; for (let z = LAND.minZ; z <= LAND.maxZ; z += 15) for (let x = LAND.minX; x <= LAND.maxX; x += 15) take(x, z, 0.12, TRACKS | HOUSE | WET | NEARBY | SITE);
 const apart = smp.length / 4; for (let z = LAND.minZ + 5; z <= LAND.maxZ; z += 10) for (let x = LAND.minX + 5; x <= LAND.maxX; x += 10) take(x, z, OPEN, TRACKS | HOUSE | WET | NEARBY | SITE | STREET);
 const across = smp.length / 4; for (const e of streets.edges) { if (e.elev) continue; const p = e.pts; for (let i = 2; i < p.length; i += 2) { const dx = p[i]! - p[i - 2]!, dz = p[i + 1]! - p[i - 1]!, l = Math.hypot(dx, dz) || 1, n = Math.max(1, Math.round(l / 8)); for (let k = 0; k < n; k++) { const x = p[i - 2]! + (dx * (k + 0.5)) / n, z = p[i - 1]! + (dz * (k + 0.5)) / n, q = smp.length; take(x, z, ACROSS, TRACKS | WET); if (smp.length === q) continue; const y = smp[q + 2]!; smp.length = q; for (const o of [-1, 1]) for (const w of [e.width / 2, e.width / 2 + 4]) { const u = x - (dz / l) * o * w, v = z + (dx / l) * o * w, c = cellOf(u, v); if (on(u, v) && c >= 0 && !(mask[c]! & (TRACKS | WET))) smp.push(u, v, y, ACROSS); } } } }
@@ -158,10 +166,15 @@ for (const c of [2.5, 1.5, 0.9, 0.6, 0.45, 0.4, 0.4, 0, 0.8, 0.5, 0.4, 0.4]) {
 // ---- squares
 const cm = Int32Array.from(h, (v) => Math.round(v * 100));
 const near = (i0: number, j0: number, s: number): number => { const x0 = X(i0), z0 = Z(j0), x1 = x0 + s * CELL, z1 = z0 + s * CELL; for (let z = z0; z <= z1; z += CELL) for (let x = x0; x <= x1; x += CELL) if (byLine(x, z, 30)) return 0; return x0 < CORE[2] && x1 > CORE[0] && z0 < CORE[3] && z1 > CORE[1] ? 1 : 2; };
+/** The lake is drawn at height 0 whatever the land says: that far off may the land lie below it. */
+const SHORE = 0.05;
+/** Where fences stand on walls with a height of their own (beside the dives under the railway, on the hill at Canoe Landing), phones get the same land as computers: fences.json is made for one land only. */
+const ALIKE = [HILL_BOX, [-3420, -300, -3300, -260], [-3940, -770, -3900, -700], [-500, 220, -380, 340]] as const;
+const same = (i0: number, j0: number, s: number): boolean => { const x0 = X(i0), z0 = Z(j0), x1 = x0 + s * CELL, z1 = z0 + s * CELL; if (ALIKE.some(([a, b, c, d]) => x0 < c + CELL && x1 > a - CELL && z0 < d + CELL && z1 > b - CELL)) return true; for (let z = z0; z <= z1; z += CELL) for (let x = x0; x <= x1; x += CELL) if (byLine(x, z, 60)) return true; return false; };
 function squares(tol: readonly number[]): { land: LandFile; leaves: [number, number, number][] } {
   const split: string[] = [], leaves: [number, number, number][] = [], used = new Uint8Array(N);
   const cut = (i0: number, j0: number, s: number): void => {
-    let worst = 0; const most = tol[near(i0, j0, s)]!; if (s > 1) { const c = [cm[j0 * NX + i0]!, cm[j0 * NX + i0 + s]!, cm[(j0 + s) * NX + i0]!, cm[(j0 + s) * NX + i0 + s]!]; for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) { const o = (j0 + v) * NX + i0 + u; worst = Math.max(worst, Math.abs(h[o]! - planeAt(c, 2, 2, u / s, v / s) / 100) * (pond[o] ? Math.max(1, most / tol[4]!) : rough[o] ? most / tol[3]! : 1)); } }
+    let worst = 0; const like = same(i0, j0, s) ? TOL : tol, most = like[near(i0, j0, s)]!; if (s > 1) { const c = [cm[j0 * NX + i0]!, cm[j0 * NX + i0 + s]!, cm[(j0 + s) * NX + i0]!, cm[(j0 + s) * NX + i0 + s]!]; for (let v = 0; v <= s; v++) for (let u = 0; u <= s; u++) { const o = (j0 + v) * NX + i0 + u; worst = Math.max(worst, Math.abs(h[o]! - planeAt(c, 2, 2, u / s, v / s) / 100) * (fixed[o] ? Math.max(1, most / SHORE) : pond[o] ? Math.max(1, most / like[4]!) : rough[o] ? most / like[3]! : 1)); } }
     if (s === 1 || worst < most) { if (s > 1) split.push('0'); leaves.push([i0, j0, s]); for (const [a, b] of [[0, 0], [s, 0], [0, s], [s, s]] as const) used[(j0 + b) * NX + i0 + a] = 1; return; }
     split.push('1'); const m = s / 2; cut(i0, j0, m); cut(i0 + m, j0, m); cut(i0, j0 + m, m); cut(i0 + m, j0 + m, m);
   };
@@ -198,8 +211,12 @@ function levels(height: (x: number, z: number) => number): { bodies: LevelBody[]
   return { bodies, notes };
 }
 // ---- houses on steep streets, each level for itself
-/** From this slope of the front on, when nothing at its walls lies further from its own height than so many metres, and nothing at its front than so many: more would squeeze or stretch the doors. The pavement keeps climbing past it. */
-const STEEP = 0.025, MOST = 0.6, DOORS = 0.45, HANGS = 2, wide2 = (v: number): number => Math.round(v * 100) / 100;
+/**
+ * From this slope of the front on, when nothing at its walls lies further from its own height than so many metres, and nothing at its front than so many: more would squeeze or stretch the doors. The pavement keeps
+ * climbing past it. Where it falls further, a house of three storeys or more keeps its shops on the street and stands level above them, if the storey between can take up the difference; a lower one does so from
+ * just above its shop windows on, whose tops are level then and whose feet follow the street. Houses that reach into each other, such as a tower and the lower part around it, get one height together.
+ */
+const STEEP = 0.025, MOST = 0.6, DOORS = 0.45, HANGS = 2, GROUP = 9, UP = (v: number): number => Math.ceil(v * 100) / 100, wide2 = (v: number): number => Math.round(v * 100) / 100;
 /** An outline whose edges each move out by an amount of their own (negative: in). */
 function moved(r: readonly number[], by: readonly number[]): number[] {
   const n = r.length / 2, o: number[] = []; for (let i = 0; i < n; i++) {
@@ -207,44 +224,73 @@ function moved(r: readonly number[], by: readonly number[]): number[] {
     const s = by[p]!, t = by[i]!, c = ax * bz - az * bx; if (Math.abs(c) > 0.25) { const v = (t - s * (ax * bx + az * bz)) / c; o.push(x + az * s + ax * v, z - ax * s + az * v); } else o.push(x + az * s, z - ax * s, x + bz * t, z - bx * t);
   } return o.map(wide2);
 }
-/** Lists of [height, where it begins to stand level, top, x, z ...] for `frontBody` of src/shared/level.ts. */
+/** Lists of [height, where it begins to stand level, top, x, z ...] for `frontBody` of src/shared/level.ts. For one land: that of phones differs. */
 function fronts(height: (x: number, z: number) => number, large: readonly LevelBody[]): { list: number[][]; notes: string } {
-  const B = buildings.buildings, C = 40, grid = new Map<string, number[]>(), boxes = B.map((b) => box(b.outer)), taken = LANDMARKS.flatMap((d) => d.clear), list: number[][] = [], hang: number[][] = [], why = new Map<string, number>(), no = (w: string): void => { why.set(w, (why.get(w) ?? 0) + 1); };
+  const B = buildings.buildings, C = 40, grid = new Map<string, number[]>(), boxes = B.map((b) => box(b.outer)), taken = LANDMARKS.flatMap((d) => d.clear), why = new Map<string, number>();
+  /** What one house needs to stand level, or why it cannot; `met`: who stands in its way. */
+  type Placed = { body: number[]; strips: number[][]; tall: boolean }; type Try = Placed | { no: string; met?: number[] };
   boxes.forEach((q, i) => { for (let a = Math.floor(q[0] / C); a <= Math.floor(q[2] / C); a++) for (let c = Math.floor(q[1] / C); c <= Math.floor(q[3] / C); c++) { const k = `${a},${c}`, l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); } });
   const raised: [number, number][] = []; for (const e of streets.edges) if (e.elev) for (let i = 2; i < e.pts.length; i += 2) { const dx = e.pts[i]! - e.pts[i - 2]!, dz = e.pts[i + 1]! - e.pts[i - 1]!, l = Math.hypot(dx, dz) || 1; for (let s = 0; s < l; s += 3) for (const o of [-1, -0.5, 0, 0.5, 1]) raised.push([e.pts[i - 2]! + (dx * s - (dz * o * e.width) / 2) / l, e.pts[i - 1]! + (dz * s + (dx * o * e.width) / 2) / l]); }
   const by = (q: readonly number[]): number[] => { const s = new Set<number>(); for (let a = Math.floor((q[0]! - 3) / C); a <= Math.floor((q[2]! + 3) / C); a++) for (let c = Math.floor((q[1]! - 3) / C); c <= Math.floor((q[3]! + 3) / C); c++) for (const i of grid.get(`${a},${c}`) ?? []) s.add(i); return [...s]; };
-  B.forEach((b, i) => {
-    if (b.y0 > 1) return; const r = b.outer, n = r.length / 2, y = Array.from({ length: n }, (_, k) => height(r[k * 2]!, r[k * 2 + 1]!)), long = (k: number): number => { const j = (k + 1) % n; return Math.hypot(r[j * 2]! - r[k * 2]!, r[j * 2 + 1]! - r[k * 2 + 1]!); }, front = b.frontage.filter((e) => long(e) > 2);
-    if (!front.some((e) => long(e) > 4 && Math.abs(y[(e + 1) % n]! - y[e]!) / long(e) > STEEP)) return;
-    if (raised.some(([x, z]) => x > boxes[i]![0] - 4 && x < boxes[i]![2] + 4 && z > boxes[i]![1] - 4 && z < boxes[i]![3] + 4 && (inside(r, x, z) || toLine(x, z, r) < 3))) return no('a raised road runs over it'); // (that road would sink with it)
-    const X0 = r.reduce((s, v, k) => (k & 1 ? s : s + v / n), 0), Z0 = r.reduce((s, v, k) => (k & 1 ? s + v / n : s), 0); if (taken.some((t) => inside(t, X0, Z0)) || large.some((l) => l.rings.some((t) => inside(t, X0, Z0)))) return no('part of a landmark or large');
-    if (b.row || b.crest || b.foot || b.holes?.length) return no('row, sloping top or courtyard');
-    const at = front.flatMap((e) => [y[e]!, y[(e + 1) % n]!]), h = wide2((Math.min(...at) + Math.max(...at)) / 2), most = Math.max(...y.map((v) => Math.abs(v - h))); if (most > MOST || Math.max(...at) - h > DOORS) return no('falls too far');
+  /** How far the land lies above or below h anywhere along an outline. */
+  const drop = (ring: readonly number[], h: number): number => { let m = 0; for (let k = 0, j = ring.length - 2; k < ring.length; j = k, k += 2) { const n = Math.ceil(Math.hypot(ring[k]! - ring[j]!, ring[k + 1]! - ring[j + 1]!) / 2) || 1; for (let q = 0; q < n; q++) m = Math.max(m, Math.abs(height(ring[j]! + ((ring[k]! - ring[j]!) * q) / n, ring[j + 1]! + ((ring[k + 1]! - ring[j + 1]!) * q) / n) - h)); } return m; };
+  const ends = (i: number): number[] => { const r = B[i]!.outer; return Array.from({ length: r.length / 2 }, (_, k) => height(r[k * 2]!, r[k * 2 + 1]!)); }, mid = (l: readonly number[]): number => wide2((Math.min(...l) + Math.max(...l)) / 2);
+  /** Heights from which on a house may stand level above its shops: a storey above them, just above their windows, or its own roof when it is no higher than they are. */
+  const levels = (b: (typeof B)[number]): number[] => { const l = [[2 * b.groundH, 1.5], [b.groundH + 0.3, 0.8], [b.groundH + 0.8, 0.5]].filter(([v, over]) => b.y1 >= v! + over!).map(([v]) => v!); return (l.length ? l : [b.y1 - 0.4]).filter((v) => v > 3.05).map(wide2); };
+  /** `friends` stand at the height `joint` too, so they may reach into each other; `from`: all of them from there on. */
+  const place = (i: number, friends?: ReadonlySet<number>, joint?: number, from?: number): Try => {
+    const b = B[i]!, r = b.outer, n = r.length / 2, y = ends(i), long = (k: number): number => { const j = (k + 1) % n; return Math.hypot(r[j * 2]! - r[k * 2]!, r[j * 2 + 1]! - r[k * 2 + 1]!); }, front = b.frontage.filter((e) => long(e) > 2);
+    if (raised.some(([x, z]) => x > boxes[i]![0] - 4 && x < boxes[i]![2] + 4 && z > boxes[i]![1] - 4 && z < boxes[i]![3] + 4 && (inside(r, x, z) || toLine(x, z, r) < 3))) return { no: 'a raised road runs over it' }; // (that road would sink with it)
+    const X0 = r.reduce((s, v, k) => (k & 1 ? s : s + v / n), 0), Z0 = r.reduce((s, v, k) => (k & 1 ? s + v / n : s), 0); if (taken.some((t) => inside(t, X0, Z0)) || large.some((l) => l.rings.some((t) => inside(t, X0, Z0)))) return { no: 'part of a landmark or large' };
+    if (b.row || b.crest || b.foot) return { no: 'row or sloping top' };
+    const at = front.length ? front.flatMap((e) => [y[e]!, y[(e + 1) % n]!]) : y, far = (v: number): number => Math.max(...y.map((o) => Math.abs(o - v))), doors = (v: number): number => Math.max(...at.map((o) => Math.abs(o - v))), own0 = joint ?? mid(at), tall = !!from || far(own0) > MOST || doors(own0) > DOORS, h = joint ?? mid(tall ? y : at);
     const beside = by(boxes[i]!).filter((k) => k !== i), within = (k: number, ring: readonly number[]): number => { let c = 0; const o = B[k]!.outer; for (let v = 0; v < o.length; v += 2) if (inside(ring, o[v]!, o[v + 1]!)) c++; return c; };
-    const near = beside.filter((k) => { const o = B[k]!.outer; let s = 0; for (let v = 0; v < o.length; v += 2) if (inside(r, o[v]!, o[v + 1]!) || toLine(o[v]!, o[v + 1]!, r) < 0.03) s++; return s < o.length / 2; }), parts = beside.filter((k) => !near.includes(k)); // (what lies on it or in it belongs to it)
+    const near = beside.filter((k) => { const o = B[k]!.outer; let s = 0; for (let v = 0; v < o.length; v += 2) if (inside(r, o[v]!, o[v + 1]!) || toLine(o[v]!, o[v + 1]!, r) < 0.03) s++; return s < o.length / 2; }), parts = beside.filter((k) => !near.includes(k)), strange = near.filter((k) => !friends?.has(k)); // (what lies on it or in it belongs to it)
+    const turned = ringway(r).every((v, k) => v === r[k]) ? 1 : -1;
     /** Does another house stand along this edge? */
-    const party = Array.from({ length: n }, (_, e) => { const j = (e + 1) % n; for (const t of [0.08, 0.3, 0.5, 0.7, 0.92]) { const x = r[e * 2]! + (r[j * 2]! - r[e * 2]!) * t, z = r[e * 2 + 1]! + (r[j * 2 + 1]! - r[e * 2 + 1]!) * t; if (near.some((k) => inside(B[k]!.outer, x, z) || toLine(x, z, B[k]!.outer) < 0.95)) return true; } return false; });
-    const turned = ringway(r).every((v, k) => v === r[k]) ? 1 : -1, out = party.map((p, e): number => (p ? -0.01 : b.frontage.includes(e) ? 0.3 : 0.45)); let own = moved(r, out.map((v) => v * turned));
+    const party = Array.from({ length: n }, (_, e) => { const j = (e + 1) % n; let met = 0; const L = long(e) || 1, ox = ((r[j * 2 + 1]! - r[e * 2 + 1]!) / L) * turned, oz = (-(r[j * 2]! - r[e * 2]!) / L) * turned; for (const t of [0.08, 0.3, 0.5, 0.7, 0.92]) { const x = r[e * 2]! + (r[j * 2]! - r[e * 2]!) * t, z = r[e * 2 + 1]! + (r[j * 2 + 1]! - r[e * 2 + 1]!) * t; if (near.some((k) => [0.02, 0.3, 0.6, 0.95].some((d) => inside(B[k]!.outer, x + ox * d, z + oz * d)))) met++; } return met > 1; }); // (in front of it: the corner of a neighbour beside a narrow shop is none)
+    const out = party.map((p, e): number => (p ? -0.01 : b.frontage.includes(e) ? 0.3 : 0.45)); let own = moved(r, out.map((v) => v * turned));
     // where a corner of a neighbour still lies in it, the walls there keep behind that corner, up to 5 cm
-    for (let round = 0; round < 4 && near.some((k) => within(k, own)); round++) {
-      for (const k of near) { const o = B[k]!.outer; for (let v = 0; v < o.length; v += 2) { const x = o[v]!, z = o[v + 1]!; if (!inside(own, x, z)) continue; const deep = inside(r, x, z) ? toLine(x, z, r) : 0; for (let e = 0; e < n; e++) { const j = (e + 1) % n; if (toLine(x, z, [r[e * 2]!, r[e * 2 + 1]!, r[j * 2]!, r[j * 2 + 1]!]) < 0.5 && out[e]! > -deep - 0.01) out[e] = Math.max(-0.05, -deep - 0.01); } } }
+    for (let round = 0; round < 4 && strange.some((k) => within(k, own)); round++) {
+      for (const k of strange) { const o = B[k]!.outer; for (let v = 0; v < o.length; v += 2) { const x = o[v]!, z = o[v + 1]!; if (!inside(own, x, z)) continue; const deep = inside(r, x, z) ? toLine(x, z, r) : 0; for (let e = 0; e < n; e++) { const j = (e + 1) % n; if (toLine(x, z, [r[e * 2]!, r[e * 2 + 1]!, r[j * 2]!, r[j * 2 + 1]!]) < 0.5 && out[e]! > -deep - 0.01) out[e] = Math.max(-0.05, -deep - 0.01); } } }
       own = moved(r, out.map((v) => v * turned));
     }
-    if (near.some((k) => within(k, own))) return no('a neighbour stands into it'); if (parts.some((k) => B[k]!.crest || B[k]!.foot || B[k]!.outer.some((v, m) => !(m & 1) && toLine(v, B[k]!.outer[m + 1]!, r) > 0.03 && !inside(r, v, B[k]!.outer[m + 1]!)))) return no('a part reaches out of it');
-    const top = Math.ceil(Math.max(b.y1, ...parts.map((k) => B[k]!.y1)) + 3); list.push([h, wide2(0.15 + Math.max(0.4, most * 1.3)), top, ...ringway(own)]);
-    for (let e = 0; e < n; e++) { if (out[e]! < 0 || long(e) < 1.5 || !(b.frontage.includes(e) || b.balcony > 0)) continue; const j = (e + 1) % n, L = long(e), dx = (r[j * 2]! - r[e * 2]!) / L, dz = (r[j * 2 + 1]! - r[e * 2 + 1]!) / L, P = (u: number, o: number): number[] => [r[e * 2]! + dx * u - dz * o, r[e * 2 + 1]! + dz * u + dx * o]; const s = [...P(0.02, 0.2), ...P(L - 0.02, 0.2), ...P(L - 0.02, HANGS), ...P(0.02, HANGS)]; hang.push([h, 0, top, ...ringway(s.map(wide2))]); }
-  }); return { list: [...list, ...hang], notes: `${list.length} houses on steep streets stand level, with ${hang.length} strips in front of their walls; left as they are: ${[...why].map(([w, k]) => `${k} (${w})`).join(', ')}` };
+    const met = strange.filter((k) => within(k, own)); if (met.length) return { no: 'a neighbour stands into it', met }; if (parts.some((k) => B[k]!.crest || B[k]!.foot || B[k]!.outer.some((v, m) => !(m & 1) && toLine(v, B[k]!.outer[m + 1]!, r) > 0.03 && !inside(r, v, B[k]!.outer[m + 1]!)))) return { no: 'a part reaches out of it' };
+    if (!SMALLER.some((v) => { const q = smaller(r, v); return q.every((x, k) => k & 1 || inside(own, x, q[k + 1]!)); })) return { no: 'too tight between its neighbours' };
+    const top = Math.ceil(Math.max(b.y1, ...parts.map((k) => B[k]!.y1)) + 3), deep = drop(own, h), high = tall ? (from ? [from] : levels(b)).find((v) => deep * ROOM <= v / 2) : 0; if (high === undefined) return { no: 'falls too far' };
+    const strips: number[][] = []; for (let e = 0; e < n; e++) { if (out[e]! < 0 || long(e) < 1.5 || !(b.frontage.includes(e) || b.balcony > 0)) continue; const j = (e + 1) % n, L = long(e), dx = (r[j * 2]! - r[e * 2]!) / L, dz = (r[j * 2 + 1]! - r[e * 2 + 1]!) / L, P = (u: number, o: number): number[] => [r[e * 2]! + dx * u - dz * o, r[e * 2 + 1]! + dz * u + dx * o]; const s = [...P(0.02, 0.2), ...P(L - 0.02, 0.2), ...P(L - 0.02, HANGS), ...P(0.02, HANGS)]; const fall = drop(s, h); if (tall && fall * ROOM > high / 2) continue; strips.push([h, tall ? wide2(high) : -UP(OVERHEAD + Math.max(0.4, fall * ROOM)), top, ...ringway(s.map(wide2))]); }
+    return { body: [h, tall ? wide2(high) : UP(0.15 + Math.max(0.4, deep * ROOM)), top, ...ringway(own)], strips, tall };
+  };
+  const steepFront = (i: number): boolean => { const b = B[i]!, r = b.outer, n = r.length / 2, y = ends(i); return b.frontage.some((e) => { const j = (e + 1) % n, L = Math.hypot(r[j * 2]! - r[e * 2]!, r[j * 2 + 1]! - r[e * 2 + 1]!); return L > 4 && Math.abs(y[j]! - y[e]!) / L > STEEP; }); };
+  const reaches = (i: number, body: readonly number[]): boolean => { const p = B[i]!.outer, ring = body.slice(3); for (let v = 0; v < p.length; v += 2) if (inside(ring, p[v]!, p[v + 1]!)) return true; return false; };
+  const done = new Map<number, Placed>(), left: [number, Extract<Try, { no: string }>][] = []; let joined = 0;
+  B.forEach((b, i) => { if (b.y0 > 1 || !steepFront(i)) return; const t = place(i); if ('no' in t) left.push([i, t]); else done.set(i, t); });
+  for (const [i, t] of left) {
+    if (done.has(i)) continue; let bad = t.no; const all = new Set([i, ...(t.met ?? [])]); let got: [number, Placed][] | null = null;
+    for (let round = 0; t.met && round < 5 && all.size <= GROUP; round++) {
+      const h = mid([...all].flatMap(ends)), l = [...all].map((k): [number, Try] => [k, place(k, all, h)]), more = l.flatMap(([, q]) => ('no' in q ? q.met ?? [] : [])), stuck = l.find(([, q]) => 'no' in q && !q.met); if (stuck) { bad = (stuck[1] as { no: string }).no; break; }
+      // (whoever stands level already and reaches into one of them has to come along)
+      for (const [k, q] of l) if (!('no' in q)) for (const o of by(boxes[k]!)) if (!all.has(o) && done.has(o) && (reaches(o, q.body) || reaches(k, done.get(o)!.body))) more.push(o);
+      if (!more.length) { got = l as [number, Placed][]; if (got.some(([, q]) => q.tall)) for (const v of [...new Set([...all].flatMap((k) => levels(B[k]!)))].sort((a, b) => b - a)) { const same = [...all].map((k): [number, Try] => [k, B[k]!.y1 >= v ? place(k, all, h, v) : { no: 'too low' }]); if (same.every(([, q]) => !('no' in q))) { got = same as [number, Placed][]; break; } } const top = Math.max(...got.map(([, q]) => q.body[2]!)); for (const [, q] of got) for (const o of [q.body, ...q.strips]) o[2] = top; break; } more.forEach((k) => all.add(k));
+    }
+    if (got) { got.forEach(([k, q]) => done.set(k, q)); joined++; } else why.set(bad, (why.get(bad) ?? 0) + 1);
+    if (!got && process.argv.includes('--show')) console.log(`  leans: ${i} ${B[i]!.name ?? ''} (${bad}) ${boxes[i]!.map((v) => v.toFixed(0)).join(' ')}`);
+  }
+  // two that still reach into each other with different heights both stay on the land
+  const torn = [...done].filter(([i, q]) => by(boxes[i]!).some((o) => o !== i && done.has(o) && done.get(o)!.body[0] !== q.body[0] && (reaches(i, done.get(o)!.body) || reaches(o, q.body)))).map(([i]) => i); for (const i of torn) done.delete(i); if (torn.length) why.set('two in one place', torn.length);
+  if (process.argv.includes('--show')) for (const [i, q] of done) console.log(`  stands level: ${i} ${B[i]!.name ?? ''} at ${q.body[0]} from ${q.body[1]} to ${q.body[2]}`);
+  const l = [...done].sort((a, b) => a[0] - b[0]).map((d) => d[1]), strips = l.flatMap((d) => d.strips);
+  return { list: [...strips, ...l.map((d) => d.body)], /* (what comes last is found first: a house goes before the strip of its neighbour) */ notes: `${l.length} houses on steep streets stand level (${l.filter((d) => d.tall).length} of them only above their shops, ${joined} groups that reach into each other), with ${strips.length} strips in front of their walls; left as they are: ${[...why].map(([w, k]) => `${k} (${w})`).join(', ')}` };
 }
 const share = (l: number[], m: number): string => `${((l.filter((e) => Math.abs(e) < m).length / l.length) * 100).toFixed(0)} % within ${m}`, STEPS = [0.15, 0.3, 0.5, 1], shares = (l: number[]): string => STEPS.map((m) => share(l, m)).join(', ');
 const len = (p: number[]): number => { let l = 0; for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i]! - p[i - 2]!, p[i + 1]! - p[i - 1]!); return l; }, point = (p: number[], s: number): [number, number] => { for (let i = 2; i < p.length; i += 2) { const d = Math.hypot(p[i]! - p[i - 2]!, p[i + 1]! - p[i - 1]!); if (s <= d) return [p[i - 2]! + ((p[i]! - p[i - 2]!) * s) / d, p[i - 1]! + ((p[i + 1]! - p[i - 1]!) * s) / d]; s -= d; } return [p[p.length - 2]!, p[p.length - 1]!]; };
 type Spot = [number, string, number, number]; let errs: Spot[] = [], before: number[] = [], steep: Spot[] = [], at = oldAt;
 const best = joinSquares(squares(TOL).land), standing = levels((x, z) => planeAt(best, NX, NZ, Math.min(Math.max((x - LAND.minX) / CELL, 0), NX - 1), Math.min(Math.max((z - LAND.minZ) / CELL, 0), NZ - 1)));
-const steps = fronts((x, z) => planeAt(best, NX, NZ, Math.min(Math.max((x - LAND.minX) / CELL, 0), NX - 1), Math.min(Math.max((z - LAND.minZ) / CELL, 0), NZ - 1)), standing.bodies); console.log(steps.notes);
 console.log(`${standing.bodies.length} buildings stand level, ${standing.bodies.reduce((n, b) => n + b.rings.length, 0)} outlines with ${standing.bodies.reduce((n, b) => n + b.rings.reduce((m, r) => m + r.length / 2, 0), 0)} corners`);
 if (process.argv.includes('--show'))
   console.log(`level:\n${standing.bodies.map((b) => `  ${b.name}, stands at ${b.h}, zone ${b.low} to ${b.high}, up to ${b.top}`).join('\n')}\nleft on the land, because too much hangs on them or the map ends there:\n${standing.notes.map((n) => `  ${n}`).join('\n')}`);
 for (const [file, tol] of [['landphone.json', TOL_PHONE], ['land.json', TOL]] as const) { // (the last one stays set, for the lists below)
-  const { land, leaves } = squares(tol), full = joinSquares(land), out = baked(file); land.level = standing.bodies.map((b) => ({ ...b, name: b.name.split(':')[0]! })); land.fronts = steps.list; await Bun.write(out, JSON.stringify(land)); const bytes = await Bun.file(out).bytes(); setLand(land);
+  const { land, leaves } = squares(tol), full = joinSquares(land), out = baked(file); land.level = standing.bodies.map((b) => ({ ...b, name: b.name.split(':')[0]! })); const steps = fronts((x, z) => planeAt(full, NX, NZ, Math.min(Math.max((x - LAND.minX) / CELL, 0), NX - 1), Math.min(Math.max((z - LAND.minZ) / CELL, 0), NZ - 1)), standing.bodies); land.fronts = steps.list; await Bun.write(out, JSON.stringify(land)); const bytes = await Bun.file(out).bytes(); setLand(land); if (levelFull()) throw new Error('src/shared/level.ts has no room for all of them: LEVEL_ROOM'); console.log(steps.notes);
   console.log(`${out}: ${leaves.length} squares (${[160, 80, 40, 20].map((m) => `${leaves.filter((l) => l[2] * CELL === m).length} of ${m} m`).join(', ')}), ${land.step.length} heights over ${BASE} m, ${(bytes.length / 1024).toFixed(0)} KB, packed ${(Bun.gzipSync(bytes).length / 1024).toFixed(0)} KB`);
   at = (x: number, z: number): number => planeAt(full, NX, NZ, Math.min(Math.max((x - LAND.minX) / CELL, 0), NX - 1), Math.min(Math.max((z - LAND.minZ) / CELL, 0), NZ - 1)); errs = []; before = []; steep = [];
   for (const e of streets.edges) { if (e.elev || e.cls === 'service') continue; const L = len(e.pts); for (let s = 0; s <= L; s += 20) { const [x, z] = point(e.pts, s), k = cellOf(x, z); if (k >= 0 && !(mask[k]! & (TRACKS | WET)) && !byLine(x, z, 14)) { const g = sea(x, z) - landAt(x, z); if (!Number.isNaN(g)) { errs.push([at(x, z) - g, e.name, x, z]); before.push(oldAt(x, z) - g); } } if (s + 20 <= L) { const [a, b] = point(e.pts, s + 20); steep.push([Math.abs(at(a, b) - at(x, z)) / 20, e.name, x, z]); } } }

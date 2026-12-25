@@ -11,29 +11,38 @@
 import { LAND } from './land-box.ts';
 import { LAND_FINE } from './sheets.ts';
 
-/** A house on a steep street, as public/data/land.json has it: [height, where it begins to stand level, its top, x, z, x, z ...], or for what hangs in front of its walls [height, 0, top, ...]. */
+/**
+ * A house on a steep street, as public/data/land.json has it: [height, where it begins to stand level, its top, x, z, x, z ...], or for what hangs in front of its walls [height, minus where that begins to hang level, top, ...]. A taller one whose
+ * street falls too far for its doors stands level only above its shops: from twice the height of the ground floor on (`high` > 3), and the storey between takes up the difference.
+ */
 export type LevelFront = readonly number[];
-const DOOR = 0.15, OVERHEAD = [2.2, 2.6] as const;
-export const frontBody = ([h, high, top, ...ring]: LevelFront): LevelBody => ({ name: '', h: h!, low: high ? DOOR : OVERHEAD[0], high: high || OVERHEAD[1], top: top!, rings: [ring] });
+const DOOR = 0.15;
+/** From here on, metres above the street, things hang over people's heads. */
+export const OVERHEAD = 2.2;
+/** Between `low` and `high` a wall is stretched or squeezed. Where a house stands lower than the land beside it, that must leave something of it, and the shaders have to find the way back (`landUnder` in render/frame.ts): so many times the drop at least. */
+export const ROOM = 1.35;
+export const frontBody = ([h, high, top, ...ring]: LevelFront): LevelBody => ({ name: '', h: h!, low: high! < 0 ? OVERHEAD : high! > 3 ? high! / 2 : DOOR, high: Math.abs(high!), top: top!, rings: [ring], own: high! > 0 });
 /** Above the roof, over so many metres, the land counts again: a bird or a plane that crosses the outline up there does not jump. */
 export const FADE = 14;
 /**
  * `rings`: outlines, all the same way round, a little wider than the walls; they may overlap. `h`: metres above the shore, like the land. Metres above the street: below `low` things follow the
  * land, from `high` on they stand level, up to `top`.
  */
-export interface LevelBody { name: string; h: number; low: number; high: number; top: number; rings: number[][] }
+export interface LevelBody { name: string; h: number; low: number; high: number; top: number; rings: number[][]; /** one house by itself, see `standLevel` */ own?: boolean }
 
 /**
- * Four numbers each. The list of a cell starts with [edges, plus 256 times (8 + how often the outlines run round the cell apart from those edges); h; top; where the next building of the cell starts, or 0], [low, high, -, -], then
+ * Four numbers each. The list of a cell starts with [edges, plus 256 times (8 + how often the outlines run round the cell apart from those edges); h; top; where the next building of the cell starts, or 0], [low, high, 1 for a house by itself, -], then
  * come its edges x0 z0 x1 z1.
  */
-export const LEVEL_ROOM = LAND_FINE ? 24576 : 1;
+export const LEVEL_ROOM = LAND_FINE ? 40960 : 1;
 export const levelWords = new Float32Array(LEVEL_ROOM * 4);
-let size = 0, cols = 0, rows = 0, lowest = Infinity, first = new Uint16Array(0), all: { h: number; x0: number; z0: number; x1: number; z1: number }[] = [];
+let size = 0, full = false, cols = 0, rows = 0, lowest = Infinity, first = new Uint16Array(0), all: { h: number; x0: number; z0: number; x1: number; z1: number }[] = [];
 
+/** Was there not enough room for all of them? tools/data/land.ts stops then. */ export const levelFull = (): boolean => full;
+const HANGS = Math.fround(OVERHEAD);
 /** Sorts the outlines into the cells of the land. Returns for each cell where its list starts, 0 for most. */
 export function layLevel(bodies: readonly LevelBody[], cell: number, c: number, r: number): Uint16Array {
-  size = cell; cols = bodies.length ? c : 0; rows = r; first = new Uint16Array(c * r); levelWords.fill(0); all = []; lowest = Math.min(...bodies.map((b) => b.low)); let at = 1;
+  size = cell; cols = bodies.length ? c : 0; rows = r; first = new Uint16Array(c * r); levelWords.fill(0); full = false; all = []; lowest = Math.min(...bodies.map((b) => b.low)); let at = 1;
   for (const b of bodies) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, whole = 0; const E: [number, number, number, number][] = [];
     for (const p of b.rings) for (let i = 0, k = p.length - 2; i < p.length; k = i, i += 2) { const e: [number, number, number, number] = [p[k]!, p[k + 1]!, p[i]!, p[i + 1]!]; x0 = Math.min(x0, e[2]); x1 = Math.max(x1, e[2]); z0 = Math.min(z0, e[3]); z1 = Math.max(z1, e[3]); if (e[1] !== e[3]) E.push(e); }
@@ -48,8 +57,8 @@ export function layLevel(bodies: readonly LevelBody[], cell: number, c: number, 
       for (let k = 1, from = k; k < sums.length; k++) { if (sums[k + 1] === sums[k] && k + 1 < sums.length) continue; for (let n = sums[k]! - base; n; n -= Math.sign(n)) own.push(n > 0 ? [X1 + 1, stops[from]!, X1 + 1, stops[k + 1]!] : [X1 + 1, stops[k + 1]!, X1 + 1, stops[from]!]); from = k + 1; }
       if (!own.length && !base) continue; if (!own.length && base < 0) throw new Error(`${b.name}: an outline runs the wrong way round`);
       const plain = !own.length && !first[j * c + i]; if (plain && whole) { first[j * c + i] = whole; continue; }
-      if (at + 2 + own.length > LEVEL_ROOM) throw new Error('too many level buildings: LEVEL_ROOM');
-      levelWords.set([own.length + 256 * (base + 8), b.h, b.top, first[j * c + i]!, b.low, b.high, 0, 0], at * 4); own.forEach((e, k) => levelWords.set(e, (at + 2 + k) * 4)); first[j * c + i] = at; if (plain) whole = at; at += 2 + own.length;
+      if (at + 2 + own.length > LEVEL_ROOM) { if (!full) console.warn('too many level buildings (LEVEL_ROOM): the others follow the land'); full = true; return first; }
+      levelWords.set([own.length + 256 * (base + 8), b.h, b.top, first[j * c + i]!, b.low, b.high, b.own ? 1 : 0, 0], at * 4); own.forEach((e, k) => levelWords.set(e, (at + 2 + k) * 4)); first[j * c + i] = at; if (plain) whole = at; at += 2 + own.length;
     }
   }
   return first;
@@ -86,7 +95,7 @@ export function cutRungs(rise: (x: number, z: number) => number, idx: ArrayLike<
     if (!q || hi <= low + 0.01 || lo >= high - 0.01) continue;
     const ha = rise(A[0], A[2]), hb = rise(B[0], B[2]), hc = rise(C[0], C[2]), bend = (Math.abs(levelWords[q + 1]! - (ha + hb + hc) / 3) + 0.05) / (high - low), warp = ((Math.max(ha, hb, hc) - Math.min(ha, hb, hc)) * Math.min(1, (hi - lo) / (high - low))) / 4;
     let poly = [a, b, c]; const done: number[][] = [];
-    const small = low < 1, h = levelWords[q + 1]!; if (low === OVERHEAD[0] || (small && Math.max(Math.abs(ha - h), Math.abs(hb - h), Math.abs(hc - h)) < 0.06)) continue; // (a house gets one cut, and what hangs in front of it none)
+    const small = low < 1, h = levelWords[q + 1]!; if (low === HANGS || (small && Math.max(Math.abs(ha - h), Math.abs(hb - h), Math.abs(hc - h)) < 0.06)) continue; // (a house gets one cut, and what hangs in front of it none)
     for (let k = small ? 3 : 0; k < 4; k++) {
       const r = low + ((high - low) * k) / 3; if (lo >= r || hi <= r || (k % 3 ? warp < 0.03 : (bend * (hi - r) * (r - lo)) / (hi - lo) < 0.01)) continue; const d = poly.map((i) => { const v = y(i) - r; return Math.abs(v) < 0.01 ? 0 : v; }); if (!d.some((v) => v < 0) || !d.some((v) => v > 0)) continue; const under: number[] = [], over: number[] = []; let mine = made.get(r); if (!mine) made.set(r, (mine = new Map()));
       for (let i = 0; i < poly.length; i++) {
@@ -106,8 +115,10 @@ export function standsLevel(a: ArrayLike<number>, b: ArrayLike<number>, c: Array
   return q > 0 && lo >= levelWords[q + 5]! - 1e-3 && Math.max(a[1]!, b[1]!, c[1]!) <= levelWords[q + 2]! && levelAt(a[0]!, a[2]!) * 4 === q && levelAt(b[0]!, b[2]!) * 4 === q && levelAt(c[0]!, c[2]!) * 4 === q;
 }
 
+/** So much smaller is a house drawn that stands level by itself: 6 cm where a neighbour stands so close that the outline had to give way. */
+export const SMALLER = [0.02, 0.06] as const;
 /** A ring `by` metres smaller (it runs as all outer rings do, see city-types.ts). */
-function smaller(r: readonly number[], by: number): number[] {
+export function smaller(r: readonly number[], by: number): number[] {
   const n = r.length / 2, o: number[] = []; for (let i = 0; i < n; i++) {
     const p = (i + n - 1) % n, q = (i + 1) % n; let ax = r[i * 2]! - r[p * 2]!, az = r[i * 2 + 1]! - r[p * 2 + 1]!, bx = r[q * 2]! - r[i * 2]!, bz = r[q * 2 + 1]! - r[i * 2 + 1]!; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb;
     let nx = az + bz, nz = -ax - bx; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const k = by / Math.max(0.4, nx * bz - nz * bx); o.push(r[i * 2]! + nx * k, r[i * 2 + 1]! + nz * k);
@@ -116,7 +127,10 @@ function smaller(r: readonly number[], by: number): number[] {
 /** Makes the houses that stand level by themselves a little smaller, all their parts. Once the land is known, and before anything is made from the list. */
 export function standLevel<B extends { outer: number[]; crest?: unknown; foot?: unknown }>(buildings: readonly B[]): void {
   if (!cols) return; for (const b of buildings) {
-    if (b.crest || b.foot) continue; const r = smaller(b.outer, 0.02), q = levelAt(r[0]!, r[1]!); if (!q || levelWords[q * 4 + 4]! >= 1) continue;
-    const h = levelWords[q * 4 + 1]!; let all = true; for (let i = 2; i < r.length && all; i += 2) { const p = levelAt(r[i]!, r[i + 1]!); all = p > 0 && levelWords[p * 4 + 1] === h && levelWords[p * 4 + 4]! < 1; } if (all) b.outer = r;
+    if (b.crest || b.foot) continue;
+    for (const by of SMALLER) {
+      const r = smaller(b.outer, by), q = levelAt(r[0]!, r[1]!); if (!q || !levelWords[q * 4 + 6]) continue;
+      const h = levelWords[q * 4 + 1]!; let all = true; for (let i = 2; i < r.length && all; i += 2) { const p = levelAt(r[i]!, r[i + 1]!); all = p > 0 && levelWords[p * 4 + 1] === h && levelWords[p * 4 + 6] === 1; } if (all) { b.outer = r; break; }
+    }
   }
 }

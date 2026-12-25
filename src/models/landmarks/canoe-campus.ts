@@ -113,7 +113,7 @@ function solar(g: Geo, lo: boolean, a: V2, b: V2, c: V2, d: V2, y: (x: number, z
 const box = (g: Geo, ring: number[], y0: number, y1: number, side: number, top: number): void => { g.use(side).extrude(ccw(ring), y0, y1, { topMat: top }); };
 
 /** What stands level at a height above the shore. */
-const level = (h: number): Up => (x, _y, z) => (landBase() === null ? 0 : h - riseAt(x, z));
+const level = (h: number): Up => (x, _y, z) => (!LAND_FINE || landBase() === null ? 0 : h - riseAt(x, z));
 /** Whatever ends at the ground goes down to it, and a little further where nobody sees it. */
 const foot = (x: number, y: number, z: number): number => terraceHeight(x, z) - (y < 0.11 ? 0.2 : 0);
 const atYard = level(YARD), atFloor = level(FLOOR), atBridge = level(BRIDGE);
