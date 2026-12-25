@@ -10,6 +10,9 @@
  */
 import type { RoadClass } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { BAND, beyond } from '../../src/shared/core.ts';
+import { cutToBand, type Piece } from '../lib/core.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { city } from './streets-fetch.ts';
 import { wayLine, type Osm, type OsmWay, type Tags } from './streets-osm.ts';
 import { Field, PointGrid, buffer, clamp, closing, diff, inter, lineLen, median, offset, opening, pieces, pointAt, polySet, project, quantile, resample, reverse, setArea, simplifyLine, slice, union, type Line, type Paths } from './streets-geom.ts';
@@ -19,6 +22,8 @@ export const REACH = 60;
 /** The expressway and the railway run on further: they are seen from far away. */
 export const FAR_REACH = 240;
 export const DECK_H = 9;
+/** On the sheet of the Don Valley: does this road lie in the valley? */
+const low = VALLEY ? (await import('../valley/low.ts')).isLow : null;
 
 /** Halves of one intersection that lie too far from the City's single point for its lights: University Avenue southbound at Front Street. */
 const HALVES: Record<number, [number, number][]> = { 75: [[-247.6, 140]] };
@@ -83,7 +88,7 @@ export function laneCount(t: Tags, cls: RoadClass, oneway: boolean): [number, nu
 }
 
 /** Clip a line to the square grown by m; pieces know which ends were cut. */
-function clipLine(p: Line, m: number): { pts: Line; cutA: boolean; cutB: boolean }[] {
+function clipLine(p: Line, m: number): Piece[] {
   const x0 = WORLD.minX - m, x1 = WORLD.maxX + m, z0 = WORLD.minZ - m, z1 = WORLD.maxZ + m;
   const out: { pts: Line; cutA: boolean; cutB: boolean }[] = [];
   let cur: { pts: Line; cutA: boolean; cutB: boolean } | null = null;
@@ -97,7 +102,7 @@ function clipLine(p: Line, m: number): { pts: Line; cutA: boolean; cutB: boolean
     cur.pts.push(ax + (bx - ax) * t1, az + (bz - az) * t1);
     if (t1 < 1) { cur.cutB = true; cur = null; }
   }
-  return out;
+  return BAND ? out.flatMap((c) => cutToBand(c, m)) : out;
 }
 
 function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, number]>; rim: Set<number> } {
@@ -128,7 +133,7 @@ function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, n
     for (let i = 1; i < refs.length; i++) {
       if (i < refs.length - 1 && (use.get(refs[i]!) ?? 0) < 2) continue;
       const seg = refs.slice(s, i + 1), pts = seg.flatMap((r) => o.pos.get(r)!); s = i;
-      const elevated = cls === 'motorway' || (w.tags.bridge === 'yes' && num(w.tags.layer) >= 1);
+      const elevated = cls === 'motorway' || (low ? low(pts, !!w.tags.bridge && w.tags.bridge !== 'no', w.tags.name) : w.tags.bridge === 'yes' && num(w.tags.layer) >= 1);
       for (const c of clipLine(pts, cls === 'motorway' ? FAR_REACH : REACH)) {
         const a = c.cutA ? fake-- : seg[0]!, b = c.cutB ? fake-- : seg[seg.length - 1]!;
         if (c.cutA) rim.add(a); if (c.cutB) rim.add(b);
@@ -141,6 +146,7 @@ function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, n
     }
   }
   // A bridge only counts as elevated when it passes over another street; Spadina over the railway is street level here.
+  if (low) return { raw, pos, rim }; // (there it is the other way round: what crosses the valley lies level with the streets, and the roads below are the ones with heights)
   const ground = raw.filter((r) => !r.elevated);
   const byWay = new Map<number, boolean>();
   for (const r of raw) if (r.elevated && !r.fly && r.cls !== 'motorway') {
@@ -339,7 +345,7 @@ export async function buildGraph(o: Osm, sv: Survey): Promise<{ nodes: GNode[]; 
   const missed: Missed[] = [], streets = nodes.map((n) => new Set(n.edges.map((k) => nameKey(edges[k]!.name))));
   for (const s of signals) {
     const [x, z] = s.pts![0]!, main = nameKey(s.props.MAIN_STREET ?? ''), cross = nameKey(s.props.SIDE1_STREET ?? ''), px = s.props.PX!;
-    if (x < WORLD.minX - REACH || x > WORLD.maxX + REACH || z < WORLD.minZ - REACH || z > WORLD.maxZ + REACH) continue;
+    if (beyond(x, z) > REACH) continue;
     const near = [...pg.within(x, z, 32)].map((q) => ({ v: q.v, d: q.d - (nodes[q.v]!.edges.length > 2 ? 6 : 0), names: (streets[q.v]!.has(main) ? 1 : 0) + (streets[q.v]!.has(cross) ? 1 : 0) })).sort((p, q) => p.d - q.d || p.v - q.v);
     // a few records have the wrong coordinates (Jarvis and Front is listed two blocks away): trust the names then
     const by = near.find((q) => q.names === 2), far = by || near.some((q) => q.names) || s.props.MIDBLOCK_ROUTE || edges.some((e) => !e.elevated && nameKey(e.name) === main && project(e.pts, x, z).d < 16) ? undefined : nodes.map((n, i) => ({ v: i, d: Math.hypot(n.x - x, n.z - z) })).filter((q) => q.d < 400 && nodes[q.v]!.ground && !nodes[q.v]!.rim && main && cross && streets[q.v]!.has(main) && streets[q.v]!.has(cross)).sort((p, q) => p.d - q.d)[0];

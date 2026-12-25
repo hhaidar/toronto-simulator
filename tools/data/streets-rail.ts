@@ -1,5 +1,6 @@
 /** Streetcar tracks and the railway (streets-tracks.ts makes the lines), and what streets need to know about them. */
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { cutToBand } from '../lib/core.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { city } from './streets-fetch.ts';
 import type { Network } from './streets-graph.ts';
@@ -19,7 +20,7 @@ export async function tracks(osm: Osm, reach: number, far: number): Promise<Trac
   const rw = await city('railway'), box = (m: number) => [WORLD.minX - m, WORLD.minZ - m, WORLD.maxX + m, WORLD.maxZ + m] as const;
   const net = (kind: TrackKind) => trackNet(osm, rw.filter((r) => r.props.SUBTYPE_CODE === kind.code).flatMap((r) => r.lines!), kind, DOWNTOWN ? MUSEUM : undefined), rails = net(RAIL);
   if (DOWNTOWN) for (const l of LONGER) { const t = rails.flatMap((q) => [q.pts, reverse(q.pts)].map((p) => ({ q, p, d: Math.hypot(p.at(-2)! - l[0]!, p.at(-1)! - l[1]!) }))).reduce((a, b) => (b.d < a.d ? b : a)); if (t.d < 3) t.q.pts = [...t.p, ...l.slice(2)]; else console.warn(`  no track to go on at ${l[0]}, ${l[1]}`); }
-  const cut = (l: Track[], m: number): Line[] => l.flatMap((t) => clipTo(t.pts, ...box(m))).sort((a, b) => lineLen(b) - lineLen(a) || a[0]! - b[0]!);
+  const cut = (l: Track[], m: number): Line[] => l.flatMap((t) => clipTo(t.pts, ...box(m))).flatMap((pts) => cutToBand({ pts, cutA: false, cutB: false }, m).map((c) => c.pts)).sort((a, b) => lineLen(b) - lineLen(a) || a[0]! - b[0]!);
   return { tram: cut(net(TRAM), reach), rail: cut(rails.filter((t) => !t.low), far), low: cut(rails.filter((t) => t.low), far) };
 }
 

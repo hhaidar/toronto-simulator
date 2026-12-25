@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { BuildingsFile, Poly, RoadEdge, StreetsFile } from '../../src/shared/city-types.ts';
 import { AVENUE } from '../../src/models/landmarks/beds.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { inCore } from '../../src/shared/core.ts';
 import { insideAny } from '../../src/world/rings.ts';
 import { flags } from '../lib/browser.ts';
 import { GONE, stalls } from './gone.ts';
@@ -85,9 +86,9 @@ export async function bake(log: (s: string) => void = () => {}, built?: Building
   }));
   const nodes = net.nodes.map((n) => ({ x: r2(n.x), z: r2(n.z), signal: n.signal, edges: n.edges }));
   // ramps that leave an expressway, with the number and the names that the map gives them, and where a ramp parts into two (no number, but a place further on that tells which is which)
-  const fast = new Set(osm.ways.filter((w) => w.tags.highway === 'motorway').flatMap((w) => w.refs)), exits = osm.ways.flatMap((w): NonNullable<StreetsFile['exits']> => { const t = w.tags, to = t.destination ?? t['destination:street']; if (t.highway !== 'motorway_link' || !t['junction:ref'] || !to || !fast.has(w.refs[0]!)) return []; const l = wayLine(osm, w); return l.length >= 4 && l[0]! > WORLD.minX - REACH && l[0]! < WORLD.maxX + REACH && l[1]! > WORLD.minZ && l[1]! < WORLD.maxZ ? [[r2(l[0]!), r2(l[1]!), t['junction:ref'], to]] : []; });
+  const fast = new Set(osm.ways.filter((w) => w.tags.highway === 'motorway').flatMap((w) => w.refs)), exits = osm.ways.flatMap((w): NonNullable<StreetsFile['exits']> => { const t = w.tags, to = t.destination ?? t['destination:street']; if (t.highway !== 'motorway_link' || !t['junction:ref'] || !to || !fast.has(w.refs[0]!)) return []; const l = wayLine(osm, w); return l.length >= 4 && l[0]! > WORLD.minX - REACH && l[0]! < WORLD.maxX + REACH && l[1]! > WORLD.minZ && l[1]! < WORLD.maxZ && inCore(l[0]!, l[1]!, REACH) ? [[r2(l[0]!), r2(l[1]!), t['junction:ref'], to]] : []; });
   const links = osm.ways.filter((w) => w.tags.highway === 'motorway_link'), starts = new Map<number, number>(), stops = new Set(links.map((w) => w.refs[w.refs.length - 1]!)); for (const w of links) starts.set(w.refs[0]!, (starts.get(w.refs[0]!) ?? 0) + 1);
-  for (const w of links) { const to = w.tags.destination ?? w.tags['destination:street'], n = w.refs[0]!; if (!to || fast.has(n) || starts.get(n)! < 2 || !stops.has(n)) continue; const l = wayLine(osm, w); if (l.length < 4 || l[0]! < WORLD.minX || l[0]! > WORLD.maxX || l[1]! < WORLD.minZ || l[1]! > WORLD.maxZ) continue; const p = pointAt(l, Math.min(45, lineLen(l) * 0.8)); exits.push([r2(l[0]!), r2(l[1]!), '', to, r2(p.x), r2(p.z)]); }
+  for (const w of links) { const to = w.tags.destination ?? w.tags['destination:street'], n = w.refs[0]!; if (!to || fast.has(n) || starts.get(n)! < 2 || !stops.has(n)) continue; const l = wayLine(osm, w); if (l.length < 4 || l[0]! < WORLD.minX || l[0]! > WORLD.maxX || l[1]! < WORLD.minZ || l[1]! > WORLD.maxZ || !inCore(l[0]!, l[1]!)) continue; const p = pointAt(l, Math.min(45, lineLen(l) * 0.8)); exits.push([r2(l[0]!), r2(l[1]!), '', to, r2(p.x), r2(p.z)]); }
   const file: StreetsFile & Extras = {
     version: 1,
     attribution: 'Streets © OpenStreetMap contributors (ODbL). Contains information licensed under the Open Government Licence – Toronto.',

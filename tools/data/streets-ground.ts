@@ -4,6 +4,7 @@
  * pool > boardwalk > plaza > grass > lot > sidewalk.
  */
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { corePaths } from '../lib/core.ts';
 import { HEADS } from '../../src/shared/slips.ts';
 import type { BuildingsFile, Poly } from '../../src/shared/city-types.ts';
 import { CUT_H, DIVE, DIVE_LINES, GATE_X, OPEN_X, RAIL_H, VIADUCT_X, bedAt, bedLines, diveAt, diving } from '../../src/shared/rail.ts';
@@ -81,7 +82,7 @@ export interface Ground {
   /** Empty building sites, part of `lot`; one set each. */ sites: Paths[];
 }
 
-const box = (m: number): Paths => rect(WORLD.minX - m, WORLD.minZ - m, WORLD.maxX + m, WORLD.maxZ + m);
+const box = corePaths;
 
 /** Kerb-to-kerb surface: the survey, plus what aerial photography could not see (Lake Shore under the Gardiner). */
 export function carriageway(o: Osm, net: Network, sv: Survey, tr: Tracks, buildings: Paths): { road: Paths; row: Paths } {

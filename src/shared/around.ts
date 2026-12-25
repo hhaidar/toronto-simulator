@@ -43,6 +43,11 @@ export const AROUNDS: Record<SheetId, Around> = {
     wide: [-8000, -6400, 8, 2600, 1456], fine: [-2640, 2470, 2, 560, 280], plan: [-4960, -3640, 2.5, 3968, 2720], boxes: [-5080, -3760, 6.4, -13000, -7000, 2.6], far: [-12900, -6000, 11700, 3400], reach: 14500, bare: [-12900, -6000, -4300, 3400],
     trees: [-5160, -3760, 5160, 3700], strand: 2300, own: [-6990, -1159, 6990, 6100], shore: [-2620, -1220, 4, 1312, 928], lake: [-7000, -1600, 20, 700, 340], skyline: [-2640, -1240, 50, 106, 75], quays: 2480,
   },
+  /** The band along the parkway and the city around it, also between its arms; the towers of downtown stand two kilometres to the south-west, the port lands and the lake in the south. */
+  valley: {
+    wide: [-7200, -9600, 8, 1800, 2304], fine: NONE, plan: [-3840, -6080, 2.5, 3072, 4864], boxes: [-3960, -6200, 5, -9600, -10600, 3], far: [-9500, -9900, 6540, 8800], reach: 12500, bare: null,
+    trees: [-3880, -6120, 3880, 6120], strand: 6200, own: null, shore: [-2560, 4000, 5, 1024, 512], lake: [-7000, 4600, 20, 700, 300], skyline: NONE, quays: 6000,
+  },
 };
 /** Of the sheet that is loaded. */
 export const AROUND = AROUNDS[SHEET.id as SheetId];

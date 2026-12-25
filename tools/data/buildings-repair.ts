@@ -4,6 +4,7 @@
  * through buildings, and buildings the city model has not caught up with.
  */
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { beyond } from '../../src/shared/core.ts';
 import type { Block } from './buildings-massing.ts';
 import { neat, tidy } from './buildings-massing.ts';
 import { asOuter, bounds, centroid, inShape, interiorPoint, intersect, openThin, rasterize, shapeArea, subtract, unionShapes, type Ring, type Shape } from './buildings-geom.ts';
@@ -195,7 +196,7 @@ export function addMissing(all: Block[], idx: OsmIndex, s25: Survey25, log: Log)
     const t = o.tags, fixed = FLOORS[o.id], min = Number(t['building:min_level'] ?? 0);
     if (!fixed && (SKIP.test(t.building ?? '') && !(min > 0)) || Number(t.layer ?? 0) < 0 || t.location === 'underground' || /concourse/i.test(t.name ?? '')) return;
     const [cx, cz] = centroid(o.shapes[0]!.outer);
-    if (cx < WORLD.minX - M || cx > WORLD.maxX + M || cz < WORLD.minZ - M || cz > WORLD.maxZ + M) return;
+    if (beyond(cx, cz) > M) return;
     let c = 0, on = 0;
     for (const s of o.shapes) cells(s, (k) => { c++; if (taken[k]) on++; });
     if (!c || (on / c >= 0.35 && !fixed)) return;
@@ -367,5 +368,5 @@ export function flush(all: Block[], log: Log): Block[] {
 
 /** Keeps the square and a margin of 40 m around it. */
 export function crop(all: Block[], margin: number): Block[] {
-  return all.filter((b) => { const [x, z] = centroid(b.shape.outer); return x > WORLD.minX - margin && x < WORLD.maxX + margin && z > WORLD.minZ - margin && z < WORLD.maxZ + margin; });
+  return all.filter((b) => { const [x, z] = centroid(b.shape.outer); return beyond(x, z) < margin; });
 }

@@ -4,6 +4,7 @@
  */
 import { ask } from '../../shared/ask.ts';
 import { AROUND } from '../../shared/around.ts';
+import { BAND } from '../../shared/core.ts';
 import { at } from '../../shared/at.ts';
 import { hire } from '../../shared/room.ts';
 import type { WaysFile } from './ways.ts';
@@ -26,7 +27,7 @@ export interface Town {
 }
 export interface LandMaps { town: Town | null; wide: LandMap; fine: LandMap; /** x, z, height, kind (0 broadleaf, 1 willow, 2 conifer, 3 poplar, 4 shrub) + random 0..1 */ trees: Float32Array; groves: Grove[]; /** x, z of street lamps */ lamps: Float32Array }
 
-interface Order { url: string; town: string; plan: readonly number[]; boxes: readonly number[]; wide: readonly number[]; fine: readonly number[]; mapped: number[]; lamps: number[]; /** buildings of the harbour, for their shade */ blocks: number[][]; towers: string; ways: WaysFile | null; hole: number[]; grove: number; /** where trees are planted */ planted: readonly number[] }
+interface Order { url: string; town: string; plan: readonly number[]; boxes: readonly number[]; wide: readonly number[]; fine: readonly number[]; mapped: number[]; lamps: number[]; /** buildings of the harbour, for their shade */ blocks: number[][]; towers: string; ways: WaysFile | null; hole: number[]; /** only what lies this close to one of these lines belongs to it, see shared/core.ts */ band: readonly { line: readonly number[]; half: number }[] | null; grove: number; /** where trees are planted */ planted: readonly number[] }
 
 /** The worker itself, see src/workers/land.ts. */
 export function work(): void {
@@ -46,7 +47,7 @@ export function work(): void {
     return { n, /** metres; what lies far out comes last and in steps twice as long */ place: (v: Int16Array, i: number) => v[i]! / (i < near ? 5 : 2.5), x: signed(n), z: signed(n), hu: words(n), hv: words(n), a: bytes(n), eaves: words(n), rise: bytes(n), flags: bytes(n), lines, road: bytes(lines), points: bytes(lines), steps: signed(steps) };
   };
   self.onmessage = async (e: MessageEvent) => {
-    const { url, wide, fine, mapped, lamps, hole, grove, planted, plan: P, boxes: Q } = e.data as Order, raw = await unpack(e.data.town).catch((err) => { console.warn('no houses around the square:', err); return null; });
+    const { url, wide, fine, mapped, lamps, hole, band, grove, planted, plan: P, boxes: Q } = e.data as Order, raw = await unpack(e.data.town).catch((err) => { console.warn('no houses around the square:', err); return null; });
     const bmp = await createImageBitmap(await (await ask(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), W = bmp.width, g = new OffscreenCanvas(W, bmp.height).getContext('2d', { willReadFrequently: true })!; g.drawImage(bmp, 0, 0); bmp.close();
     const maps = [wide, fine].map((m, k) => {
       const w = m[3]!, h = m[4]!, top = k ? wide[4]! : 0, px = g.getImageData(0, top, w, h).data, cls = new Uint8Array(w * h), dry = new Uint8Array(w * h); for (let i = 0; i < cls.length; i++) { const v = px[i * 4]!; cls[i] = v >> 4; dry[i] = v & 4 ? 0 : 1; }
@@ -60,7 +61,7 @@ export function work(): void {
     });
     const verge: number[] = [];
     // ---- the town around the square ----
-    const [PX, PZ, PC, PW, PH] = P as unknown as [number, number, number, number, number], plan = new Uint8Array(raw ? PW * PH * 4 : 0), inBox = (b: readonly number[], x: number, z: number) => x > b[0]! && x < b[2]! && z > b[1]! && z < b[3]!, townBox = raw ? [PX + 8, PZ + 8, PX + PW * PC - 8, PZ + PH * PC - 8] : [0, 0, 0, 0];
+    const [PX, PZ, PC, PW, PH] = P as unknown as [number, number, number, number, number], plan = new Uint8Array(raw ? PW * PH * 4 : 0), inBox = (b: readonly number[], x: number, z: number) => x > b[0]! && x < b[2]! && z > b[1]! && z < b[3]!, near60 = (x: number, z: number): boolean => band!.some(({ line, half }) => { for (let i = 2; i < line.length; i += 2) { const ax = line[i - 2]!, az = line[i - 1]!, dx = line[i]! - ax, dz = line[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + 60) return true; } return false; }), inHole = (x: number, z: number): boolean => inBox(hole, x, z) && (!band || near60(x, z)), townBox = raw ? [PX + 8, PZ + 8, PX + PW * PC - 8, PZ + PH * PC - 8] : [0, 0, 0, 0];
     const look = (x: number, z: number, c: number) => plan[(Math.floor((z - PZ) / PC) * PW + Math.floor((x - PX) / PC)) * 4 + c]!, bx: number[] = [], bw: number[] = [], level: number[] = [], shade = [0.05, 0.036, 0.062, 0.085, 0.105, 0.135, 0.07, 0.08], tar = [0.05, 0.085, 0.12, 0.17, 0.25, 0.34, 0.46, 0.2];
     /** `lod`: 0 large, 1 houses, 2 wings, 3 only from close by. */
     const box = (x: number, z: number, hu: number, hv: number, a: number, eaves: number, rise: number, roof: Roof, front: number, kind: K, tone: number, seed: number, lod: number) => {
@@ -117,7 +118,7 @@ export function work(): void {
         for (let i = 2; i < p.length; i += 2) {
           const ax = p[i - 2]!, az = p[i - 1]!, dx = p[i]! - ax, dz = p[i + 1]! - az, l = Math.hypot(dx, dz); if (l < 0.5) continue; const ux = dx / l, uz = dz / l; let a = Math.atan2(uz, ux); if (a < 0) a += Math.PI; if (a >= Math.PI) a -= Math.PI;
           for (let k = Math.ceil(run / 5.9); k * 5.9 < run + l; k++) for (const side of [-1, 1]) {
-            const t = k * 5.9 - run, h = (n: number) => rnd(r * 31 + k, side, n), px = ax + ux * t - uz * side * (half - 1.15), pz = az + uz * t + ux * side * (half - 1.15); if (!inBox(townBox, px, pz) || inBox(hole, px, pz)) continue;
+            const t = k * 5.9 - run, h = (n: number) => rnd(r * 31 + k, side, n), px = ax + ux * t - uz * side * (half - 1.15), pz = az + uz * t + ux * side * (half - 1.15); if (!inBox(townBox, px, pz) || inHole(px, pz)) continue;
             if (half > 3 && (both || side === (r & 1 ? 1 : -1)) && h(52) < keen && look(px, pz, 0) < 128 + 1.7 * 16) { const big = h(53) < 0.35, hue = Math.floor(h(54) * 65536), j = (h(55) - 0.5) * 0.7, cx = px + ux * j, cz = pz + uz * j; box(cx, cz, big ? 2.35 : 2.2, 0.92, a, big ? 1.05 : 0.88, 0, Roof.Flat, 0, K.Car, 0, hue, 3); box(cx - ux * 0.2, cz - uz * 0.2, big ? 1.55 : 1.15, 0.78, a, big ? 1.72 : 1.42, 0, Roof.Flat, 0, K.Cabin, 0, hue, 3); }
             if (k & 1 && h(56) < (busy ? 0.16 : 0.62)) { const q = half + 1.7 + 1.5 * h(57), tx = ax + ux * (t + 2.5 * h(58)) - uz * side * q, tz = az + uz * (t + 2.5 * h(58)) + ux * side * q; verge.push(tx, tz, busy ? 6 + 3 * h(59) : 8.5 + 6.5 * h(59), h(60)); }
           }
@@ -146,12 +147,12 @@ export function work(): void {
       }
     };
     const fineBox = [near.x0, near.z0, near.x0 + near.w * near.cell, near.z0 + near.h * near.cell], clear = (x: number, z: number, r: number) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (look(x + a!, z + b!, 1) > 8 || look(x + a! * 0.5, z + b! * 0.5, 0) > 124) return false; return true; };
-    plant(near, 7, fineBox, (x, z) => inBox(hole, x, z)); plant(far, 10, planted as number[], (x, z) => inBox(fineBox, x, z) || inBox(hole, x, z));
-    if (raw) for (let i = 0; i < verge.length; i += 4) { const x = verge[i]!, z = verge[i + 1]!, r = verge[i + 3]!; if (inBox(hole, x, z) || inBox(fineBox, x, z) || !inBox(townBox, x, z) || !clear(x, z, 1.2)) continue; add(x, z, verge[i + 2]!, r < 0.06 ? 2 : 0, (r * 7.3) % 1); }
+    plant(near, 7, fineBox, (x, z) => inHole(x, z)); plant(far, 10, planted as number[], (x, z) => inBox(fineBox, x, z) || inHole(x, z));
+    if (raw) for (let i = 0; i < verge.length; i += 4) { const x = verge[i]!, z = verge[i + 1]!, r = verge[i + 3]!; if (inHole(x, z) || inBox(fineBox, x, z) || !inBox(townBox, x, z) || !clear(x, z, 1.2)) continue; add(x, z, verge[i + 2]!, r < 0.06 ? 2 : 0, (r * 7.3) % 1); }
     // ---- lamps: the ones on the map, and one every forty metres along lanes that have none ----
     const posts: number[] = [], lit = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / 36) * 65536 + Math.floor(z / 36), post = (x: number, z: number) => { posts.push(x, z); lit.add(cell(x, z)); };
     for (let i = 0; i < lamps.length; i += 2) post(lamps[i]! / 10, lamps[i + 1]! / 10);
-    for (let j = 0; j < near.h; j += 2) for (let i = 0; i < near.w; i += 2) { if (near.cls[j * near.w + i] !== C.Road || !near.dry[j * near.w + i]) continue; const x = near.x0 + (i + 0.5) * near.cell, z = near.z0 + (j + 0.5) * near.cell, u = x / 36 - Math.floor(x / 36), v = z / 36 - Math.floor(z / 36); if (Math.abs(u - 0.5) > 0.28 || Math.abs(v - 0.5) > 0.28 || lit.has(cell(x, z)) || inBox(hole, x, z)) continue; post(x, z); }
+    for (let j = 0; j < near.h; j += 2) for (let i = 0; i < near.w; i += 2) { if (near.cls[j * near.w + i] !== C.Road || !near.dry[j * near.w + i]) continue; const x = near.x0 + (i + 0.5) * near.cell, z = near.z0 + (j + 0.5) * near.cell, u = x / 36 - Math.floor(x / 36), v = z / 36 - Math.floor(z / 36); if (Math.abs(u - 0.5) > 0.28 || Math.abs(v - 0.5) > 0.28 || lit.has(cell(x, z)) || inHole(x, z)) continue; post(x, z); }
     const pool = near.use, pw = near.uw, ph = near.uh, pc_ = near.cell;
     for (let q = 0; q < posts.length; q += 2) { const u = (posts[q]! - near.x0) / pc_, v = (posts[q + 1]! - near.z0) / pc_, R = 10; for (let j = Math.max(0, Math.floor(v - R)); j <= Math.min(ph - 1, v + R); j++) for (let i = Math.max(0, Math.floor(u - R)); i <= Math.min(pw - 1, u + R); i++) { const d2 = ((i + 0.5 - u) ** 2 + (j + 0.5 - v) ** 2) * pc_ * pc_, o = (j * pw + i) * 4 + 3; pool[o] = Math.min(255, pool[o]! + 235 / (1 + d2 / 30) ** 1.5); } }
     // ---- crowns, for the shade under them ----
@@ -175,5 +176,5 @@ export function work(): void {
 /** `mapped`, `lamps`: trees and street lamps known to the map, in decimetres. `hole`: x0, z0, x1, z1 of the square that has trees of its own. */
 export function loadLandMaps(url: string, mapped: number[], lamps: number[], blocks: number[][], ways: WaysFile | null, hole: number[], grove: number): Promise<LandMaps> {
   const w = hire(at('/workers/land.js'), { type: 'module' }); // (a file, and not an address made for a piece of text: to get one of those the page has to wait for the browser, which took up to 300 ms while everything else was loading)
-  return new Promise<LandMaps>((done, fail) => { w.onmessage = (e) => done(e.data as LandMaps); w.onerror = (e) => fail(new Error(`land maps: ${e.message}`)); w.postMessage({ url, town: at('/data/town.bin'), plan: TOWN, boxes: BOXES, wide: WIDE, fine: FINE, mapped, lamps, blocks, towers: at('/data/horizon.json'), ways, hole, grove, planted: AROUND.trees } satisfies Order); }).finally(() => w.terminate());
+  return new Promise<LandMaps>((done, fail) => { w.onmessage = (e) => done(e.data as LandMaps); w.onerror = (e) => fail(new Error(`land maps: ${e.message}`)); w.postMessage({ url, town: at('/data/town.bin'), plan: TOWN, boxes: BOXES, wide: WIDE, fine: FINE, mapped, lamps, blocks, towers: at('/data/horizon.json'), ways, hole, band: BAND, grove, planted: AROUND.trees } satisfies Order); }).finally(() => w.terminate());
 }

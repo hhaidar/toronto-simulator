@@ -8,6 +8,8 @@ export interface Sheet {
   /** What lies at x = 0, z = 0, and the bearing of world -Z in degrees clockwise from true north: that of the streets, so that boxes around houses stay tight. */ lat0: number; lon0: number; bearing: number;
   /** Edges of what is modelled in full, metres. */ minX: number; maxX: number; minZ: number; maxZ: number;
   /** Metres of the 60 m that the plan of the streets reaches further north which belong to the city as well: one can go there, and there are houses, lamps and people. Never more than 60, and the height of the land is not known there. */ north?: number;
+  /** Only this much of the rectangle is modelled: all that lies no farther than `half` metres from one of these lines (x, z, x, z, …). The rest is drawn like what lies around a sheet. Without it, the whole rectangle. See core.ts. */ band?: readonly { line: readonly number[]; half: number }[];
+  /** Metres per texel of the maps that cover the whole sheet, and the same on phones; without it 1.25 and 2.5. */ texel?: readonly [number, number];
   /** Below public/data; downtown lies in public/data itself. */ folder: string;
   /** Raw data is cut to the area once: name of the cut, as in road.v3-west.json. */ crop: string;
   /** The well-known places there (src/app/places.ts), so that their names alone lead to it; tools/build.ts watches that none is missing. */ places?: readonly string[];
@@ -22,6 +24,14 @@ export const SHEETS = {
   queenspark: { id: 'queenspark', name: "Queen's Park", lat0: 43.66876, lon0: -79.39413, bearing: -16.7, minX: -1280, maxX: 1280, minZ: -1600, maxZ: 1280, folder: 'queenspark/', crop: '-queenspark', places: ['rom', 'queenspark', 'campus', 'convocation', 'knox', 'medsci', 'gerstein', 'philosopher', 'robarts', 'harthouse', 'crescent', 'trinity', 'oldvic', 'lesliedan', 'varsity', 'yorkville'] },
   /** Mimico and south Etobicoke along the lake. */
   mimico: { id: 'mimico', name: 'Mimico', lat0: 43.6165, lon0: -79.4975, bearing: -16.7, minX: -2560, maxX: 2560, minZ: -1160, maxZ: 2424, folder: 'mimico/', crop: '-mimico' },
+  /** The Don Valley Parkway from Lawrence Avenue to the Gardiner Expressway with its valley, the Danforth and Don Mills Road. Its x and z are those of downtown minus 4320 and plus 4320. */
+  valley: { id: 'valley', name: 'Don Valley', lat0: 43.6954, lon0: -79.3451, bearing: -16.7, minX: -2560, maxX: 2560, minZ: -4800, maxZ: 4800, folder: 'valley/', crop: '-valley', texel: [2.5, 4], band: [
+    { half: 360, line: [2560, -4800, 2371, -4300, 2208, -3400, 2035, -2700, 2024, -2208, 2128, -1728, 2102, -1512, 1951, -1308, 1491, -1017, 1264, -597, 1121, -459, 318, -173, -216, -379, -459, -386, -1134, 21, -1385, 290, -1811, 1123, -1911, 1748, -1778, 2477, -1869, 3730, -1651, 4358] },
+    { half: 200, line: [-2560, 4700, -1991, 4773, -1442, 4657, -600, 4480] }, // the Gardiner Expressway and Lake Shore Boulevard
+    { half: 130, line: [-2560, 1760, -1860, 1745, 150, 1775] }, // Bloor Street East and the Danforth
+    { half: 200, line: [1264, -500, 1275, -1166, 1266, -2425, 1290, -2700, 1400, -4500] }, // Don Mills Road
+    { half: 330, line: [760, -2050, 1100, -2050] }, // the Science Centre
+  ] },
 } satisfies Record<string, Sheet>;
 export type SheetId = keyof typeof SHEETS;
 

@@ -7,6 +7,8 @@ import { resolve } from 'node:path';
 import earcut, { deviation, flatten } from 'earcut';
 import type { BuildingsFile, Poly, StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { beyond } from '../../src/shared/core.ts';
+import { corePaths } from '../lib/core.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { PROP_IDS } from '../../src/shared/prop-ids.ts';
 import { Field, diff, inter, lineLen, offset, polysToSet, polySet, rect, resample, selfCross, setArea, shoelace, union, type Paths } from './streets-geom.ts';
@@ -64,7 +66,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     if (Math.abs(sum - area[k]!) > 1 + area[k]! * 1e-5) bad('overlap', `${k} overlaps itself by ${(sum - area[k]!).toFixed(1)} m²`);
   }
   for (let i = 0; i < ALL.length; i++) for (let j = i + 1; j < ALL.length; j++) { const x = wide(inter(sets[ALL[i]!], sets[ALL[j]!])), a = setArea(x); if (a > 0.2) { const q = x[0]![0]!; bad('overlap', `${ALL[i]} and ${ALL[j]} share ${a.toFixed(1)} m², e.g. at ${p0(q.x / 100, q.y / 100)}`); } }
-  const gaps = wide(diff(rect(WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ), ...ALL.map((k) => sets[k]), polysToSet(f.decks.filter((d) => d.kind === 'cut').map((d) => d.poly)), pits)), hole = setArea(gaps);
+  const gaps = wide(diff(corePaths(0), ...ALL.map((k) => sets[k]), polysToSet(f.decks.filter((d) => d.kind === 'cut').map((d) => d.poly)), pits)), hole = setArea(gaps);
   if (hole > 0.5 * Math.max(1, Math.round(WORLD.sizeX / WORLD.sizeZ))) { // (half a square metre for each square of the map)
     const q = gaps[0]![0]!; bad('gap', `${hole.toFixed(1)} m² of the square has no surface, e.g. at ${p0(q.x / 100, q.y / 100)}`); }
   f.decks.forEach((d, i) => { poly(d.poly, `decks[${i}] ${d.kind}`); const low = d.kind === 'cut' || d.kind === 'under' || d.kind === 'bridge'; if (!low && !(d.top > 2 && d.top < 20 && d.thickness > 0.3)) bad('deck', `${i} top ${d.top} thickness ${d.thickness}`); if (!low && !['expressway', 'rail', 'footbridge'].includes(d.kind)) bad('deck', `${i} kind ${d.kind}`); });
@@ -77,7 +79,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
     if (!n.edges.length) bad('node', `${i} has no edges`);
   });
   /** Ground is drawn up to 60 m past the sheet. On the other sheets a street runs along that rim (Mount Pleasant Road beside Queen's Park): only what has ground to lie on is asked whether it lies on it. Downtown is asked everywhere. */
-  const RIM = 56, drawn = (x: number, z: number): boolean => x > WORLD.minX - RIM && x < WORLD.maxX + RIM && z > WORLD.minZ - RIM && z < WORLD.maxZ + RIM;
+  const RIM = 56, drawn = (x: number, z: number): boolean => beyond(x, z) < RIM;
   const CLS = ['motorway', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'pedestrian'], out: number[][] = f.nodes.map(() => []), inn: number[][] = f.nodes.map(() => []), any: number[][] = f.nodes.map(() => []);
   f.edges.forEach((e, i) => {
     const id = `${i} ${e.name}`, A = f.nodes[e.a], B = f.nodes[e.b], n = e.pts.length;
@@ -108,7 +110,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
   if (drive.length) {
     const seen = flood(any, start), lost = drive.filter((i) => !seen[i]); if (lost.length) bad('connectivity', `${lost.length} road nodes are cut off, e.g. ${lost[0]} at ${p0(f.nodes[lost[0]!]!.x, f.nodes[lost[0]!]!.z)}`);
     // everybody can get from the core or an entry to every node, and from every node to the core or an exit
-    const edgeOf = (i: number) => { const { x, z } = f.nodes[i]!; return x < WORLD.minX + 40 || x > WORLD.maxX - 40 || z < WORLD.minZ + 40 || z > WORLD.maxZ - 40; }, rim = drive.filter((i) => any[i]!.length === 1 && edgeOf(i));
+    const edgeOf = (i: number) => { const { x, z } = f.nodes[i]!; return beyond(x, z) > -40; }, rim = drive.filter((i) => any[i]!.length === 1 && edgeOf(i));
     const from = [start, ...rim.filter((i) => out[i]!.length)].map((i) => flood(out, i)), to = [start, ...rim.filter((i) => inn[i]!.length)].map((i) => flood(inn, i));
     for (const i of drive) { const n = f.nodes[i]!; if (!from.some((q) => q[i])) soft('flow', `node ${i} at ${p0(n.x, n.z)} can never be reached`); if (!to.some((q) => q[i])) soft('flow', `node ${i} at ${p0(n.x, n.z)} leads nowhere`); }
   }
@@ -133,7 +135,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
   });
   if (wedge) soft('walk', `${wedge} edges are shorter than 5 cm`);
   if (W) { const seen = new Uint8Array(W), st = [0]; seen[0] = 1; let c = 1; while (st.length) for (const w of adj[st.pop()!]!) if (!seen[w]) { seen[w] = 1; c++; st.push(w); } if (c !== W) bad('connectivity', `${W - c} of ${W} walk nodes are cut off`); }
-  const crossed = new Set(f.walkEdges.filter((e) => e.kind === 1 && e.node! >= 0).map((e) => e.node)); f.nodes.forEach((n, i) => { if (n.signal && !crossed.has(i) && n.x > WORLD.minX + 80 && n.x < WORLD.maxX - 80 && n.z > WORLD.minZ + 80 && n.z < WORLD.maxZ - 80) soft('crosswalks', `signalised node ${i} at ${p0(n.x, n.z)} has no crossing`); });
+  const crossed = new Set(f.walkEdges.filter((e) => e.kind === 1 && e.node! >= 0).map((e) => e.node)); f.nodes.forEach((n, i) => { if (n.signal && !crossed.has(i) && beyond(n.x, n.z) < -80) soft('crosswalks', `signalised node ${i} at ${p0(n.x, n.z)} has no crossing`); });
 
   // ---------------------------------------------------------------- paint
   f.markings.forEach((m, i) => {
@@ -147,7 +149,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
   const ids = new Set<string>(PROP_IDS), lanes = Field.lines(f.walkEdges.map((e) => [f.walkNodes[e.a]!.x, f.walkNodes[e.a]!.z, f.walkNodes[e.b]!.x, f.walkNodes[e.b]!.z])), M = 64;
   const spot = (kind: string, x: number, z: number, body: number, allowRoad = false) => {
     if (!fin([x, z])) return bad(kind, 'not finite');
-    if (x < WORLD.minX - M || x > WORLD.maxX + M || z < WORLD.minZ - M || z > WORLD.maxZ + M) bad(kind, `outside the world at ${p0(x, z)}`);
+    if (beyond(x, z) > M) bad(kind, `outside the world at ${p0(x, z)}`);
     if (!allowRoad && road.inside(x, z)) bad(kind, `in the road at ${p0(x, z)}`);
     if (wet.inside(x, z)) bad(kind, `in the water at ${p0(x, z)}`);
     if (walls?.inside(x, z)) soft(`${kind} in wall`, p0(x, z));
@@ -166,7 +168,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
   const km = (g: (e: StreetsFile['edges'][number]) => boolean) => Math.round(f.edges.filter(g).reduce((s, e) => s + lineLen(e.pts), 0) / 10) / 100;
   return { errors, warnings, stats: {
     roadNodes: N, signals: f.nodes.filter((n) => n.signal).length, roadEdges: E, roadKm: km((e) => e.cls !== 'pedestrian' && !e.elev), elevatedKm: km((e) => !!e.elev), walkNodes: W, walkEdges: f.walkEdges.length, walkKm: Math.round(walkLen / 10) / 100, crossings: f.walkEdges.filter((e) => e.kind === 1).length,
-    polygons: ALL.reduce((s, k) => s + f[k].length, 0) + f.decks.length, vertices: verts, triangles: tris, roadHa: Math.round(area.road! / 100) / 100, grassHa: Math.round(setArea(inter(sets.grass, rect(WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ))) / 100) / 100, plazaHa: Math.round(area.plaza! / 100) / 100,
+    polygons: ALL.reduce((s, k) => s + f[k].length, 0) + f.decks.length, vertices: verts, triangles: tris, roadHa: Math.round(area.road! / 100) / 100, grassHa: Math.round(setArea(inter(sets.grass, corePaths(0))) / 100) / 100, plazaHa: Math.round(area.plaza! / 100) / 100,
     markings: f.markings.length, tramKm: Math.round(f.tram.reduce((s, l) => s + lineLen(l), 0) / 10) / 100, railKm: Math.round(f.rail.reduce((s, l) => s + lineLen(l), 0) / 10) / 100, trees: f.trees.length, lamps: f.lamps.length, signalPoles: f.signals.length, furniture: f.furniture.length, stops: f.stops.length, streetNames: f.streetNames.length, walkEdgesTouchingWalls: inWall, ...tracks.stats,
   } };
 }

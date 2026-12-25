@@ -4,6 +4,7 @@
  * walked along; subway stairs, fenced sites and landmarks are walked around.
  */
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { beyond } from '../../src/shared/core.ts';
 import type { WalkEdge, WalkNode } from '../../src/shared/city-types.ts';
 import { isWaterfrontTrail, type Deck, type Ground } from './streets-ground.ts';
 import { REACH, type Network } from './streets-graph.ts';
@@ -59,7 +60,7 @@ export function walkNetwork(o: Osm, net: Network, g: Ground, dk: Deck[], lanes: 
 
   // --- loops along the kerbs
   const loops = toPolys(offset(region, -2, 'round', 0.1), 6);
-  const edgeOfMap = (x: number, z: number) => x < WORLD.minX - REACH + 3 || x > WORLD.maxX + REACH - 3 || z < WORLD.minZ - REACH + 3 || z > WORLD.maxZ + REACH - 3;
+  const edgeOfMap = (x: number, z: number) => beyond(x, z) > REACH - 3;
   const kerb = new Field(region), lawnF = new Field(g.grass);
   /** The first strip of paving between kerb and wall that is wide enough to walk on: [from, to]. Lawns may start or end it. */
   const paved = (x: number, z: number, nx: number, nz: number, room: number): [number, number] => {

@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { rng } from '../../src/core/geo.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { beyond } from '../../src/shared/core.ts';
 import { TreeSpecies, type BuildingsFile, type StreetsFile } from '../../src/shared/city-types.ts';
 import { GAP, HALF, REACH as TRUCK } from '../../src/shared/food-trucks.ts';
 import type { PropId } from '../../src/shared/prop-ids.ts';
@@ -49,7 +50,7 @@ export async function place(o: Osm, net: Network, g: Ground, walk: Walk, dk: Dec
   const deckF = new Field(offset(polysToSet(dk.filter((d) => d.kind !== 'under' && d.kind !== 'bridge').map((d) => d.poly)), 1.2)), /** no tree grows on a bridge either */ treeF = new Field(offset(polysToSet(dk.map((d) => d.poly)), 1.2)), paths = Field.lines(walk.edges.map((e) => { const a = walk.nodes[e.a]!, b = walk.nodes[e.b]!; return [a.x, a.z, b.x, b.z]; }));
   const taken = new PointGrid<number>(5), R = rng(20261222);
   const own = new Field(polysToSet(downtown([{ outer: FURNISHED }]))); // the model of Yonge–Dundas Square brings its own benches and lights
-  const inMap = (x: number, z: number, m = REACH - 4) => x > WORLD.minX - m && x < WORLD.maxX + m && z > WORLD.minZ - m && z < WORLD.maxZ + m;
+  const inMap = (x: number, z: number, m = REACH - 4) => beyond(x, z) < m;
   const clearOf = (x: number, z: number, r: number): boolean => { for (const q of taken.within(x, z, r + 3)) if (q.d < r + q.v) return false; return true; };
   const claim = (x: number, z: number, r: number) => taken.add(x, z, r);
   /** r = body radius; lane = keep this far from walking lines. */

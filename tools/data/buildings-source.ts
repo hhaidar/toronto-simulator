@@ -8,6 +8,7 @@
  */
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { BAND, beyond } from '../../src/shared/core.ts';
 import { toWorld, WORLD, worldBBox } from '../../src/shared/geo-ref.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import type { Ring } from './buildings-geom.ts';
@@ -265,12 +266,13 @@ export function models2026(margin: number): Model[] {
       const id = (r.buildingid as number | null) ?? 0, tile = String(r.tile ?? ''), source = String(r.source ?? ''), blob = r[shape] as Uint8Array | null;
       const key = [source, 'City', 'Geo'].map((q) => modelKey(q, tile, id)).find((q) => base.has(q));
       if (!blob) continue;
+      const off = (m: { box: number[] }): boolean => !!BAND && beyond((m.box[0]! + m.box[2]!) / 2, (m.box[1]! + m.box[3]!) / 2) > margin + 40; // (too far from the band to be modelled)
       if (!key) { // not in the shapefile: some rows pool several survey buildings, each standing on its own lowest point
-        for (const [k, m] of readPatches(blob, geo, null, [x0, z0, x1, z1]).entries()) { const name = `X${tile}/${r.oid}.${k}`; out.set(name, { id, key: name, detailed: false, ...m }); }
+        for (const [k, m] of readPatches(blob, geo, null, [x0, z0, x1, z1]).entries()) { if (off(m)) continue; const name = `X${tile}/${r.oid}.${k}`; out.set(name, { id, key: name, detailed: false, ...m }); }
         continue;
       }
       const m = readPatches(blob, geo, base.get(key)!, [x0, z0, x1, z1])[0];
-      if (!m) continue;
+      if (!m || off(m)) continue;
       const seen = out.get(key);
       if (seen && seen.parts === m.parts) continue; // the same model filed twice
       const detailed = key.startsWith('C');

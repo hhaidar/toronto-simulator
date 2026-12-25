@@ -3,6 +3,7 @@
  * city-wide 2025 survey. Silhouettes only: one outline, one height, one colour per block.
  */
 import type { BuildingRec, RGB } from '../../src/shared/city-types.ts';
+import { BAND, beyond } from '../../src/shared/core.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { asOuter, bounds, centroid, despike, fromRings, hash32, isSimple, rasterize, ringArea, simplifyRing, subtract, type Grid, type Ring, type Shape } from './buildings-geom.ts';
 import { farParts } from './buildings-source.ts';
@@ -75,14 +76,14 @@ export function bakeHorizon(near: BuildingRec[], log: (s: string) => void): Hori
   for (const p of all) {
     const [x0, z0, x1, z1] = bounds(p.ring), [x, z] = centroid(p.ring);
     const out = Math.hypot(Math.max(WORLD.minX - x, 0, x - WORLD.maxX), Math.max(WORLD.minZ - z, 0, z - WORLD.maxZ));
-    if (out > REACH) continue;
+    if (out > REACH || (BAND && beyond(x, z) < EDGE)) continue;
     // the survey files many towers two or three times: whoever stands on taller ground already taken is a copy or a base
     const cells: number[] = [], claims = new Map<number, number>();
     let taken = 0;
     rasterize(G, [p.ring], (k) => { cells.push(k); const o = owner[k]!; if (o !== -1) { taken++; claims.set(o, (claims.get(o) ?? 0) + 1); } });
     if (!cells.length || taken > cells.length * 0.6) { twice++; continue; }
     let rings: Ring[] = [p.ring];
-    if (x1 > WORLD.minX - EDGE && x0 < WORLD.maxX + EDGE && z1 > WORLD.minZ - EDGE && z0 < WORLD.maxZ + EDGE) rings = subtract([{ outer: p.ring, holes: [] }], [box]).map((s) => s.outer);
+    if (!BAND && x1 > WORLD.minX - EDGE && x0 < WORLD.maxX + EDGE && z1 > WORLD.minZ - EDGE && z0 < WORLD.maxZ + EDGE) rings = subtract([{ outer: p.ring, holes: [] }], [box]).map((s) => s.outer);
     // base and tower of one building share a colour, so that walls in one plane cannot flicker
     const mate = [...claims].filter(([o]) => o >= 0).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0], site = mate && mate[1] > cells.length * 0.08 ? kept[mate[0]]!.site : hash32(Math.round(x), Math.round(z));
     for (const r of rings) {
