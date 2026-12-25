@@ -44,6 +44,14 @@ function rails(): Geo {
   return g;
 }
 
+/** The street lamp behind the wall, at the northern end: a black post with a lantern like a flat drum. */
+const LAMP = { r: R + 0.95, a: pierAt(6.42), h: 6.3 } as const;
+function lamp(hi: boolean): Geo {
+  const g = new Geo().use(M.paintBlack), [x, z] = at(LAMP.r, LAMP.a), n = hi ? 24 : 10, c = (y0: number, r0: number, y1: number, r1: number, m = n, caps: 'top' | 'bottom' | false = false): void => { g.cylinder([x, y0, z], [x, y1, z], r0, r1, m, caps); };
+  c(FOOT, 0.09, 0.9, 0.09, hi ? 12 : 6); c(0.9, 0.09, 0.98, 0.066, hi ? 12 : 6); c(0.98, 0.066, LAMP.h - 0.62, 0.052, hi ? 12 : 6); c(LAMP.h - 0.62, 0.052, LAMP.h - 0.42, 0.2, hi ? 12 : 6); c(LAMP.h - 0.42, 0.46, LAMP.h - 0.12, 0.5); c(LAMP.h - 0.12, 0.5, LAMP.h, 0.4, n, 'top'); c(LAMP.h - 0.42, 0.2, LAMP.h - 0.415, 0.46);
+  g.use(M.lampWarm).cylinder([x, LAMP.h - 0.425, z], [x, LAMP.h - 0.42, z], 0.42, 0.42, n, 'bottom'); return g;
+}
+
 /** Signs of the zodiac as strokes in a field of 2 by 2, read by somebody who stands at the rim and looks to the middle, from Aries on. */
 const ring = (x: number, y: number, r: number, a = 0, b = TAU, n = 12): number[] => Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [x + r * Math.cos(t), y + r * Math.sin(t)]; }).flat(), P1 = Math.PI;
 const SIGNS: number[][][] = [
@@ -73,7 +81,7 @@ export const chesterHill: LandmarkDef = {
   id: 'chester-hill', name: 'Chester Hill Lookout', blurb: 'The end of a quiet street high over the Don Valley. Below run the parkway and the river, to the south the Prince Edward Viaduct crosses the valley, and behind it stands the whole skyline. A sun with the signs of the zodiac is painted on the asphalt.',
   x: X, z: Z, yaw: 0, clear: [], bare: [[...CHESTER.edge]], view: { x: -1753.6, z: 1118.2, yaw: 2.2 },
   build(): LandmarkBuild {
-    const pieces: Piece[] = [{ id: 'chester-rails', lods: [rails()], maxDist: 260, at: [[0, 0, 0, 0]] }, { id: 'chester-sun', lods: [sun()], maxDist: 140, at: [[0, 0, 0, 0]] }];
-    return { geo: wall(true), far: wall(false), pieces, solid: [...Array.from({ length: PANELS }, (_, k) => world(curved(R - 0.2, R + 0.2, pierAt(k), pierAt(k + 1), 3))), ...Array.from({ length: PANELS + 1 }, (_, k) => { const [x, z] = at(R, pierAt(k)); return world([x - 0.34, z - 0.34, x - 0.34, z + 0.34, x + 0.34, z + 0.34, x + 0.34, z - 0.34]); })] };
+    const pieces: Piece[] = [{ id: 'chester-rails', lods: [rails()], maxDist: 260, at: [[0, 0, 0, 0]] }, { id: 'chester-sun', lods: [sun()], maxDist: 140, at: [[0, 0, 0, 0]] }, { id: 'chester-lamp', lods: [lamp(true), lamp(false)], maxDist: 600, at: [[0, 0, 0, 0]] }], [lx, lz] = at(LAMP.r, LAMP.a);
+    return { geo: wall(true), far: wall(false), pieces, lights: [{ pos: [lx, LAMP.h - 0.5, lz], color: [1, 0.86, 0.66], intensity: 24, range: 24, dir: [0, -1, 0], cone: 1.35 }], solid: [...Array.from({ length: PANELS }, (_, k) => world(curved(R - 0.2, R + 0.2, pierAt(k), pierAt(k + 1), 3))), ...Array.from({ length: PANELS + 1 }, (_, k) => { const [x, z] = at(R, pierAt(k)); return world([x - 0.34, z - 0.34, x - 0.34, z + 0.34, x + 0.34, z + 0.34, x + 0.34, z - 0.34]); })] };
   },
 };

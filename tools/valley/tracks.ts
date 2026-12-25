@@ -7,7 +7,7 @@ import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt } from '../../src/shared/rise.ts';
 import { V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
-import type { Line } from '../data/streets-geom.ts';
+import { lineLen, type Line } from '../data/streets-geom.ts';
 import { wayLine, type Osm } from '../data/streets-osm.ts';
 import { beside, type Edge } from './align.ts';
 import { groundAt } from './ground.ts';
@@ -19,6 +19,9 @@ export type Track = NonNullable<StreetsFile['tracks']>[number] & { open: Span[] 
 const SHORE = 76.6, STEP = 6, HALF = { rail: 1.75, old: 1.75, trail: 1.7 } as const, STEEP = { rail: 0.022, old: 0.022, trail: 0.12 } as const, EVEN = { rail: 36, old: 36, trail: 9 } as const;
 /** Less than this above or below the streets counts as level with them, as in lie.ts. */
 const EDGE = 0.7, TOP = 0.2;
+/** A road that is so much higher or lower is crossed at its height; how far the bed lies below the asphalt there (the rails stand 17 cm above their bed, src/world/valley-ways.ts). */
+const SAME = 3, /** nobody crosses the parkway: what the map leads through below it ends at its banks */ SAME_FAST = 8, /** so far beside a road a line is no higher than the road, but for this much per metre */ BESIDE = 7, CLIMB = 0.3, SUNK = { rail: 0.155, old: 0.155, trail: 0.05 } as const;
+const heightAt = (e: Edge, s: number): number => { if (!e.elev) return 0; let run = 0; for (let k = 1; k < e.elev.length; k++) { const L = Math.hypot(e.pts[k * 2]! - e.pts[k * 2 - 2]!, e.pts[k * 2 + 1]! - e.pts[k * 2 - 1]!); if (s <= run + L) return e.elev[k - 1]! + (e.elev[k]! - e.elev[k - 1]!) * Math.max(0, (s - run) / (L || 1)); run += L; } return e.elev.at(-1)!; };
 const RAILS = /^(rail|disused)$/, TRAILS = /^(Lower Don|East Don Trail|Don Trail|Taylor Creek Trail|Wilket Creek Trail|Bayview Multi-Use Trail|Don Mills Trail|Ravine Beltline Trail)/;
 
 export function tracks(osm: Osm, low: readonly Edge[], flat: readonly Edge[], log: (s: string) => void): Track[] {
@@ -54,8 +57,21 @@ function cut(pts: Line, step: number, marks: Span[], kind: Track['kind'], low: r
   const most = STEEP[kind] * step; for (let round = 0, moved = 1; round < 4000 && moved > 1e-3; round++) { moved = 0; for (let i = 1; i < n; i++) { const d = y[i]! - y[i - 1]!, over = Math.abs(d) - most; if (over > 0) { const e = (over / 2) * Math.sign(d); y[i]! -= e; y[i - 1]! += e; moved = Math.max(moved, over); } } }
   y = y.map((v, i) => { const x = pts[i * 2]!, z = pts[i * 2 + 1]!, k = Math.abs(v) < EDGE ? 0 : v - Math.sign(v) * EDGE * Math.max(0, 1 - (Math.abs(v) - EDGE) / 3); return Math.max(k + TOP, LAKE_Y + 1.2 - riseAt(x, z)); });
   // a bridge over a road of the valley leaves room for a truck; a trail that ends at a road is level with it
-  for (const e of [...low, ...flat]) for (let i = 0; i < n; i++) { if (!hold[i]) continue; const b = beside(e.pts, pts[i * 2]!, pts[i * 2 + 1]!); if (Math.abs(b.o) > e.width / 2 + 3 || b.s < 0.5) continue; let run = 0, at = e.elev?.[0] ?? 0; if (e.elev) for (let k = 1; k < e.elev.length; k++) { const L = Math.hypot(e.pts[k * 2]! - e.pts[k * 2 - 2]!, e.pts[k * 2 + 1]! - e.pts[k * 2 - 1]!); if (b.s <= run + L) { at = e.elev![k - 1]! + ((e.elev![k]! - e.elev![k - 1]!) * (b.s - run)) / (L || 1); break; } run += L; at = e.elev![k]!; } const room = e.elev ? 6.4 : 5.6; if (y[i]! > at - 2 && y[i]! < at + room) { const up = at + room - y[i]!; for (let k = 0; k < n; k++) { const f = Math.max(0, 1 - Math.max(0, Math.abs(k - i) * step - 12) * STEEP[kind] / up); if (f > 0) y[k]! += up * f; } } }
-  const out: Track[] = []; for (let i = 0; i < n; i++) { if (beyond(pts[i * 2]!, pts[i * 2 + 1]!) > 24 || Math.abs(pts[i * 2]!) > WORLD.maxX || Math.abs(pts[i * 2 + 1]!) > WORLD.maxZ) continue; let j = i; while (j + 1 < n && beyond(pts[j * 2 + 2]!, pts[j * 2 + 3]!) <= 24 && Math.abs(pts[j * 2 + 2]!) <= WORLD.maxX && Math.abs(pts[j * 2 + 3]!) <= WORLD.maxZ) j++; if (j - i > 3) { const from = i * step, to = j * step; out.push({ kind, half: HALF[kind], pts: Array.from(pts.slice(i * 2, j * 2 + 2), (v) => Math.round(v * 100) / 100), elev: Array.from(y.slice(i, j + 1), (v) => Math.round(v * 100) / 100), open: marks.filter(([a, b]) => b > from && a < to).map(([a, b]) => [Math.max(0, a - from), Math.min(to, b) - from] as const) }); } i = j; }
+  for (const e of [...low, ...flat]) for (let i = 0; i < n; i++) { if (!hold[i]) continue; const b = beside(e.pts, pts[i * 2]!, pts[i * 2 + 1]!); if (Math.abs(b.o) > e.width / 2 + 3 || b.s < 0.5) continue; const at = heightAt(e, b.s), room = e.elev ? 6.4 : 5.6; if (y[i]! > at - 2 && y[i]! < at + room) { const up = at + room - y[i]!; for (let k = 0; k < n; k++) { const f = Math.max(0, 1 - Math.max(0, Math.abs(k - i) * step - 12) * STEEP[kind] / up); if (f > 0) y[k]! += up * f; } } }
+  // where the line meets a road at about its height: rails lie flush in the asphalt, a trail ends just below it. Looked at metre by metre, for a line may also run along the edge of a road
+  const all = (n - 1) * step, spot = (m: number): [x: number, z: number, y: number, held: boolean] => { const i = Math.min(n - 2, Math.floor(m / step)), f = m / step - i; return [pts[i * 2]! + (pts[i * 2 + 2]! - pts[i * 2]!) * f, pts[i * 2 + 1]! + (pts[i * 2 + 3]! - pts[i * 2 + 1]!) * f, y[i]! + (y[i + 1]! - y[i]!) * f, !!(hold[i] || hold[i + 1])]; };
+  const M = Math.floor(all), met = new Float64Array(M + 1).fill(NaN), deep = new Float64Array(M + 1).fill(Infinity), cap = new Float64Array(M + 1).fill(Infinity), xz = Array.from({ length: M + 1 }, (_, m) => spot(m)); let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity; for (const [x, z] of xz) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z); }
+  for (const e of [...low, ...flat]) {
+    const r = e.width / 2 + HALF[kind] + 0.3; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < e.pts.length; i += 2) { x0 = Math.min(x0, e.pts[i]! - r); x1 = Math.max(x1, e.pts[i]! + r); z0 = Math.min(z0, e.pts[i + 1]! - r); z1 = Math.max(z1, e.pts[i + 1]! + r); } x0 -= BESIDE; z0 -= BESIDE; x1 += BESIDE; z1 += BESIDE; if (x0 > bx1 || x1 < bx0 || z0 > bz1 || z1 < bz0) continue; const L = lineLen(e.pts), same = e.cls === 'motorway' ? SAME_FAST : SAME;
+    for (let m = 0; m <= M; m++) { const [x, z, h, held] = xz[m]!; if (held || x < x0 || x > x1 || z < z0 || z > z1) continue; const b = beside(e.pts, x, z), o = Math.abs(b.o); if (o > r + BESIDE || b.s < -0.5 || b.s > L + 0.5) continue; const at = heightAt(e, b.s) - SUNK[kind]; if (Math.abs(h - at) > same) continue; if (o > r) { cap[m] = Math.min(cap[m]!, at + (o - r) * CLIMB); continue; } if (o >= deep[m]!) continue; deep[m] = o; met[m] = at; }
+  }
+  for (let m = 0; m <= M; m++) if (Number.isNaN(met[m]!) && cap[m]! < xz[m]![2]) met[m] = cap[m]!;
+  const runs: Span[] = []; for (let m = 0; m <= M; m++) if (!Number.isNaN(met[m]!)) { let j = m; while (j < M && !Number.isNaN(met[j + 1]!)) j++; runs.push([m, j]); m = j; }
+  for (const [a, b] of runs) for (const [m, way] of [[a, -1], [b, 1]] as const) { const d = met[m]! - spot(m)[2]; if (Math.abs(d) < 0.02) continue; for (let i = way > 0 ? Math.ceil((m + 0.01) / step) : Math.floor((m - 0.01) / step); i >= 0 && i < n && !hold[i]; i += way) { const f = 1 - (Math.max(0, Math.abs(i * step - m) - 4) * STEEP[kind]) / Math.abs(d); if (f <= 0) break; y[i]! += d * f; } }
+  const row: [m: number, x: number, z: number, y: number][] = []; for (let i = 0; i < n; i++) if (!runs.some(([a, b]) => i * step > a - 0.8 && i * step < b + 0.8)) row.push([i * step, pts[i * 2]!, pts[i * 2 + 1]!, y[i]!]);
+  for (const [a, b] of runs) { const parts = Math.max(1, Math.round((b - a) / 5)); for (let k = 0; k <= parts; k++) { const m = Math.round(a + ((b - a) * k) / parts), [x, z] = xz[m]!; if (k && m === Math.round(a + ((b - a) * (k - 1)) / parts)) continue; row.push([m, x, z, met[m]!]); } } row.sort((p, q) => p[0] - q[0]);
+  const inside = ([, x, z]: (typeof row)[number]): boolean => beyond(x, z) <= 24 && Math.abs(x) <= WORLD.maxX && Math.abs(z) <= WORLD.maxZ, r2 = (v: number): number => Math.round(v * 100) / 100, out: Track[] = [];
+  for (let i = 0; i < row.length; i++) { if (!inside(row[i]!)) continue; let j = i; while (j + 1 < row.length && inside(row[j + 1]!)) j++; const from = row[i]![0], to = row[j]![0]; if (j > i && to - from > 3 * step) { const some = row.slice(i, j + 1); out.push({ kind, half: HALF[kind], pts: some.flatMap(([, x, z]) => [r2(x), r2(z)]), elev: some.map((q) => r2(q[3])), open: marks.filter(([a, b]) => b > from && a < to).map(([a, b]) => [Math.max(0, a - from), Math.min(to, b) - from] as const) }); } i = j; }
   return out;
 }
 
@@ -70,7 +86,7 @@ export function bank(h: Float32Array, near: Float32Array, tol: Float32Array, all
   } }
   for (const [o, [d, y, open, slope, bx, bz]] of best) {
     if (near[o]! < 1.6) continue; const x = WORLD.minX + (o % V_W) * V_CELL, z = WORLD.minZ + Math.floor(o / V_W) * V_CELL;
-    if (open) { if (d < 5) h[o] = Math.min(h[o]!, y - 1.6); continue; } const flat = Math.abs(y - TOP) < 0.02, bed = flat ? 0 : y - TOP - 0.12, [lo, hi] = banks(bed, d, 2.2, 0.6, slope, h[o]!, bed - reliefAt(bx, bz)), to = Math.min(hi, Math.max(lo, h[o]!)), k = Math.min(1, (near[o]! - 1.6) / 6), v = h[o]! + (to - h[o]!) * (d < 0.4 ? 1 : k);
+    if (open) { if (d < 5) h[o] = Math.min(h[o]!, y - 1.6); continue; } const flat = y > -0.2 && y < TOP + 0.02, bed = flat ? 0 : y - TOP - 0.12, [lo, hi] = banks(bed, d, 2.2, 0.6, slope, h[o]!, bed - reliefAt(bx, bz)), to = Math.min(hi, Math.max(lo, h[o]!)), k = Math.min(1, (near[o]! - 1.6) / 6), v = h[o]! + (to - h[o]!) * (d < 0.4 ? 1 : k);
     if (v > 0 && v > h[o]! && street(x, z)) continue; h[o] = v; if (d < 7) tol[o] = Math.min(tol[o]!, fine); if (d < 1.5) near[o] = Math.min(near[o]!, 2.7 + Math.max(0, d)); // (the river leaves the bed alone)
   }
 }

@@ -5,6 +5,7 @@ import { letGo } from '../render/gpu.ts';
 import { DEVICE, LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { SHEET } from '../shared/sheets.ts';
+import { footing, VALLEY } from '../shared/valley.ts';
 import type { PropLight } from '../models/props/types.ts';
 
 /** Fixed lights and those of cars that the renderer takes, and how often they may be listed in the cells of the street grid: what goes beyond stays dark without a word. */
@@ -30,11 +31,11 @@ export class LightList {
       this.count++;
     }
   }
-  /** Irradiance / PI on the ground from every lamp, RGBA16F over WORLD. */
+  /** Irradiance / PI on the ground from every lamp, RGBA16F over WORLD; the last channel is 1, in the valley of the Don it is the height of that ground (lampRise in common.ts). */
   async bake(device: pc.GraphicsDevice): Promise<pc.Texture> {
     const { cell: T, w: N, h: H } = LAMPS, acc = new Float32Array(N * H * 3), D = this.data;
     for (let i = 0; i < this.count; i++) {
-      const o = i * 12, x = D[o]!, y = D[o + 1]!, z = D[o + 2]!, r = D[o + 3]!, cone = D[o + 7]!; if (y > 60) continue; if (!(i & 7)) await rest();
+      const o = i * 12, x = D[o]!, z = D[o + 2]!, y = D[o + 1]! - (VALLEY ? footing(x, z) : 0), r = D[o + 3]!, cone = D[o + 7]!; if (y > 60) continue; if (!(i & 7)) await rest();
       const x0 = Math.max(0, Math.floor((x - r - WORLD.minX) / T)), x1 = Math.min(N - 1, Math.ceil((x + r - WORLD.minX) / T)), z0 = Math.max(0, Math.floor((z - r - WORLD.minZ) / T)), z1 = Math.min(H - 1, Math.ceil((z + r - WORLD.minZ) / T));
       for (let j = z0; j <= z1; j++) for (let k = x0; k <= x1; k++) {
         const dx = x - (WORLD.minX + (k + 0.5) * T), dz = z - (WORLD.minZ + (j + 0.5) * T), h = Math.max(0.5, y), d2 = dx * dx + dz * dz + h * h; if (d2 > r * r) continue;
@@ -44,7 +45,7 @@ export class LightList {
       }
     }
     const h = new Uint16Array(N * H * 4), one = toHalf(1);
-    for (let i = 0; i < N * H; i++) { if (!(i & 4095)) await rest(); h[i * 4] = toHalf(acc[i * 3]!); h[i * 4 + 1] = toHalf(acc[i * 3 + 1]!); h[i * 4 + 2] = toHalf(acc[i * 3 + 2]!); h[i * 4 + 3] = one; }
+    for (let i = 0; i < N * H; i++) { if (!(i & 4095)) await rest(); h[i * 4] = toHalf(acc[i * 3]!); h[i * 4 + 1] = toHalf(acc[i * 3 + 1]!); h[i * 4 + 2] = toHalf(acc[i * 3 + 2]!); h[i * 4 + 3] = VALLEY ? toHalf(footing(WORLD.minX + ((i % N) + 0.5) * T, WORLD.minZ + (Math.floor(i / N) + 0.5) * T)) : one; }
     const map = new pc.Texture(device, { name: 'lampMap', width: N, height: H, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [h] } as any); return LEAN ? letGo(map) : map;
   }
 }

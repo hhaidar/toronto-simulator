@@ -8,8 +8,8 @@ attribute vertex_position: vec3f;
 #else
 fn tap(uv: vec2f, lod: f32) -> vec4f { return textureSampleLevel(noiseTex, noiseTexSampler, uv, lod); }
 fn lampHaze(p: vec3f) -> vec3f { // non-directional version of lampOn, one fetch
-  if (frame.sunDir.w < 0.01) { return vec3f(0.0); } let up = max(8.0 - p.y, 1.2);
-  return textureSampleLevel(lampMap, lampMapSampler, worldUV(p.xz), 0.0).rgb * min(64.0 / (up * up), 7.0) * smoothstep(10.0, 7.0, p.y) * 0.40 * frame.sunDir.w;
+  if (frame.sunDir.w < 0.01) { return vec3f(0.0); } let c = textureSampleLevel(lampMap, lampMapSampler, worldUV(p.xz), 0.0); let y = select(p.y, lampRise(p.y, c.a), VALLEY); let up = max(8.0 - y, 1.2);
+  return c.rgb * min(64.0 / (up * up), 7.0) * smoothstep(10.0, 7.0, y) * 0.40 * frame.sunDir.w;
 }
 fn wrapCell(c: i32, n: i32) -> u32 { return u32(((c % n) + n) % n); }
 @fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput {

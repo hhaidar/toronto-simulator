@@ -73,12 +73,12 @@ fn hg(mu: f32, g: f32) -> f32 { let k = 1.0 + g * g - 2.0 * g * mu; return (1.0 
 fn lampOn(p: vec3f, v: vec3f, g: f32, w: f32) -> vec3f {
   if (frame.sunDir.w < 0.01) { return vec3f(0.0); }
   let H = 8.0; let e = 1.5; let uv = worldUV(p.xz); let k = e / WORLD_SIZE;
-  let c = textureSampleLevel(lampMap, lampMapSampler, uv, 0.0).rgb; let l = lum(c); if (l < 1e-5) { return vec3f(0.0); }
+  let at = textureSampleLevel(lampMap, lampMapSampler, uv, 0.0); let c = at.rgb; let l = lum(c); if (l < 1e-5) { return vec3f(0.0); } let y = select(p.y, lampRise(p.y, at.a), VALLEY);
   let gx = lum(textureSampleLevel(lampMap, lampMapSampler, uv + vec2f(k.x, 0.0), 0.0).rgb) - lum(textureSampleLevel(lampMap, lampMapSampler, uv - vec2f(k.x, 0.0), 0.0).rgb);
   let gz = lum(textureSampleLevel(lampMap, lampMapSampler, uv + vec2f(0.0, k.y), 0.0).rgb) - lum(textureSampleLevel(lampMap, lampMapSampler, uv - vec2f(0.0, k.y), 0.0).rgb);
   let grad = vec2f(gx, gz) / (2.0 * e * l); let gl = length(grad); let s = clamp(gl, 1e-4, 1.47 / H);
-  let rho = (3.0 - sqrt(max(9.0 - 4.0 * s * s * H * H, 0.0))) / (2.0 * s); let up = max(H - p.y, 0.5);
-  let gain = min((H * H + rho * rho) / (up * up + rho * rho), 40.0) * smoothstep(H + 1.5, H - 0.5, p.y);
+  let rho = (3.0 - sqrt(max(9.0 - 4.0 * s * s * H * H, 0.0))) / (2.0 * s); let up = max(H - y, 0.5);
+  let gain = min((H * H + rho * rho) / (up * up + rho * rho), 40.0) * smoothstep(H + 1.5, H - 0.5, y);
   let dir = normalize(vec3f(grad.x / max(gl, 1e-5) * rho, up, grad.y / max(gl, 1e-5) * rho));
   // the lantern itself, then what the lit street throws back up
   return c * frame.sunDir.w * (gain * (w + PI * hg(dot(-dir, v), g)) + mix(0.05, 0.30, frame.wx1.x));
