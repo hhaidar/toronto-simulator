@@ -1,0 +1,83 @@
+/**
+ * Signs for drivers, cyclists and people on foot: shapes, colours and wording after the Ontario Traffic Manual and the City's own tabs, drawn
+ * from scratch. Orders look like "ban|left|7 AM – 7 PM;MON – FRI"; the real sizes stand in src/world/roadsigns-types.ts (plateSize).
+ */
+import { plateSize } from '../../src/world/roadsigns-types.ts';
+import { rr, type Face, type G } from './draw.ts';
+import { BOLD, bolts, line, make, NAME, sheet, txt, wear, type Draw, type RoadPicture } from './road-kit.ts';
+
+export const BLACK = '#17181a', RED = '#b8141f', WHITE = '#f5f5f1', GREEN = '#0c6a3c', YELLOW = '#f2b90f', ORANGE = '#ee7a1d', LIME = '#cbe21d', BLUE = '#1b4f9e', LILAC = '#8b8d91';
+type P2 = readonly [number, number];
+/** Draws in metres around a point given in pixels. */
+export const sym = (g: G, cx: number, cy: number, m: number, f: () => void, turn = 0): void => { g.save(); g.translate(cx, cy); g.scale(m, m); if (turn) g.rotate(turn); g.lineJoin = 'round'; g.lineCap = 'butt'; f(); g.restore(); };
+const trace = (g: G, p: readonly P2[], shut = true): void => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (shut) g.closePath(); };
+export const area = (g: G, p: readonly P2[], c: string): void => { g.fillStyle = c; trace(g, p); g.fill(); };
+export const rod = (g: G, p: readonly P2[], w: number, c: string, cap: CanvasLineCap = 'butt'): void => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = cap; trace(g, p, false); g.stroke(); };
+export const spot = (g: G, x: number, y: number, r: number, c: string): void => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+/** Lines of capitals below each other from y (m) on: [text, capital height (m), colour]. */
+export function rows(g: G, W: number, m: number, y: number, l: readonly (readonly [string, number, string?])[], c: string, gap = 0.036, sx = 0.84, f: Face = BOLD, side = 0.05): void { for (const [t, cap, own] of l) { y += cap; line(g, [{ t, f, cap: cap * m }], 0, W / 2, y * m, W - 2 * side * m, sx, own ?? c); y += gap; } }
+
+// ---- figures ----------------------------------------------------------------------------------------------------------------------------------
+/** Arrows that drive: from below, over, under or round; about 0.36 high. */
+function drive(g: G, way: string, c = BLACK, w = 0.056): void {
+  const k = way === 'right' ? -1 : 1, head = (x: number, y: number, dx: number, dy: number): void => area(g, [[x + dx * 0.105, y + dy * 0.105], [x - dy * 0.08, y + dx * 0.08], [x + dy * 0.08, y - dx * 0.08]], c); g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+  if (way === 'thru') { g.moveTo(0, 0.17); g.lineTo(0, -0.065); g.stroke(); head(0, -0.07, 0, -1); }
+  else if (way === 'uturn') { g.moveTo(0.075, 0.16); g.lineTo(0.075, -0.05); g.arc(0, -0.05, 0.075, 0, Math.PI, true); g.lineTo(-0.075, 0.045); g.stroke(); head(-0.075, 0.04, 0, 1); }
+  else { g.moveTo(0.07 * k, 0.17); g.lineTo(0.07 * k, 0); g.quadraticCurveTo(0.07 * k, -0.075, -0.005 * k, -0.075); g.lineTo(-0.065 * k, -0.075); g.stroke(); head(-0.06 * k, -0.075, -k, 0); }
+}
+/** A long level arrow of length `L` to the right. */
+const level = (g: G, L: number, w: number, head: number, c: string): void => area(g, [[-L / 2, -w / 2], [L / 2 - head * 0.8, -w / 2], [L / 2 - head, -head * 0.56], [L / 2, 0], [L / 2 - head, head * 0.56], [L / 2 - head * 0.8, w / 2], [-L / 2, w / 2]], c);
+/** What the red ring forbids lies under its bar. */
+export function ring(g: G, R: number, what: () => void): void { spot(g, 0, 0, R, WHITE); g.save(); what(); g.restore(); g.strokeStyle = RED; g.lineWidth = R * 0.19; g.beginPath(); g.arc(0, 0, R * 0.905, 0, 7); g.stroke(); rod(g, [[-R * 0.64, -R * 0.64], [R * 0.64, R * 0.64]], R * 0.17, RED); }
+function bicycle(g: G, c: string, w = 0.017): void {
+  g.strokeStyle = c; g.lineWidth = w; for (const x of [-0.112, 0.112]) { g.beginPath(); g.arc(x, 0.045, 0.076, 0, 7); g.stroke(); }
+  rod(g, [[-0.112, 0.045], [-0.018, 0.045], [0.068, -0.062], [-0.047, -0.062], [-0.018, 0.045]], w, c); rod(g, [[-0.112, 0.045], [-0.047, -0.062], [-0.055, -0.088]], w, c); rod(g, [[-0.085, -0.092], [-0.025, -0.092]], w * 1.3, c, 'round'); rod(g, [[0.112, 0.045], [0.062, -0.1], [0.098, -0.108]], w, c, 'round');
+}
+function lorry(g: G, c: string): void { area(g, [[-0.17, -0.085], [0.05, -0.085], [0.05, 0.05], [-0.17, 0.05]], c); area(g, [[0.065, -0.045], [0.115, -0.045], [0.155, 0.0], [0.155, 0.05], [0.065, 0.05]], c); for (const x of [-0.12, -0.065, 0.11]) { spot(g, x, 0.058, 0.031, WHITE); spot(g, x, 0.058, 0.024, c); } }
+/** Somebody walking; `s` = size, 1 = 0.34 m high. */
+function walker(g: G, c: string, x = 0, y = 0, s = 1): void { g.save(); g.translate(x, y); g.scale(s, s); spot(g, 0.006, -0.142, 0.027, c); rod(g, [[0.002, -0.098], [-0.008, 0.02]], 0.052, c, 'round'); rod(g, [[-0.004, 0.02], [0.04, 0.085], [0.05, 0.165]], 0.026, c, 'round'); rod(g, [[-0.01, 0.02], [-0.036, 0.095], [-0.086, 0.16]], 0.026, c, 'round'); rod(g, [[0.006, -0.1], [0.05, -0.045], [0.088, -0.035]], 0.02, c, 'round'); rod(g, [[-0.004, -0.1], [-0.052, -0.055], [-0.062, 0.0]], 0.02, c, 'round'); g.restore(); }
+/** Somebody with a shovel at a heap. */
+function digger(g: G, c: string): void { spot(g, 0.018, -0.15, 0.031, c); rod(g, [[0.0, -0.1], [-0.062, 0.005]], 0.058, c, 'round'); rod(g, [[-0.058, 0.012], [-0.01, 0.075], [-0.03, 0.165]], 0.03, c, 'round'); rod(g, [[-0.066, 0.012], [-0.098, 0.09], [-0.142, 0.16]], 0.03, c, 'round'); rod(g, [[0.004, -0.098], [0.06, -0.035], [0.098, 0.0]], 0.024, c, 'round'); rod(g, [[-0.03, -0.055], [0.165, 0.09]], 0.014, c); area(g, [[0.15, 0.07], [0.205, 0.108], [0.185, 0.128], [0.142, 0.094]], c); area(g, [[0.1, 0.172], [0.16, 0.13], [0.2, 0.115], [0.25, 0.172]], c); }
+
+// ---- the sheets ----------------------------------------------------------------------------------------------------------------------------------
+export type Paint = (a: string[], id: string) => RoadPicture;
+export const plate = (d: (a: string[]) => Draw, matte = WHITE, ppm = 250): Paint => (a, id) => { const [w, h] = plateSize(id); return make(id, w, h, ppm, true, matte, (g, W, H, m, q) => { d(a)(g, W, H, m, q); wear(g, W, H, m, q, 1.1); }); };
+const eight = (g: G, W: number, r: number): void => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; g.lineTo(W / 2 + Math.cos(a) * r, W / 2 + Math.sin(a) * r); } g.closePath(); };
+const diamond = (g: G, W: number, m: number, bg: string): void => { for (const [i, c] of [[0, bg], [0.02, BLACK], [0.034, bg]] as const) { const r = W / 2 - i * m, q = 0.03 * m; g.fillStyle = c; g.beginPath(); g.moveTo(W / 2 - q, W / 2 - r + q); g.quadraticCurveTo(W / 2, W / 2 - r, W / 2 + q, W / 2 - r + q); g.lineTo(W / 2 + r - q, W / 2 - q); g.quadraticCurveTo(W / 2 + r, W / 2, W / 2 + r - q, W / 2 + q); g.lineTo(W / 2 + q, W / 2 + r - q); g.quadraticCurveTo(W / 2, W / 2 + r, W / 2 - q, W / 2 + r - q); g.lineTo(W / 2 - r + q, W / 2 + q); g.quadraticCurveTo(W / 2 - r, W / 2, W / 2 - r + q, W / 2 - q); g.closePath(); g.fill(); } };
+
+export const TRAFFIC: Record<string, Paint> = {
+  /** the older ones have lost some of their red */
+  stop: plate(([v]) => (g, W, H, m) => { g.fillStyle = WHITE; eight(g, W, (W / 2) * 1.082); g.fill(); g.fillStyle = v === 'old' ? '#c33a3f' : RED; eight(g, W, (W / 2) * 1.082 - 0.016 * m); g.fill(); line(g, [{ t: 'STOP', f: BOLD, cap: 0.2 * m }], 0, W / 2, H / 2 + 0.1 * m, W - 0.1 * m, 0.8, WHITE); bolts(g, W, H, m, 0.05); }, RED),
+  allway: plate(() => (g, W, H, m) => { sheet(g, W, H, m, RED, WHITE, 0.02); line(g, [{ t: 'ALL-WAY', f: BOLD, cap: 0.075 * m }], 0, W / 2, H / 2 + 0.0375 * m, W - 0.06 * m, 0.86, WHITE); }, RED),
+  oneway: plate(([d]) => (g, W, H, m) => { sheet(g, W, H, m, BLACK, WHITE, 0.03); sym(g, W / 2, H / 2, m, () => level(g, 0.74, 0.07, 0.19, WHITE), d === 'l' ? Math.PI : 0); bolts(g, W, H, m, 0.04); }, BLACK),
+  noentry: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE); sym(g, W / 2, H / 2, m, () => { spot(g, 0, 0, 0.272, RED); g.fillStyle = WHITE; g.fillRect(-0.2, -0.045, 0.4, 0.09); }); bolts(g, W, H, m, 0.02); }),
+  /** turns that are forbidden, always or at the hours below */
+  ban: plate(([way, hours]) => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); sym(g, W / 2, W / 2 - (hours ? 0.012 * m : 0), m, () => ring(g, 0.258, () => (way === 'truck' ? lorry(g, BLACK) : way === 'walk' ? walker(g, BLACK, 0, 0, 1.05) : (g.translate(0, way === 'left' ? 0.055 : 0), g.scale(1, way === 'left' ? 0.86 : 1), drive(g, way!))))); if (hours) rows(g, W, m, 0.572, hours.split(';').map((t) => [t, 0.062] as const), BLACK, 0.034); bolts(g, W, H, m, 0.028); }),
+  /** only this way */
+  must: plate(([way, below]) => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); sym(g, W / 2, 0.262 * m, m, () => { g.scale(1.12, 1.12); drive(g, way!); }); rows(g, W, m, 0.515, [[below || 'ONLY', 0.085]], BLACK); bolts(g, W, H, m, 0.03); }),
+  tab: plate(([c, words]) => (g, W, H, m) => { const l = words!.split(';'), k = c === 'k', cap = 0.052; sheet(g, W, H, m, k ? BLACK : c === 'y' ? YELLOW : c === 'o' ? ORANGE : WHITE, k ? WHITE : BLACK, 0.022); rows(g, W, m, (H / m - l.length * cap - (l.length - 1) * 0.03) / 2, l.map((t) => [t, cap] as const), k ? WHITE : BLACK, 0.03); }, BLACK),
+  bikex: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK, 0.022); sym(g, 0.125 * m, H / 2 - 0.002 * m, m, () => { g.scale(0.44, 0.44); bicycle(g, BLACK, 0.024); }); line(g, [{ t: 'EXCEPTED', f: BOLD, cap: 0.05 * m }], 0, 0.395 * m, H / 2 + 0.025 * m, 0.34 * m, 0.84, BLACK); }),
+  /** `big`: half as large again, for the expressway */
+  max: plate(([n, big]) => (g, W, H, ppm) => { const m = big ? ppm * 1.5 : ppm; sheet(g, W, H, m, WHITE, BLACK); rows(g, W, m, 0.06, [['MAXIMUM', 0.075]], BLACK); line(g, [{ t: n!, f: BOLD, cap: 0.33 * m }], 0, W / 2, 0.545 * m, W - 0.09 * m, 0.86, BLACK); line(g, [{ t: 'km/h', f: BOLD, cap: 0.075 * m }], 0, W / 2, 0.675 * m, W * 0.5, 0.9, BLACK); bolts(g, W, H, m, 0.03); }),
+  safety: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); rows(g, W, m, 0.075, [['COMMUNITY', 0.08], ['SAFETY', 0.1], ['ZONE', 0.1]], BLACK, 0.05); g.fillStyle = BLACK; g.fillRect(0.013 * m, H - 0.215 * m, W - 0.026 * m, 0.202 * m); rows(g, W, m, H / m - 0.185, [['FINES', 0.055], ['INCREASED', 0.055]], WHITE, 0.028); bolts(g, W, H, m, 0.03); }),
+  /** lane that belongs to bicycles */
+  bike: plate(([way]) => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); g.fillStyle = BLACK; rr(g, 0.03 * m, 0.03 * m, W - 0.06 * m, 0.17 * m, 0.012 * m); g.fill(); sym(g, W / 2, 0.115 * m, m, () => { g.strokeStyle = WHITE; g.lineWidth = 0.017; trace(g, [[0, -0.062], [0.038, 0], [0, 0.062], [-0.038, 0]]); g.stroke(); }); sym(g, W / 2, 0.325 * m, m, () => bicycle(g, BLACK, 0.021)); if (way === 'end') rows(g, W, m, 0.47, [['ENDS', 0.075]], BLACK); else sym(g, W / 2, 0.52 * m, m, () => area(g, [[-0.022, -0.055], [0.022, -0.055], [0.022, 0.005], [0.06, 0.005], [0, 0.066], [-0.06, 0.005], [-0.022, 0.005]], BLACK)); }),
+  /** pass the island on this side */
+  keep: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); sym(g, W / 2, H / 2, m, () => { g.fillStyle = BLACK; g.beginPath(); g.moveTo(-0.175, -0.31); g.lineTo(-0.06, -0.31); g.lineTo(-0.06, 0.02); g.quadraticCurveTo(-0.0675, 0.09, -0.1175, 0.09); g.quadraticCurveTo(-0.168, 0.09, -0.175, 0.02); g.closePath(); g.fill(); g.strokeStyle = BLACK; g.lineWidth = 0.07; g.beginPath(); g.moveTo(-0.115, 0.32); g.lineTo(-0.115, 0.24); g.quadraticCurveTo(-0.11, 0.17, -0.02, 0.12); g.quadraticCurveTo(0.105, 0.05, 0.105, -0.05); g.lineTo(0.105, -0.18); g.stroke(); area(g, [[0.105, -0.315], [0.2, -0.165], [0.01, -0.165]], BLACK); }); bolts(g, W, H, m, 0.026); }),
+  /** black and yellow stripes that fall towards the side where the traffic passes */
+  hazard: plate(([side]) => (g, W, H, m) => { sheet(g, W, H, m, YELLOW, '', 0.02); g.save(); rr(g, 0, 0, W, H, 0.02 * m); g.clip(); g.fillStyle = BLACK; const k = side === 'l' ? -1 : 1, s = 0.1 * m; for (let y = -H; y < H * 2; y += s * 2) { g.beginPath(); g.moveTo(k > 0 ? 0 : W, y); g.lineTo(k > 0 ? W : 0, y + W); g.lineTo(k > 0 ? W : 0, y + W + s); g.lineTo(k > 0 ? 0 : W, y + s); g.fill(); } g.restore(); }, YELLOW),
+  /** works */
+  work: plate(() => (g, W, _, m) => { diamond(g, W, m, ORANGE); sym(g, W / 2 - 0.045 * m, W / 2 - 0.01 * m, m, () => { g.scale(0.98, 0.98); digger(g, BLACK); }); }, ORANGE),
+  works: plate(([a]) => (g, W, H, m) => { const l = a!.split(';'); sheet(g, W, H, m, ORANGE, BLACK); rows(g, W, m, (H / m - l.length * 0.08 - (l.length - 1) * 0.045) / 2, l.map((t) => [t, 0.08] as const), BLACK, 0.045); }, ORANGE),
+  nowalk: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); sym(g, W / 2, 0.2 * m, m, () => ring(g, 0.16, () => walker(g, BLACK, 0, 0, 0.66))); rows(g, W, m, 0.395, [['SIDEWALK CLOSED', 0.05], ['USE OTHER SIDE', 0.05]], BLACK, 0.034); }),
+  hump: plate(() => (g, W, _, m) => { diamond(g, W, m, YELLOW); sym(g, W / 2, W / 2, m, () => { g.fillStyle = BLACK; g.beginPath(); g.moveTo(-0.25, 0.075); g.lineTo(-0.15, 0.075); g.quadraticCurveTo(0, -0.115, 0.15, 0.075); g.lineTo(0.25, 0.075); g.lineTo(0.25, 0.11); g.lineTo(-0.25, 0.11); g.closePath(); g.fill(); }); }, YELLOW),
+  noexit: plate(() => (g, W, H, m) => { sheet(g, W, H, m, YELLOW, BLACK); line(g, [{ t: 'NO EXIT', f: BOLD, cap: 0.12 * m }], 0, W / 2, H / 2 + 0.06 * m, W - 0.1 * m, 0.84, BLACK); }, YELLOW),
+  /** five corners, for schools */
+  school: plate(() => (g, W, H, m) => { const p: P2[] = [[0.5, 0], [1, 0.42], [1, 1], [0, 1], [0, 0.42]], cut = (i: number, c: string): void => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y]) => g.lineTo(i + x * (W - 2 * i), i * (y === 0 ? 1.5 : 1) + y * (H - 2 * i))); g.closePath(); g.fill(); }; cut(0, LIME); cut(0.018 * m, BLACK); cut(0.032 * m, LIME); sym(g, W / 2, H * 0.6, m, () => { walker(g, BLACK, -0.095, 0.0, 0.98); walker(g, BLACK, 0.095, 0.035, 0.78); }); }, LIME),
+  redlight: plate(() => (g, W, H, m) => { sheet(g, W, H, m, WHITE, BLACK); sym(g, W / 2, 0.22 * m, m, () => { g.fillStyle = BLACK; g.beginPath(); g.roundRect(-0.2, -0.155, 0.13, 0.31, 0.03); g.fill(); spot(g, -0.135, -0.1, 0.038, '#d3202a'); spot(g, -0.135, 0, 0.038, LILAC); spot(g, -0.135, 0.1, 0.038, LILAC); g.fillStyle = BLACK; g.beginPath(); g.roundRect(-0.03, -0.055, 0.24, 0.15, 0.02); g.fill(); g.fillRect(0.05, -0.085, 0.08, 0.04); spot(g, 0.09, 0.02, 0.055, WHITE); spot(g, 0.09, 0.02, 0.038, BLACK); }); rows(g, W, m, 0.44, [['RED LIGHT', 0.075], ['CAMERA', 0.075]], BLACK, 0.045); bolts(g, W, H, m, 0.026); }),
+  /** green, to the expressway; blue, to what visitors look for: words, then where the arrow points */
+  guide: plate(([words, to, w]) => (g, W, H, m) => { void w; sheet(g, W, H, m, GREEN, WHITE, 0.05); const l = words!.split(';'), up = to === 'up', cap = 0.13, top = (H / m - (up ? 0.3 : 0) - l.length * cap - (l.length - 1) * 0.075) / 2; l.forEach((t, i) => line(g, [{ t, f: NAME, cap: cap * m }], 0, W / 2 + (up ? 0 : (to === 'left' ? 0.17 : -0.17) * m), (top + cap + i * (cap + 0.075)) * m, W - (up ? 0.16 : 0.5) * m, 0.94, WHITE)); sym(g, up ? W / 2 : to === 'left' ? 0.21 * m : W - 0.21 * m, up ? H - 0.2 * m : H / 2, m, () => level(g, 0.27, 0.055, 0.15, WHITE), up ? -Math.PI / 2 : to === 'left' ? Math.PI : 0); }, GREEN, 170),
+  blue: plate(([words, to]) => (g, W, H, m) => { sheet(g, W, H, m, BLUE, WHITE, 0.026); const right = to === 'right', left = to === 'left'; line(g, [{ t: words!, f: NAME, cap: 0.085 * m }], 0, W / 2 + (left ? 0.075 : -0.075) * m, H / 2 + 0.042 * m, W - 0.27 * m, 0.9, WHITE); sym(g, left ? 0.105 * m : W - 0.105 * m, H / 2, m, () => level(g, 0.12, 0.028, 0.075, WHITE), left ? Math.PI : right ? 0 : -Math.PI / 2); }, BLUE),
+  /** backs of signs collect stickers where people go out */
+  stuck: plate(([n]) => (g, W, H, m, q) => { const c = ['#111214', '#e8e4d8', '#c8202a', '#1f5fae', '#f0c020', '#2f8a4c', '#e86aa0', '#f07a28'], words = ['HELLO', 'loud', 'T.O.', 'NO FUN', 'yes!', 'RADIO', '416', 'zine', 'SKATE', 'OK OK']; for (let i = 0; i < 5 + Number(n) * 3; i++) { const w = (0.05 + q() * 0.09) * m, h = w * (0.45 + q() * 0.5), x = (0.18 + q() * 0.64) * W, y = (0.12 + q() * 0.76) * H, bg = c[Math.floor(q() * c.length)]!; g.save(); g.translate(x, y); g.rotate((q() - 0.5) * 0.9); g.fillStyle = bg; if (q() < 0.25) { g.beginPath(); g.arc(0, 0, w * 0.42, 0, 7); g.fill(); } else { rr(g, -w / 2, -h / 2, w, h, 0.004 * m); g.fill(); } txt(g, words[Math.floor(q() * words.length)]!, { f: 'archivo', w: 800 }, /e8e4|f0c0/.test(bg) ? '#111214' : '#f4f2ea', 0, 0, w * 0.76, h * 0.42); g.restore(); } }, '#8f9294', 220),
+};

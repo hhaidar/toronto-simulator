@@ -1,0 +1,14 @@
+// Settings for Cloudflare (Workers with static assets, no program of its own). What to do: README.md, "On Cloudflare".
+{
+  // must be the name of the project in the dashboard, or its build stops
+  "name": "toronto",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  // toronto.haidar647.workers.dev, and the domain; Cloudflare makes its DNS entry and certificate on the first deploy
+  "workers_dev": true,
+  "routes": [{ "pattern": "toronto.formandelement.com", "custom_domain": true }]
+}

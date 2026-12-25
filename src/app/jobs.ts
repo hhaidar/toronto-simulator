@@ -1,0 +1,115 @@
+/** Runs loading work in throwaway workers. */
+import type { Mat } from '../core/materials.ts';
+import { BIKE_IDS, VEHICLE_IDS, type ModelId } from '../models/vehicles/index.ts';
+import { buildBvh, primsOf, type Bvh } from '../render/bvh.ts';
+import type { Texture } from 'playcanvas';
+import type { Packer } from '../render/bc.ts';
+import { spent } from '../render/gpu.ts';
+import { late as lateOnes, seenFrom, type Late } from '../render/late.ts';
+import { at } from '../shared/at.ts';
+import { unpacked } from '../shared/bundle.ts';
+import { DEVICE, LEAN } from '../shared/device.ts';
+import { lineFree } from '../shared/line.ts';
+import { hire } from '../shared/room.ts';
+import type { Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
+import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
+import { edgeMap, type EdgeRings } from '../world/edges.ts';
+import { loadWear, type Wear } from '../world/looks-gpu.ts';
+import { adopt, type PackedGeo } from '../world/pack.ts';
+import { stow } from '../world/shelf.ts';
+import type { MetroStation } from '../shared/metro.ts';
+import { digStation, type DugStation } from '../world/metro-dig.ts';
+import { landNow } from '../shared/rise.ts';
+import { surfaceNames } from '../world/metro-surfaces.ts';
+import { PEOPLE, peopleOf, picturesOf, readManifest, type PeopleAssets, type PersonParts } from '../world/people-assets.ts';
+
+/** On phones the jobs that need much memory take turns, each in the place the one before has left. ('map' talks with the page while it runs, so it stays out of the line.) */
+const HEAVY: readonly string[] = LEAN ? ['trees', 'vehicles', 'signs', 'people', 'edges', 'bvh'] : []; let line: Promise<unknown> = Promise.resolve();
+/** `early` hears what a job tells before it is done. */
+function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early?: (e: never) => void): Promise<T> {
+  if (!HEAVY.includes(job)) return start(job, arg, transfer, early); const mine = line.then(() => start<T>(job, arg, transfer, early)); line = mine.catch(() => {}); return mine;
+}
+function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void): Promise<T> {
+  return new Promise((ok, fail) => {
+    const w = hire(`${at('/workers/build.js')}?device=${DEVICE}`, { type: 'module' }), end = () => w.terminate();
+    w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); };
+    w.onerror = (e) => { end(); fail(new Error(`${job} worker: ${e.message}`)); }; w.postMessage({ job, arg, page: document.baseURI }, transfer);
+    if (job === 'people') void lineFree('pictures').then(() => w.postMessage({ go: true })); // it gets ready, but its files are the largest and wait for their turn
+  });
+}
+
+/** Pictures decoded in the background, null where one is missing. */
+export const loadImages = async (urls: string[]): Promise<(ImageBitmap | null)[]> => run('images', await Promise.all(urls.map(async (u) => (await unpacked(u)) ?? at(u))));
+
+/** Everybody, with shapes and movements from one worker and pictures from another. */
+export async function loadEverybody(pack: Promise<Packer>, late: Late): Promise<{ a: PeopleAssets; pictures: Texture; wear: Wear | null }> {
+  const place = { dir: PEOPLE, at }, m = await readManifest(place), [parts, wear, pictures] = await Promise.all([run<PersonParts[]>('people', m), loadWear(PEOPLE, async (u) => (await loadImages([u]))[0]), late.texture(pack, { name: 'people', paths: picturesOf(m).map((i) => PEOPLE + i), wrap: true, aniso: 8, small: true })]);
+  if (!pictures) throw new Error('a picture is missing'); return { a: peopleOf(m, parts, place), pictures, wear };
+}
+
+/** All tree models, grown in the background. Defines their materials, so call `adoptTrees` before the material table is uploaded. */
+export const growTrees = (): Promise<{ trees: PackedTree[]; mats: readonly Mat[] }> => run('trees');
+export function adoptTrees(r: { trees: PackedTree[]; mats: readonly Mat[] }): PackedTree[] { adopt(r.trees.flatMap((t) => [...t.wood, ...t.leaves]), r.mats); return r.trees; }
+
+/** A station of the subway, dug in the background. */
+export const dig = (station: MetroStation): Promise<DugStation> => run<DugStation>('metro', { station, names: surfaceNames(), land: landNow() }).catch((err: unknown) => { console.warn(`${station.name} is dug on the main thread:`, err); return digStation(station, surfaceNames()); });
+
+/** So many workers build the landmarks beside the one with the city. */ const SHARES = LEAN ? 0 : 2;
+type FromSite = { site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare };
+/**
+ * The city as it stands, built in the background. `all`: with the stairs of the stations that are not finished. `site` and `rays`, what light can hit, define their materials; `rays` comes first (on phones
+ * after `site`), `top` a little later. Should a worker fail, the page runs the same file itself.
+ */
+export function prepareSite(all: boolean): { site: Promise<PackedSite & { ids: Uint16Array }>; rays: Promise<Bvh>; top: Promise<PackedTop> } {
+  const wait = <T>() => { let ok!: (v: T) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }; // (whoever waits for it hears it)
+  const site = wait<PackedSite>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), file = at('/workers/site.js'), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
+  const hear = (m: FromSite): void => { if (m.rays) rays.ok(m.rays); else if (m.site) { site.ok(m.site); if (alone || !SHARES) shares.ok([]); } else if (m.top) top.ok(m.top); else if (m.share && had.push(m.share) === SHARES) shares.ok(had); };
+  const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [site, top, rays, shares]) q.no(err); }); };
+  const start = (order: Order, transfer: Transferable[]): void => { const w = hire(`${file}${file.includes('?') ? '&' : '?'}device=${DEVICE}`, { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.share) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
+  const page = document.baseURI, ways = Array.from({ length: SHARES }, () => new MessageChannel()); start({ page, all, lean: LEAN, shares: ways.map((c) => c.port1) }, ways.map((c) => c.port1)); ways.forEach(({ port2 }, k) => start({ page, k, of: SHARES, port: port2 }, [port2]));
+  const lods = (l: { lods: PackedGeo[] }[]) => l.flatMap((q) => q.lods), name = (marks: PackedLandmark[], more: (PackedGeo | null)[], mats: readonly Mat[]): Uint16Array => { const ids = adopt([...marks.flatMap((m) => [m.geo, m.far, ...lods(m.pieces)]), ...more].filter((g) => !!g), mats); for (const m of marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!; return ids; };
+  const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {});
+  return { top: top.p, rays: sorted, site: Promise.all([site.p, shares.p]).then(([s, others]) => {
+    const ids = name(s.marks, [...lods(s.tops), ...lods(s.express.parts), ...lods(s.tiles), s.leds, s.names], s.mats); for (const o of others) name(o.marks.map((m) => m[1]), [], o.mats);
+    if (others.length) s.marks = others.flatMap((o) => o.marks).sort((a, b) => a[0] - b[0]).map((m) => m[1]); [...s.failed, ...others.flatMap((o) => o.failed)].forEach((f) => console.warn('left out:', f)); return Object.assign(s, { ids }); }) };
+}
+
+/** How far every spot is from a kerb and from a wall, worked out in the background. */
+export const measureEdges = (kerbs: EdgeRings, walls: EdgeRings): Promise<Uint16Array> => run<Uint16Array>('edges', [kerbs, walls]).catch((err: unknown) => { console.warn('distances to kerbs are worked out on the main thread:', err); return edgeMap(kerbs, walls); });
+
+/** The city sorted for ray tracing, in the background. `ids`: what the materials are called here. */
+function sortPrims(prims: Float32Array<ArrayBuffer>, ids: Uint16Array): Promise<Bvh> {
+  const spare = LEAN ? new Blob([prims]) : null, f = spare ? prims : prims.slice(); // (phones keep the second copy, for the case that the worker fails, outside the page's memory)
+  return run<Bvh>('bvh', { f, ids }, [f.buffer]).then((b) => { if (!spare) spent(prims); return b; }).catch(async (err: unknown) => { console.warn('the city is sorted on the main thread:', err); return buildBvh(primsOf(spare ? new Float32Array(await spare.arrayBuffer()) : prims, ids)); });
+}
+
+/**
+ * Lanes, footpaths and shores, laid out in the background. The worker starts on what the map alone tells it; `city` hands over
+ * what it needs to know besides, outlines nobody walks through and the height field. Null if that fails: then the main thread does it.
+ */
+export function surveyMap(seed: number): { city(solid: readonly number[][], heights: Float32Array): void; done: Promise<PackedMap | null> } {
+  const { port1, port2 } = new MessageChannel(), done = run<PackedMap>('map', { port: port2, seed }, [port2]).catch((err: unknown) => { console.warn('lanes and footpaths are laid out on the main thread:', err); return null; });
+  return { done, city(solid, heights) { const at = new Uint32Array(solid.length + 1); let n = 0; solid.forEach((r, i) => { n += r.length; at[i + 1] = n; }); const pts = new Float64Array(n); solid.forEach((r, i) => pts.set(r, at[i]!)); const h = heights.slice(); port1.postMessage({ at, pts, heights: h }, [at.buffer, pts.buffer, h.buffer]); } };
+}
+
+/** Shop signs, and their artwork, on its way into a texture: null when a page of it is missing, or while it has not been baked. */
+export async function hangSigns(clear: number[][], pack: Promise<Packer>): Promise<(PackedSigns & { art: Promise<Texture | null> }) | null> {
+  const none = (err: unknown): null => { console.warn('shop signs were left out:', err); return null; };
+  let art: Promise<Texture | null> | undefined;
+  try {
+    const s = await run<PackedSigns>('signs', clear, [], (pages: string[]) => { art = lateOnes.texture(pack, { name: 'signs', paths: pages.map((q) => (q.startsWith('/') ? q : `/textures/${q}`)), wrap: true, aniso: 16 }).catch(none); }); seenFrom('signs', s.near); if (LEAN) { known(s); stow(s.tiles); } return { ...s, art: art! };
+  } catch (err) { void art?.then((t) => t?.destroy()); return none(err); }
+}
+const known = (s: PackedSigns): void => { adopt(s.tiles.flatMap((t) => t.lods as PackedGeo[]), s.mats); };
+/** (Phones have done it already.) */ export const adoptSigns = (s: PackedSigns): void => { if (!LEAN) known(s); };
+
+type VehicleBatch = { models: PackedVehicle[]; failed: string[]; mats: readonly Mat[] };
+/** The whole fleet, split over three workers because the models are detailed. */
+export const buildFleet = (): Promise<VehicleBatch[]> => { const n = 3, share: ModelId[][] = Array.from({ length: n }, () => []); [...VEHICLE_IDS, ...BIKE_IDS].forEach((id, i) => share[i % n]!.push(id)); return Promise.all(share.map((ids) => run<VehicleBatch>('vehicles', ids))); };
+/** In the order the simulation numbers them, then the bikes without a rider. A model that failed is replaced by the sedan. */
+export function adoptFleet(batches: VehicleBatch[]): PackedVehicle[] {
+  const by = new Map<string, PackedVehicle>(); for (const b of batches) { adopt(b.models.flatMap((m) => m.lods), b.mats); b.failed.forEach((f) => console.warn('vehicle was left out:', f)); for (const m of b.models) by.set(m.id, m); }
+  const any = by.get('sedan') ?? [...by.values()][0]; if (!any) throw new Error('no vehicle could be built'); return [...VEHICLE_IDS, ...BIKE_IDS].map((id) => by.get(id) ?? ((BIKE_IDS as readonly string[]).includes(id) ? by.get('cyclist') : undefined) ?? any);
+}
+/** The finest shape of one vehicle (finest.ts), any time while the city runs: all its materials have been there from the start. */
+export const buildFinest = async (id: ModelId): Promise<PackedGeo> => { const { geo, mats } = await run<{ geo: PackedGeo; mats: readonly Mat[] }>('finest', id); adopt([geo], mats); return geo; };

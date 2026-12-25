@@ -1,0 +1,39 @@
+/* A controller: its buttons as small keys, the strip that says which of them count right now, and what steps aside for it. Colours and sizes come from hud.css. */
+.no-mouse, .no-mouse * { cursor: none !important; }
+.is-pad .k-keys kbd, .is-pad .th-corner, .is-pad .th-first, .is-pad .th-acts kbd, .is-pad .th-shut kbd { display: none !important; }
+/* the focus is always seen, or nobody knows what the button will press */
+.is-pad :is(button, summary, input):focus { outline: calc(var(--u) * .18) solid var(--focus); outline-offset: calc(var(--u) * .14); }
+.is-pad input[type='range']:focus::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--accent), 0 0 0 calc(var(--u) * .24) var(--plate), 0 0 0 calc(var(--u) * .4) var(--focus); }
+.is-pad .th-plan > .th-cross-hair { opacity: 1; }
+.th:not(.has-pad) .c-pad { display: none; }
+
+/* a button */
+.th kbd.th-cap2 { min-width: 0; padding: 0; border: 0; height: auto; font: 700 .86em/1 'TO Sign', system-ui, sans-serif; vertical-align: middle; }
+.th-cap2 > span { display: none; align-items: center; justify-content: center; }
+.th[data-pad='playstation'] .p-playstation, .th[data-pad='nintendo'] .p-nintendo, .th:is([data-pad='xbox'], :not([data-pad])) .p-xbox { display: flex; }
+.th .th-cap2 svg { width: 1.9em; height: 1.9em; }
+.th-cap2.is-round > span { width: 1.95em; height: 1.95em; border: .14em solid currentColor; border-radius: 50%; }
+.th .th-cap2.is-round svg { width: 1.32em; height: 1.32em; }
+.th-cap2.is-click > span { font-size: .82em; width: 2.4em; height: 2.4em; box-shadow: inset 0 0 0 .14em var(--plate), inset 0 0 0 .24em currentColor; }
+.th-cap2.is-side > span { min-width: 2.3em; height: 1.75em; padding: 0 .35em; border: .14em solid currentColor; border-radius: .75em .75em .35em .35em; }
+.th-cap2.is-small > span { width: 1.95em; height: 1.75em; border: .14em solid currentColor; border-radius: .9em; }
+.th .th-cap2.is-small svg { width: 1.4em; height: 1.4em; }
+.th .th-cap2.is-bare svg { width: 2.15em; height: 2.15em; }
+.th .p-wide svg { width: 2.7em; height: 1.95em; }
+.th:not(.has-touchpad) .p-wide, .th.has-touchpad .p-plain { display: none; }
+.th-caps { display: contents; }
+.th .th-padlines dl { align-items: center; gap: var(--s3) var(--s4); }
+.th .th-padlines dt { gap: var(--s1); }
+
+/* the strip */
+.th-pads { position: absolute; z-index: 6; left: 50%; bottom: max(var(--s4), var(--sb)); translate: -50% 0; display: flex; align-items: center; gap: calc(var(--u) * 1.3); max-width: calc(100% - var(--u) * 2); padding: .42em 1.05em; font-size: var(--t2); font-weight: 600; white-space: nowrap; color: var(--ink); background: var(--plate); border: 2px solid var(--rim); border-radius: var(--r2); filter: drop-shadow(0 .12em .45em rgba(0, 0, 0, .3)); opacity: 0; transform: translateY(.4em); transition: opacity .35s, transform .4s var(--go); pointer-events: none; }
+.th-pads.is-on { opacity: 1; transform: none; }
+.th-pads > span { display: flex; align-items: center; gap: .42em; }
+.is-pad .th-hintbox { bottom: calc(max(var(--s4), var(--sb)) + var(--u) * 3.6); }
+/* beside the menu */
+.th.is-in[data-over='panel'] .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); }
+.th:not(.is-in)[data-over='panel'] .th-pads { left: calc(50% + var(--u) * 26); width: max-content; max-width: calc(100% - var(--u) * 56); }
+/* beside the card of the map, not over it, and above the line that says who drew the streets */
+.th:is(:not(.is-in), [data-over='map']):not([data-over='panel'], [data-over='help']) .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); bottom: calc(max(var(--s3), var(--sb)) + var(--u) * 4.4); }
+@media (max-aspect-ratio: 1/1), (max-width: 900px) { .th[data-over='panel'] .th-pads { bottom: auto !important; top: max(var(--s4), var(--st)); } .th .th-pads { left: 50% !important; max-width: calc(100% - var(--u) * 1.2) !important; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s4); } }
+@media (prefers-reduced-motion: reduce) { .th-pads { transition: opacity .2s; transform: none; } }

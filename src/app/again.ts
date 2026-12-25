@@ -1,0 +1,63 @@
+/**
+ * The graphics chip can go away under a page: a new driver, too many other pages. The city does not keep itself a second time in memory (`letGo` in render/gpu.ts),
+ * so the page starts anew and puts its visitor back where they were, at the same hour and under the same sky. If that happens a third time in a row, it stays down and says so.
+ */
+import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
+import type { MoveMode } from '../ui/api.ts';
+import { PLACES } from './places.ts';
+import type { Simulation } from './simulation.ts';
+import type { HighSpot } from './tower.ts';
+
+const KEY = 'to.again', /** ms */ SPAN = 180_000, TRIES = 2;
+interface Visit { spot: HighSpot; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean }
+interface Kept { /** When it has happened, ms. */ at: number[]; visit?: Visit; /** The visitor had left the page by themselves. */ left?: true }
+
+const read = (): Kept | null => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null; } catch { return null; /* private window */ } };
+const keep = (k: Kept): boolean => { try { sessionStorage.setItem(KEY, JSON.stringify(k)); return true; } catch { return false; } };
+
+/** A phone ends a page that needs too much memory, without a word, and then loads it once more. A page that was ended while it built the city has left this note behind. */
+const NOTE = 'to.building';
+/** `true` when the building begins, `false` when it is over, however it went. */
+export function building(on: boolean): void { try { if (on) sessionStorage.setItem(NOTE, '1'); else sessionStorage.removeItem(NOTE); } catch { /* private window */ } }
+/** The last attempt was cut off. Tells it once, so that the next one is made. */
+export function cutOff(): boolean { try { const was = sessionStorage.getItem(NOTE) === '1'; building(false); return was; } catch { return false; } }
+
+/** Where pages of this tab were when somebody left them, by address and newest first: the way back leads through them. */
+const LEFT = 'to.left'; interface Left { url: string; visit: Visit }
+const lefts = (): Left[] => { try { return JSON.parse(sessionStorage.getItem(LEFT) ?? '[]') as Left[]; } catch { return []; } }, others = (): Left[] => lefts().filter((l) => l.url !== location.href);
+const keepLefts = (l: Left[]): void => { try { sessionStorage.setItem(LEFT, JSON.stringify(l.slice(0, 12))); } catch { /* private window */ } };
+const wayBack = (): boolean => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward';
+
+/** Where the page was when the chip went, or when somebody left it and now comes back to it. Tells it once. */
+export function comeBack(): Visit | null {
+  const k = read(), left = wayBack() ? lefts().find((l) => l.url === location.href)?.visit : undefined; keepLefts(others()); if (!k?.visit) return left ?? null;
+  keep({ at: k.at }); return k.left || Date.now() - (k.at.at(-1) ?? 0) < SPAN ? k.visit : (left ?? null);
+}
+
+/** Heights only count for somebody who flies, or who is up in the CN Tower. */
+const upThere = (sim: Simulation, p: Simulation['player']): Pick<HighSpot, 'y' | 'deck'> => { const z = sim.world?.tower?.zone; return { y: p.mode === 'fly' || z === 'top' ? p.y : undefined, deck: p.mode === 'walk' && (z === 'top' || z === 'cab') }; };
+const seen = (sim: Simulation): Visit => {
+  const p = sim.player as Simulation['player'] | undefined, d = sim.director, spot: HighSpot = p ? { ...PLACES[0]!, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, ...upThere(sim, p), .../* a floor of the subway */ sim.deep?.() } : PLACES[0]!;
+  return { spot, mode: p && p.mode !== 'drive' ? p.mode : 'walk', hour: d.env.hour, day: d.env.day, date: d.env.date, mood: d.env.mood, draw: d.env.draw, season: d.env.season as SeasonId, weather: d.weather, auto: d.auto };
+};
+
+/** Starts the page anew; false where that does not help. */
+export function startAnew(sim: Simulation): boolean {
+  const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN); if (at.length >= TRIES) return false;
+  if (!keep({ at: [...at, now], /* before anybody stands anywhere, the address still says where to go */ visit: sim.player ? seen(sim) : undefined })) return false; // it could not count, and might never stop
+  location.reload(); return true;
+}
+
+/**
+ * Browsers keep a page they have left for the way back, up to six of them, and of each city 130 to 200 MB stay in memory although it has given away all it can reach. It is of no use: a city
+ * without its graphics chip has to be built anew anyway. A kept page that is sent a message is thrown out, so every new city calls out once. (A lock, `unload` or `no-store` do not help.)
+ * Cities open in other tabs hear it too and take no notice.
+ */
+let door: BroadcastChannel | undefined;
+export function sendAway(): void { if (!('BroadcastChannel' in window)) return; door = new BroadcastChannel('to.page'); door.onmessage = () => {}; door.postMessage('a new city'); }
+
+/** When the page goes: notes where the visitor was. A browser may keep it for the way back all the same, but by then it has given everything away (room.ts): whoever comes back gets a new one, where they were. */
+export function untilThen(sim: Simulation): void {
+  const visit = sim.state.ready ? seen(sim) : undefined; if (visit) keepLefts([{ url: location.href, visit }, ...others()]);
+  window.addEventListener('pageshow', (e) => { if (!(e as PageTransitionEvent).persisted) return; document.body.style.visibility = 'hidden'; if (visit) keep({ at: read()?.at ?? [], visit, left: true }); location.reload(); }, { once: true });
+}

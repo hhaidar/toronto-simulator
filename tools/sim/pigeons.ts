@@ -1,0 +1,100 @@
+/**
+ * How do pigeons take it when somebody comes along? A walker goes straight through a flock, a runner does, and somebody passes by beside it; many flocks all over
+ * downtown, one after the other. Prints when heads go up, how many step aside or fly, how far they go and when they are back, and looks at every bird in
+ * every frame: none may stand in a wall, on a lane or in water, or fly through a house.
+ *   bun tools/sim/pigeons.ts [flocks = 30] [--gulls | --sparrows] [--city: the living city around Sankofa Square for 40 s, nobody moves but the people of the simulation]     (exit code 1 if something is not as it should be)
+ */
+import type { Poly } from '../../src/shared/city-types.ts';
+import { BEAST, DOES, WILD_MAX } from '../../src/sim/beasts.ts';
+import { Ctx } from '../../src/sim/ctx.ts';
+import { CitySim } from '../../src/sim/index.ts';
+import { ACT, VT, makePedState, makeVehicleState } from '../../src/sim/types.ts';
+import { Mask } from '../../src/sim/util.ts';
+import { Wildlife } from '../../src/sim/wildlife.ts';
+import { PARASOLS } from '../../src/models/landmarks/square-seats.ts';
+import { landAt } from '../../src/shared/land.ts';
+import { env, ground, load } from './town.ts';
+
+const t0 = performance.now(), CITY = process.argv.includes('--city'), S = await ground(), DT = 1 / 60, EYE = 1.83, want = Number(process.argv.slice(2).find((q) => /^\d+$/.test(q)) ?? 30), MODE_FLY = 4, MODE_ASIDE = 2, KIND = process.argv.includes('--gulls') ? BEAST.Gull : process.argv.includes('--sparrows') ? BEAST.Sparrow : BEAST.Pigeon, FEW = KIND === BEAST.Gull ? 2 : KIND === BEAST.Sparrow ? 4 : 6;
+console.log(`the city is there after ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+const inside = (r: ArrayLike<number>, x: number, z: number): boolean => { let c = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
+const boxed = (p: Poly) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.outer.length; i += 2) { a = Math.min(a, p.outer[i]!); c = Math.max(c, p.outer[i]!); b = Math.min(b, p.outer[i + 1]!); d = Math.max(d, p.outer[i + 1]!); } return { p, a, b, c, d }; };
+type Boxed = ReturnType<typeof boxed>; const LAYERS: Record<string, Boxed[]> = { wall: S.solid.map((outer) => boxed({ outer })), lane: S.streets.road.map(boxed), water: [...S.streets.lake, ...S.streets.pool].map(boxed) };
+/** Everything within reach of a place, with its true outline. */
+const around = (x: number, z: number, r: number) => { const near = Object.entries(LAYERS).map(([k, l]) => [k, l.filter((q) => q.a < x + r && q.c > x - r && q.b < z + r && q.d > z - r)] as const); return (X: number, Z: number, only?: string): string | null => { for (const [k, l] of near) { if (only && k !== only) continue; for (const q of l) if (X > q.a && X < q.c && Z > q.b && Z < q.d && inside(q.p.outer, X, Z) && !(q.p.holes ?? []).some((h) => inside(h, X, Z))) return k; } return null; }; };
+/** How far a point in a wall is from the open. */
+const deep = (x: number, z: number): number => { let best = 0; for (const q of LAYERS.wall!) if (x > q.a && x < q.c && z > q.b && z < q.d && inside(q.p.outer, x, z)) { const r = q.p.outer; let d = 1e9; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, ax = r[i]!, az = r[i + 1]!, dx = r[j]! - ax, dz = r[j + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } best = Math.max(best, d); } return best; };
+const mid = (l: number[]): number => (l.length ? l.slice().sort((a, b) => a - b)[l.length >> 1]! : NaN), span = (l: number[], d = 1): string => (l.length ? `${mid(l).toFixed(d)} (${Math.min(...l).toFixed(d)} to ${Math.max(...l).toFixed(d)})` : 'none');
+
+if (CITY) {
+  const { solid, made } = await load(), sim = new CitySim(S.streets, { seed: 1834, maxVehicles: 520, maxPeds: 640, solid, made }), s = sim.wild.state, F = sim.wild.flocks as any, cam = { x: 352, y: EYE, z: -947, yaw: 0.8 }, look = around(cam.x, cam.z, 170), was = new Uint8Array(WILD_MAX), n = { up: 0, flutter: 0, bad: 0, birds: 0, frames: 0 }, where = new Map<string, number>(); sim.setPlayer(cam.x, cam.z);
+  for (let f = 0; f < 40 * 60; f++) { sim.update(DT, cam, env(13)); n.frames++; for (let i = 0; i < WILD_MAX; i++) { if (s.kind[i] !== BEAST.Pigeon) { was[i] = 0; continue; } n.birds++; const m = F.mode[i]; if (m === MODE_FLY && was[i] !== MODE_FLY) { if (F.short[i]) n.flutter++; else n.up++; } was[i] = m; const k = f % 10 === 0 ? look(s.x[i]!, s.z[i]!, m === MODE_FLY ? 'wall' : undefined) : null; if (k) { n.bad++; const w = `${m === MODE_FLY ? 'flying' : 'standing'} ${k} at ${s.x[i]!.toFixed(1)}, ${s.z[i]!.toFixed(1)}`; where.set(w, (where.get(w) ?? 0) + 1); } } }
+  console.log(`40 s in the living city, ${(n.birds / n.frames).toFixed(0)} pigeons awake, the player stands still: ${n.up} took off, ${n.flutter} fluttered aside, ${n.bad} in a wrong place`); for (const [k, q] of [...where].slice(0, 12)) console.log(`  ${q} times ${k}`); process.exit(n.bad ? 1 : 0);
+}
+
+const road = new Mask(0.5); for (const p of S.streets.road) road.fill(p); const c = new Ctx(S.streets, road), wild = new Wildlife(S.streets, c, S.solid, 1834), W = wild as any, F = wild.flocks as any, s = wild.state, nobody = makePedState(1), e = env(13); wild.sky = S.heightAt; wild.flocks.otherLamp = () => false;
+const shades = [...S.streets.furniture.filter((q) => q[0].includes('umbrella')).map((q) => [q[1], q[2]] as const), ...PARASOLS.map((q) => [q[0], q[1]] as const)];
+/** Flocks with a free way through them, spread over the list, so that all parts of the city get their turn. */
+const homes: { h: number; yaw: number }[] = []; { const all: number[] = []; for (let h = 0; h < W.homes; h++) if (W.hk[h] === KIND && W.hn[h] >= FEW && W.hw[h] !== 2) all.push(h); const step = Math.max(1, Math.floor(all.length / (want * 1.6))); for (let q = 0; q < all.length && homes.length < want; q += step) { const h = all[q]!, x = W.hx[h], z = W.hz[h]; for (let a = 0; a < 12; a++) { const yaw = (a * Math.PI) / 6; let ok = true; for (let d = -15; d <= 12 && ok; d++) ok = W.free(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d); if (ok) { homes.push({ h, yaw }); break; } } } }
+console.log(`${homes.length} flocks`);
+
+interface Sum { birds: number; up: number[]; aside: number; flew: number; flutter: number; first: number[]; wave: number[]; land: number[]; back: number[]; never: number; bad: Map<string, number>; close: number; fast: number; nowhere: string[]; late: number; inWay: number; made: number; perched: number; tight: number; pairs: number }
+const run = (name: string, v: number, beside: number): Sum => {
+  const o: Sum = { birds: 0, up: [], aside: 0, flew: 0, flutter: 0, first: [], wave: [], land: [], back: [], never: 0, bad: new Map(), close: 9, fast: 0, nowhere: [], late: 0, inWay: 0, made: 0, perched: 0, tight: 0, pairs: 0 }, wrong = (k: string) => o.bad.set(k, (o.bad.get(k) ?? 0) + 1);
+  for (const { h, yaw } of homes) {
+    const hx = W.hx[h], hz = W.hz[h], hr = W.hr[h], sn = -Math.sin(yaw), cs = -Math.cos(yaw), side = beside ? hr + beside : 0, look = around(hx, hz, 110), cam = { x: 0, y: EYE, z: 0, yaw }, go = (d: number) => { cam.x = hx + sn * d - cs * side; cam.z = hz + cs * d + sn * side; };
+    go(-17); c.px = c.pz = 1e6; c.playerOn = false; c.begin(0, cam, e); wild.fill(); const mine: number[] = []; for (let i = 0; i < WILD_MAX; i++) if (s.kind[i] === KIND && W.home[i] === h) mine.push(i); o.birds += mine.length;
+    const seen = new Map(mine.map((i) => [i, { id: s.id[i]!, up: false, aside: false, flew: false, flutter: false, near: false, perched: false, x0: 0, z0: 0, mode: 0, air: false, x: s.x[i]!, z: s.z[i]! }])); let d = -17, first = -1, last = -1, home = -1, t = 0; const offs: number[] = [];
+    for (let f = 0; f < 60 * 130 && home < 0; f++) {
+      t = f * DT; if (t > 3 && d < 16) d += v * DT; go(d); c.begin(DT, cam, e); wild.update(DT, nobody); let away = 0;
+      for (const [i, q] of seen) {
+        if (s.kind[i] !== KIND || s.id[i] !== q.id) { seen.delete(i); continue; } const x = s.x[i]!, z = s.z[i]!, m = F.mode[i], top = m !== MODE_FLY && s.y[i]! > 5, air = m === MODE_FLY || top, near = Math.hypot(x - cam.x, z - cam.z), far = Math.hypot(x - q.x, z - q.z) / DT; o.fast = Math.max(o.fast, far); q.x = x; q.z = z;
+        if (t > 3 && d < 16) { if (!air && s.does[i] === DOES.Alert && !q.up) { q.up = true; o.up.push(near); } if (m === MODE_ASIDE && !q.aside) { q.aside = true; o.aside++; } if (!air) { o.close = Math.min(o.close, near); if (near < 1.3) q.near = true; } }
+        if (air && !q.air) { q.x0 = x; q.z0 = z; if (F.short[i]) { if (!q.flutter) { q.flutter = true; o.flutter++; } } else if (!q.flew) { q.flew = true; o.flew++; if (first < 0) { first = t; o.first.push(near); } last = t; offs.push(t); } }
+        if (!air && q.air && !F.short[i] && Math.hypot(x - q.x0, z - q.z0) > 6 && home < 0 && t < last + 9) o.land.push(Math.hypot(x - q.x0, z - q.z0)); q.air = air;
+        if (top && !q.perched) { q.perched = true; o.perched++; if (s.y[i]! < 8.5 || s.y[i]! > 9.3) wrong('on a lamp at the wrong height'); }
+        if (f % 5 === 0) { const hill = landAt(x, z), h0 = air && !top ? S.heightAt(x, z) - 0.15 - hill : 0; if (h0 > 1.6 && s.y[i]! - hill < h0 + 0.2 && s.y[i]! - hill > 3.4) wrong('through a roof'); if (air && s.y[i]! > 2.1 && s.y[i]! < 3.1 && shades.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6)) wrong('through a parasol'); const k = look(x, z, air ? 'wall' : undefined); if (k) { wrong(air ? `through a ${k}` : `in a ${k}`); if (o.nowhere.length < 6) o.nowhere.push(`${name}: ${air ? 'flying' : 'standing'} ${k} at ${x.toFixed(1)}, ${z.toFixed(1)}, height ${s.y[i]!.toFixed(1)}${k === 'wall' ? `, ${deep(x, z).toFixed(2)} m inside` : ''}`); } if (!(Number.isFinite(x + z + s.y[i]! + s.yaw[i]! + s.pitch[i]! + s.roll[i]!))) wrong('not a number'); if (!air && s.y[i]! < 0.1 && s.y[i]! > -0.5) wrong('sunk'); }
+        if (air || Math.hypot(x - hx, z - hz) > hr + 5) away++;
+      }
+      if (f % 15 === 0 && t > 3) { const on = [...seen.keys()].filter((i) => F.mode[i] < 4 && s.y[i]! < 5); for (let a = 0; a < on.length; a++) for (let b = 0; b < a; b++) { o.pairs++; if (Math.hypot(s.x[on[a]!]! - s.x[on[b]!]!, s.z[on[a]!]! - s.z[on[b]!]!) < (KIND === BEAST.Sparrow ? 0.07 : 0.14)) o.tight++; } }
+      if (first >= 0 && t > first + 5 && away <= seen.size * 0.25) home = t - first; if (first < 0 && d >= 16 && t > 40) break; if (!seen.size) break;
+    }
+    for (const q of seen.values()) if (q.near) { o.inWay++; if (q.aside || q.flutter || q.flew) o.made++; }
+    if (first >= 0) { o.wave.push(offs[Math.ceil(offs.length * 0.8) - 1]! - first); o.late += offs.filter((q) => q > first + 1).length; if (home < 0) { o.never++; const out = [...seen.keys()].filter((i) => Math.hypot(s.x[i]! - hx, s.z[i]! - hz) > hr + 5); if (o.nowhere.length < 12) o.nowhere.push(`${name}: flock ${h} at ${hx.toFixed(0)}, ${hz.toFixed(0)} not back: ${out.length} of ${seen.size} birds away, its middle ${Math.hypot(W.cx[h] - hx, W.cz[h] - hz).toFixed(0)} m from home, wants back ${F.back[h] ? `in ${(F.back[h] - c.clock).toFixed(0)} s` : 'no more'}, birds in state ${out.map((i) => F.mode[i]).join(' ')}, under way in ${out.map((i) => (F.late[i] ? (F.late[i] - c.clock).toFixed(0) : '-')).join(' ')}`); } else o.back.push(home); }
+  }
+  console.log(`\n${name}: ${o.birds} birds\n  heads up at ${span(o.up)} m, ${o.up.length} birds\n  ${o.aside} stepped aside, ${o.flutter} fluttered aside, ${o.flew} flew off, ${o.perched} sat on a lamp for a while; of ${o.inWay} within 1.3 m ${o.made} made way; nearest on the ground ${o.close.toFixed(2)} m, fastest ${o.fast.toFixed(1)} m/s`);
+  if (o.flew) console.log(`  the first of a flock takes off at ${span(o.first)} m, eight of ten are up ${span(o.wave, 2)} s later, ${o.late} birds follow after more than a second\n  they land ${span(o.land)} m away; home again after ${span(o.back, 0)} s, ${o.never} flocks not within two minutes`);
+  console.log(`  two in the same place: ${o.tight} of ${o.pairs} pairs looked at (${((1000 * o.tight) / (o.pairs || 1)).toFixed(2)} in a thousand)`);
+  console.log(`  wrong places: ${[...o.bad].map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`); for (const q of o.nowhere) console.log(`    ${q}`); return o;
+};
+/** Short scenes with the same flocks: how many take off, and how many leave the ground at all. `f` moves the camera (it begins 40 m off, `t` runs from 0 after three quiet seconds) and may put others into the street. */
+const walk = makePedState(1), ride = makeVehicleState(1), scene = (name: string, f: (t: number, hx: number, hz: number, sn: number, cs: number, cam: { x: number; y: number; z: number; yaw: number }) => void, seconds = 6, quiet = 3): number => {
+  let birds = 0, off = 0, hop = 0, aside = 0, at: number[] = []; for (const { h, yaw } of homes) {
+    const hx = W.hx[h], hz = W.hz[h], sn = -Math.sin(yaw), cs = -Math.cos(yaw), cam = { x: hx - sn * 40, y: EYE, z: hz - cs * 40, yaw }, did = new Map<number, number>(); walk.count = ride.count = 0; if (!quiet) f(0, hx, hz, sn, cs, cam); c.begin(0, cam, e); wild.fill(); for (let i = 0; i < WILD_MAX; i++) if (s.kind[i] === KIND && W.home[i] === h) did.set(i, 0); birds += did.size;
+    for (let q = 0; q < (seconds + quiet) * 60; q++) { const t = q * DT - quiet; if (t >= 0) f(t, hx, hz, sn, cs, cam); c.begin(DT, cam, e); wild.update(DT, walk, ride); for (const [i, was] of did) { const m = F.mode[i], now = m === MODE_FLY ? (F.short[i] ? 2 : 3) : m === MODE_ASIDE ? 1 : 0; if (now > was) { did.set(i, now); if (now === 3) { const who = walk.count ? [walk.x[0]!, walk.z[0]!] : ride.count ? [ride.x[0]!, ride.z[0]!] : [cam.x, cam.z]; at.push(Math.hypot(s.x[i]! - who[0]!, s.z[i]! - who[1]!)); } } } }
+    for (const v of did.values()) { if (v === 3) off++; if (v === 2) hop++; if (v === 1) aside++; }
+  } walk.count = ride.count = 0; console.log(`${name.padEnd(62)} of ${birds}: ${off} flew off${at.length ? ` at ${span(at)} m` : ''}, ${hop} fluttered, ${aside} stepped aside`); return off / birds;
+};
+const flaws: string[] = [], must = (ok: boolean, what: string) => { if (!ok) flaws.push(what); };
+const a = run('a walker straight through them, 1.95 m/s', 1.95, 0), b = run('a runner straight through them, 5.4 m/s', 5.4, 0), p = run('a passer-by 2.5 m beside them, 1.95 m/s', 1.95, 2.5);
+if (KIND !== BEAST.Pigeon) {
+  const tiny = KIND === BEAST.Sparrow; for (const [n, o] of [['walker', a], ['runner', b], ['passer-by', p]] as const) must(!o.bad.size, `${n}: nobody in a wall, on a lane or in water`); must(b.flew > b.birds * 0.8, 'runner: nearly all fly off'); must(b.never <= homes.length * 0.1, 'runner: they come back'); must(b.land.filter((q) => q < (tiny ? 5 : 13) || q > (tiny ? 26 : 48)).length <= b.land.length * 0.1, 'runner: they land where they should');
+  if (tiny) { must(a.flew > a.birds * 0.8 && mid(a.first) > 2.4, 'walker: sparrows are off before one is near'); } else { must(mid(b.first) < 7, 'runner: gulls wait longer than pigeons'); must(a.flew < a.birds * 0.3, 'walker: most gulls stay on the ground'); }
+  console.log(`\n${((performance.now() - t0) / 1000).toFixed(0)} s in all. ${flaws.length ? `NOT AS IT SHOULD BE:\n  ${flaws.join('\n  ')}` : 'ALL AS IT SHOULD BE'}`); process.exit(flaws.length ? 1 : 0);
+}
+must(mid(a.up) > 3.5 && mid(a.up) < 7, 'walker: heads go up at 3.5 to 7 m'); must(a.made > a.inWay * 0.9, 'walker: whoever is within 1.3 m makes way'); must(a.flew <= a.birds * 0.05, 'walker: hardly any flies off'); must(a.flutter <= a.birds * 0.2, 'walker: few flutter'); must(a.close > 0.3, 'walker: nobody is trodden on');
+must(b.flew > b.birds * 0.85, 'runner: nearly all fly off'); must(b.late > 0 && b.late < b.birds * 0.25, 'runner: a few bold ones go late'); must(mid(b.first) > 5 && mid(b.first) < 10, 'runner: the first is off at 5 to 10 m'); must(mid(b.wave) > 0.15 && mid(b.wave) < 0.75, 'runner: a wave, not one bang'); must(b.land.filter((q) => q < 13 || q > 42).length <= b.land.length * 0.1, 'runner: they land 15 to 40 m away'); must(b.never <= homes.length * 0.1, 'runner: they come back');
+must(p.flew === 0, 'passer-by: none flies off'); must(p.aside < p.birds * 0.4, 'passer-by: most stay where they are'); for (const [n, o] of [['walker', a], ['runner', b], ['passer-by', p]] as const) must(!o.bad.size, `${n}: nobody in a wall, on a lane or in water`);
+console.log(''); type Cam = { x: number; y: number; z: number }; const to = (cam: Cam, x: number, y: number, z: number) => { cam.x = x; cam.y = y; cam.z = z; };
+const folk = (act: number, v: number) => (t: number, hx: number, hz: number, sn: number, cs: number) => { walk.count = 1; walk.x[0] = hx + sn * (v * t - 14); walk.z[0] = hz + cs * (v * t - 14); walk.yaw[0] = Math.atan2(-sn, -cs); walk.speed[0] = v; walk.action[0] = act; };
+must(scene('the player appears in their midst (teleport)', (_, x, z, __, ___, cam) => to(cam, x, EYE, z)) === 0, 'teleport: none flies off'); must(scene('the page has just loaded, the player stands among them', (_, x, z, __, ___, cam) => to(cam, x, EYE, z), 6, 0) === 0, 'loading: none flies off');
+must(scene('the player leaps 4 m towards them in one slow frame', (t, x, z, sn, cs, cam) => { const d = t > 2 ? 3 : 7; to(cam, x - sn * d, EYE, z - cs * d); }) === 0, 'short leap: none flies off'); must(scene('a camera flies through 1.5 m above them, 16 m/s', (t, x, z, sn, cs, cam) => to(cam, x + sn * (16 * t - 40), 1.65, z + cs * (16 * t - 40))) > 0.8, 'low camera: they fly off'); must(scene('a camera flies over them 30 m up, 40 m/s', (t, x, z, sn, cs, cam) => { const k = Math.min(1, t); to(cam, x + sn * (40 * t - 40), EYE + 28 * k * 1, z + cs * (40 * t - 40)); if (t < 0.01) to(cam, x - sn * 40, 30, z - cs * 40); else cam.y = 30; }, 4) === 0, 'high camera: they stay');
+must(scene('the player stands 3 m off, then jumps', (t, x, z, sn, cs, cam) => { const j = t - 5; to(cam, x - sn * 3, EYE + (j > 0 && j < 0.795 ? 3.9 * j - 4.905 * j * j : 0), z - cs * 3); }, 8) > 0.3, 'jump: many fly off');
+must(scene('somebody of the city walks through them', folk(ACT.Walk, 1.35), 20) < 0.05, 'passers-by of the city: they stay'); const jog = scene('a jogger of the city runs through them', folk(ACT.Jog, 2.9), 10); must(jog > 0.3, 'jogger: many fly off');
+must(scene('a bicycle rides through them, 5 m/s', (t, x, z, sn, cs) => { ride.count = 1; ride.type[0] = VT.Cyclist; ride.x[0] = x + sn * (5 * t - 20); ride.z[0] = z + cs * (5 * t - 20); ride.yaw[0] = Math.atan2(-sn, -cs); ride.speed[0] = 5; }, 8) > 0.5, 'bicycle: most fly off');
+must(scene('a car drives by 9 m beside them, 12 m/s', (t, x, z, sn, cs) => { ride.count = 1; ride.type[0] = VT.Sedan; ride.x[0] = x + sn * (12 * t - 40) - cs * 9; ride.z[0] = z + cs * (12 * t - 40) + sn * 9; ride.yaw[0] = Math.atan2(-sn, -cs); ride.speed[0] = 12; }, 7) === 0, 'car in its lane: they stay');
+{ // somebody keeps still: do they come closer again?
+  const near = [0, 0]; let n = 0; for (const { h, yaw } of homes) { const x = W.hx[h] + Math.sin(yaw) * (W.hr[h] + 2.5), z = W.hz[h] + Math.cos(yaw) * (W.hr[h] + 2.5), cam = { x, y: EYE, z, yaw }; c.begin(0, cam, e); wild.fill(); n++; for (let f = 0; f <= 60 * 60; f++) { c.begin(DT, cam, e); wild.update(DT, nobody); if (f === 180 || f === 3600) { let d = 99; for (let i = 0; i < WILD_MAX; i++) if (s.kind[i] === KIND && W.home[i] === h) d = Math.min(d, Math.hypot(s.x[i]! - x, s.z[i]! - z)); near[f === 180 ? 0 : 1]! += d; } } }
+  console.log(`the player stands still beside them: the nearest bird is ${(near[0]! / n).toFixed(1)} m off at first, ${(near[1]! / n).toFixed(1)} m after a minute`); must(near[1]! < near[0]!, 'standing still: they come closer');
+}
+console.log(`\n${((performance.now() - t0) / 1000).toFixed(0)} s in all. ${flaws.length ? `NOT AS IT SHOULD BE:\n  ${flaws.join('\n  ')}` : 'ALL AS IT SHOULD BE'}`); process.exit(flaws.length ? 1 : 0);

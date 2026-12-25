@@ -1,0 +1,42 @@
+/** A Geo as the GPU wants it. Free of engine imports, so workers can use it. */
+import type { Geo, PartDef } from '../core/geo.ts';
+import { defineMaterial, materialTable, type Mat } from '../core/materials.ts';
+import { isCabin, isCutout, isDoorway, isHall } from './mats.ts';
+
+export interface PackedGeo {
+  /** 28 bytes per vertex: position f32×3, normal i8×4, uv f32×2, material u16, part u16. */ buf: ArrayBuffer; n: number;
+  min: [number, number, number]; max: [number, number, number];
+  opaque: Uint16Array | Uint32Array | null; cut: Uint16Array | Uint32Array | null; tris: number;
+  /** So many indices at the end of `opaque` belong to cabin glass, which has a shader of its own, so many behind them to the glass of halls, and so many before them to open doors. */ panes: number; halls: number; ways: number;
+  /** Largest horizontal distance from the origin. */ r: number; parts: PartDef[];
+}
+
+/** Interleave the vertices and split the triangles into opaque and cut-out ones. */
+export function packGeo(g: Geo): PackedGeo {
+  const n = g.vertexCount, buf = new ArrayBuffer(n * 28), f = new Float32Array(buf), i8 = new Int8Array(buf), u16 = new Uint16Array(buf), T = materialTable(), cutout = T.map(isCutout), cabin = T.map(isCabin), hall = T.map(isHall), way = T.map(isDoorway), { pos, nrm, uv, mat, part, idx } = g;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, r = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 7, b = i * 28 + 12, x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!; f[o] = x; f[o + 1] = y; f[o + 2] = z;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; const h = x * x + z * z; if (h > r) r = h;
+    i8[b] = Math.round(nrm[i * 3]! * 127); i8[b + 1] = Math.round(nrm[i * 3 + 1]! * 127); i8[b + 2] = Math.round(nrm[i * 3 + 2]! * 127);
+    f[o + 4] = uv[i * 2]!; f[o + 5] = uv[i * 2 + 1]!; u16[i * 14 + 12] = mat[i]!; u16[i * 14 + 13] = part[i] ?? 0;
+  }
+  let c = 0, panes = 0, halls = 0, ways = 0; for (let t = 0; t < idx.length; t += 3) { const m = mat[idx[t]!]!; if (cutout[m]) c += 3; else if (cabin[m]) panes += 3; else if (hall[m]) halls += 3; else if (way[m]) ways += 3; }
+  const make = (k: number) => (n < 65536 ? new Uint16Array(k) : new Uint32Array(k)), opaque = make(idx.length - c), cut = make(c); let a = 0, b = 0, h = opaque.length - halls, q = h - panes, d = q - ways;
+  for (let t = 0; t < idx.length; t += 3) {
+    const m = mat[idx[t]!]!, i = idx[t]!, j = idx[t + 1]!, k = idx[t + 2]!;
+    if (cutout[m]) { cut[b++] = i; cut[b++] = j; cut[b++] = k; } else if (cabin[m]) { opaque[q++] = i; opaque[q++] = j; opaque[q++] = k; } else if (hall[m]) { opaque[h++] = i; opaque[h++] = j; opaque[h++] = k; } else if (way[m]) { opaque[d++] = i; opaque[d++] = j; opaque[d++] = k; } else { opaque[a++] = i; opaque[a++] = j; opaque[a++] = k; }
+  }
+  return { buf, n, min: [x0, y0, z0], max: [x1, y1, z1], opaque: opaque.length ? opaque : null, panes, halls, ways, cut: b ? cut : null, tris: g.triangleCount, r: Math.sqrt(r), parts: g.parts };
+}
+export const packed = (g: Geo | PackedGeo): PackedGeo => ('buf' in g ? g : packGeo(g));
+/** Everything in a packed model that can change threads without a copy. */
+export const buffersOf = (p: PackedGeo): ArrayBuffer[] => [p.buf, p.opaque?.buffer, p.cut?.buffer].filter((b): b is ArrayBuffer => !!b);
+
+/** Material ids are handed out in load order, so a worker's ids mean nothing here: define its materials and translate. Returns their ids here. */
+export function adopt(models: PackedGeo[], table: readonly Mat[]): Uint16Array {
+  const ids = Uint16Array.from(table, ({ id: _, name, ...def }) => defineMaterial(name, def));
+  for (const m of models) renumber(m.buf, ids); return ids;
+}
+/** Gives the vertices the numbers that their materials have here. */
+export function renumber(buf: ArrayBuffer, ids: Uint16Array): void { const u = new Uint16Array(buf); for (let i = 12; i < u.length; i += 14) u[i] = ids[u[i]!]!; }

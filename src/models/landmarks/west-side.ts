@@ -1,0 +1,30 @@
+/** Landmarks west of Bathurst Street and around it: CityPlace, Fort York, Liberty Village, Trinity Bellwoods. Only those inside the map are built (index.ts): without the west, none. */
+import { automotiveBuilding } from './automotive-building.ts';
+import { bandshell } from './bandshell.ts';
+import { peaceMemorial } from './peace-memorial.ts';
+import { queenElizabeth } from './queen-elizabeth.ts';
+import { fortRouille } from './fort-rouille.ts';
+import { betterLiving } from './better-living.ts';
+import { coliseumTowers } from './coliseum-towers.ts';
+import { foodBuilding } from './food-building.ts';
+import { scaddingCabin } from './scadding-cabin.ts';
+import { margaretFountain } from './margaret-fountain.ts';
+import { BELLWOODS } from './bellwoods.ts';
+import { canoeCampus } from './canoe-campus.ts';
+import { canoeLanding } from './canoe-landing.ts';
+import { dufferinGate } from './dufferin-gate.ts';
+import { enercare } from './enercare.ts';
+import { fortCentre } from './fort-centre.ts';
+import { fortYork } from './fort-york.ts';
+import { parade } from './parade.ts';
+import { princesGates } from './princes-gates.ts';
+import { stadium } from './stadium.ts';
+import { leckieBents } from './leckie-bents.ts';
+import { libertyMetro } from './liberty-metro.ts';
+import type { LandmarkDef } from './types.ts';
+import { WEST_BRIDGES } from './west-bridges.ts';
+import { fire346 } from './fire-346.ts';
+import { station334 } from './station-334.ts';
+import { BUFFER_STOPS } from './buffer-stops.ts';
+
+export const WEST_SIDE: LandmarkDef[] = [fortYork, fortCentre, ...WEST_BRIDGES, ...BUFFER_STOPS, canoeLanding, canoeCampus, leckieBents, libertyMetro, parade, station334, fire346, ...BELLWOODS, princesGates, enercare, automotiveBuilding, stadium, dufferinGate, bandshell, peaceMemorial, margaretFountain, queenElizabeth, scaddingCabin, fortRouille, coliseumTowers, betterLiving, foodBuilding];

@@ -1,0 +1,60 @@
+/**
+ * St. Stanislaus Kostka on Denison Avenue, built 1879-80 as West Presbyterian Church by Gordon and Helliwell and bought for the Polish parish in 1911: yellow brick Gothic. The front looks east:
+ * a steep gable with one great window over the doors, a slim turret under a copper cap on its south side, a stout tower with a copper needle on the north, a low eight-sided stair beside it.
+ * Outline and tops follow OpenStreetMap and the City's survey of 2026, the front a photograph; the sides behind trees, the back and the length of the needle are a guess (docs/credits/churches-west.md).
+ */
+import { Geo, type V2, type V3 } from '../../core/geo.ts';
+import { CH, buttress, coping, corbels, cross, door, facet, hood, lancet, oct, octa, pierced, plinth, slope, win, type Dress, type Hole, type Win } from './church-kit.ts';
+import { Face, beam, clean, lookFrom, rect, ringRect, sheet, slab, steps } from './kit.ts';
+import { climb } from './mount-carmel.ts';
+import type { LandmarkDef, PropLight } from './types.ts';
+
+const OX = -1510, OZ = -621, F = (ax: number, az: number, bx: number, bz: number): Face => Face.from(ax - OX, az - OZ, bx - OX, bz - OZ), P = (x: number, y: number, z: number): V3 => [x - OX, y, z - OZ], RR = (x0: number, z0: number, x1: number, z1: number): number[] => ringRect(x0 - OX, z0 - OZ, x1 - OX, z1 - OZ);
+const BRICK = CH.buff, T: Dress = { wall: BRICK, trim: BRICK, roof: CH.slate, metal: CH.stone };
+const light = (c: number, w: number, v0: number, vs: number, o: Partial<Win> = {}): Win => win(c, w, v0, vs, { k: 1.1, label: 0.13, bars: 2, depth: 0.32, ...o });
+const course = (g: Geo, f: Face, u0: number, u1: number, v: number, h = 0.18, d = 0.12): void => { g.use(CH.honeystone); slab(g, f, u0, v, u1, v + h, 0, d, 'lr'); };
+
+/** The street wall lies at XF; from south to north: aisle, gable, tower, stair. */
+const XF = -1495.9, ZA = -612.4, ZG = -617.8, ZT = -625.8, ZS = -631, RIDGE = 19.5, FOOT = 14.3, SILL = 1.05, ZR = (ZG + ZT) / 2;
+function front(g: Geo, hi: boolean): void {
+  // gable with the great window over the doors
+  const f = F(XF, ZG, XF, ZT), L = f.len, m = L / 2, W = 4.2; pierced(g, f, hi, T, [[0, 0], [L, 0], [L, FOOT], [m, RIDGE], [0, FOOT]], [win(m, W, 5.3, 8.3, { lights: 5, k: 0.86, head: 'foils', label: 0.3, bars: 3, depth: 0.6, sill: true }), ...[-1, 0, 1].map((i) => light(m + i * 1.05, 0.5, 12.9, i ? 14.4 : 15.2, { fill: 'louvres', label: 0.1, sill: false }))]);
+  g.use(CH.honeystone); hood(g, f, m, W, 8.3, 0.86, 0.55, 0.75, 0.12, 0, hi ? 6 : 3); coping(g, f, -0.1, FOOT - 0.1, m, RIDGE + 0.12, L + 0.1, CH.honeystone, { w: 0.55, t: 0.2, d: 0.16, caps: false }); { const p = f.p(m, 0, -0.1); g.use(BRICK); g.box(p[0], RIDGE + 0.45, p[2], 0.55, 1, 0.75, 'yY'); g.use(CH.honeystone); g.box(p[0], RIDGE + 1, p[2], 0.7, 0.18, 0.9); }
+  // a wall of dark wood with three doors below the window
+  g.use(CH.oak); slab(g, f, m - W / 2, SILL, m + W / 2, 5.1, 0, 0.05); if (hi) { climb(g, f, [0.4, FOOT + 0.5], [m, RIDGE], BRICK, 0.6); climb(g, f, [L - 0.4, FOOT + 0.5], [m, RIDGE], BRICK, 0.6); g.use(CH.honeystone); slab(g, f, m - W / 2 - 0.1, 5.1, m + W / 2 + 0.1, 5.3, 0, 0.16); g.use(CH.oak); for (let i = 0; i <= 4; i++) { const u = m - W / 2 + (i * W) / 4; slab(g, f, u - 0.07, SILL, u + 0.07, 5.1, 0.05, 0.13, 'tb'); } slab(g, f, m - W / 2, 3.45, m + W / 2, 3.65, 0.05, 0.13, 'lr'); g.use(CH.amber); for (const i of [0, 3]) for (const v of [1.6, 3.9]) { const u = m - W / 2 + ((i + 0.5) * W) / 4; sheet(g, f, lancet(u, 0.5, v, v + 0.7, 1, 2), [], 0.06); } cross(g, f, m, 3.75, 0.14, 1.15, CH.stone, { t: 0.09 }); g.use(CH.iron); slab(g, f, m - 0.015, SILL, m + 0.015, 3.45, 0.05, 0.06, 'tb'); course(g, f, 0, L, 12.55, 0.18, 0.16); }
+  // aisle under half a gable
+  const a = F(XF, ZA, XF, ZG), A = a.len; pierced(g, a, hi, T, [[0, 0], [A, 0], [A, 12.7], [0, 8.2]], [light(3, 0.7, 6.3, 7.9), door(2.9, 1.55, 3.3, { sill: SILL, orders: 1, head: 'oak', label: 0.24, tread: 0 })]); g.use(CH.honeystone); beam(g, a.p(-0.2, 8.05, -0.12), a.p(A, 12.75, -0.12), 0.55, 0.2, [0.001, 1, 0], hi); if (hi) climb(g, a, [0.2, 8.3], [A - 0.8, 12.1], BRICK, 0.6);
+  // turret on a stepped buttress between the two
+  { const p = f.p(0.1, 0, 0.15), n = hi ? 1 : 0; buttress(g, f, -0.75, 0.95, 0, [{ y: 3.6, p: 1, slope: 0.6 }, { y: 7.2, p: 0.8, slope: 0.6 }, { y: 11.5, p: 0.6, slope: 0.8 }], { ...T, trim: CH.honeystone }, hi); g.use(BRICK); oct(g, p[0], p[2], [[0.55, 11.4], [0.78, 12.4], [0.78, 16.6]]); g.use(CH.honeystone); oct(g, p[0], p[2], [[0.78, 16.6], [0.95, 16.75], [0.95, 17]]); g.use(CH.copper); oct(g, p[0], p[2], n ? [[1, 17], [1, 17.35], [0.8, 17.7], [0.45, 17.95], [0.01, 18.05]] : [[1, 17], [0.8, 17.7], [0.01, 18.05]]); if (hi) { g.use(CH.dark); for (const q of Face.ring(RR(XF - 0.63, ZG - 0.88, XF + 0.93, ZG + 0.68))) sheet(g, q, lancet(q.len / 2, 0.24, 14.2, 15.8, 1, 2), [], 0.012); } }
+  // one flight of steps along the whole front
+  const s = F(XF, ZA + 0.4, XF, ZS - 0.2), n = 6, d0 = 1.35; g.use(CH.stone); if (hi) { steps(g, s, 0, s.len, 0.15, n, (SILL - 0.15) / n, 0.33, d0); g.quad(s.p(0, SILL, d0), s.p(s.len, SILL, d0), s.p(s.len, SILL, 0), s.p(0, SILL, 0)); for (const u of [0, s.len]) { const q = u ? F(XF + d0, ZS - 0.2, XF, ZS - 0.2) : F(XF, ZA + 0.4, XF + d0, ZA + 0.4); g.quad(q.p(0, 0), q.p(q.len, 0), q.p(q.len, SILL), q.p(0, SILL)); } } else { g.quad(s.p(0, 0, 3.2), s.p(s.len, 0, 3.2), s.p(s.len, SILL, d0), s.p(0, SILL, d0)); g.quad(s.p(0, SILL, d0), s.p(s.len, SILL, d0), s.p(s.len, SILL, 0), s.p(0, SILL, 0)); }
+  if (hi) { g.use(CH.iron); for (const u of [1.2, 4.6, 7.6, 11.4, 14.2, 17.6]) for (const o of [0, 0.02]) if (!o) g.tube([s.p(u, SILL, d0 - 0.3), s.p(u, SILL + 0.9, d0 - 0.3), s.p(u, 1.05, 3.3), s.p(u, 0.15, 3.3)], 0.022, 4); }
+}
+/** Tower at the north end of the front. */
+function tower(g: Geo, hi: boolean): void {
+  const x0 = -1501.05, x1 = -1495.6, top = 20.1; for (const f of Face.ring(RR(x0, ZS, x1, ZT))) {
+    const e = f.nx > 0.5, n = f.nz < -0.5, L = f.len, c = L / 2, lo = e || f.nz > 0.5 ? 0 : n ? 5 : 9, holes: Hole[] = [light(c, 1.05, 13.2, 17.2, { fill: 'louvres', depth: 0.4 }), ...(e || n ? [-0.75, 0.75].map((o) => light(c + o, 0.6, 8.2, 10, { sill: false })) : []), ...(e ? [door(c, 1.7, 3.2, { sill: SILL, orders: 2, head: 'oak', label: 0.26, tread: 0 })] : [])]; pierced(g, f, hi, T, rect(0, lo, L, top), holes);
+    if (e || n) { course(g, f, c - 1.5, c + 1.5, 7.85, 0.3, 0.16); } course(g, f, 0, L, 12.4, 0.2, 0.14); if (hi) { course(g, f, 0, L, 17.05, 0.14, 0.1); corbels(g, f, 0, L, 19.6, 0.52, BRICK, { h: 0.75, d: 0.2, arched: true }); if (e || n) for (const u of [0, L - 0.85]) if (!(n && u > 0)) buttress(g, f, u, u + 0.85, 0, [{ y: 5.2, p: 0.75, slope: 0.6 }, { y: 11.2, p: 0.5, slope: 0.9 }], { ...T, trim: CH.honeystone }, true); } g.use(CH.soot); slab(g, f, -0.4, top, f.len + 0.4, top + 0.18, 0, 0.4, 'lr');
+  }
+  // flat hip, drum, bell-shaped foot of copper and the needle
+  const x = (x0 + x1) / 2 - OX, z = (ZS + ZT) / 2 - OZ, hx = (x1 - x0) / 2 + 0.4, hz = (ZT - ZS) / 2 + 0.4, y = top + 0.18, o = octa(x, z, 1.65, y + 0.75), c: V3[] = [[x + hx, y, z - hz], [x - hx, y, z - hz], [x - hx, y, z + hz], [x + hx, y, z + hz]]; g.use(CH.slate); for (let i = 0; i < 4; i++) { const k = i * 2; facet(g, [x, y - 3, z], c[i]!, o[k]!, o[k + 1]!); facet(g, [x, y - 3, z], c[i]!, c[(i + 1) % 4]!, o[(k + 2) % 8]!, o[k + 1]!); }
+  g.use(CH.soot); oct(g, x, z, [[1.65, y + 0.75], [1.65, y + 1.15]]); g.use(CH.copper); oct(g, x, z, hi ? [[1.65, y + 1.15], [1.95, y + 1.2], [1.95, y + 1.45], [1.35, y + 1.95], [0.92, y + 2.6], [0.68, y + 3.4], [0.05, y + 9]] : [[1.95, y + 1.15], [0.8, y + 3], [0.05, y + 9]]); cross(g, F(XF, ZT, XF, ZS), (ZT - ZS) / 2, y + 8.9, -2.4, 1.3, CH.iron, { t: 0.08 });
+}
+function body(g: Geo, hi: boolean): void {
+  // stair in the corner north of the tower, eight-sided
+  const E: V2[] = [[-1500.2, -632.6], [-1499.8, -633.7], [-1498.4, -634.9], [-1496.9, -634.9], [-1495.6, -633.6], [-1495.6, ZS]]; const tip = P(-1498, 13.2, ZS); for (let i = 0; i + 1 < E.length; i++) { const [q, p] = [E[i]!, E[i + 1]!], f = F(p[0], p[1], q[0], q[1]), L = f.len; pierced(g, f, hi, T, rect(0, 0, L, 9.3), L > 1.4 ? [light(L / 2, 0.68, 4.7, 7, { label: 0 })] : []); g.use(CH.slate); facet(g, P(-1498, 5, -632), f.p(-0.1, 9.2, 0.3), f.p(L + 0.1, 9.2, 0.3), tip); if (hi) { corbels(g, f, 0, L, 9, 0.5, BRICK, { h: 0.4 }); plinth(g, f, 0, L, 1.1, CH.grey, 0.1); } }
+  // nave: steep roof over the gable, aisles below it, the lower part behind
+  const X1 = XF - 0.2, B = -1518.4, ez = 0.35; for (const s of [-1, 1]) { const e = ZR + s * 4, d = 0.4, w = s > 0 ? F(B, e, XF, e) : F(XF, e, B, e); g.use(BRICK); sheet(g, w, rect(0, 8, w.len, FOOT)); slope(g, hi, P(B, FOOT - d, e + s * ez), P(X1, FOOT - d, e + s * ez), P(X1, RIDGE, ZR), P(B, RIDGE, ZR), CH.slate, { gutter: CH.copper }); const out = s > 0 ? ZA : -632.4, x1 = s > 0 ? X1 : -1500.4; slope(g, hi, P(B, 7.95, out + s * ez), P(x1, 7.95, out + s * ez), P(x1, 12.7, e), P(B, 12.7, e), CH.slate, { gutter: CH.copper }); }
+  const S = F(B, ZA, XF, ZA), N = F(-1500, -632.4, B, -632.4), wb = F(B, -632.4, B, ZA); for (const [f, us] of [[S, [3, 7.4, 11.8, 16.2, 19.4]], [N, [2.6, 7, 11.4, 15.8]]] as const) { pierced(g, f, hi, T, rect(0, 0, f.len, 8.2), us.map((u, i) => light(u, 1.15, 2.6, 5.4, { glass: i % 2 ? CH.amber : CH.blue }))); for (const u of us) buttress(g, f, u + 1.85, u + 2.45, 0, [{ y: 3.8, p: 0.6, slope: 0.4 }, { y: 6.4, p: 0.35, slope: 0.5 }], { ...T, trim: CH.honeystone }, false); if (hi) { corbels(g, f, 0, f.len, 7.9, 0.8, BRICK, { h: 0.4 }); plinth(g, f, 0, f.len, 1.1, CH.grey, 0.12); } }
+  g.use(BRICK); sheet(g, wb, [[0, 0], [wb.len, 0], [wb.len, 8.2], [wb.len - (ZA - ZG), 12.7], [wb.len - (ZA - ZG), FOOT], [wb.len + ZR - ZA, RIDGE], [ZT + 632.4, FOOT], [ZT + 632.4, 12.7], [0, 8.2]]);
+  const bx0 = -1528.9, bx1 = B + 0.05, bz0 = -635.5, bz1 = -610.6, bm = (bx0 + bx1) / 2; for (const f of Face.ring(RR(bx0, bz0, bx1, bz1))) { const gab = Math.abs(f.nz) > 0.5, L = f.len; boxedWall(g, f, hi, gab ? [[0, 0], [L, 0], [L, 8.6], [L / 2, 12.3], [0, 8.6]] : rect(0, 0, L, 8.6), gab ? [2.4, 5.2, 8] : [2.5, 6.5, 10.5, 14.5, 18.5, 22.5]); } slope(g, hi, P(bx0 - 0.3, 8.4, bz1 + 0.2), P(bx0 - 0.3, 8.4, bz0 - 0.2), P(bm, 12.4, bz0 - 0.2), P(bm, 12.4, bz1 + 0.2), CH.slate); slope(g, hi, P(bx1 + 0.3, 8.4, bz0 - 0.2), P(bx1 + 0.3, 8.4, bz1 + 0.2), P(bm, 12.4, bz1 + 0.2), P(bm, 12.4, bz0 - 0.2), CH.slate);
+  g.use(BRICK); g.extrude(RR(-1529.3, bz1, -1516.6, -604.4), 0, 7.6, { bottom: false, topMat: CH.lead }); for (const f of Face.ring(RR(-1529.3, bz1, -1516.6, -604.4))) if (f.nz > -0.5) { course(g, f, -0.1, f.len + 0.1, 7.5, 0.25, 0.1); if (f.nz > 0.5) { g.use(CH.blue); for (const u of [2, 5, 8, 11]) for (const v of [1.3, 4.6]) sheet(g, f, rect(u - 0.45, v, u + 0.45, v + 1.7), [], 0.02); } }
+}
+function boxedWall(g: Geo, f: Face, hi: boolean, o: V2[], us: number[]): void { pierced(g, f, hi, T, o, us.filter((u) => u < f.len - 1).flatMap((u) => [light(u, 0.9, 1.5, 3, { label: 0 }), light(u, 0.9, 5, 6.6, { label: 0 })])); }
+function build(hi: boolean): Geo { const g = new Geo(); front(g, hi); tower(g, hi); body(g, hi); return clean(g); }
+
+export const stStanislaus: LandmarkDef = {
+  id: 'st-stanislaus', name: 'St. Stanislaus Kostka Church', blurb: 'Yellow brick from 1880, built for Presbyterians. In 1911 a benefactor bought it for the Polish families of the quarter, and in 1969 Cardinal Karol Wojtyła, later Pope John Paul II, was a guest here.', x: OX, z: OZ, yaw: 0,
+  clear: [ringRect(-1530, -636.5, -1494, -603.8)], view: lookFrom(-1470, -650, -1498, -626),
+  build() { const f = F(XF, ZG, XF, ZT), lights: PropLight[] = [1.2, 6.8].map((u) => ({ pos: f.p(u, 4, 0.9), color: [1, 0.8, 0.55], intensity: 11, range: 8 })); return { geo: build(true), far: build(false), lights, solid: [RR(-1518.4, -632.4, XF, ZA), RR(-1501, -634.6, -1495.6, ZT), RR(-1529, -635.5, -1518.4, -610.6), RR(-1529.3, -610.6, -1516.6, -604.4)].map((r) => r.map((v, i) => v + (i % 2 ? OZ : OX))) }; },
+};

@@ -1,0 +1,35 @@
+/** Builds animals and plants beside the main thread. One worker, one job, see app/nature.ts. */
+import '../shared/awake.ts';
+import { ask } from '../shared/ask.ts';
+import { ANIMALS } from '../models/animals/index.ts';
+import type { Clip, SkinMesh } from '../models/animals/flesh.ts';
+import { PLANTS, growPlant } from '../models/plants/species.ts';
+import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
+import { at, pageIs } from '../shared/at.ts';
+import { fetchLines } from '../shared/lines.ts';
+import type { PlantModel } from '../world/flora.ts';
+import type { FencesFile } from '../world/fences-types.ts';
+import { fetchHomes } from '../world/homes.ts';
+import { addYards, fetchAllYards } from '../world/yards.ts';
+import { plant, type TreeBed } from '../world/planting.ts';
+
+export interface PackedBeast { id: string; /** of the joints */ names: string[]; joints: number; coats: number; /** where a lead is hooked in, if it is led */ hook: [number, number, number] | null; clips: Clip[]; frames: Float32Array; lods: SkinMesh[] }
+type Reply = { value: unknown; transfer: Transferable[] };
+const json = async <T>(url: string): Promise<T> => { const r = await ask(at(url)); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json() as Promise<T>; };
+
+const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
+  animals() {
+    const value: PackedBeast[] = ANIMALS.map((make) => { const c = make(); return { id: c.id, names: c.flesh.rig.names, joints: c.joints, coats: c.coats, hook: c.hook ? [c.hook[0], c.hook[1], c.hook[2]] : null, clips: c.clips, frames: c.frames, lods: [0, 1, 2].map((l) => c.flesh.mesh(l)) }; });
+    return { value, transfer: value.flatMap((b) => [b.frames.buffer, ...b.lods.flatMap((m) => [m.data, m.idx.buffer])]) as Transferable[] };
+  },
+  plants() {
+    const value: PlantModel[] = PLANTS.map((p, i) => ({ id: p.id, far: p.far, high: p.high, wide: p.wide, big: !!p.big, meshes: [0, 1, 2, 3].map((s) => [0, 1, 2].map((l) => growPlant(i, s, l))) }));
+    return { value, transfer: value.flatMap((p) => p.meshes.flat().flatMap((m) => [m.data, m.idx.buffer])) as Transferable[] };
+  },
+  async planting({ beds, seed }: { beds: TreeBed[]; seed: number }) {
+    const [streets, buildings, fences, homes] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), json<FencesFile>('/data/fences.json').catch(() => null), fetchHomes()]); for (const y of await fetchAllYards()) addYards(streets, y); const value = plant(streets, buildings, beds, seed, fences, homes);
+    return { value, transfer: [value.plants, value.kinds.buffer, value.starts.buffer, value.lawns.edges.buffer, value.lawns.starts.buffer, value.lawns.items.buffer, value.lawns.mask.buffer, ...value.soil.flatMap((s) => [s.mesh.data, s.mesh.idx.buffer])] as Transferable[] };
+  },
+};
+const scope = self as unknown as { onmessage: (e: MessageEvent<{ job: string; arg?: unknown; page: string }>) => void; postMessage(m: unknown, t?: Transferable[]): void };
+scope.onmessage = async (e) => { try { pageIs(e.data.page); const { value, transfer } = await JOBS[e.data.job]!(e.data.arg); scope.postMessage({ value }, transfer); } catch (err) { scope.postMessage({ error: String((err as Error)?.stack ?? err) }); } };

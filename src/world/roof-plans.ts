@@ -1,0 +1,90 @@
+/**
+ * How the terraces of src/shared/roof-bars.ts are laid out: a few lines for each. Metres east (x) and south (z) of `at`, which is a point of the world; yaw 0 looks north. What a place has
+ * of its own (floor, pool, pavilion, stall) is in src/models/props/roof-stages.ts under the same key. Free of the engine, so that tools can read it.
+ */
+import { BAR_STOOLS, SEAT, type RoofProp } from '../models/props/roof-bar.ts';
+
+/** When something stands there: always; in the warm months; while guests sit outside; in the warm months while they do not; when it is cool; in the evening while it is open. */
+export const WHEN = { Always: 0, Season: 1, Open: 2, Shut: 3, Cool: 4, Lit: 5 } as const;
+/** What guests do; Dance is no action of the simulation, see src/world/crowd.ts. */
+export const DO = { Table: 0, Stool: 1, Sofa: 2, Stand: 3, Dance: 4, Staff: 5, Dj: 6 } as const;
+export interface Thing { kind: RoofProp | 'heater'; x: number; y: number; z: number; yaw: number; tint: number; when: number; /** under a roof, so it stays when it rains or is cold */ cover: boolean }
+export interface Seat { x: number; y: number; z: number; yaw: number; does: number; cover: boolean; /** who comes and goes together */ band: number }
+export interface Plan { stage: string; at: readonly [x: number, z: number]; things: Thing[]; seats: Seat[]; /** strings of bulbs: from, to, how far they sag */ strings: [number, number, number, number, number, number, number][]; /** lamps for the surroundings, the nearest eight count: x, y, z, colour 0 warm, 1 of the dance floor */ lamps: [number, number, number, number][]; /** somebody carries drinks to and fro here */ walks: [number, number, number, number, /** under a roof */ boolean][] }
+
+const bgr = (h: number): number => (((h & 255) << 16) | (h & 0xff00) | ((h >> 16) & 255)) >>> 0;
+const WHITE = 0xf2f1ec, BLACK = 0x1d1e20, ORANGE = 0xf0951c, SAND = 0xd9ccb4, GREY = 0x8d9095, RED = 0xb8202c, YELLOW = 0xe8b21e, BLUE = 0x3d5f9c, NAVY = 0x2a3856, TAN = 0xa9794c, DUSK = 0x38343c;
+interface Look { yaw?: number; tint?: number; cover?: boolean; when?: number; /** colour of a sunshade above it, for every nth */ shade?: number; each?: number }
+
+class Planner {
+  readonly plan: Plan; private band = 0; private n = 0;
+  constructor(stage: string, at: readonly [number, number], private readonly up: number) { this.plan = { stage, at, things: [], seats: [], strings: [], lamps: [], walks: [] }; }
+  private thing(kind: Thing['kind'], x: number, z: number, yaw: number, tint: number, when: number, cover: boolean, y = 0): void { this.plan.things.push({ kind, x, y: this.up + y, z, yaw, tint: bgr(tint), when, cover }); }
+  private seat(x: number, z: number, yaw: number, does: number, cover: boolean, band = this.band): void { this.plan.seats.push({ x, y: this.up, z, yaw, does, cover, band }); }
+  /** One piece of furniture with its seats. */
+  put(kind: RoofProp | 'heater', x: number, z: number, o: Look = {}): this {
+    const { yaw = 0, tint = WHITE, cover = false } = o, c = Math.cos(yaw), s = Math.sin(yaw), at = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz], sit = (lx: number, lz: number, turn: number, does: number) => this.seat(...at(lx, lz), yaw + turn, does, cover), ring = (d: number, k: number, does: number) => { for (const [a, b] of ([[d, 0], [-d, 0], [0, d], [0, -d]] as const).slice(0, k)) sit(a, b, Math.atan2(a, b), does); };
+    const fixed = kind === 'bar' || kind === 'hedge' || kind === 'pot' || kind === 'mast' || kind === 'cabana' || kind === 'speaker'; this.band++; this.n++; this.thing(kind, x, z, yaw, tint, o.when ?? (kind === 'heater' ? WHEN.Cool : fixed ? WHEN.Always : WHEN.Season), cover);
+    const light = (y: number, ...l: [number, number][]) => { for (const [a, b] of l) { const [px, pz] = at(a, b); this.thing('candle', px, pz, 0, WHITE, WHEN.Lit, cover, y); } };
+    if (kind === 'cafe') { ring(SEAT.cafe, 4, DO.Table); light(0.75, [0.02, -0.03]); } else if (kind === 'cafe2') { ring(SEAT.cafe, 2, DO.Table); light(0.75, [0, 0.12]); } else if (kind === 'hi') { ring(SEAT.high, 4, DO.Stool); light(1.05, [0.05, 0.04]); }
+    else if (kind === 'long') { for (const lx of [-0.99, -0.33, 0.33, 0.99]) { sit(lx, SEAT.high, 0, DO.Stool); sit(lx, -SEAT.high, Math.PI, DO.Stool); } light(1.05, [-0.66, 0], [0.66, 0]); }
+    else if (kind === 'picnic') { for (const lx of [-0.45, 0.45]) { sit(lx, SEAT.picnic, 0, DO.Table); sit(lx, -SEAT.picnic, Math.PI, DO.Table); } light(0.75, [0, 0]); }
+    else if (kind === 'sofa') for (const lx of [-0.48, 0.48]) sit(lx, 0, 0, DO.Sofa); else if (kind === 'cabana') for (const lx of [-0.48, 0.48]) sit(lx, 0.35, 0, DO.Sofa); else if (kind === 'adiron') sit(0, 0.02, 0, DO.Sofa); else if (kind === 'low') light(0.37, [0.1, 0.05]);
+    else if (kind === 'bar') { this.thing('barglow', x, z, yaw, WHITE, WHEN.Lit, true); this.thing('stools', x, z, yaw, o.tint === undefined ? BLACK : tint, WHEN.Season, cover); for (const lx of BAR_STOOLS) { this.band++; sit(lx, -SEAT.high - 0.02, Math.PI, DO.Stool); } for (const lx of [-0.95, 0.9]) { this.band++; sit(lx, 0.55, 0, DO.Staff); } }
+    else if (kind === 'dj') sit(0.05, 0.52, 0, DO.Dj);
+    if (o.shade !== undefined && this.n % (o.each ?? 1) === 0) { const low = kind === 'picnic' || kind === 'sofa' || kind === 'low' ? 0 : 0.02; this.thing('shade', x + low, z, 0, o.shade, WHEN.Open, false); this.thing('shut', x + low, z, 0, o.shade, WHEN.Shut, false); }
+    return this;
+  }
+  /** Rows and columns of one thing, from the first corner to the last. */
+  rows(kind: RoofProp, [x0, z0, x1, z1]: readonly [number, number, number, number], nx: number, nz: number, o: Look = {}): this { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) this.put(kind, nx > 1 ? x0 + ((x1 - x0) * i) / (nx - 1) : x0, nz > 1 ? z0 + ((z1 - z0) * j) / (nz - 1) : z0, o); return this; }
+  /** Two sofas across a low table, which may have a fire in it; `yaw`: where the first one looks. */
+  lounge(x: number, z: number, yaw: number, tint: number, o: Look & { fire?: boolean } = {}): this {
+    const dx = Math.sin(yaw) * 1.25, dz = Math.cos(yaw) * 1.25, q = { cover: o.cover }; this.put('sofa', x + dx, z + dz, { ...q, yaw, tint }).put('sofa', x - dx, z - dz, { ...q, yaw: yaw + Math.PI, tint }).put('low', x, z, { ...q, yaw, shade: o.shade }); if (o.fire) this.thing('flames', x, z, yaw, WHITE, WHEN.Open, false); return this;
+  }
+  /** People on their feet with a drink, in a ring. */
+  chat(x: number, z: number, n: number, cover = false): this { this.band++; for (let i = 0; i < n; i++) { const a = x * 1.7 + z + (i / n) * Math.PI * 2, r = n > 2 ? 0.58 : 0.44; this.seat(x + Math.sin(a) * r, z + Math.cos(a) * r, a, DO.Stand, cover); } return this; }
+  /** People who dance, turned to (tx, tz), nobody closer than an arm to anybody. */
+  dance([x0, z0, x1, z1]: readonly [number, number, number, number], tx: number, tz: number, cover = false): this {
+    const D = 1.2, nx = Math.floor((x1 - x0) / D), nz = Math.floor((z1 - z0) / D); let k = 0; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { k++; const a = ((k * 0.7548776662) % 1) - 0.5, b = ((k * 0.5698402910) % 1) - 0.5, x = x0 + (i + 0.5 + a * 0.3) * D, z = z0 + (j + 0.5 + b * 0.3) * D; this.band++; this.seat(x, z, Math.atan2(x - tx, z - tz) + b * 1.7, DO.Dance, cover); }
+    this.plan.lamps.push([(x0 + x1) / 2, this.up + 2.9, (z0 + z1) / 2, 1]); return this;
+  }
+  /** Bulbs from post to post along a line of points; a post at each unless there is a wall. */
+  bulbs(list: readonly (readonly [x: number, z: number, wall?: 1])[], high = 3): this { list.forEach(([x, z, wall], i) => { if (!wall) this.thing('mast', x, z, 0, WHITE, WHEN.Always, true); const b = list[i + 1]; if (b) this.plan.strings.push([x, this.up + high, z, b[0], this.up + high, b[1], 0.32]); }); return this; }
+  lamps(...l: [number, number][]): this { for (const [x, z] of l) this.plan.lamps.push([x, this.up + 2.7, z, 0]); return this; }
+  heaters(...l: [number, number, boolean?][]): this { for (const [x, z, cover] of l) this.put('heater', x, z, { cover }); return this; }
+  walk(cover: boolean, ...l: [number, number, number, number][]): this { for (const q of l) this.plan.walks.push([...q, cover]); return this; }
+}
+
+const N = 0, S = Math.PI, W = Math.PI / 2, E = -Math.PI / 2;
+const plans: Readonly<Record<string, () => Plan>> = {
+  // a long pool along the north side with blue cabanas, orange and white shades, a glazed dining room
+  Lavelle: () => { const p = new Planner('lavelle', [-1676, -147], 0.08); for (let i = 0; i < 6; i++) { p.put('cabana', -22.5 + i * 6.1, -9.05, { yaw: S, tint: BLUE }); if (i < 5) p.put('hedge', -19.45 + i * 6.1, -9.95); } p.rows('adiron', [-23.5, -1.9, -7, -1.9], 9, 1).rows('stump', [-22.47, -1.8, -8.03, -1.8], 8, 1).rows('lounger', [-3.6, -0.6, 2.2, -0.6], 4, 1, { tint: SAND })
+    .rows('picnic', [16.8, -8.2, 26.6, -8.2], 3, 1, { shade: ORANGE }).rows('picnic', [16.8, -3.6, 26.6, -3.6], 3, 1, { shade: WHITE }).put('bar', 6.15, 4.6, { yaw: E, tint: WHITE }).dance([8, 2.2, 14.8, 8.8], 11.2, 11).put('dj', 11.2, 10.4, { yaw: N, tint: BLACK })
+    .rows('cafe', [18.5, 3.5, 26, 3.5], 3, 1, { tint: TAN, cover: true }).rows('hi', [18.5, 6.6, 26, 6.6], 3, 1, { tint: BLACK, cover: true }).lounge(20.2, 9.4, E, SAND, { cover: true }).lounge(25, 9.4, E, SAND, { cover: true }).chat(14, -7.6, 3).chat(14.6, -1.4, 2).chat(9.4, 0.2, 3).chat(16.9, 8, 2, true)
+    .put('pot', 28.4, -9.4).put('pot', 15.3, 1.8).put('pot', 15.3, 11.2).put('pot', 28.5, 0.4).bulbs([[4.2, 0.3, 1], [15.2, 0.6], [28.6, -0.6]]).bulbs([[15.2, -9.9], [15.2, 0.6]]).heaters([14.6, -5.9], [21.7, -5.9]).lamps([-14, -8.6], [0, -8.6], [21, -6], [8, 5], [20, 5], [25, 8]).walk(false, [7.8, 0.6, 14.8, -5.2]); return p.plan; },
+  'KŌST': () => { const p = new Planner('kost', [-937, -77], 0.06); p.rows('cafe2', [-11.9, -1.2, 7.7, -1.2], 8, 1, { tint: WHITE, shade: WHITE, each: 2 }).rows('lounger', [11, 1.0, 17, 1.0], 6, 1, { tint: WHITE, yaw: S }).lounge(14.4, -2, E, SAND, { shade: WHITE }).put('bar', -15.6, -0.5, { yaw: E, tint: SAND }).put('pot', -13.6, -3.1).put('pot', 9.8, -3.1).put('speaker', 10.2, 2.6, { yaw: W }).put('speaker', -17.6, 2.6, { yaw: E }).chat(10.4, -1, 2).lamps([-15, -0.5], [-6, -1.5], [3, -1.5], [13, -1.5]).walk(false, [-12.6, -2.7, 9.0, -2.7]); return p.plan; },
+  // around the glazed bar on the sixteenth floor
+  "Harriet's Rooftop": () => { const p = new Planner('harriet', [-1735, -60], 0.08); p.put('bar', 0.7, -9.6, { yaw: E, tint: TAN, cover: true }).put('bar', 0.7, -3.4, { yaw: E, tint: TAN, cover: true }).rows('cafe', [4.5, -11.4, 4.5, 0], 1, 5, { tint: TAN, cover: true }).dance([-7.6, -19.8, 0.6, -16.0], -11, -17.8).put('dj', -10.2, -17.8, { yaw: E, tint: BLACK }).lounge(3.9, -17.8, N, SAND, { shade: WHITE }).lounge(-14.6, -17.8, N, SAND)
+    .lounge(2.6, 4.6, N, SAND, { shade: SAND }).lounge(-0.2, 10.0, N, SAND, { shade: SAND }).lounge(-0.2, 15.0, N, SAND, { shade: SAND }).rows('lounger', [-5, 21.6, -0.6, 21.6], 4, 1, { tint: SAND }).put('cafe2', 1.8, 20.2, { tint: TAN }).chat(3.6, 2.4, 2).chat(-0.8, -14.6, 3).chat(4.8, -14.4, 2);
+    for (const [x, z] of [[5.3, 6.6], [-3.5, 7.8], [-3.5, 12.5], [3, 12.5], [-3.5, 17.4], [3, 17.4], [-5.8, 18.6], [-15.2, 18.6]] as const) p.put('pot', x, z); return p.put('hedge', -14.8, 23.6, { yaw: N }).bulbs([[-16.4, -15.8, 1], [-8.6, -15.8], [-1.2, -15.8]]).heaters([1.6, 7.3], [-2.6, 12.4], [-4.2, -16.1]).lamps([2, -9], [2, -3], [-4, -17.5], [2, 5], [0, 11], [0, 16], [-10, 20]).walk(true, [2.4, -12, 2.4, 0.4]).plan; },
+  // a barn on the roof, picnic tables, bulbs from side to side
+  'The Porch': () => { const p = new Planner('porch', [-584, -327], 0.35); p.rows('picnic', [-6, -10.4, 6, -10.4], 4, 1, { shade: DUSK, each: 2 }).rows('picnic', [-1.8, -6.6, 6.2, -6.6], 3, 1, { shade: DUSK }).rows('picnic', [-1.8, -2.8, 6.2, -2.8], 3, 1).put('bar', -7.0, -5, { yaw: E, tint: TAN }).dance([-7.6, 1.0, 1.4, 6.8], 3.4, 4).put('dj', 6.6, 4, { yaw: W, tint: BLACK })
+    .rows('hi', [-0.9, 10.6, 7, 10.6], 5, 1, { tint: BLACK }).put('shade', 1.1, 10.2, { tint: DUSK, when: WHEN.Open }).put('shade', 5, 10.2, { tint: DUSK, when: WHEN.Open }).chat(4.6, 0, 3).chat(-3.0, -0.6, 3).chat(3.4, 8, 2).rows('hedge', [-6.8, -12.2, 6.6, -12.2], 5, 1).heaters([-3.9, -8.6], [3.1, -4.6], [7.8, 8.4])
+    .bulbs([[-8.7, -12], [-8.7, -0.2], [-8.7, 7.9], [7.9, 7.9], [7.9, -0.2], [7.9, -12]]).bulbs([[-8.7, 11.55], [-0.4, 11.6], [7.9, 11.55]]).lamps([-7, -5], [2, -7], [-3, 4], [-5, 7.6], [3, 10], [-5.4, 11.5], [7.2, 9.2]).walk(false, [-4.6, -2.6, -4.6, -8.2]); for (const [a, b] of [[-12, -0.2], [-0.2, -12], [-0.2, 7.9], [7.9, -0.2], [-0.2, -0.2], [-6, -6]] as const) p.plan.strings.push([-8.7, 3.35, a, 7.9, 3.35, b, 0.5]); for (const lx of [-1, 0.8]) p.plan.seats.push({ x: -5.4 + lx, y: 0.35, z: 9.35, yaw: 0, does: DO.Staff, cover: false, band: 900 + lx }); return p.plan; },
+  // white scaffolding over high tables, a painted wall, an orange stall
+  'Sky Yard': () => { const p = new Planner('skyyard', [-3490, -614], 0.06), c = { cover: true }; for (const [j, z] of [-6.6, -3, 0.6].entries()) for (const [i, x] of [-6.2, -1.6, 2.8].entries()) p.put('long', x, z, { ...c, tint: (i + j) & 1 ? BLACK : YELLOW }); p.dance([-7.6, 3.2, 1.8, 7.6], -3, 9.6, true).put('dj', -3, 8.2, { ...c, yaw: N, tint: ORANGE })
+    .lounge(4.4, 6.4, N, RED, c).put('bar', 9.2, -6.6, { yaw: W, tint: ORANGE, cover: true }).rows('cafe', [-7, 12.2, 9, 12.2], 5, 1, { tint: YELLOW, shade: WHITE }).chat(5.8, -4, 3, true).chat(6.6, 1.6, 2, true).chat(9.2, 5, 2).heaters([-3.9, -1.2, true], [0.6, -1.2, true], [-8, 1.9, true]).put('hedge', 10.2, 8.4, { yaw: W });
+    for (const [x, z] of [[-8.9, 9.8], [6.6, 9.8], [6.8, -9], [10.6, 13.9], [-8.9, 13.9]] as const) p.put('pot', x, z); for (const z of [-7.5, -4.2, -0.9, 2.4, 5.7]) p.plan.strings.push([-8.6, 3.4, z, 6, 3.4, z, 0.25]); for (const lx of [-0.9, 0.9]) p.plan.seats.push({ x: 9.3 + 0.2, y: 0.06, z: -1.5 + lx, yaw: W, does: DO.Staff, cover: true, band: 900 + lx }); return p.bulbs([[-9, 14.5], [1, 14.5], [10.8, 14.5]]).lamps([-5, -4], [1, -4], [-5, 2], [2, 3], [8.6, -2], [0, 12]).walk(true, [5.2, -4.8, -8, -4.8]).plan; },
+  Valerie: () => { const p = new Planner('valerie', [-2812, 790], 0.08); for (const z of [-24, -18.6, -13.2]) p.lounge(1.2, z, N, NAVY, { shade: WHITE }); for (const x of [-24.5, -17.5, -10.5]) p.lounge(x, -23.8, N, NAVY, { shade: WHITE }); p.put('bar', -2.4, -8.0, { yaw: E, tint: BLACK }).rows('hi', [3.4, -9.6, 3.4, -5.4], 1, 2, { tint: BLACK }).dance([-3.4, -3.6, 4.0, 0.6], 0.2, 3).put('dj', 0.2, 2.2, { yaw: N, tint: NAVY }).chat(-2.6, -12.6, 2).chat(0.9, -10.3, 2);
+    for (const [x, z] of [[-3.7, -20], [-3.7, -15.8], [4.2, -21.4], [4.2, -16], [-7, -21.2], [-14, -21.2], [-21, -21.2], [4.2, 3]] as const) p.put('pot', x, z); return p.bulbs([[-4, -26.6], [4.4, -26.6], [4.4, -12]]).lamps([1, -24], [1, -18], [1, -13], [-2, -8], [-17, -24]).walk(false, [-0.2, -10.8, -0.6, -22]).plan; },
+  'Victor Rooftop': () => { const p = new Planner('victor', [-809, -91], 0.06); p.rows('cafe2', [13, -6.6, 18, -6.6], 3, 1, { tint: GREY }).rows('cafe2', [13, -4.4, 18, -4.4], 2, 1, { tint: GREY }).rows('cafe2', [13, -2.3, 18, -2.3], 2, 1, { tint: GREY }); for (const [x, z] of [[11.7, -7.7], [19.1, -7.7], [19.1, -3.4], [15.5, -1.9]] as const) p.put('pot', x, z);
+    return p.put('speaker', 19.2, -1.9, { yaw: N }).bulbs([[11.5, -1.7], [19.2, -7.9]]).bulbs([[11.5, -7.9], [19.2, -1.7]]).lamps([13.5, -5], [17.5, -4]).walk(false, [14.6, -5.5, 19.0, -5.5]).plan; },
+  // dark wicker, red cushions, tables with a fire in them
+  'Bar Caña': () => { const p = new Planner('cana', [-346, 384], 0.06); p.put('bar', 0, -11.6, { yaw: S, tint: RED }).put('bar', -4.6, -11.6, { yaw: S, tint: RED }).rows('hi', [4.6, -9.4, 4.6, -12.6], 1, 2, { tint: RED }); for (const x of [-12.5, -5, 2.5, 10]) p.lounge(x, -2.4, E, RED, { fire: true }).lounge(x, 4.6, E, RED, { fire: x < -8 || x > 8 }); p.rows('cafe', [-13.6, 10.6, 13, 10.6], 6, 1, { tint: RED, shade: RED }).rows('hi', [-14.6, 15.6, 14, 15.6], 6, 1, { tint: RED, shade: RED, each: 2 }).rows('hedge', [-15.4, 17.3, 14.6, 17.3], 10, 1);
+    return p.put('speaker', -7.4, -6.8, { yaw: S }).put('speaker', 7.4, -6.8, { yaw: S }).chat(-9, -6.6, 3).chat(6.6, 8, 2).heaters([-8.8, 1], [6.2, 1]).lamps([-3, -10], [4, -10], [-12, -2], [2, -2], [10, 4], [-8, 12], [8, 12]).walk(false, [-2, -8.6, -2.0, 8]).plan; },
+  'The Chase': () => { const p = new Planner('chase', [275, -393], 0.1); p.rows('cafe', [-20.6, -2.2, 3, -2.2], 6, 1, { tint: GREY }).rows('cafe', [-20.6, 2.5, 3, 2.5], 6, 1, { tint: GREY }).put('bar', 9.8, -2.0, { yaw: S, tint: BLACK }).lounge(18.6, 0, E, GREY).put('speaker', 14.8, -3.4, { yaw: S }); for (const x of [-18.2, -13.5, -8.8, -4.1, 0.6]) p.put('pot', x, -3.5); return p.bulbs([[-22.3, 4.0], [-11.2, 4.0], [0, 4.0], [11.2, 4.0], [21.9, 4.0]]).put('pot', 5.0, -3.4).put('pot', 21.6, 3.6).put('pot', 21.6, -3.4).put('hedge', 15.5, 3.8).heaters([-11.2, -0.3], [-1.7, -0.3], [7, 2.4]).lamps([10, 0], [-2, 0], [-11, 0], [-19, 0], [18, 0]).walk(false, [5.6, 0.75, -20, 0.75]).plan; },
+  // a restaurant under glass
+  'Gusto 101': () => { const p = new Planner('gusto', [-1532.7, -247.9], 0.06); p.rows('cafe', [-4.2, -1.95, 2.55, 2.0], 4, 2, { tint: TAN, cover: true }).put('pot', 4.9, -2.9, { cover: true }).put('pot', 4.9, 2.9, { cover: true }).lamps([-3.6, 0], [0, 0], [3.4, 0]).walk(true, [-4.6, 0, 4.0, 0]); for (const x of [-3.9, -1.6, 0.7, 3.0]) p.plan.strings.push([x, 3.0, -3.3, x, 3.0, 3.35, 0.12]); return p.plan; },
+};
+/** The plan of a place, or null if it has none. If there is not room for everybody, the last seats stay empty: those who work and dance come first, tables in no order. */
+export function planOf(name: string): Plan | null { const p = plans[name]?.() ?? null, first = (s: Seat): number => (s.does >= DO.Staff ? 0 : s.does === DO.Dance ? 1 : s.does === DO.Stand ? 2 : 3 + ((Math.abs(s.band) * 0.6180339887) % 1)); p?.seats.sort((a, b) => first(a) - first(b)); return p; }

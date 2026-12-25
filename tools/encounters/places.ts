@@ -1,0 +1,20 @@
+/**
+ * bun tools/encounters/places.ts [hour] [star|premier]     where the scene of encounter-escort.ts has room at that hour: every place at the kerb with a door nearby that is open, and
+ * the best middle for the scene between them, as a line for shared/encounter-places.ts. After the city has been built anew: are the lines there still among them?
+ */
+import { straight } from '../../src/sim/bays.ts';
+import { CitySim } from '../../src/sim/index.ts';
+import { Rand } from '../../src/sim/util.ts';
+import { Escort } from '../../src/world/encounter-escort.ts';
+import { env, load } from '../sim/town.ts';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const hour = +(process.argv[2] ?? 11), act = process.argv[3] ?? 'premier', S = await load(), sim = new CitySim(S.streets, { seed: 2, maxVehicles: 420, maxPeds: 520, solid: S.solid, made: S.made } as any) as any, K = sim.kerb, B = K.bays, D = sim.entries.doors, w = sim.folk.w, P = K.tr.P; sim.update(1 / 30, { x: 0, y: 1.7, z: 0, yaw: 0 }, env(hour)); const F = sim.folk;
+const near = (x: number, z: number): string => { let best = 1e9, n = ''; for (const e of (S.streets as any).edges) { if (!e.name) continue; const p = e.pts; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], u = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(p[i] + dx * u - x, p[i + 1] + dz * u - z); if (d < best) { best = d; n = e.name; } } } return n; };
+const out: string[] = []; for (let b = 0; b < B.n; b++) { if (B.taxis[b]) continue; const type = act === 'star' ? 28 : 11; K.tr.sample(B.el[b], B.s[b] - 2.6); const off = K.off(b, type), sg = Math.sign(B.kerb[b]), x = P[0] - P[4] * off, z = P[2] + P[3] * off, yaw = Math.atan2(-P[3], -P[4]), s = Math.sin(yaw), c = Math.cos(yaw), at = (a: number, q: number): [number, number] => [x + c * a * sg + s * q, z - s * a * sg + c * q], by = at(1.6, 1.33); K.on[b] = 1; K.count[b] = 0; K.from[b] = -1; let best: any = null;
+  for (let d = 0; d < D.n; d++) { const q = Math.hypot(D.x[d] - by[0], D.z[d] - by[1]); if (q > 20 || q < 4 || !(D.open[d] <= hour - 0.4 && D.close[d] >= hour + 1.5)) continue; const fx = D.x[d] + D.nx[d] * 1.7, fz = D.z[d] + D.nz[d] * 1.7; if (!straight(w, fx, fz, by[0], by[1])) continue;
+    for (const along of [-7, -5, -3.5, 0, 3.5, 5, 7]) for (const deep of [0.35, 0.5, 0.65]) for (const turn of [0, Math.PI]) { const m = [fx + (by[0] - fx) * deep + s * along, fz + (by[1] - fz) * deep + c * along]; if (!straight(w, fx, fz, m[0]!, m[1]!) || !straight(w, m[0]!, m[1]!, by[0], by[1])) continue;
+      const p = { act, x: m[0], z: m[1], yaw: yaw + turn, from: 0, till: 24, door: [D.x[d], D.z[d]], car: [x, z, yaw] } as any, e = Escort.begin(sim, new Rand(5), p, 1, false) as any; if (!e) continue; const n = e.crowd.spots.length, g = e.guards.length; const v = K.find(e.car.id); if (v >= 0) K['drop'](v); K.count[b] = 0; e.over = true; for (let i = F.n - 1; i >= 0; i--) if (F.st[i] !== undefined && e.cast.concat(e.crowd.all.map((o: any) => [o.id])).some((k: any) => k[0] === F.id[i])) F.dismiss(i); sim.update(1 / 30, { x: 0, y: 1.7, z: 0, yaw: 0 }, env(hour)); K.on[b] = 1;
+      const len = Math.hypot(m[0]! - fx, m[1]! - fz) + Math.hypot(by[0] - m[0]!, by[1] - m[1]!), score = Math.min(n, 24) + g * 6 + (D.wide[d] > 1.4 ? 3 : 0) - Math.abs(len - 9) * 0.8; if (n >= 11 && g >= 3 && (!best || score > best.score)) best = { score, n, g, len, wide: D.wide[d], p, hours: `${D.open[d]}-${D.close[d]}` }; } }
+  if (best) out.push(`${best.score.toFixed(0).padStart(3)} bay ${b} ${near(x, z)} | spots ${best.n} way ${best.len.toFixed(0)} m wide ${best.wide.toFixed(1)} ${best.hours} | { act: '${act}', x: ${best.p.x.toFixed(1)}, z: ${best.p.z.toFixed(1)}, yaw: ${Math.atan2(Math.sin(best.p.yaw), Math.cos(best.p.yaw)).toFixed(2)}, from: 0, till: 0, door: [${best.p.door.map((q: number) => q.toFixed(1))}], car: [${best.p.car.map((q: number) => q.toFixed(1)).slice(0, 2)}, ${best.p.car[2].toFixed(2)}] }`); }
+console.log(out.sort((a, b) => parseInt(b) - parseInt(a)).join('\n')); console.log(out.length, 'places'); process.exit(0);

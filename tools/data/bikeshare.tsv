@@ -1,0 +1,144 @@
+# Bike Share Toronto stations on the map: number, name, latitude, longitude, docks, and whether a pay column stands there or only a panel. Made by tools/data/bikeshare.ts --fetch. Contains information licensed under the Open Government Licence – Toronto, see docs/credits/vehicles.md
+7004	University Ave / Elm St	43.656499	-79.389362	35	kiosk
+7005	King St W / York St	43.648001	-79.383177	22	kiosk
+7010	King St W / Spadina Ave	43.645142	-79.395104	19	kiosk
+7013	Scott St / The Esplanade	43.646597	-79.375309	19	kiosk
+7015	King St W / Bay St (West Side)	43.648520	-79.380576	39	kiosk
+7016	Bay St / Queens Quay W (Ferry Terminal)	43.640978	-79.376785	35	kiosk
+7017	Widmer St / Adelaide St W	43.647548	-79.391552	11	panel
+7018	Bremner Blvd / Rees St	43.641529	-79.386741	49	kiosk
+7019	Temperance St Station	43.650945	-79.379498	55	kiosk
+7020	Phoebe St / Spadina Ave	43.650033	-79.396555	33	kiosk
+7021	Bay St / Albert St	43.653264	-79.382458	63	kiosk
+7027	Beverley St / Dundas St W	43.652823	-79.393388	31	kiosk
+7028	Gould St / Mutual St	43.658200	-79.376800	31	kiosk
+7033	Union Station	43.645609	-79.380386	43	kiosk
+7038	Dundas St W / Yonge St	43.656094	-79.381484	31	kiosk
+7039	Simcoe St / Michael Sweet Ave	43.652327	-79.388254	19	kiosk
+7041	Edward St / Yonge St	43.656729	-79.382736	23	kiosk
+7043	Queens Quay W / Lower Simcoe St	43.639510	-79.383717	19	kiosk
+7045	Bond St / Queen St E	43.653236	-79.376716	37	kiosk
+7048	Front St W / Yonge St (Hockey Hall of Fame)	43.646323	-79.377465	47	kiosk
+7050	Richmond St E / Jarvis St Green P	43.652634	-79.374222	0	kiosk
+7052	Wellington St W / Bay St	43.647259	-79.379878	54	kiosk
+7053	Metro Hall Plaza	43.645727	-79.388366	27	kiosk
+7054	Navy Wharf Crt / Bremner Blvd	43.640722	-79.391051	11	kiosk
+7057	Simcoe St / Wellington St W South	43.645857	-79.385365	27	kiosk
+7059	Front St W / Blue Jays Way	43.643473	-79.390477	15	kiosk
+7067	Yonge St / Lake Shore Blvd E	43.643795	-79.375413	27	kiosk
+7069	Queen St W / Spadina Ave	43.649147	-79.395504	11	kiosk
+7070	25 York St – Union Station South	43.643667	-79.380414	11	kiosk
+7073	Spadina Ave / Fort York Blvd	43.640114	-79.393249	23	kiosk
+7074	King St E / Church St	43.650204	-79.373351	55	kiosk
+7076	York St / Queens Quay W	43.640132	-79.380464	57	kiosk
+7077	College Park South	43.659457	-79.382365	19	kiosk
+7101	Lower Sherbourne St / The Esplanade	43.648655	-79.367061	27	kiosk
+7102	Nelson St / Duncan St	43.648711	-79.389728	31	kiosk
+7118	King St W / Bay St (East Side)	43.648575	-79.380042	19	kiosk
+7121	Jarvis St / Dundas St E	43.657266	-79.374756	27	kiosk
+7123	420 Wellington St W	43.643834	-79.396649	14	kiosk
+7164	Gould St / Yonge St (TMU)	43.657424	-79.381019	23	kiosk
+7168	Queens Quay / Yonge St	43.641646	-79.375308	47	kiosk
+7169	Front St W / Bay St (North Side)	43.646162	-79.378912	11	kiosk
+7175	HTO Park (Queens Quay W)	43.637960	-79.387502	27	kiosk
+7202	York St / Queen St W (City Hall)	43.651606	-79.384047	27	kiosk
+7217	Soho St / Queen St W	43.649650	-79.393721	15	kiosk
+7248	Baldwin St / Spadina Ave	43.654905	-79.398448	20	panel
+7253	John St / Mercer St	43.646100	-79.389500	12	panel
+7256	Vanauley St / Queen St W	43.648437	-79.398380	12	panel
+7257	Dundas St W / St. Patrick St	43.654517	-79.389532	19	kiosk
+7259	Lower Spadina Ave / Lake Shore Blvd W	43.638497	-79.391920	19	kiosk
+7260	Spadina Ave / Adelaide St W	43.647202	-79.395339	15	kiosk
+7267	Dundas St E / Pembroke St	43.658295	-79.372346	15	kiosk
+7268	111 Bond St (North of Dundas St E)	43.656927	-79.378497	16	panel
+7269	Toronto Eaton Centre (Yonge St)	43.655431	-79.380653	20	panel
+7270	Church St / Dundas St E	43.657024	-79.377257	19	panel
+7282	Adelaide St W / Bay St	43.650152	-79.379856	23	kiosk
+7283	Front St W / Bay St (South Side)	43.645950	-79.378761	19	kiosk
+7284	University Ave / King St W	43.647779	-79.384793	24	panel
+7291	190 Queens Quay E	43.645427	-79.365208	15	kiosk
+7320	Front St W / University Ave (1)	43.645164	-79.383176	20	panel
+7321	Front St W / University Ave (2)	43.645297	-79.382791	19	kiosk
+7323	457 King St W	43.645209	-79.396074	19	kiosk
+7324	King St W / Charlotte St	43.645572	-79.393990	23	kiosk
+7333	King St E / Victoria St	43.649579	-79.376210	19	kiosk
+7334	Simcoe St / Wellington St W (North)	43.646460	-79.385577	20	panel
+7373	George St / King St E	43.650955	-79.370700	15	kiosk
+7374	Frederick St / The Esplanade	43.648725	-79.368390	19	kiosk
+7375	Front St E / Scott St	43.647662	-79.375490	11	kiosk
+7382	Simcoe St / Adelaide St W	43.648130	-79.386320	27	kiosk
+7383	12 Harbour St	43.642564	-79.376200	15	kiosk
+7386	D'Arcy St / McCaul St	43.655227	-79.392010	16	panel
+7389	College Park - Gerrard Entrance	43.658938	-79.383518	25	kiosk
+7391	Yonge St / Dundas Sq	43.655766	-79.380200	31	kiosk
+7398	York St / Lake Shore Blvd W	43.641952	-79.380723	19	kiosk
+7399	Lower Jarvis St / Queens Quay E	43.644220	-79.369270	19	kiosk
+7407	University Ave / Queen St W	43.650524	-79.386727	23	kiosk
+7416	Spadina Ave / Blue Jays Way	43.641705	-79.393295	31	kiosk
+7417	King St W / Jordan St	43.648928	-79.378623	11	kiosk
+7432	Frederick St / King St E	43.651118	-79.369411	47	kiosk
+7458	Church St / Lombard St	43.651678	-79.375233	17	kiosk
+7462	Richmond St E / Yonge St	43.651838	-79.378743	17	kiosk
+7467	Lower Simcoe St / Bremner Blvd	43.642830	-79.384090	15	kiosk
+7468	Front St W / Simcoe St	43.644480	-79.386988	27	kiosk
+7469	York St / Wellington St W (1)	43.646734	-79.383010	23	kiosk
+7474	Clarence Square	43.644070	-79.392900	23	kiosk
+7475	Jarvis St / Richmond St E	43.652777	-79.372637	19	kiosk
+7542	Queen St W / John St	43.650077	-79.391291	23	kiosk
+7545	Baldwin St / Henry St	43.656076	-79.393259	15	kiosk
+7599	Richmond St W / York St	43.650745	-79.383633	17	kiosk
+7646	University Ave / Richmond St W	43.649819	-79.386413	15	kiosk
+7657	1 Market St	43.646993	-79.370666	20	kiosk
+7660	285 Victoria St	43.656633	-79.379625	39	kiosk
+7668	Simcoe St / Dundas St W	43.655103	-79.389295	20	kiosk
+7684	Bay St / Harbour St	43.642150	-79.377000	23	kiosk
+7685	King St W / Brant St	43.645102	-79.397450	24	panel
+7693	Mutual St / Shuter St	43.654920	-79.374961	23	kiosk
+7713	Temperance St / Bay St	43.650600	-79.381285	19	kiosk
+7716	Church St / The Esplanade	43.646925	-79.373319	19	kiosk
+7721	Widmer St / King St W	43.646357	-79.391206	11	kiosk
+7757	The Well	43.643025	-79.394301	19	kiosk
+7761	Moss Park	43.655972	-79.370638	15	kiosk
+7768	Armoury St / Chestnut St	43.653518	-79.385911	14	kiosk
+7770	Spadina Ave / Sullivan St	43.650828	-79.396981	23	kiosk
+7772	Simcoe St / King St W	43.647508	-79.386044	15	kiosk
+7787	HTO Park West	43.637371	-79.389770	31	kiosk
+7788	Queens Quay E / Lower Jarvis St	43.643658	-79.369086	49	kiosk
+7794	York St / Harbour St (Love Park)	43.641017	-79.380359	16	panel
+7816	Bay St / Dundas St W	43.655351	-79.383460	55	kiosk
+7900	Simcoe St / Elm St	43.656039	-79.389704	11	kiosk
+7911	King St W / York St (2)	43.647969	-79.383170	19	kiosk
+7914	York St / Wellington St W (2)	43.647043	-79.383141	27	kiosk
+7916	University Ave / Pearl St	43.648368	-79.385351	19	kiosk
+7917	King St W / University Ave	43.647818	-79.384280	39	kiosk
+7924	Duncan St / Adelaide St W	43.648131	-79.388581	12	panel
+7928	Simcoe St / Pullan Pl	43.651053	-79.387649	79	kiosk
+7929	Spadina Ave / Bulwer St	43.649354	-79.396757	12	panel
+7933	Elizabeth St / Elm St	43.657091	-79.385937	23	kiosk
+7936	Adelaide St W / Bay St (South)	43.650116	-79.379531	15	kiosk
+7937	Adelaide St W / Yonge St	43.650380	-79.378728	19	kiosk
+7943	OCAD University	43.652316	-79.390912	23	kiosk
+7945	Front St W / Spadina Ave	43.642355	-79.395198	31	kiosk
+7952	Adelaide St W / York St	43.649192	-79.383632	19	kiosk
+7953	Church St / Shuter St	43.655057	-79.376510	14	kiosk
+8001	Union Station (North)	43.645650	-79.381163	24	panel
+8011	33 Queen St E	43.652320	-79.376849	31	kiosk
+8014	Wellington St W / Blue Jays Way	43.644734	-79.391690	23	kiosk
+8015	Spadina Ave / Dundas St W	43.652352	-79.398016	12	panel
+8016	Queens Quay E / Freeland St	43.642499	-79.372858	23	kiosk
+8025	Front St E / Scott St (2)	43.647624	-79.375525	11	kiosk
+8026	Jack Layton Ferry Terminal	43.641032	-79.376704	23	kiosk
+8062	Bay St / King St W	43.648375	-79.379983	11	kiosk
+8147	Widmer St / Adelaide St W (South)	43.647300	-79.391313	8	panel
+8174	Wellington St E / Church St	43.648645	-79.374194	19	kiosk
+8175	Simcoe St / Wellington St W (North) 3	43.646227	-79.385535	23	kiosk
+8206	Richmond St E / Yonge St (2)	43.651850	-79.378675	17	kiosk
+8215	Dundas St W / McCaul St	43.654501	-79.390868	17	kiosk
+8224	439 Wellington St W	43.643467	-79.396740	19	kiosk
+8237	King St E / Victoria St (2)	43.649506	-79.376555	23	kiosk
+8251	University Ave / Heenan Pl	43.646027	-79.383722	17	kiosk
+8260	Toronto Music Garden	43.637322	-79.392976	35	kiosk
+8267	Lower Sherbourne St / The Esplanade (North)	43.649295	-79.367267	23	kiosk
+8268	Simcoe St / Front St W	43.645015	-79.385008	23	kiosk
+8274	Queen St E / Dalhousie St	43.653404	-79.374899	15	kiosk
+8298	Front St E / Frederick St	43.650318	-79.368496	24	panel

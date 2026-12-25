@@ -1,0 +1,30 @@
+/* Instruments at the wheel, and the buttons for fingers there. Colours and sizes come from hud.css. */
+.th-gauge { position: absolute; left: 50%; bottom: max(var(--m), var(--sb)); translate: -50% 0; display: grid; justify-items: center; gap: var(--s3); opacity: 0; transform: translateY(.5em); transition: opacity .35s, transform .45s var(--go); }
+.th-gauge.is-on { opacity: 1; transform: none; }
+.th-gplate { position: relative; display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: .4em; min-width: 7.4em; justify-content: center; padding: .3em 1em .62em; color: var(--ink); background: var(--veil); border-radius: var(--r2); box-shadow: var(--lift); overflow: hidden; }
+.th-gplate b { min-width: 1.9em; text-align: right; font: 700 var(--t5)/1.1 'TO Sign', system-ui, sans-serif; }
+.th-gplate span { font-size: var(--t1); color: var(--soft); }
+.th-revs { position: absolute; left: 0; right: 0; bottom: 0; height: .26em; background: var(--line); }
+.th-revs i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform .07s linear; }
+.is-red .th-revs i { background: var(--red); }
+/* in the driver's seat the car's own dials say it */
+.th-gauge.is-seat .th-gplate { display: none; }
+.th-dkeys { display: flex; flex-wrap: wrap; justify-content: center; gap: .35em 1.1em; padding: .45em .9em; font-size: var(--t2); font-weight: 600; color: var(--ink); background: var(--veil); border-radius: var(--r2); box-shadow: var(--lift); opacity: 0; transition: opacity .5s; }
+.th-dkeys span { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
+.has-keys .th-dkeys { opacity: 1; }
+.has-over .th-gauge, .is-photo .th-gauge, .is-hidden .th-gauge { opacity: 0; }
+/* fingers: out, the other view, the horn */
+.th-pad[data-mode='drive'] > .for-drive { display: flex; }
+.is-touch .th-gauge { bottom: calc(var(--eb) + 4px); }
+.is-touch .th-gplate { min-width: 5.6em; padding: .15em .7em .42em; }
+.is-touch .th-gplate b { font-size: var(--t4); min-width: 1.7em; }
+.is-touch .th-dkeys { display: none; }
+.th button.th-key:is(.k-view, .k-horn) { width: max(56px, calc(var(--u) * 3.6)); height: max(56px, calc(var(--u) * 3.6)); --disc: 5px; }
+:is(.k-view, .k-horn) .th-cap { display: none; }
+.th button.th-key.k-out { position: absolute; right: calc(100% + 4px); bottom: 5px; }
+/* a car or a bike within reach */
+.k-jump[data-leap='car'] .i-car, .k-jump[data-leap='bike'] .i-bike { opacity: 1; }
+.k-jump:is([data-leap='car'], [data-leap='bike'])::before { background: #1B4FA0; box-shadow: 0 0 0 1.5px var(--light); }
+.k-jump:is([data-leap='car'], [data-leap='bike']) .th-cap { opacity: 1; }
+.th-pad:has(.k-jump:is([data-leap='car'], [data-leap='bike'])) .to-look { opacity: 0; }
+.is-driving .th-hintbox { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 5); }
