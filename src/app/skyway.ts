@@ -3,7 +3,7 @@
  * Parapets and the barrier between the two directions hold back whatever would leave them.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { VALLEY, valleyAt } from '../shared/valley.ts';
 import { Elevated, type Ribbon, SIDE } from '../world/ramps.ts';
 
 /** How far above and below somebody's feet a road counts as the one they are on: a long bus on a ramp has its ends that much higher and lower. */ const ABOVE = 0.75, BELOW = 0.95;
@@ -23,17 +23,18 @@ export class Skyway {
   private readonly roads: Elevated; private readonly rim = grid(); private readonly bars = grid();
   /** Of the piece that `look` found: how far inside its edge the point lies, its height, its name, and which way its middle is. */ private deep = -Infinity; private y = NaN; private nx = 0; private nz = 0; private named = ''; /** It climbs or lies up there; a road of the city at its foot does not. */ private runs = false;
   constructor(s: StreetsFile) {
-    this.roads = new Elevated(s);
+    this.roads = new Elevated(s, true);
     for (const d of s.decks) if (d.kind === 'expressway') for (const r of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) this.rim.add([r[k]!, r[k + 1]!, r[i]!, r[i + 1]!, d.top], 2);
     for (const q of s.barriers ?? []) for (let i = 3; i < q.length; i += 3) this.bars.add([q[i - 3]!, q[i - 1]!, q[i]!, q[i + 2]!, (q[i - 2]! + q[i + 1]!) / 2], 1.5);
   }
 
   /** The road at this place that somebody with their feet at that height is on: the piece whose edge is farthest away. */
-  private look(x: number, z: number, feet: number): boolean {
+  private look(x: number, z: number, feet: number, ways = true): boolean {
     this.deep = -Infinity; this.y = NaN; this.runs = false; let top = -Infinity, mine = NaN; const lo = feet - BELOW, hi = feet + ABOVE;
     // Of every road the stretch that is nearest: its neighbours end at the corner between them. Would they count beyond it, a slope became a stair with a step at every corner.
     let road: Ribbon | null = null, best = -Infinity, rank = -Infinity, hb = 0, nx = 0, nz = 0, flat = true; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
     this.roads.each(x, z, (r, i) => {
+      if (r.open && !ways) return;
       if (r !== road) { end(); road = r; best = rank = -Infinity; } const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi) return;
       const ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.hypot(ex, ez), k = Math.hypot(r.nx[i]! + (r.nx[i + 1]! - r.nx[i]!) * t, r.nz[i]! + (r.nz[i + 1]! - r.nz[i]!) * t); let deep = r.half * Math.min(k, VALLEY ? 3 : 1.3) - SIDE - d; const near = deep; if ((i === 0 && u < 0) || (i + 2 === r.n && u > 1)) deep = Math.min(deep, 0.6 - Math.abs(u - t) * l);
       if (VALLEY ? near > rank : deep > best) { /* (on a wide road the second piece would win at its very end) */ rank = near; best = deep; hb = h; nx = d > 1e-6 ? ex / d : 0; nz = d > 1e-6 ? ez / d : 0; flat = Math.max(Math.abs(r.y[i]!), Math.abs(r.y[i + 1]!)) < FLAT; }
@@ -53,7 +54,9 @@ export class Skyway {
   /** Out of the parapets and the barrier: where a disc has to go. */
   push(x: number, z: number, r: number, feet: number, out: [number, number]): boolean {
     let hit = false; const x0 = x, z0 = z;
-    if (this.look(x, z, feet) && Math.abs(this.y) > OPEN && feet < this.y + 0.9 && this.deep < r) { const nx = this.nx, nz = this.nz, by = r - this.deep, far = r + 0.05; if (!(this.look(x - nx * far, z - nz * far, feet) && this.deep > 0)) { x += nx * by; z += nz * by; hit = true; } } // (unless the next road goes on right beside it)
+    // The guard rail of a road stands between it and a trail beside it; a trail or a railway has something at its sides only on a bridge.
+    const ways = !this.look(x, z, feet, false);
+    if ((!ways || (this.look(x, z, feet) && valleyAt(x, z) < this.y - 1.1)) && Math.abs(this.y) > OPEN && feet < this.y + 0.9 && this.deep < r) { const nx = this.nx, nz = this.nz, by = r - this.deep, far = r + 0.05; if (!(this.look(x - nx * far, z - nz * far, feet, ways) && this.deep > 0)) { x += nx * by; z += nz * by; hit = true; } } // (unless the next road goes on right beside it)
     for (const s of this.bars.at(x, z)) { if (Math.abs(s[4] - feet) > 0.85) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, d = Math.hypot(ex, ez); if (d < r + BAR && d > 1e-6) { x += (ex / d) * (r + BAR - d); z += (ez / d) * (r + BAR - d); hit = true; } }
     out[0] = x - x0; out[1] = z - z0; return hit;
   }

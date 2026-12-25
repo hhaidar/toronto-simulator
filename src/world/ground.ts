@@ -17,6 +17,7 @@ import { PrimKind, PrimList, primFlags } from '../render/bvh.ts';
 import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
 import { clear, Elevated, kerbless } from './ramps.ts';
 import { valleyGround } from './parkway.ts';
+import { wayRibbons } from './valley-ways.ts';
 import { pondWater, riverWater } from './river.ts';
 import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import { rounder } from './slivers.ts';
@@ -475,6 +476,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   if (VALLEY) valleyGround((x, y, z, u, v) => m.v(x, y, z, u, v, K.Grass + 0.25), (a, b, c, [ax, ay, az, bx, by, bz, cx, cy, cz]: readonly number[]) => { m.i.push(a, b, c); flatTri(ax!, ay!, az!, bx!, by!, bz!, cx!, cy!, cz!, CURB_H, K.Grass); });
   if (VALLEY) riverWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
   if (VALLEY) pondWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c) => m.i.push(a, b, c));
+  if (VALLEY) wayRibbons(s, (x, y, z, u, v, what) => m.v(x, y, z, u, v, what === 'track' ? K.Track : what === 'path' ? K.Lot : K.Ballast), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
   for (const p of (s as { sites?: Poly[] }).sites ?? []) solids.push(p.outer);
   solids.push(...hard);
 

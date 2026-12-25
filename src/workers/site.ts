@@ -133,7 +133,7 @@ export async function build(all: boolean, tell: Tell, lean: boolean, shares: rea
   const taken = known.flatMap(({ d }) => d.clear), decks = new Set(parking?.garages.map((g) => g.osm)), cleared = (b: { outer: number[]; osm?: string }): boolean => insideAny(taken, b.outer) || !!(b.osm && decks.has(b.osm));
   const city = buildCity(buildings, prims, { height, skip: cleared, extra: known.flatMap(({ b }) => b.buildings ?? []), far: horizon ? horizonBuildings(horizon) : [] });
   for (const { d, b } of own) if (moved(d)) lift(d, b); // (the workers have done it with theirs)
-  for (const { d, b } of known) modelPrims(b.far, d.x, d.z, d.yaw, prims, b.aloft ? null : height); for (const t of tops) modelPrims(t.far, t.x, t.z, 0, prims, t.roof ? height : null);
+  for (const { d, b } of known) modelPrims(b.far, d.x, d.z, d.yaw, prims, b.aloft ? null : height); for (const t of tops) if (t.away === undefined) modelPrims(t.far, t.x, t.z, 0, prims, t.roof ? height : null);
   const express = buildExpressway(streets); for (const q of express.parts) modelPrims(q.geo, q.x, q.z, 0, prims, null); supportPrims(streets, prims); if (homes) homePrims(homes, prims);
   const below = new Underpasses(streets), panels = screenPanels(buildings, { skip: cleared }); below.addPrims(prims); boardPrims(panels, prims);
   const rays = (): void => { const f = prims.f.slice(0, prims.n * 12); prims.f = new Float32Array(0); prims.u = new Uint32Array(0); tell({ rays: { prims: f, mats: materialTable() } }, [f.buffer]); }; if (!lean) rays(); // (phones sort when there is room for it)

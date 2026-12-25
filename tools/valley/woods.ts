@@ -9,21 +9,22 @@ import { WORLD } from '../../src/shared/geo-ref.ts';
 import { valley, valleyAt, spanned, type ValleyFile } from '../../src/shared/valley.ts';
 import { areas } from '../data/streets-ground.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
-import { buffer, closing, diff, dropSmall, Field, fromPath, inter, offset, polySet, setArea, shoelace, tidy, union, type Line } from '../data/streets-geom.ts';
+import { buffer, closing, diff, disc, dropSmall, Field, fromPath, inter, offset, polySet, setArea, shoelace, tidy, union, type Line } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
+import { brush, viewAt } from './ledges.ts';
 import { valleyMask } from './mesh.ts';
 
 /** Metres between two trees of a wood, share of trees on open ground, metres that stay free beside a road and a path. */
-const APART = 9.4, OPEN = 0.045, ROADSIDE = 5.5, PATH = 1.9;
+const APART = 9.4, OPEN = 0.045, ROADSIDE = 5.5, PATH = 1.9, RAILSIDE = 5.2;
 const hollow = await valleyMask(), osm = await loadOsm(), s = (await Bun.file(baked('streets.json')).json()) as StreetsFile, R = rng(4187);
 const box = polySet([[[WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.minZ, WORLD.maxX, WORLD.maxZ, WORLD.minX, WORLD.maxZ]]]), near = (p: ReturnType<typeof areas>) => inter(union(...p.map((a) => a.set)), box);
 const woods = near(areas(osm, (t) => t.natural === 'wood' || t.landuse === 'forest')), wood = new Field(woods), scrub = new Field(near(areas(osm, (t) => t.natural === 'scrub' || t.natural === 'wetland'))), wet = near(areas(osm, (t) => t.natural === 'water' || !!t.water || t.waterway === 'riverbank'));
-const low = s.edges.filter((e) => e.elev), paths: Line[] = osm.ways.filter((w) => /^(footway|path|cycleway|track|steps|service|pedestrian)$/.test(w.tags.highway ?? '') || /^(rail|light_rail|disused|abandoned)$/.test(w.tags.railway ?? '')).map((w) => wayLine(osm, w)).filter((l) => l.length >= 4);
+const low = s.edges.filter((e) => e.elev), paths: Line[] = osm.ways.filter((w) => /^(footway|path|cycleway|track|steps|service|pedestrian)$/.test(w.tags.highway ?? '')).map((w) => wayLine(osm, w)).filter((l) => l.length >= 4), rails: Line[] = (s.tracks ?? []).filter((t) => t.kind !== 'trail').map((t) => t.pts), feet = union(...(s.power ?? []).flatMap((l) => Array.from({ length: l.pts.length / 2 }, (_, i) => disc(l.pts[i * 2]!, l.pts[i * 2 + 1]!, 6))));
 const pitch = near(areas(osm, (t) => t.leisure === 'pitch' || t.amenity === 'parking' || !!t.building)), bank = new Field(diff(offset(wet, 9), wet));
-const free = new Field(diff(inter(hollow, box), ...low.map((e) => buffer([e.pts], e.width / 2 + ROADSIDE, 'square')), buffer(paths, PATH), offset(wet, 1.2), offset(pitch, 1.5)));
+const free = new Field(diff(inter(hollow, box), ...low.map((e) => buffer([e.pts], e.width / 2 + ROADSIDE, 'square')), buffer(paths, PATH), buffer(rails, RAILSIDE), feet, offset(wet, 1.2), offset(pitch, 1.5)));
 /** So high may a tree get at most below or beside a bridge. */
 const decks = low.flatMap((e) => { const q: [number, number, number, number][] = []; for (let i = 0; i < e.elev!.length; i++) if (e.elev![i]! - valleyAt(e.pts[i * 2]!, e.pts[i * 2 + 1]!) > 1.5) q.push([e.pts[i * 2]!, e.pts[i * 2 + 1]!, e.width / 2 + 5, e.elev![i]!]); return q; });
-const ceiling = (x: number, z: number, y: number): number => { let top = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => spanned(x + a!, z + b!)) ? -2.5 - y : 99; for (const [u, v, r, h] of decks) if (Math.hypot(u - x, v - z) < r + 4) top = Math.min(top, h - 2.5 - y); return top; };
+const ceiling = (x: number, z: number, y: number): number => { let top = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => spanned(x + a!, z + b!)) ? -2.5 - y : 99; top = Math.min(top, viewAt(x, z) - y); for (const [u, v, r, h] of decks) if (Math.hypot(u - x, v - z) < r + 4) top = Math.min(top, h - 2.5 - y); return top; };
 
 const out: [x: number, z: number, high: number, kind: number, rnd: number][] = [], W = Math.floor(WORLD.sizeX / APART), H = Math.floor(WORLD.sizeZ / APART);
 for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -33,6 +34,7 @@ for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
   let high = kind === 4 ? 2.2 + 2.6 * e : kind === 1 ? 10 + 6 * e : (rim ? 9 : 12.5) + 9 * e; const top = ceiling(x, z, y); if (top < high) { high = top; kind = 4; if (top < 1.6) continue; high = Math.min(high, 4.5); }
   out.push([x, z, high, kind, c * 31]);
 }
+for (const [x, z] of brush(R)) { const y = valleyAt(x, z), high = Math.min(1.1 + 1.5 * R(), ceiling(x, z, y)); if (high > 0.7 && free.inside(x, z)) out.push([x, z, high, 4, R() * 31]); }
 const n = out.length, file = new ArrayBuffer(4 + n * 6), v = new DataView(file); v.setUint32(0, n, true); out.sort((p, q) => Math.floor(p[1] / 160) - Math.floor(q[1] / 160) || Math.floor(p[0] / 160) - Math.floor(q[0] / 160));
 out.forEach(([x, z, h, k, r], i) => { v.setInt16(4 + i * 2, Math.round(x * 5), true); v.setInt16(4 + (n + i) * 2, Math.round(z * 5), true); v.setUint8(4 + n * 4 + i, Math.min(255, Math.round(h * 8))); v.setUint8(4 + n * 5 + i, k * 32 + Math.floor(r)); });
 // where it is wood below the trees, for the look of the ground

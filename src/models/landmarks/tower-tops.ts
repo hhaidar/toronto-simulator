@@ -10,12 +10,18 @@ import { defineMaterial, Emit, M } from '../../core/materials.ts';
 import { AURA_E, AURA_W, CIBC2_LOW, CIBC2_TOP, CIBC_LOW, CIBC_TOP, flanked, PIER_E, PIER_W, SKY, SKY_CORNERS, skyRib, swell, TEN_YORK, TERRACE, terraceSide, type Plan } from '../../shared/tower-plans.ts';
 import { beam } from './kit.ts';
 import { L } from './mats.ts';
-import { DOWNTOWN } from '../../shared/sheets.ts';
+import { toWorld, unframed } from '../../shared/geo-ref.ts';
+import { DOWNTOWN, SHEET, SHEETS } from '../../shared/sheets.ts';
+import { cnTowerFar } from './cn-tower.ts';
+
+/** Seen from the Don Valley as well: metres above the sea of the ground they stand on (public/data/rise.json at their place). The turn of both maps is the same. */
+const AWAY: Record<string, number> = { ice: 76.6, 'ten york': 76.6, aura: 96.6, 'st regis': 85, 'cibc square': 77.8, skytower: 76.6, 'first canadian': 84.4, 'commerce court': 82.6, 'canada trust': 80.2, telus: 77.5 }, CN_GROUND = 81.4;
 
 export interface TowerTop {
   id: string; /** Where it stands; the meshes are built around this point. */ x: number; z: number; geo: Geo; far: Geo;
   /** Wide enough to keep rain and snow off what lies below. */ roof: boolean;
   /** Feet that people and cars have to walk and drive around, world rings. */ solid: number[][];
+  /** It stands on another map and is only seen from this one: height above the sea of the ground there. No ray and no shadow knows of it. */ away?: number;
 }
 const T = {
   /** Underside of the roofs of ICE, lit from the deck below them. */ soffit: defineMaterial('lm.top.soffit', { color: [0.84, 0.85, 0.85], rough: 0.6, emissive: [1, 0.84, 0.62], emit: 0.5, channel: Emit.Night }),
@@ -147,10 +153,11 @@ function theatrePark(g: Geo, lo: boolean): void {
 
 /** All of them, in the order they are placed. */
 export function buildTowerTops(): TowerTop[] {
-  if (!DOWNTOWN) return [];
-  const top = (id: string, x: number, z: number, make: (g: Geo, lo: boolean, solid: number[][]) => void, roof = false): TowerTop => { const solid: number[][] = [], [geo, far] = [false, true].map((lo) => { const g = new Geo(); make(g, lo, lo ? [] : solid); return g.transformed(m4.trs([-x, 0, -z], 0)); }) as [Geo, Geo]; return { id, x, z, geo, far, roof, solid }; };
-  return [
+  if (!DOWNTOWN && SHEET.id !== 'valley') return [];
+  const top = (id: string, x: number, z: number, make: (g: Geo, lo: boolean, solid: number[][]) => void, roof = false): TowerTop => { const solid: number[][] = [], [geo, far = geo] = (DOWNTOWN ? [false, true] : [true]).map((lo) => { const g = new Geo(); make(g, lo, lo ? [] : solid); return g.transformed(m4.trs([-x, 0, -z], 0)); }) as [Geo, Geo?]; return { id, x, z, geo, far, roof, solid }; };
+  const all = [
     top('ice', -228, 534, ice, true), top('td terrace', -334, 110, terrace), top('ten york', -212, 622, tenYork), top('aura', 255, -1362, aura), top('st regis', 120.3, -293.1, regis), top('cibc square', 172, 310, cibc), top('skytower', 352, 515, sky), top('first canadian', 0, -202, firstCanadian),
     top('commerce court', 152.5, -90, commerceCourt), top('canada trust', 159.2, 105.7, canadaTrust), top('telus', -107, 380, telus), top('pier 27', 490, 780, pier), top('theatre park', -472.8, -208.6, theatrePark),
-  ];
+  ]; if (DOWNTOWN) return all;
+  const cn = cnTowerFar(); return [...all.filter((t) => t.id in AWAY).map((t) => ({ ...t, away: AWAY[t.id]! })), { id: 'cn tower', x: cn.x, z: cn.z, geo: cn.geo, far: cn.geo, roof: false, solid: [], away: CN_GROUND }].map((t) => { const [x, z] = toWorld(...unframed(SHEETS.downtown, t.x, t.z)); return { ...t, x, z, solid: [] }; });
 }

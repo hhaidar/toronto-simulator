@@ -181,6 +181,8 @@ export interface StreetsFile {
   markings: MarkingRec[];
   /** Centreline of each single streetcar track. */ tram: number[][];
   /** Centreline of each mainline rail track (on the viaduct). */ rail: number[][];
+  /** Railways, disused ones and trails of the Don Valley sheet (tools/valley/tracks.ts): the middle line, metres above the streets at each of its points, half the width. */ tracks?: { kind: 'rail' | 'old' | 'trail'; half: number; pts: number[]; elev: number[] }[];
+  /** Power lines there on steel towers, one at each point; `high`: 230 kV (tools/valley/power.ts). */ power?: { wires: number; high: boolean; pts: number[] }[];
   /** Railway tracks that pass below others in the fly-under of the Bathurst Yard; their ends are ends of `rail`. */ low?: number[][];
   /** [x, z, height, crownRadius, species]. */ trees: [number, number, number, number, number][];
   /** Street lamps [x, z, yaw towards road, kind] kind 0 = cobra head, 1 = pedestrian/heritage globe. */

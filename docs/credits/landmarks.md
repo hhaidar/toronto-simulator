@@ -570,3 +570,11 @@ Shops at Don Mills:
 
 - Jeff Hitchcock from Seattle, WA, USA, "Shops at Don Mills (37496324736)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Shops_at_Don_Mills_(37496324736).jpg
 - The clock tower is a free version of the one on the square ("Supernova" by Douglas Coupland, 2009), with houses of our own.
+
+Chester Hill Lookout, the power line and the railway bridge below it (`src/models/landmarks/chester-hill.ts`, `src/world/valley-marks.ts`, `src/world/valley-ways.ts`); outline of the lookout, places of the towers and of the chimney © OpenStreetMap contributors, ODbL:
+
+- Dillan Payne, "Chester Hill Lookout Toronto, October 18 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chester_Hill_Lookout_Toronto,_October_18_2026.jpg
+- Dillan Payne, "Half-mile Bridge from Chester Hill Lookout, October 18 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Half-mile_Bridge_from_Chester_Hill_Lookout,_October_18_2026.jpg
+- Dillan Payne, "Chester Hill Road in Toronto, October 18 2026 (01)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chester_Hill_Road_in_Toronto,_October_18_2026_(01).jpg
+- Nicolas Vigier, "Bridges over Toronto's Don River (38312731832)", CC0, https://commons.wikimedia.org/wiki/File:Bridges_over_Toronto%27s_Don_River_(38312731832).jpg
+- The painted sun is a drawing of our own after the first photograph; the signs that it does not show are the usual ones. Heights of the towers and of the chimney are read off the second one.

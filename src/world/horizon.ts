@@ -1,10 +1,11 @@
 /** The rest of Toronto beyond the modelled square: real footprints and heights, dressed with the same facade shader. */
 import { FacadeStyle as F, type BuildingRec, type FacadeStyleId, type RGB } from '../shared/city-types.ts';
 
-export interface HorizonFile { version: number; attribution: string; blocks: { outer: number[]; y1: number; wall: number[] }[] }
+export interface HorizonFile { version: number; attribution: string; blocks: { outer: number[]; y1: number; wall: number[]; /** What the map of another part of the city knows of it (tools/valley/skyline.ts). */ as?: Pick<BuildingRec, 'y0' | 'style' | 'glass' | 'trim' | 'floorH' | 'bayW' | 'balcony' | 'seed' | 'use'> }[] }
 
 export function horizonBuildings(h: HorizonFile): BuildingRec[] {
   return h.blocks.map((b, i): BuildingRec => {
+    if (b.as) return { outer: b.outer, y1: b.y1, wall: b.wall as RGB, groundH: 4.5, roof: 0, tier: 0, frontage: [], ...b.as };
     const seed = (Math.imul(i + 1, 40503) >>> 3) & 0xffff, r = (seed % 997) / 997, [cr, cg, cb] = b.wall as RGB, blue = cb - cr, warm = cr - cb;
     let style: FacadeStyleId = F.ConcreteSlab, floorH = 2.95, bayW = 3.4, use = 1;
     if (b.y1 > 45 && blue > 4) { if (r < 0.66) { style = F.GlassCondo; bayW = 3.2; } else { style = F.GlassCurtain; floorH = 3.9; bayW = 1.6; use = 0; } }

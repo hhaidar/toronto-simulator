@@ -36,6 +36,7 @@ const STONES: Record<string, Stone> = {
   'lm.kx.stone': { kind: 'wall', len: 0.62, high: 0.19, joint: 0.008, lift: 0.1, tone: 0.27, feet: 0.35, soot: 0.3, rough: 0.7, ledges: [12.2, 7.4, 18.2, 24] },
   'lm.ax.stone': { kind: 'wall', len: 0.75, high: 0.13, joint: 0.007, lift: 0.05, tone: 0.3, feet: 0.2, soot: 0.25, rough: 0.6, ledges: [8.95, 4.55, 0.75, 9] },
   'lm.gl.rubble': { kind: 'wall', len: 0.6, high: 0.22, joint: 0.008, lift: 0.1, tone: 0.2, feet: 0.3, soot: 0.25, rough: 0.45, ledges: [10, 11.4, 7, 9] },
+  'lm.ch.stone': { kind: 'wall', len: 0.52, high: 0.155, joint: 0.006, lift: 0.0, tone: 0.2, feet: 0.45, soot: 0.25, rough: 0.8, ledges: [1.45, 0.7] },
   'lm.gt.stone': { kind: 'wall', len: 0.96, high: 0.615, joint: 0.006, lift: 0.34, tone: 0.07, feet: 0.4, soot: 0.35 },
   'lm.ms.panel': { kind: 'mould', len: 1.24, high: 99, joint: 0.011, tone: 0.06, feet: 0.35, soot: 0.4, ledges: [12.9, 11.5, 34, 28.4] },
   'lm.in.stone': { kind: 'wall', len: 1.9, high: 0.92, joint: 0.0035, lift: 0.17, tone: 0.085 },
