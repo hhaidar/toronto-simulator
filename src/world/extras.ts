@@ -20,7 +20,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { ROOMY, type Bin } from '../sim/den.ts';
 import { MAX_LIGHTS } from './lights.ts';
 import { OWN_FRONTS } from '../shared/eateries.ts';
-import { hire } from '../shared/room.ts';
+import { hire, inTurn } from '../shared/room.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import { inRing } from './rings.ts';
 import type { EarlyExtras, ExtrasPart, PackedModels, PackedThings } from '../workers/extras.ts';
@@ -61,11 +61,11 @@ export interface ExtrasHost { objects: Objects; collider: { circle(x: number, z:
 /** Fixed lights that fit into the renderer's list beside the 96 of moving cars. */
 const LIGHT_SLOTS = MAX_LIGHTS - 96;
 
-const run = <T extends PackedModels>(part: ExtrasPart, early?: (e: EarlyExtras) => void): Promise<T> => new Promise((ok, fail) => {
+const run = <T extends PackedModels>(part: ExtrasPart, early?: (e: EarlyExtras) => void): Promise<T> => inTurn(() => new Promise<T>((ok, fail) => {
   const w = hire(at('/workers/extras.js'), { type: 'module' }), end = () => w.terminate();
   w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: T; error?: string }>) => { if (data.early) { early?.(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
   w.onerror = (e) => { end(); fail(new Error(`${part} worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, part });
-});
+}));
 const without = (what: string) => (err: unknown): null => { console.warn(`${what} left out:`, err); return null; };
 /** Takes over what a worker built, with its materials. */
 const take = <T extends PackedModels>(p: T | null): T | null => { if (p) { adopt([...p.models, ...p.tiles].flatMap((m) => m.lods as PackedGeo[]), p.mats); p.failed.forEach((f) => console.warn('left out:', f)); } return p; };

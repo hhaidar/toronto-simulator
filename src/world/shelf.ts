@@ -3,7 +3,7 @@
  * somebody could see from close to where the visitor is. `Objects.stock` brings others while the visitor moves on.
  */
 import { LEAN } from '../shared/device.ts';
-import { renumber, type PackedGeo } from './pack.ts';
+import { buffersOf, renumber, type PackedGeo } from './pack.ts';
 
 /** Models with fewer bytes than this are not worth the trouble. */
 const LEAST = 48 << 10;
@@ -28,4 +28,10 @@ export class Shelf {
 }
 
 /** On phones: puts shapes away as soon as they have come and their materials are known. Otherwise they would lie in the page's memory for the seconds until the graphics chip is ready for them. */
-export function stow(tiles: readonly { lods: (PackedGeo | Shelf)[] }[]): void { if (LEAN) for (const t of tiles) t.lods = t.lods.map((q) => (q instanceof Shelf ? q : new Shelf(q))); }
+export function stow(tiles: readonly { lods: (PackedGeo | Shelf)[] }[]): void { if (LEAN) for (const t of tiles) t.lods = t.lods.map((q) => {
+    if (q instanceof Shelf) return q;
+    const shelf = new Shelf(q);
+    // The blob has its own copy. Release the worker's buffers before the next set of tiles arrives.
+    for (const b of buffersOf(q)) b.transfer?.(0);
+    return shelf;
+  }); }

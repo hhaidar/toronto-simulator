@@ -10,7 +10,7 @@ import { at } from '../shared/at.ts';
 import { unpacked } from '../shared/bundle.ts';
 import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
-import { hire } from '../shared/room.ts';
+import { hire, inTurn } from '../shared/room.ts';
 import type { Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
 import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
@@ -23,11 +23,14 @@ import { landNow } from '../shared/rise.ts';
 import { surfaceNames } from '../world/metro-surfaces.ts';
 import { PEOPLE, peopleOf, picturesOf, readManifest, type PeopleAssets, type PersonParts } from '../world/people-assets.ts';
 
-/** On phones the jobs that need much memory take turns, each in the place the one before has left. ('map' talks with the page while it runs, so it stays out of the line.) */
-const HEAVY: readonly string[] = LEAN ? ['trees', 'vehicles', 'signs', 'people', 'edges', 'bvh'] : []; let line: Promise<unknown> = Promise.resolve();
+/** The largest jobs take turns on tablets too. */
+const HEAVY = ['trees', 'vehicles', 'signs', 'people', 'edges', 'bvh'];
 /** `early` hears what a job tells before it is done. */
 function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early?: (e: never) => void): Promise<T> {
-  if (!HEAVY.includes(job)) return start(job, arg, transfer, early); const mine = line.then(() => start<T>(job, arg, transfer, early)); line = mine.catch(() => {}); return mine;
+  const work = () => start<T>(job, arg, transfer, early);
+  // The map waits for outlines via a port. Sending those must never depend on another queued job.
+  if (job === 'map') return inTurn(work);
+  return HEAVY.includes(job) ? inTurn(work, true) : work();
 }
 function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void): Promise<T> {
   return new Promise((ok, fail) => {

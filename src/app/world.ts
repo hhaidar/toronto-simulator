@@ -137,8 +137,8 @@ import { BELOW, SEATS, WHO } from '../sim/types.ts';
 import { abstains, suited } from '../world/wardrobe.ts';
 import { landAt } from '../shared/land.ts';
 import { Spare, spareSlots } from './spare.ts';
-import { LEAN } from '../shared/device.ts';
-import { sweep } from '../shared/room.ts';
+import { DEVICE, LEAN } from '../shared/device.ts';
+import { inTurn, sweep } from '../shared/room.ts';
 import { Shelf } from '../world/shelf.ts';
 import { deepRooms } from '../render/floatmap.ts';
 
@@ -183,14 +183,22 @@ export class World {
     const step = async (f: number, label: string, key?: string) => { const n = performance.now(); if (key) this.timings[key] = Math.round(n - t); alive(); progress(f, label); await tick(); t = performance.now(); };
     await step(0.02, 'Reading the map');
     const late = this.late, packer = new Packer(device), packP = ((packer.light = LEAN), packer.ready()), listP = LEAN || deepRooms(device) ? listRooms() : Promise.resolve(null), stageP = this.overture(e, listP); stageP.catch(() => {}); await lineFree('plan'); // (the programs of the packer are asked for before all others: every picture waits for them)
+    // The site worker holds the uncut meshes and the finished city at the same time. Let it exit
+    // before decoding the big pictures or starting the other builders on a phone.
+    const siteP = prepareSite(metroAll());
+    if (DEVICE === 'phone') {
+      await step(0.08, 'Raising landmarks');
+      await Promise.all([siteP.site, siteP.top, packP]);
+    }
+    const map = surveyMap(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
-    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), clear = mod.LANDMARKS.flatMap((d) => d.clear), signP = hangSigns([...clear, ...mod.OWN_SIGNS], packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), map = surveyMap(mod.SEED), siteP = prepareSite(metroAll()), landP = mod.fetchLand(); landP.catch(() => {}); // (the lake reports it)
+    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), clear = mod.LANDMARKS.flatMap((d) => d.clear), signP = hangSigns([...clear, ...mod.OWN_SIGNS], packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
     void here.then((p) => late.start(p));
     const { buildings, streets } = await data; if (waterSeen(streets, whereabouts())) soon('WaterLight'); this.buildings = buildings; this.streets = streets; const line = await metroP; if (line) this.metro = new Metro(line, mod.SEED);
     const parking = (this.parking = await Parking.load('/data/parking.json', streets));
 
-    await step(0.14, 'Raising landmarks', 'json');
+    await step(0.14, DEVICE === 'phone' ? 'Preparing the streets' : 'Raising landmarks', 'json');
     const site = await siteP.site, plans = new Map(mod.LANDMARKS.map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;
     const thinned = new Map(LEAN ? marks.map(({ d, b }) => { return [d, new Shelf(b.shelf ?? b.geo, b.shelf && site.ids)] as const; }) : []); // (phones: the worker has put their fine shapes away)
 
@@ -236,7 +244,12 @@ export class World {
     if (!LEAN) { const { x, z } = whereabouts(); late.hold(true); void here.then(() => this.rooms.ahead(x, z)).finally(() => late.hold(false)); } // what one sees first through the glass comes before the other large pictures
     const art = await sign?.art, signs = art ?? arrayTexture(device, 'signs', [new Uint8Array(16).fill(sign ? 0 : 255)], 2, true); if (sign && !art) sign.tiles = []; // (and nothing is painted on the glass)
     const edges = await edgesP; await rest(); addGround(device, r, this.ground, wb, edges); await breathe(); const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, near: this.rooms.near });
-    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + this.ground.indices.length / 3; if (LEAN) { this.uploaded(); site.city.chunks = []; site.ground = this.ground; bvh.nodes = bvh.prims = new ArrayBuffer(0); } // (whoever else still knows them lets go as well)
+    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + this.ground.indices.length / 3; if (LEAN) {
+      const g = this.ground;
+      spent(g.vertices, g.indices, g.segs, g.segCells, g.segIdx, g.marks);
+      for (const c of this.city.chunks) spent(c.positions, c.indices);
+      this.uploaded(); site.city.chunks = []; site.ground = this.ground; bvh.nodes = bvh.prims = new ArrayBuffer(0);
+    } // (whoever else still knows them lets go as well)
     const doors = storage(device, DOOR_BYTES); walls.setParameter('doorsNow', doors as any); if (this.rooms.near.roomA) for (const k of ['visitA', 'visitB']) walls.setParameter(k, tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false }));
     await rest(); this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data);
     await rest(); const pictured = { leaves, signs, screens, near: this.rooms.near, panes }, obj = (this.objects = new Objects(device, r, wb, pictured)), guestsTo = (t: pc.Texture) => { walls.setParameter('guestTex', t); obj.halls.setParameter('guestTex', t); }; Occupants.nobody(device, obj.panes); if (this.rooms.near.roomA) guestsTo(tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false })); this.visits = new Visits(device, r, wb, pictured, obj); this.collider = new Collider(this.ground.kindAt, this.heightAt); const knocked = (this.knocked = new Knocked(obj, this.collider)); this.metro?.attach(e.app, e.camera.camera!, r, wb, this.collider); await rest(); this.metro?.furnish(obj); await rest(); this.collider.buildings(this.city.buildings); await rest(); for (const r of this.ground.solids) this.collider.ring(r); // (ramps, building sites)
@@ -300,6 +313,7 @@ export class World {
     const parcel = obj.addModel('parcel', parcelModel(), { lodDist: [9], maxDist: 110, shadow: 50 }), parcelSlots = obj.reserve(PARCEL_SLOTS); this.luggage = new Luggage(obj, obj.addModel('luggage', luggageModel(), { lodDist: [8], maxDist: 120, shadow: 40 }), obj.reserve(LUGGAGE_SLOTS)); this.groceries = new Groceries(obj, obj.addModel('grocery', groceryModel(), { lodDist: [7], maxDist: 80, shadow: 30 }), obj.reserve(GROCERY_SLOTS), groceryDoors(buildings)); this.tickets = new Tickets(obj, streets);
     this.vehicleSlots = obj.reserve(World.MAX_VEHICLES); const umbrellaSlots = obj.reserve(World.MAX_UMBRELLAS), helmets = helmetModels().map((l) => obj.addModel('helmet', l, { lodDist: [9, 30], maxDist: 90, shadow: 60 })), helmetSlots = obj.reserve(SEATS * helmets.length), cup = obj.addModel('cup', cupModel(), { lodDist: [6], maxDist: 45, shadow: 20 }), cupSlots = obj.reserve(CUPS), phones = obj.addModel('headphones', headphoneModel(), { lodDist: [5], maxDist: 48, shadow: 12 }), phoneSlots = obj.reserve(HEADPHONES), skates = obj.addModel('skate', skateModel(), { lodDist: [9], maxDist: 52, shadow: 14 }), skateSlots = obj.reserve(SKATES); this.roofBars.reserve(obj);
     const hand = { cigarette: obj.addModel('cigarette', cigaretteModel(), { lodDist: [3], maxDist: 42, shadow: 0 }), vape: obj.addModel('vape', vapeModel(), { lodDist: [3], maxDist: 42, shadow: 0 }), slots: obj.reserve(SMOKERS) }, spare = spareSlots(obj), worksMoving = obj.reserve(WORKS_MOVING); this.litter = new Litter(obj, obj.addModel('heap', heapModel(), { lodDist: [5], maxDist: 38, shadow: 6 }), obj.addModel('fly', flyModel(), { maxDist: 14, shadow: 0 }), obj.reserve(HEAPS + FLIES)); this.den = this.extras?.den() ?? null; this.busking = this.extras?.buskers() ?? null; patios?.spares(obj, knocked); if (sign?.cuts) { const n = LOOSE_SIGNS; knocked.cuts = new Pieces(obj, obj.loosePieces(n), obj.reserve(n)); this.cuts = knocked.cuts as Pieces; this.cuts.add(sign.cuts, hung, Float32Array.from(sign.tiles, (t) => t.x), Float32Array.from(sign.tiles, (t) => t.z), true); } await rest(); await obj.finish();
+    if (DEVICE === 'phone') await step(0.9, 'Starting street life');
     const streetLife = async () => { const laid = await map.done; await rest(); return { laid, sim: await mod.createSim(streets, World.MAX_VEHICLES / MOST, World.MAX_PEDS / MOST, MOST, barred, laid?.sim, WORKS ? { seed: WORKS, heightAt: this.heightAt, more: this.extras?.spots(), tables: patios?.file.places.flatMap((p) => [p.x, p.z]), shun: [...PLACES.flatMap((p) => [p.x, p.z]), ...(this.metro?.doors ?? []).flatMap((d) => [d.x, d.z])], everywhere: WORKS_ASKED } : null) }; }, early = LEAN ? null : streetLife(); early?.catch(() => {}); // on a slow line the people themselves come last, and this takes half a second
     const people = await peopleP; if (people) {
       const { pictures } = people; await rest(); people.a.wardrobe = wardrobe(pack, people.a, people.wear); await rest();

@@ -28,7 +28,12 @@ const pocket = LEAN;
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => { const v = q.get(k), n = v ? Number(v) : NaN; return Number.isFinite(n) ? n : d; }, root = document.getElementById('hud')!;
 
 async function boot(): Promise<void> {
-  if (pocket) { if (cutOff()) { showUnsupported(root, 'The page was closed while the city was being built, most likely because the memory ran out. Close other tabs and apps, then try again.'); return; } building(true); addEventListener('pagehide', () => building(false)); }
+  if (pocket) {
+    const stage = cutOff();
+    if (stage) { showUnsupported(root, `The page closed during “${stage}”. It may have run out of memory. Close other tabs and apps, then try again.`); return; }
+    building('Starting the city');
+    addEventListener('pagehide', () => building(false));
+  }
   sendAway(); const back = comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined), asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place }), start = asked ?? { ...PLACES[0]! };
   if (!navigator.gpu) throw new NoWebGpu('This browser has no WebGPU'); // before it loads a city that it cannot show
   if (!pocket) fetchFirst(); const files = fetchCity(); if (q.get('ui') !== '0') openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
@@ -42,7 +47,7 @@ async function boot(): Promise<void> {
   else if (q.has('day')) d.env.day = num('day', d.env.day); else if (!['season', 'hour', 'weather', 'clock', 'ui'].some((k) => q.has(k))) d.anyDay(); if (!back && q.has('weekday')) d.env.date = lastOne(num('weekday', 2)); if (!back && q.has('date')) d.env.date = Math.floor(Date.parse(q.get('date')!) / 864e5) || d.env.date; d.env.mood = oneOf('mood', MOODS) ?? d.env.mood; d.settle();
   const quality = oneOf<QualityId>('quality', ['auto', 'performance', 'balanced', 'ultra']); if (quality) sim.setQuality(quality);
   if (q.has('scale')) sim.fixedScale = num('scale', 0.67); // before the first frame, or the ladder acts while nobody looks
-  await moving(sim.load(start)); building(false); if (back?.muted) sim.toggleMute(); for (const [f, on] of Object.entries(back?.rt ?? {}) as [RtFeature, boolean][]) if (!on) sim.setRt(f, on); void stayedBlack(engine.app, canvas).then((black) => { if (!black || isGone()) return; engine.app.autoRender = false; showUnsupported(root, 'This device couldn\'t draw the picture. An update of the browser often helps, or another device.'); });
+  await moving(sim.load(start, pocket ? (_, label) => building(label) : undefined)); building(false); if (back?.muted) sim.toggleMute(); for (const [f, on] of Object.entries(back?.rt ?? {}) as [RtFeature, boolean][]) if (!on) sim.setRt(f, on); void stayedBlack(engine.app, canvas).then((black) => { if (!black || isGone()) return; engine.app.autoRender = false; showUnsupported(root, 'This device couldn\'t draw the picture. An update of the browser often helps, or another device.'); });
   const r = sim.world.renderer; if (sim.fixedScale) r.scale = sim.fixedScale; if (q.has('out')) r.output = num('out', 5.3) * 1e6; r.debugMode = num('view', 0);
   if (q.has('look')) { const l = q.get('look')!.split(',').map(Number); r.look = [l[0]!, l[1]!, l[2]!]; r.saturation = l[3] ?? r.saturation; }
   const mode = back?.mode ?? oneOf<MoveMode>('mode', ['walk', 'fly', 'tour']); if (mode) sim.setMode(mode); if (back?.spot?.car) sim.drive.resume(back.spot.car);

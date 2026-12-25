@@ -48,7 +48,7 @@ export class Rooms {
   private readonly slots: Slot[] = []; private readonly fine: { room: string; ready: boolean }[] = []; private spots: Spot[] = []; private buf: pc.StorageBuffer | undefined; private put_ = new Map<number, number>(); private busy = false; private turn = 0; private last = 0;
 
   private constructor(private readonly pack: Packer, private readonly file: RoomsFile, slots: number) {
-    const skip = pack.compressed && !pack.light ? 0 : 1; this.far = pack.array('interiors', FAR.w >> skip, FAR.h >> skip, Math.max(file.order.length, 1), 8, 'colour'); this.limit = slots;
+    const skip = pack.light ? pack.reduction : pack.compressed ? 0 : 1; this.far = pack.array('interiors', FAR.w >> skip, FAR.h >> skip, Math.max(file.order.length, 1), 8, 'colour'); this.limit = slots;
     if (slots) {
       const A = [W, HALF] as const;
       this.near = { roomA: pack.array('roomA', A[0], A[1], slots, 7, 'colour'), roomBC: pack.array('roomBC', HALF, HALF / 2, slots * 2, 6, 'colour'), depthAB: pack.array('depthAB', A[0], A[1], slots, 1, 'plain'), depthMax: pack.array('depthMax', W / 8, A[1] / 8, slots, 5, 'byte') };
@@ -59,7 +59,7 @@ export class Rooms {
   }
   /** With the pictures for the distance, once all of them have arrived. `deep`: the nearest ones will be shown in depth. */
   static async load(waiting: Promise<Packer>, list: Promise<RoomsFile | null>, deep = true): Promise<Rooms> {
-    const [pack, known] = await Promise.all([waiting, list]), file: RoomsFile = known ?? { far: [], order: [...ROOM_ORDER], rooms: {} }, r = new Rooms(pack, file, known && deep ? (pack.compressed ? 14 : 5) : 0), n = FAR.cols * FAR.rows, S = pack.light ? 0.5 : 1; tellSizes(file);
+    const [pack, known] = await Promise.all([waiting, list]), file: RoomsFile = known ?? { far: [], order: [...ROOM_ORDER], rooms: {} }, r = new Rooms(pack, file, known && deep ? (pack.compressed ? 14 : 5) : 0), n = FAR.cols * FAR.rows, S = 1 / (1 << pack.reduction); tellSizes(file);
     if (!pack.light && (await r.farLater(file.far.map((f) => DIR + f), n))) return r;
     await pack.each(file.far.map((f) => DIR + f), (src, k) => { for (let i = 0; i < n && k * n + i < file.order.length; i++) { const c = i % FAR.cols, q = Math.floor(i / FAR.cols); pack.colour(src, [c * FAR.w * S, q * FAR.h * S, FAR.w * S, FAR.h * S], r.far, k * n + i, [(FAR.cols * FAR.w + c * FAR.share[0]) * S, q * FAR.share[1] * S, FAR.share[0] * S, FAR.share[1] * S], pack.compressed || pack.light ? 0 : 1); } });
     return r;
