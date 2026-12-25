@@ -31,13 +31,15 @@ function inTiles(v: Float32Array, idx: Uint32Array): { idx: Uint32Array; tiles: 
   return { idx: out, tiles: tiles.filter((t) => t.count) };
 }
 
+/** What is laid; the rest of the ground may come along. */
+export type Laying = Pick<GroundData, 'vertices' | 'indices' | 'marks' | 'markCount' | 'firm'>;
 /** `vertices`, `indices` and `marks` are ready to be drawn; `tiles` are pieces of `indices`. */
 export interface GroundMesh extends GroundData { tiles: Tile[] }
 /** Surfaces of the railway and the quay have nothing within a centimetre above or below them: they may lie a little further off the land. */
 const ALONE = new Set<number>([K.Ballast, K.Quay, K.Side, K.Track, K.Retain]);
 /** Paved yards lie 2 mm above the pavement: both keep closer to the land, or it comes through. */
 const PAVED = new Set<number>([K.Walk, K.Plaza, K.Lot]);
-export function layGround(g: GroundData): GroundMesh {
+export function layGround<G extends Laying>(g: G): G & { tiles: Tile[] } {
   const v = g.vertices, whole = new Uint8Array(v.length / 6); for (let i = 0; i < g.firm.length; i += 2) whole.fill(1, g.firm[i]!, g.firm[i + 1]!);
   /** The bed runs on over the viaduct, which stands on the land. */ const placed = (a: number, b: number, c: number): boolean => !!whole[a] && !!whole[b] && !!whole[c] && (!ALONE.has(v[a * 6 + 5]!) || v[a * 6]! + v[b * 6]! + v[c * 6]! < VIADUCT_X * 3);
   const cut = cutToLand(v, 6, LAND_FINE ? rounder(v, 6, g.indices) : g.indices, (a, b, c) => (placed(a, b, c) ? Infinity : ALONE.has(v[a * 6 + 5]!) ? 0.005 : PAVED.has(v[a * 6 + 5]!) ? 0.0013 : 0.002)), sorted = inTiles(cut.v, cut.idx), paint = bentPaint(g.marks, g.markCount); return { ...g, firm: [], vertices: cut.v, indices: sorted.idx, tiles: sorted.tiles, marks: paint.data, markCount: paint.count };

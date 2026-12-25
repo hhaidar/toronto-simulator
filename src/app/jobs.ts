@@ -11,7 +11,7 @@ import { unpacked } from '../shared/bundle.ts';
 import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
 import { hire, inTurn } from '../shared/room.ts';
-import type { Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
+import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
 import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
@@ -58,21 +58,22 @@ export function adoptTrees(r: { trees: PackedTree[]; mats: readonly Mat[] }): Pa
 export const dig = (station: MetroStation): Promise<DugStation> => run<DugStation>('metro', { station, names: surfaceNames(), land: landNow() }).catch((err: unknown) => { console.warn(`${station.name} is dug on the main thread:`, err); return digStation(station, surfaceNames()); });
 
 /** So many workers build the landmarks beside the one with the city. */ const SHARES = LEAN ? 0 : 2;
-type FromSite = { site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare };
+type FromSite = { site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
 /**
  * The city as it stands, built in the background. `all`: with the stairs of the stations that are not finished. `site` and `rays`, what light can hit, define their materials; `rays` comes first (on phones
  * after `site`), `top` a little later. Should a worker fail, the page runs the same file itself.
  */
 export function prepareSite(all: boolean): { site: Promise<PackedSite & { ids: Uint16Array }>; rays: Promise<Bvh>; top: Promise<PackedTop> } {
   const wait = <T>() => { let ok!: (v: T) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }; // (whoever waits for it hears it)
-  const site = wait<PackedSite>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), file = at('/workers/site.js'), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
-  const hear = (m: FromSite): void => { if (m.rays) rays.ok(m.rays); else if (m.site) { site.ok(m.site); if (alone || !SHARES) shares.ok([]); } else if (m.top) top.ok(m.top); else if (m.share && had.push(m.share) === SHARES) shares.ok(had); };
-  const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [site, top, rays, shares]) q.no(err); }); };
-  const start = (order: Order, transfer: Transferable[]): void => { const w = hire(withDevice(file), { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.share) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
+  const site = wait<PackedSite>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), laid = wait<LaidGround | null>(), file = at('/workers/site.js'), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
+  const hear = (m: FromSite): void => { if (m.rays) rays.ok(m.rays); else if (m.site) { site.ok(m.site); if (alone || !SHARES) { shares.ok([]); laid.ok(null); } } else if (m.top) top.ok(m.top); else if (m.share && had.push(m.share) === SHARES) shares.ok(had); else if (m.laid) laid.ok(m.laid); };
+  const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [site, top, rays, shares, laid]) q.no(err); }); };
+  const start = (order: Order, transfer: Transferable[]): void => { const w = hire(withDevice(file), { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.laid || (data.share && !data.share.lays)) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
   const page = document.baseURI, ways = Array.from({ length: SHARES }, () => new MessageChannel()); start({ page, all, lean: LEAN, shares: ways.map((c) => c.port1) }, ways.map((c) => c.port1)); ways.forEach(({ port2 }, k) => start({ page, k, of: SHARES, port: port2 }, [port2]));
   const lods = (l: { lods: PackedGeo[] }[]) => l.flatMap((q) => q.lods), name = (marks: PackedLandmark[], more: (PackedGeo | null)[], mats: readonly Mat[]): Uint16Array => { const ids = adopt([...marks.flatMap((m) => [m.geo, m.far, ...lods(m.pieces)]), ...more].filter((g) => !!g), mats); for (const m of marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!; return ids; };
   const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {});
-  return { top: top.p, rays: sorted, site: Promise.all([site.p, shares.p]).then(([s, others]) => {
+  return { top: top.p, rays: sorted, site: Promise.all([site.p, shares.p, laid.p]).then(([s, others, ground]) => {
+    if (ground) Object.assign(s.ground, ground);
     const ids = name(s.marks, [...lods(s.tops), ...lods(s.express.parts), ...lods(s.tiles), s.leds, s.names], s.mats); for (const o of others) name(o.marks.map((m) => m[1]), [], o.mats);
     if (others.length) s.marks = others.flatMap((o) => o.marks).sort((a, b) => a[0] - b[0]).map((m) => m[1]); [...s.failed, ...others.flatMap((o) => o.failed)].forEach((f) => console.warn('left out:', f)); return Object.assign(s, { ids }); }) };
 }
