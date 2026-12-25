@@ -19,10 +19,16 @@ const keep = (k: Kept): boolean => { try { sessionStorage.setItem(KEY, JSON.stri
 
 /** A phone ends a page that needs too much memory, without a word, and then loads it once more. A page that was ended while it built the city has left this note behind. */
 const NOTE = 'to.building';
-/** `true` when the building begins, `false` when it is over, however it went. */
-export function building(on: boolean): void { try { if (on) sessionStorage.setItem(NOTE, '1'); else sessionStorage.removeItem(NOTE); } catch { /* private window */ } }
+/** Keep the last loading step in this tab only. Clear it on success, handled errors and normal navigation. */
+export function building(stage: string | false): void { try { if (stage) sessionStorage.setItem(NOTE, stage); else sessionStorage.removeItem(NOTE); } catch { /* private window */ } }
 /** The last attempt was cut off. Tells it once, so that the next one is made. */
-export function cutOff(): boolean { try { const was = sessionStorage.getItem(NOTE) === '1'; building(false); return was; } catch { return false; } }
+export function cutOff(): string | null {
+  try {
+    const stage = sessionStorage.getItem(NOTE);
+    building(false);
+    return stage === '1' ? 'Starting the city' : stage;
+  } catch { return null; }
+}
 
 /** Where pages of this tab were when somebody left them, by address and newest first: the way back leads through them. */
 const LEFT = 'to.left'; interface Left { url: string; visit: Visit }

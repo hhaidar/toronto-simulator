@@ -2,7 +2,7 @@
 import * as pc from 'playcanvas';
 import { rest } from '../shared/breathe.ts';
 import { letGo } from '../render/gpu.ts';
-import { LEAN } from '../shared/device.ts';
+import { DEVICE, LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import type { PropLight } from '../models/props/types.ts';
 
@@ -10,7 +10,7 @@ import type { PropLight } from '../models/props/types.ts';
 const WIDE = WORLD.sizeX > 3000;
 export const MAX_LIGHTS = WIDE ? 16_000 : 12_000, MAX_LISTED = WIDE ? 400_000 : 300_000;
 /** The map of lamp light: metres per texel, columns, rows. */
-export const LAMPS = worldGrid(2.5);
+export const LAMPS = worldGrid(DEVICE === 'phone' ? 5 : 2.5);
 const lin = (c: number) => Math.pow(Math.max(0, c), 2.2);
 
 const fb = new Float32Array(1), ib = new Int32Array(fb.buffer);

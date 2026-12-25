@@ -4,7 +4,8 @@
  */
 import { ask } from '../shared/ask.ts';
 import * as pc from 'playcanvas';
-import { at } from '../shared/at.ts';
+import { at, smallOf } from '../shared/at.ts';
+import { DEVICE } from '../shared/device.ts';
 import { rest } from '../shared/breathe.ts';
 import { unpacked } from '../shared/bundle.ts';
 import { lineFree } from '../shared/line.ts';
@@ -38,15 +39,18 @@ export class Packer {
     const w = images[0]!.width, h = images[0]!.height, t = this.array(name, w, h, images.length, levelsOf(w, h), 'colour', o);
     images.forEach((img, i) => { const src = this.sheet(img); this.colour(src, [0, 0, w, h], t, i); this.flush(src); img.close(); }); return t;
   }
-  /** For machines with little memory: `each` and `stream` decode one picture at a time and bring it to the chip at half its edge. To be set before the first call. */
+  /** For machines with little memory: `each` and `stream` decode one picture at a time and bring it to the chip at a reduced size. To be set before the first call. */
   light = false;
   /** Large pictures have three places in memory between them, whichever list they are on: a page of signs takes 64 MB there, and as much again on its way to the chip. */
   private taken = 0; private readonly queue: (() => void)[] = [];
   private async enter(): Promise<void> { if (this.taken < (this.light ? 1 : 3)) this.taken++; else await new Promise<void>((ok) => this.queue.push(ok)); }
   private leave(): void { const next = this.queue.shift(); if (next) next(); else this.taken--; }
-  private async decode(b: Blob): Promise<ImageBitmap> {
-    const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const, img = await createImageBitmap(b, o); if (!this.light) return img;
-    try { return await createImageBitmap(img, { ...o, resizeWidth: img.width >> 1, resizeHeight: img.height >> 1, resizeQuality: 'medium' }); } finally { img.close(); }
+  /** A phone uses the quarter-size copies made by the production build. In development
+   * decode to the same dimensions so texture arrays and room coordinates stay in sync. */
+  get reduction(): number { return !this.light ? 0 : DEVICE === 'phone' ? 2 : 1; }
+  private async decode(b: Blob, shift: number): Promise<ImageBitmap> {
+    const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const, img = await createImageBitmap(b, o); if (!shift) return img;
+    try { return await createImageBitmap(img, { ...o, resizeWidth: Math.max(1, img.width >> shift), resizeHeight: Math.max(1, img.height >> shift), resizeQuality: 'medium' }); } finally { img.close(); }
   }
   private readonly lines: Promise<unknown>[] = [];
   /** All files that were asked for until now are here, though not yet all on the chip. */
@@ -56,10 +60,11 @@ export class Packer {
    * places in its own order, so whoever holds one can always go on. False if a picture was missing; the others are used all the same.
    */
   async each(paths: readonly string[], use: (src: GPUTexture, i: number, w: number, h: number) => void, isSmall = false): Promise<boolean> {
-    const small = isSmall && !this.light, files = paths.map(async (p) => { const b = await unpacked(p); if (b) return b; if (!this.light) await lineFree(); try { const r = await ask(at(p)); return r.ok ? await r.blob() : null; } catch { return null; } }), next: Promise<ImageBitmap | null>[] = [], leave = () => { if (!small) this.leave(); }; let asked = 0, all = true, sent = 0, before: Promise<unknown> = Promise.resolve(); this.lines.push(Promise.all(files));
+    const shift = this.reduction, sources = shift === 2 ? paths.map(smallOf) : [];
+    const small = isSmall && !this.light, files = paths.map(async (path, i) => { const p = sources[i] ?? path; const b = await unpacked(p); if (b) return b; if (!this.light) await lineFree(); try { const r = await ask(at(p)); return r.ok ? await r.blob() : null; } catch { return null; } }), next: Promise<ImageBitmap | null>[] = [], leave = () => { if (!small) this.leave(); }; let asked = 0, all = true, sent = 0, before: Promise<unknown> = Promise.resolve(); this.lines.push(Promise.all(files).then(() => {}));
     const read = (i: number): Promise<ImageBitmap | null> => {
       const mine = before.then(() => files[i]!).then(async (b) => { if (b && !small) await this.enter(); return b; }); before = mine;
-      return mine.then((b) => b && this.decode(b).catch(() => { leave(); return null; }));
+      return mine.then((b) => b && this.decode(b, sources[i] ? 0 : shift).catch(() => { leave(); return null; }));
     };
     for (let i = 0; i < files.length; i++) {
       while (next.length < (small ? 6 : 3) && asked < files.length) next.push(read(asked++)); const img = await next.shift()!; if (this.gone) { img?.close(); await this.stopped(); } if (!img) { console.warn(`picture missing: ${paths[i]}`); all = false; continue; }

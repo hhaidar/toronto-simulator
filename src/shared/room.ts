@@ -4,6 +4,7 @@
  * the next one has the browser tidy up at once.
  */
 import { cameAfterAll, patience, wayNow } from './ask.ts';
+import { DEVICE } from './device.ts';
 import { AWAKE } from './awake.ts';
 import { alive } from './pulse.ts';
 
@@ -12,6 +13,16 @@ import { alive } from './pulse.ts';
  * that do exist make it do so only now and then.) After a whole city that takes about 100 ms, so it belongs where the page waits anyway; on a first visit there is nothing to clear.
  */
 export function sweep(): void { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; if (m && m.usedJSHeapSize > 1e8) try { void new ArrayBuffer(2 ** 34).byteLength; } catch { /* as intended */ } }
+
+/** Keep the large, independent workers from building several copies of the city at once on a phone.
+ * The queue keeps no result, and a failed job leaves the next one free to start. Tablets queue only the largest jobs. */
+let line = Promise.resolve();
+export function inTurn<T>(work: () => Promise<T>, tablet = false): Promise<T> {
+  if (DEVICE !== 'phone' && !(tablet && DEVICE === 'tablet')) return work();
+  const mine = line.then(work);
+  line = mine.then(() => {}, () => {});
+  return mine;
+}
 
 const heavy: unknown[] = [], hired = new Set<Worker>(); let gone = false;
 /** The page has given everything away; whatever still runs in it can only fail. */
