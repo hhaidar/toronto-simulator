@@ -9,7 +9,8 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { within } from '../sim/util.ts';
 import { VALLEY } from '../shared/valley.ts';
 import { highMasts, parkwaySteel } from './parkway.ts';
-import { highBridges } from './spans.ts';
+import { highBridges, type Column } from './spans.ts';
+import { queenBridge } from './queen-bridge.ts';
 import { Elevated } from './ramps.ts';
 
 const YELLOW = defineMaterial('road.barrel', { color: [0.86, 0.6, 0.03], rough: 0.55 });
@@ -36,8 +37,8 @@ function legUv(g: Geo, bent: number, leg: number, under: number): Geo {
 /** The lamps of the expressway stand 45 m apart beside three lanes: stronger heads that throw their light further along the road than those of a street. */
 export const MAST_LIGHT: PropSpec['lights'] = [{ pos: [0, 8.74, -2.72], color: [1, 0.91, 0.79], intensity: 78, range: 44, dir: [0, -1, 0], cone: 1.36, wide: true }];
 /** Geometry by squares of the map, column circles for the walker, lamps [x, y, z, yaw]. */
-export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: [number, number, number][]; lamps: [number, number, number, number][] } {
-  const cells = new Map<string, Structure>(), columns: [number, number, number][] = [];
+export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: Column[]; lamps: [number, number, number, number][] } {
+  const cells = new Map<string, Structure>(), columns: Column[] = [];
   const at = (x: number, z: number) => { const i = Math.floor(x / CH), j = Math.floor(z / CH), k = `${i},${j}`; let c = cells.get(k); if (!c) cells.set(k, (c = { x: (i + 0.5) * CH, z: (j + 0.5) * CH, geo: new Geo() })); return c; };
   for (const [bent, [x, z, nx, nz, top, b0, b1, ...legs]] of ((s.bents ?? []) as [number, number, number, number, number, number, number, ...number[]][]).entries()) {
     const c = at(x, z), px = x - c.x, pz = z - c.z, yaw = Math.atan2(-nz, nx), deep = Math.min(BEAM, top * 0.45), under = top - deep;
@@ -54,7 +55,7 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     g.quad(p(0, 0.1, 0.86), p(1, 0.1, 0.86), p(1, -0.1, 0.86), p(0, -0.1, 0.86), uv(0.86, 1.06));
     if (i === 2 || i + 2 === l.length) for (const end of i === 2 && l.length === 4 ? [0, 1] : [i === 2 ? 0 : 1]) { const f = side.map(([o, y]) => p(end, o, y)), b = side.map(([o, y]) => p(end, -o, y)); for (let k = 0; k < 3; k++) if (end) g.quad(f[k]!, b[k]!, b[k + 1]!, f[k + 1]!); else g.quad(b[k]!, f[k]!, f[k + 1]!, b[k + 1]!); }
   } }
-  if (VALLEY) { parkwaySteel(s, new Elevated(s), at, columns); highBridges(at, columns); highMasts(s, at, columns); }
+  if (VALLEY) { parkwaySteel(s, new Elevated(s), at, columns); highBridges(at, columns); queenBridge(at, columns); highMasts(s, at, columns); }
   for (const [x, y, z] of s.barrels ?? []) { const c = at(x, z), p = (h: number): [number, number, number] => [x - c.x, y + h, z - c.z]; c.geo.use(YELLOW).cylinder(p(0), p(0.86), 0.4, 0.45, 14, false).use(M.plasticBlack).cylinder(p(0.86), p(0.95), 0.47, 0.44, 14, 'top'); }
   // steel for the signs: a post on a bracket outside the parapet, and two tubes with struts between them over the lanes
   for (const [x, z, nx, nz, o, end, foot, top] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number][]) {

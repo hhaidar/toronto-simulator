@@ -2,8 +2,8 @@
  * The ground of the valley with its roads in it: cuts and banks beside them, a bed below them, open ground under their bridges. Large even parts become few large triangles (src/shared/valley.ts says how they
  * are written down). `lay` puts it into rise.json, so that everybody who knows the land knows the valley, and says where the flat ground of the streets has to make room for it.
  */
-import { WORLD } from '../../src/shared/geo-ref.ts';
-import type { RiseFile } from '../../src/shared/rise.ts';
+import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
+import { riseAt, type RiseFile } from '../../src/shared/rise.ts';
 import { V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
 import { diff, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
@@ -11,6 +11,7 @@ import type { Edge } from './align.ts';
 import type { Span } from './heights.ts';
 import { flares, widened } from '../../src/shared/flare.ts';
 import { relief } from './relief.ts';
+import { digPonds, packPonds, type Pond } from './ponds.ts';
 import { dig, packRivers, type Station } from './river.ts';
 
 /** The bed lies that much below the road; banks fall and rise that steeply, a ditch's width from the pavement where the land is higher. */
@@ -19,7 +20,7 @@ const BED = 0.42, /* (it is drawn a kerb higher than the number says, like all g
 const FINE = 0.05, ROUGH = 0.28;
 
 /** Heights of the ground after the roads went in, and how close to a road each place is. */
-export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = []): { h: Float32Array; tol: Float32Array } {
+export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = []): { h: Float32Array; tol: Float32Array } {
   const h = relief().slice(), n = h.length, cut = new Float32Array(n).fill(1e6), fill = new Float32Array(n).fill(-1e6), near = new Float32Array(n).fill(1e6), R = 60;
   const met = new Map<number, Edge[]>(); for (const e of low) for (const n of [e.a, e.b]) (met.get(n) ?? met.set(n, []).get(n)!).push(e);
   for (const e of low) {
@@ -32,11 +33,15 @@ export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Sp
       }
     }
     for (const [o, [d, y, open]] of best) {
-      if (open) { if (d < 8) cut[o] = Math.min(cut[o]!, y - 1.7); continue; } const bed = y - BED * Math.min(1, Math.abs(y) / 0.12);
+      // below a bridge there is air, but where one ends at the height of the street the ground comes up to it: a pit beside the lane would hold every car
+      if (open && !(Math.abs(y) < 1.7 && h[o]! > y - 1.7)) { if (d < 8) cut[o] = Math.min(cut[o]!, y - 1.7); continue; } const bed = y - BED * Math.min(1, Math.abs(y) / 0.12);
       near[o] = Math.min(near[o]!, d); cut[o] = Math.min(cut[o]!, bed + Math.max(0, d - DITCH) * BANK); fill[o] = Math.max(fill[o]!, bed - Math.max(0, d - VERGE) * BANK);
     }
   }
-  const tol = new Float32Array(n); for (let o = 0; o < n; o++) { h[o] = Math.min(cut[o]!, Math.max(fill[o]!, h[o]!)); tol[o] = near[o]! < 9 || Math.abs(h[o]!) < 0.8 ? FINE : ROUGH; } dig(h, near, tol, water); return { h, tol };
+  const tol = new Float32Array(n); for (let o = 0; o < n; o++) { h[o] = Math.min(cut[o]!, Math.max(fill[o]!, h[o]!)); tol[o] = near[o]! < 9 || Math.abs(h[o]!) < 0.8 ? FINE : ROUGH; }
+  // apart from the river nothing is lower than the lake, or the lake would stand there
+  for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (h[o]! < LAKE_Y - 0.1) h[o] = Math.max(h[o]!, LAKE_Y + 0.3 - riseAt(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL)); }
+  dig(h, near, tol, water); digPonds(h, near, tol, still); return { h, tol };
 }
 
 /** How far the ground would be off if a triangle's long side were not halved there, the worst of everything below it included, as a share of what is allowed. */
@@ -77,8 +82,8 @@ export function hollow(h: Float32Array, least = 0.05): Paths {
 }
 
 /** Writes the valley into rise.json and makes it the land of this process; `spans`: outlines of the street bridges over it. */
-export async function lay(low: readonly Edge[], bridges: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = []): Promise<{ mask: Paths; triangles: number; corners: number; bytes: number }> {
-  const { h, tol } = carve(low, bridges, water), file = packed(h, tol), rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley?: ValleyFile }; rise.valley = { mesh: Buffer.from(file).toString('base64'), spans: [], river: packRivers(water) };
+export async function lay(low: readonly Edge[], bridges: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = []): Promise<{ mask: Paths; triangles: number; corners: number; bytes: number }> {
+  const { h, tol } = carve(low, bridges, water, still), file = packed(h, tol), rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley?: ValleyFile }; rise.valley = { mesh: Buffer.from(file).toString('base64'), spans: [], river: packRivers(water), ponds: packPonds(still) };
   await Bun.write(baked('rise.json'), JSON.stringify(rise)); setValley(rise.valley); const { valleyTris } = await import('../../src/shared/valley.ts');
   return { mask: hollow(valley!), triangles: valleyTris.length / 3, corners: (file.byteLength - 8) / 2, bytes: file.byteLength };
 }

@@ -3,7 +3,7 @@
  * boardwalks come from OpenStreetMap. Every class at kerb height is cut out of the ones below it, so nothing overlaps:
  * pool > boardwalk > plaza > grass > lot > sidewalk.
  */
-import { VALLEY } from '../../src/shared/valley.ts';
+import { INLAND, VALLEY } from '../../src/shared/valley.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
 import { corePaths } from '../lib/core.ts';
 import { HEADS } from '../../src/shared/slips.ts';
@@ -137,6 +137,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const farLand = tidy(opening(diff(big, sea), 4), 3, 900), water = diff(big, farLand, near), farWater = inter(water, offset(opening(water, 2), 2.5, 'miter')); // (without slivers along the frame)
   const heads = polySet(HEADS.map(([x0, z0, x1, z1]) => [[x0, z0, x1, z0, x1, z1 + 1, x0, z1 + 1]])); // decks over the heads of the slips are no land (shared/slips.ts)
   let lake = dropSmall(closing(union(slips, AROUND.own ? farWater : [], heads), 0.3, 'miter'), 30, 12); // (a sheet inland gets all that lies around it from tools/data/harbour.ts)
+  const inland = VALLEY ? diff(lake, rect(-HZ, INLAND, HZ, 9000)) : []; if (VALLEY) lake = diff(lake, inland); // (rivers and ponds of the valley: tools/valley/ponds.ts)
   const land = union(diff(near, lake), road, cyclePaths(o, true)); // Queens Quay and the trail beside it bridge the heads of the slips
 
   // --- narrow land sticking out into the harbour is a pier or a dock, not pavement
@@ -188,6 +189,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const laid = union(greenSet, polySet(LAWNS.map((l) => [l]))), onIsle = diff(inter(laid, isles), offset(walled, 0.35, 'miter'), offset(road, 0.5), boardwalk, pool, buildings, fixed), deep = offset(onIsle, -0.6, 'miter');
   const through = deep.length ? paths.flat().filter((l) => setArea(inter(buffer([l], 0.05), deep)) > 0.15) : [];
   let grass = diff(union(laid, diff(union(...lawns), plaza0)), isles, pathSet, road, offset(road, 0.25), boardwalk, pool, buildings, fixed);
+  if (VALLEY) grass = union(grass, diff(inland, road, plaza0, buildings, boardwalk, pool));
   grass = dropSmall(tidy(opening(inter(grass, land), 0.35), 0.07), 4, 1.5);
   grass = union(grass, dropSmall(tidy(diff(onIsle, buffer(through, 1.1)), 0.04), 4, 1.5), walled);
 

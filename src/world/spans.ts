@@ -11,11 +11,13 @@ const STEEL = defineMaterial('span.steel', { color: [0.13, 0.145, 0.175], rough:
 /** Underside of the street, and the floor of the subway below it. */
 const DECK = -1.5, TRACKS = -6.1;
 export type Place = (x: number, z: number) => { x: number; z: number; geo: Geo };
+/** Something round that nobody walks or drives through: x, z, radius; 1 = it stands on the street, not below it. */
+export type Column = [x: number, z: number, r: number, top?: 1];
 
 /** Puts things together along one bridge: t metres along it, y up, o to its right. */
-class Site {
+export class Site {
   readonly L: number; private readonly ux: number; private readonly uz: number;
-  constructor(private readonly b: HighBridge, private readonly at: Place) { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1]; this.L = Math.hypot(dx, dz); this.ux = dx / this.L; this.uz = dz / this.L; }
+  constructor(private readonly b: Pick<HighBridge, 'from' | 'to'>, private readonly at: Place) { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1]; this.L = Math.hypot(dx, dz); this.ux = dx / this.L; this.uz = dz / this.L; }
   xz(t: number, o: number): [number, number] { return [this.b.from[0] + this.ux * t - this.uz * o, this.b.from[1] + this.uz * t + this.ux * o]; }
   floor(t: number, o: number): number { const [x, z] = this.xz(t, o); return valleyAt(x, z); }
   /** A bar from one place to another, w wide and h high; its ends stay open. `up`: h is measured upright, else along the bridge. */
@@ -34,7 +36,7 @@ const rect = (a: number, b: number): [number, number][] => [[-a / 2, -b / 2], [a
 const eight = (a: number, b: number, c = 0.29): [number, number][] => [[-a / 2 + a * c, -b / 2], [a / 2 - a * c, -b / 2], [a / 2, -b / 2 + b * c], [a / 2, b / 2 - b * c], [a / 2 - a * c, b / 2], [-a / 2 + a * c, b / 2], [-a / 2, b / 2 - b * c], [-a / 2, -b / 2 + b * c]];
 
 /** `columns` takes what nobody walks or drives through down there: x, z and how far around. */
-export function highBridges(at: Place, columns: [number, number, number][]): void {
+export function highBridges(at: Place, columns: Column[]): void {
   for (const b of HIGH_BRIDGES) {
     const s = new Site(b, at), ends = [0, ...b.piers.map((p) => p[0]), s.L], thick = [0, ...b.piers.map((p) => p[1]), 0], foot = (t: number, o: number, r: number): number => Math.min(...[[-r, -r], [r, -r], [r, r], [-r, r], [0, 0]].map(([a, c]) => s.floor(t + a!, o + c!))) - 0.8;
     const stand = (t: number, o: number, w: number, d: number): void => { if (s.floor(t, o) > -1.2) return; const n = Math.max(1, Math.round(d / w)); for (let i = 0; i < n; i++) columns.push([...s.xz(t, o + d * ((i + 0.5) / n - 0.5)), (w / 2) * 1.08]); };

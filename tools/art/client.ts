@@ -4,6 +4,7 @@ import type { FontDef } from '../signs/fonts.ts';
 import { piece, tag, throwUp, type Look } from './letters.ts';
 import { MURALS } from './murals.ts';
 import { canvas, parseTtf, rng, type Face, type G, type R } from './paint.ts';
+import { VALLEY_BANNERS } from '../valley/banners.ts';
 import { BANNERS, path, POSTERS, STICKERS, wayIn } from './paper.ts';
 
 const PAGE = 4096, GUT = 4;
@@ -20,13 +21,13 @@ const NAMES = ['KOMET', 'RUSH', 'OZONE', 'DRIFT', 'VELVET', 'MANGO', '416', 'NOV
 const TAGS = ['moke', 'Zoot', 'peko', 'snug', 'Wevo', 'blip', 'NOVEL', 'gush', 'Rusk', 'toad', 'komet', 'yolk', 'Dune', 'onze', 'Fable9', 'hum', 'Kite', 'mango', 'SERA', 'vex', 'Orbit', 'loam', 'Tundra', 'plum', 'Echo7', 'wisp', 'Brio', 'neon', 'QUILL', 'fern', 'Gizmo', 'oh hi', 'zephyr', 'lumen', 'Tock', 'skiff'];
 const INKS = ['#111115', '#f4f3ee', '#1f3fd1', '#d8232f', '#111115', '#c3c8d0', '#0f8f5a', '#ff4fa0', '#111115', '#7a2bd8', '#f4f3ee', '#ff7a1f'];
 
-function cells(face: Record<string, Face>): Cell[] {
+function cells(face: Record<string, Face>, valley = false): Cell[] {
   const o: Cell[] = [], add = (id: string, w: number, h: number, W: number, H: number, cut: boolean, draw: Cell['draw']) => o.push({ id, w: w - 2 * GUT, h: h - 2 * GUT, W, H, cut, draw });
   for (const id in MURALS) if (id !== 'shapes') add(`mural_${id}`, 1024, 512, 1024, 512, false, MURALS[id]!);
   NAMES.forEach((n, i) => add(`piece_${i}`, 768, 320, 1152, 480, true, (g, r) => { const s = (['wild', 'bubble', 'wild', 'wild', 'block', 'bubble', 'block', 'wild', 'wild', 'bubble'] as const)[i]!, f = { wild: ['bungee', 'dela', 'rubikmono'], bubble: ['chango', 'titan', 'chango'], block: ['alfa', 'anton', 'bowlby'] }[s][i % 3]!; piece(g, 1152, 480, r, n, face[f]!, LOOKS[i % LOOKS.length]!, s, 'sedgwick', ['moke one', 'night bus crew', "’26", 'for nana', 'wevo + peko'][i % 5]!); }));
   FATS.forEach((n, i) => add(`throw_${i}`, 384, 256, 576, 384, true, (g, r) => { const c = [['#e9ecf2', '#111115'], ['#ffd23f', '#1a0b2e'], ['#ff7fbf', '#5b0f3d'], ['#7fe0ff', '#0d2a6b'], ['#f4f3ee', '#d8232f'], ['#b6f36b', '#0c4a3a'], ['#c9ced8', '#1f3fd1'], ['#ff8a4d', '#2a0f3d'], ['#f4f3ee', '#111115'], ['#c5a3ff', '#24104f']][i]! as [string, string]; throwUp(g, 576, 384, r, n, face[i % 2 ? 'modak' : 'chango']!, c[0], c[1], { ...(i % 3 === 1 ? { shade: c[1] } : {}), chrome: i === 0 || i === 6 }); }));
   TAGS.forEach((n, i) => add(`tag_${i}`, 256, 160, 512, 320, true, (g, r) => tag(g, 512, 320, r, n, INKS[i % INKS.length]!, i)));
-  for (const id in POSTERS) add(`poster_${id}`, 224, 320, 224, 320, ['lostcat', 'movers', 'drums', 'room'].includes(id), (g, r) => POSTERS[id]!(g, 224, 320, r)); for (const id in BANNERS) add(`banner_${id}`, 168, 512, 168, 512, false, (g, r) => BANNERS[id]!(g, 168, 512, r));
+  for (const id in POSTERS) add(`poster_${id}`, 224, 320, 224, 320, ['lostcat', 'movers', 'drums', 'room'].includes(id), (g, r) => POSTERS[id]!(g, 224, 320, r)); const hung = valley ? { ...VALLEY_BANNERS, holiday: BANNERS.holiday! } : BANNERS; for (const id in hung) add(`banner_${id}`, 168, 512, 168, 512, false, (g, r) => hung[id as keyof typeof hung]!(g, 168, 512, r));
   for (const id in STICKERS) add(`sticker_${id}`, 136, 104, 128, 96, true, (g, r) => STICKERS[id]!(g, 128, 96, r)); add('path', 512, 160, 504, 152, false, (g, r) => path(g, 504, 152, r)); add('wayin', 384, 128, 376, 120, false, (g, r) => wayIn(g, 376, 120, r));
   return o;
 }
@@ -39,9 +40,9 @@ function pack(list: Cell[]): Placed[] {
 }
 
 (async () => {
-  const opt = (await (await fetch('/options')).json()) as { fonts: FontDef[]; only?: string }; await loadFonts(opt.fonts, (f) => `/font/${f.file}`); const face: Record<string, Face> = {};
+  const opt = (await (await fetch('/options')).json()) as { fonts: FontDef[]; only?: string; valley?: boolean }; await loadFonts(opt.fonts, (f) => `/font/${f.file}`); const face: Record<string, Face> = {};
   for (const k of ['bungee', 'dela', 'rubikmono', 'chango', 'titan', 'alfa', 'anton', 'bowlby', 'modak']) { const f = opt.fonts.find((q) => q.key === k)!; try { face[k] = parseTtf(await (await fetch(`/font/${f.file}`)).arrayBuffer()); } catch (e) { throw new Error(`${k}: ${String(e)}`); } }
-  const list = pack(cells(face)), out = new Uint8ClampedArray(PAGE * PAGE * 4); let n = 0;
+  const list = pack(cells(face, opt.valley)), out = new Uint8ClampedArray(PAGE * PAGE * 4); let n = 0;
   for (const c of list) {
     if (opt.only && !new RegExp(opt.only).test(c.id)) continue; const g = canvas(c.W * 1, c.H * 1), r = rng([...c.id].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7) >>> 0); c.draw(g, r); g.canvas; const q = canvas(c.w, c.h); q.imageSmoothingQuality = 'high'; q.drawImage(g.canvas, 0, 0, c.w, c.h); const d = q.getImageData(0, 0, c.w, c.h).data, { w, h } = c;
     if (c.cut) { // the nearest solid colour goes on under the transparent parts, so that filtering never picks up a dark fringe

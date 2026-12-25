@@ -12,6 +12,7 @@ import { align } from './align.ts';
 import { furnish, type Fittings } from './furnish.ts';
 import { heights } from './heights.ts';
 import { bridged, lay } from './mesh.ts';
+import { pondArea, ponds } from './ponds.ts';
 import { rivers } from './river.ts';
 
 /** Thickness of a street bridge, and its sidewalk beside the kerb. */
@@ -21,13 +22,13 @@ export interface Hollow { mask: Paths; over: Paths; /** where low roads run leve
 
 export async function lowRoads(net: Network, sv: Survey, osm: Osm, log: (s: string) => void): Promise<Hollow> {
   if (!BAND) throw new Error('the valley has no band'); setLand(await Bun.file(baked('rise.json')).json());
-  const laid = align(net, sv), water = rivers(osm), h = heights(net, osm, water), low = net.edges.filter((e) => e.elevated), g = await lay(low, h.spans, water);
+  const laid = align(net, sv), water = rivers(osm), still = ponds(osm), h = heights(net, osm, water), low = net.edges.filter((e) => e.elevated), g = await lay(low, h.spans, water, still);
   const flat = net.edges.filter((e) => !e.elevated && e.cls !== 'pedestrian'), beside = inter(sv.walk, union(...flat.map((e) => buffer([e.pts], e.width / 2 + 7, 'butt')))); // (the sidewalks of a bridge as wide as the survey has them)
   // a ramp that goes down beside a bridge has the sky above it, and the bridge ends beside it
   const dips = diff(union(...low.flatMap((e) => { const out: Paths[] = []; for (let i = 1; i < e.elev!.length; i++) { const y = (e.elev![i]! + e.elev![i - 1]!) / 2; if (y > -5.4 && y < 4.4 && Math.abs(y) > 0.03) out.push(buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2 + 0.35, 'round')); } return out; })), union(...flat.map((e) => buffer([e.pts], e.width / 2, 'butt'))));
   const over = dropSmall(opening(diff(inter(union(...flat.map((e) => buffer([e.pts], e.width / 2 + WALK, 'butt')), offset(beside, 0.1)), g.mask), dips), 1.2, 'miter'), 3);
   const decks = toPolys(tidy(over, 0.05), 40).map((poly): Deck => ({ kind: 'bridge', poly, top: 0, thickness: DECK })); await bridged(decks.map((d) => d.poly.outer));
-  log(`valley: ${laid.mains} pieces of the parkway, ${laid.ramps} ramps and low roads, ${h.off.toFixed(2)} m off the measured ground on average, steepest ${(h.steep * 100).toFixed(1)} %; ${g.triangles} triangles, ${(g.bytes / 1024).toFixed(0)} kB, ${(setArea(g.mask) / 1e6).toFixed(2)} km², ${decks.length} street bridges`);
+  log(`valley: ${laid.mains} pieces of the parkway, ${laid.ramps} ramps and low roads, ${h.off.toFixed(2)} m off the measured ground on average, steepest ${(h.steep * 100).toFixed(1)} %; ${g.triangles} triangles, ${(g.bytes / 1024).toFixed(0)} kB, ${(setArea(g.mask) / 1e6).toFixed(2)} km², ${decks.length} street bridges, ${still.length} ponds (${(pondArea(still) / 1e4).toFixed(1)} ha)`);
   const stubs = union(...low.flatMap((e) => { const out: Paths[] = []; for (let i = 1; i < e.elev!.length; i++) if (!e.elev![i] && !e.elev![i - 1]) out.push(buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2, 'round')); return out; }));
   return { mask: g.mask, over, stubs, open: new Field(diff(g.mask, over)), decks, fittings: furnish(net, decks) };
 }

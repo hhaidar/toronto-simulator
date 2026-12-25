@@ -202,10 +202,14 @@ export async function buildGraph(o: Osm, sv: Survey): Promise<{ nodes: GNode[]; 
   for (const r of raw) if (!r.elevated && !slipWay(r.tags)) for (const id of [r.a, r.b]) (named.get(id) ?? named.set(id, new Set()).get(id)!).add(streetKey(r.tags.name!));
   const streetAt = new Map<number, Raw[]>(); for (const r of raw) if (!r.elevated) for (const id of [r.a, r.b]) (streetAt.get(id) ?? streetAt.set(id, []).get(id)!).push(r);
   const lights = signals.map((s) => s.pts![0]!), near = (id: number, x: number, z: number) => { const p = pos.get(id)!; return Math.hypot(p[0] - x, p[1] - z) < 32; };
+  /** A ramp of the parkway that runs on past the end of a short street: merged with the crossing at the other end of that street, it would make a bend towards it (Davies Avenue). */
+  const everyAt = new Map<number, Raw[]>(); if (VALLEY) for (const r of raw) for (const id of [r.a, r.b]) (everyAt.get(id) ?? everyAt.set(id, []).get(id)!).push(r);
+  const passes = (id: number): boolean => { const all = everyAt.get(id) ?? [], l = all.filter((r) => r.tags.highway === 'motorway_link'); if (l.length !== 2 || all.length !== 3) return false; const [p, q] = l.map((r) => { const o = r.a === id ? r.pts : reverse(r.pts), k = Math.min(o.length - 2, 4), dx = o[k]! - o[0]!, dz = o[k + 1]! - o[1]!, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L]; }) as [number[], number[]]; return p[0]! * q[0]! + p[1]! * q[1]! < -0.85; };
   for (const r of raw) {
     if (r.elevated || r.a === r.b) continue;
     const own = streetKey(r.tags.name ?? ''), others = (id: number) => [...(named.get(id) ?? [])].filter((k) => k !== own), l = lineLen(r.pts), da = deg.get(r.a)! >= 3, db = deg.get(r.b)! >= 3, A = others(r.a), B = others(r.b);
     const real = (A.length || !slips.has(r.a)) && (B.length || !slips.has(r.b)); // not just a slip lane peeling off
+    if (VALLEY && l > 6 && passes(r.a) !== passes(r.b)) { if (process.env.JOINS) console.log('ramp stays by itself', r.tags.name, l.toFixed(1), pos.get(passes(r.a) ? r.a : r.b)!.map((v) => v.toFixed(0)).join()); continue; }
     if (da && db && l < (real ? 23 : 12)) uf.join(r.a, r.b);
     else if (l < 36 && deg.get(r.a)! >= 4 && deg.get(r.b)! >= 4 && lights.some(([x, z]) => near(r.a, x, z) && near(r.b, x, z))) uf.join(r.a, r.b); // both under the same set of lights
     else if (l < 9 && (da || db) && !rim.has(r.a) && !rim.has(r.b)) uf.join(r.a, r.b);

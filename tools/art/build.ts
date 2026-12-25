@@ -3,13 +3,16 @@
  *
  *   bun tools/art/build.ts [--out dir] [--sheet /abs/picture.png] [--only regex]      --only is for looking at a few pictures, it writes no page
  *
- * Writes public/textures/art.webp, public/data/art.json and docs/credits/extras.md. Deterministic: the same code gives the same page.
+ * Writes public/textures/art.webp, public/data/art.json and docs/credits/extras.md; SHEET=valley writes a page of its own, with the banners of the streets there. Deterministic: the same code gives the same page.
  */
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { flags, launch, relay } from '../lib/browser.ts';
 import { bundle } from '../lib/bundle.ts';
 import { fontPath } from '../signs/fonts.ts';
+import { baked } from '../lib/where.ts';
+import { ART_PAGE, DOWNTOWN } from '../../src/shared/sheets.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { ART_FONTS, ensureArtFonts } from './fonts.ts';
 
 const ROOT = resolve(import.meta.dir, '../..'), { f } = flags(), PAGE = 4096, credits = await ensureArtFonts(), js = await bundle(join(import.meta.dir, 'client.ts')); if (!js.ok) throw new Error(js.error);
@@ -20,7 +23,7 @@ const server = Bun.serve({
     const p = decodeURIComponent(new URL(q.url).pathname);
     if (p === '/') return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/client.js"></script>', { headers: { 'content-type': 'text/html' } });
     if (p === '/client.js') return new Response(js.code, { headers: { 'content-type': 'text/javascript' } });
-    if (p === '/options') return Response.json({ fonts: ART_FONTS, ...(f.only ? { only: f.only } : {}) });
+    if (p === '/options') return Response.json({ fonts: ART_FONTS, valley: VALLEY, ...(f.only ? { only: f.only } : {}) });
     if (p.startsWith('/font/')) { const d = ART_FONTS.find((x) => x.file === p.slice(6)); return d ? new Response(Bun.file(fontPath(d))) : new Response('', { status: 404 }); }
     if (p === '/page') { raw = new Uint8Array(await q.arrayBuffer()); return new Response('ok'); } if (p === '/done') { table = (await q.json()) as typeof table; over(); return new Response('ok'); } if (p === '/failed') { over(await q.text()); return new Response('ok'); }
     return new Response('', { status: 204 });
@@ -35,8 +38,8 @@ if (f.sheet) { // everything, or only the pictures asked for, on a neutral wall
   else await sharp(await img.clone().flatten({ background: '#a49c92' }).png().toBuffer()).resize(2048).png().toFile(f.sheet);
 }
 if (!f.only) {
-  const T = f.out ?? join(ROOT, 'public'), r = await img.clone().webp({ quality: 82, alphaQuality: 88, exact: true, smartSubsample: true, effort: 5 }).toFile(join(T, 'textures/art.webp')), text = JSON.stringify({ size: PAGE, pictures: table }); await Bun.write(join(T, 'data/art.json'), text);
-  if (!f.out) await Bun.write(join(ROOT, 'docs/credits/extras.md'), `# Street art, posters and banners
+  const T = f.out ?? join(ROOT, 'public'), r = await img.clone().webp({ quality: 82, alphaQuality: 88, exact: true, smartSubsample: true, effort: 5 }).toFile(join(T, `textures/${ART_PAGE}.webp`)), text = JSON.stringify({ size: PAGE, pictures: table }); await Bun.write(f.out ? join(T, 'data/art.json') : baked('art.json'), text);
+  if (!f.out && DOWNTOWN) await Bun.write(join(ROOT, 'docs/credits/extras.md'), `# Street art, posters and banners
 
 All pictures on public/textures/art.webp are drawn by code in \`tools/art/\`: wall paintings, names, tags, posters, stickers, neighbourhood banners and the letters of the PATH. They are made up for this city and copy no existing work. Names, bands and events are fictional; phone numbers are from the 555-01xx range reserved for fiction. The coloured PATH letters are an own simplified version.
 
@@ -48,5 +51,5 @@ Besides the faces listed in signs.md these were used while drawing. All are unde
 | --- | --- | --- | --- |
 ${credits.join('\n')}
 `);
-  console.log(`art.webp ${(r.size / 1e6).toFixed(2)} MB, ${table.length} pictures, page filled to ${((100 * table.reduce((a, t) => a + t.w * t.h, 0)) / PAGE ** 2).toFixed(0)} %`);
+  console.log(`${ART_PAGE}.webp ${(r.size / 1e6).toFixed(2)} MB, ${table.length} pictures, page filled to ${((100 * table.reduce((a, t) => a + t.w * t.h, 0)) / PAGE ** 2).toFixed(0)} %`);
 }

@@ -547,3 +547,26 @@ Gateway at College Street:
 
 - 212 King Street West, the Union Building with the pub Elephant & Castle: see `places-king-212.md`.
 - 831 Dundas Street West, the bar Dundas Video as it was until December 2024: see `places-dundas-831.md`.
+
+Don Mills (sheet `valley`: `src/models/landmarks/wynford.ts`, `don-mills.ts`). Outlines, pools and the square after OpenStreetMap (ODbL). The photographs were only looked at and are not shipped.
+
+Museum, glass hall and pools on Wynford Drive:
+
+- Canmenwalker, "Aga Khan Museum 2022", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_2022.jpg
+- JohnOyston, "Aga Khan Museum in Toronto- Exterior", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_in_Toronto-_Exterior.jpg
+- JohnOyston, "Aga Khan Museum in Toronto - Entrance", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_in_Toronto_-_Entrance.jpg
+- JohnOyston, "Ismaili Centre, Toronto - Main entrance", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ismaili_Centre,_Toronto_-_Main_entrance.jpg
+- Canmenwalker, "The Ismaili Centre 2022", CC BY 4.0, https://commons.wikimedia.org/wiki/File:The_Ismaili_Centre_2022.jpg
+- The far sides, the court inside and what stands on the roof are guessed.
+
+Ontario Science Centre:
+
+- BuBZ at English Wikipedia, "0Ontario Science Centre", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:0Ontario_Science_Centre.jpg
+- Owen Byrne, "Ontario Science Center outdoor view", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Center_outdoor_view.jpg
+- Canmenwalker, "Ontario Science Centre Aerial view 2023", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Centre_Aerial_view_2023.jpg
+- Canmenwalker, "Ontario Science Centre Bridge 2023", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Centre_Bridge_2023.jpg
+
+Shops at Don Mills:
+
+- Jeff Hitchcock from Seattle, WA, USA, "Shops at Don Mills (37496324736)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Shops_at_Don_Mills_(37496324736).jpg
+- The clock tower is a free version of the one on the square ("Supernova" by Douglas Coupland, 2009), with houses of our own.

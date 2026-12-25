@@ -59,7 +59,7 @@ export interface PackedSite {
   /** All landmarks of the map, built or not. */ plans: Plan[]; /** Screens that belong to landmarks. */ screens: readonly ScreenPanel[];
   marks: PackedLandmark[]; /** What the panes of all landmarks are made of. */ kinds: readonly Pane[]; /** Without what `laid` brings when a worker with a share of the landmarks lays the ground. */ ground: Omit<GroundMesh, keyof Pick<GroundData, 'kindAt'>>; /** height field with everything */ height: Float32Array<ArrayBuffer>;
   /** The city without its records, which the page has: see `sameCity`. */ city: Omit<CityData, 'buildings' | 'shops' | 'lobbies' | 'height'> & { lobbies: Omit<CityData['lobbies'][number], 'b'>[] };
-  tops: (Omit<TowerTop, 'geo' | 'far'> & { lods: PackedGeo[] })[]; express: { parts: PackedPart[]; columns: [number, number, number][]; lamps: [number, number, number, number][] };
+  tops: (Omit<TowerTop, 'geo' | 'far'> & { lods: PackedGeo[] })[]; express: { parts: PackedPart[]; columns: import('../world/spans.ts').Column[]; lamps: [number, number, number, number][] };
   /** An `Underpasses`, its own fields only. */ below: object; tiles: PackedPart[]; /** Boards on the walls of the city, and their cabinets. */ panels: ScreenPanel[]; leds: PackedGeo | null; names: PackedGeo | null;
   /** Outlines for the map of distances to kerbs and walls. */ edges: [EdgeRings, EdgeRings];
   mats: readonly Mat[]; failed: string[];

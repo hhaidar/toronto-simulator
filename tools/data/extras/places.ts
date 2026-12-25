@@ -5,6 +5,7 @@ import type { ArtFile, ExtrasFile } from '../../../src/world/extras-types.ts';
 import { lineLen, pointAt, PointGrid, r2, r3 } from '../streets-geom.ts';
 import { yawOf, type Site, type Wall } from './site.ts';
 import { DOWNTOWN, downtown } from '../../../src/shared/sheets.ts';
+import { VALLEY } from '../../../src/shared/valley.ts';
 
 const LIT = 4;
 /** Crossings with a way down to the walkway. */
@@ -55,9 +56,9 @@ export function places(site: Site, art: ArtFile, out: ExtrasFile): void {
   }
 
   // ---- art that everybody knows, as near to its real place as the map leaves room
-  const art_: [string, number, number, number, number, { lane?: number; wall?: number; kerb?: number }][] = [['elephants', 178, -49, 3.4, 2.6, { lane: 0.2 }], ['dreaming_head', -89, -327, 1.95, 3.14, { lane: 0.25 }], ['two_forms', -731, -853, 3.9, 0.4, { lane: 0.3 }]]; const shown: string[] = [];
+  const art_: [string, number, number, number, number, { lane?: number; wall?: number; kerb?: number }][] = VALLEY ? [] : [['elephants', 178, -49, 3.4, 2.6, { lane: 0.2 }], ['dreaming_head', -89, -327, 1.95, 3.14, { lane: 0.25 }], ['two_forms', -731, -853, 3.9, 0.4, { lane: 0.3 }]]; const shown: string[] = [];
   for (const [id, ax, az, r, yaw, o] of art_) { let done = false; for (let q = 0; q < 26 && !done; q += 0.8) for (let k = 0; k < Math.max(1, q * 4); k++) { const a = (k / Math.max(1, Math.floor(q * 4))) * Math.PI * 2, x = ax + Math.cos(a) * q, z = az + Math.sin(a) * q; if (!fits(x, z, r, o)) continue; thing(id, x, CURB_H, z, yaw); claim(x, z, r + 0.4); shown.push(`${id} ${x.toFixed(0)},${z.toFixed(0)}`); done = true; break; } if (!done) shown.push(`no room for ${id}`); }
-  { const herd = ['cow_a', 'cow_b', 'cow_c', 'cow_a', 'cow_b', 'cow_c', 'cow_a']; let n = 0; for (let t = 0; t < 900 && n < herd.length; t++) { const a = R() * 6.28, q = Math.sqrt(R()) * 12, x = -80 + Math.cos(a) * q, z = -71 + Math.sin(a) * q; if (!site.grass.inside(x, z) || paths.near(x, z, 1.7).d < Infinity || !site.clear(x, z, 1.45) || solid.near(x, z, 1.4).d < Infinity) continue; thing(herd[n]!, x, CURB_H, z, R() * 6.28); claim(x, z, 1.5); n++; } shown.push(`${n} cows`); }
+  if (!VALLEY) { const herd = ['cow_a', 'cow_b', 'cow_c', 'cow_a', 'cow_b', 'cow_c', 'cow_a']; let n = 0; for (let t = 0; t < 900 && n < herd.length; t++) { const a = R() * 6.28, q = Math.sqrt(R()) * 12, x = -80 + Math.cos(a) * q, z = -71 + Math.sin(a) * q; if (!site.grass.inside(x, z) || paths.near(x, z, 1.7).d < Infinity || !site.clear(x, z, 1.45) || solid.near(x, z, 1.4).d < Infinity) continue; thing(herd[n]!, x, CURB_H, z, R() * 6.28); claim(x, z, 1.5); n++; } shown.push(`${n} cows`); }
   for (const p of streets.pool) { const c = p.outer, m = c.length / 2, x = c.reduce((s, v, i) => s + (i & 1 ? 0 : v), 0) / m, z = c.reduce((s, v, i) => s + (i & 1 ? v : 0), 0) / m; if (Math.hypot(x - 481, z - 29.5) < 5) { (out.things.dog_fountain ??= []).push([r2(x), CURB_H, r2(z), 0.3, r2(Math.max(...c.map((v, i) => (i & 1 ? 0 : Math.hypot(v - x, c[i + 1]! - z)))) / 5.95)]); shown.push(`dogs ${x.toFixed(1)},${z.toFixed(1)} radius ${Math.max(...c.map((v, i) => (i & 1 ? 0 : Math.hypot(v - x, c[i + 1]! - z)))).toFixed(1)}`); } }
   console.log(`art: ${shown.join(', ')}`);
 

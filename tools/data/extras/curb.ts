@@ -6,26 +6,31 @@ import { CURB_H, WORLD } from '../../../src/shared/geo-ref.ts';
 import type { ArtFile, ExtrasFile } from '../../../src/world/extras-types.ts';
 import { lineLen, PointGrid, pointAt, r2, r3 } from '../streets-geom.ts';
 import { yawOf, type Site } from './site.ts';
-import { downtown } from '../../../src/shared/sheets.ts';
+import { downtown, onSheet } from '../../../src/shared/sheets.ts';
 
 /** As in src/world/prints.ts. */
 const PAPER = 0, STICKER = 1, BANNER = 3, SPRAY = 5;
 type Box = [number, number, number, number];
 /** Which quarter hangs its banner where; the first that fits counts. */
-const BANNERS: { id: string; streets: string[]; box?: Box; wood?: boolean }[] = downtown([
+type Hung = { id: string; streets: string[]; box?: Box; wood?: boolean };
+const BANNERS: Hung[] = [...downtown<Hung>([
   { id: 'banner_chinatown', streets: ['Spadina Avenue'], box: [-1300, -1110, -1000, -800] }, { id: 'banner_chinatown', streets: ['Dundas Street West'], box: [-1380, -1200, -700, -900] },
   { id: 'banner_kensington', streets: ['Kensington Avenue', 'Augusta Avenue', 'Baldwin Street', 'Nassau Street', 'St. Andrew Street', 'Saint Andrew Street'], box: [-1420, -1400, -1130, -960], wood: true }, { id: 'banner_queen', streets: ['Queen Street West'], box: [-1400, -620, -400, -480] },
   { id: 'banner_entertainment', streets: ['King Street West', 'John Street', 'Peter Street', 'Blue Jays Way', 'Duncan Street', 'Adelaide Street West', 'Richmond Street West', 'Wellington Street West'], box: [-1400, -500, -330, 60] },
   { id: 'banner_waterfront', streets: ['Queens Quay West', 'Queens Quay East', 'Lower Simcoe Street', 'York Street', 'Bay Street'], box: [-1400, 420, 1180, 1160] }, { id: 'banner_yonge', streets: ['Yonge Street'], box: [250, -1400, 370, -440] },
   { id: 'banner_stlawrence', streets: ['Front Street East', 'The Esplanade', 'Wellington Street East', 'Market Street', 'Lower Jarvis Street', 'Church Street', 'Scott Street'], box: [330, -140, 1180, 260] }, { id: 'banner_kingeast', streets: ['King Street East', 'Adelaide Street East'], box: [330, -300, 1180, -60] },
   { id: 'banner_financial', streets: ['Bay Street', 'King Street West', 'Adelaide Street West', 'Richmond Street West', 'Wellington Street West', 'York Street', 'Yonge Street', 'Front Street West'], box: [-330, -470, 330, 200] },
-]);
+]), ...onSheet<Hung>('valley', [
+  { id: 'banner_greektown', streets: ['Danforth Avenue'], box: [-1185, 1690, -40, 1810], wood: true }, { id: 'banner_danforth', streets: ['Danforth Avenue'], wood: true }, { id: 'banner_riverside', streets: ['Queen Street East'], box: [-1845, 3730, -900, 3830], wood: true },
+  { id: 'banner_donmills', streets: ['The Donway West', 'The Donway East', 'Don Mills Road', 'Lawrence Avenue East'], box: [1050, -4760, 1660, -3820] },
+])];
 /** Hills of a value over the map: centre x, z, reach in x, z, height. */
-const hills = (l: [number, number, number, number, number][], base: number) => (x: number, z: number): number => Math.min(1, l.reduce((s, [cx, cz, rx, rz, h]) => s + h * Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2), base));
+type Hill = [number, number, number, number, number];
+const hills = (l: Hill[], base: number) => (x: number, z: number): number => Math.min(1, l.reduce((s, [cx, cz, rx, rz, h]) => s + h * Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2), base));
 /** Where people stick things on poles. */
-export const lively = hills(downtown([[-1150, -540, 420, 110, 1], [-1290, -1130, 230, 260, 1.1], [-1000, -1010, 300, 110, 0.8], [306, -900, 90, 420, 0.75], [600, -1000, 120, 400, 0.6], [-700, -540, 300, 80, 0.6], [-760, -160, 420, 70, 0.4], [700, -540, 300, 80, 0.55], [-1126, -700, 60, 420, 0.7]]), 0.07);
+export const lively = hills([...downtown<Hill>([[-1150, -540, 420, 110, 1], [-1290, -1130, 230, 260, 1.1], [-1000, -1010, 300, 110, 0.8], [306, -900, 90, 420, 0.75], [600, -1000, 120, 400, 0.6], [-700, -540, 300, 80, 0.6], [-760, -160, 420, 70, 0.4], [700, -540, 300, 80, 0.55], [-1126, -700, 60, 420, 0.7]]), ...onSheet<Hill>('valley', [[-700, 1750, 900, 50, 0.7], [-1400, 3780, 420, 60, 0.8], [-1680, 2400, 60, 500, 0.4]])], 0.07);
 /** Where bags stand on the pavement in the evening: main streets without lanes behind them. */
-const bagged = hills(downtown([[-1130, -540, 420, 70, 1], [-1290, -1130, 200, 240, 1.2], [-1060, -1005, 300, 80, 1], [306, -900, 60, 420, 0.8], [600, -1000, 90, 400, 0.55], [-760, -160, 420, 60, 0.6], [640, -150, 420, 60, 0.45], [700, -540, 300, 70, 0.6], [560, 0, 300, 80, 0.5]]), 0.05);
+const bagged = hills([...downtown<Hill>([[-1130, -540, 420, 70, 1], [-1290, -1130, 200, 240, 1.2], [-1060, -1005, 300, 80, 1], [306, -900, 60, 420, 0.8], [600, -1000, 90, 400, 0.55], [-760, -160, 420, 60, 0.6], [640, -150, 420, 60, 0.45], [700, -540, 300, 70, 0.6], [560, 0, 300, 80, 0.5]]), ...onSheet<Hill>('valley', [[-700, 1750, 900, 50, 0.6], [-1400, 3780, 420, 60, 0.7]])], 0.05);
 
 export function alongKerbs(site: Site, art: ArtFile, out: ExtrasFile): void {
   const { streets, R, claim, fits, wallBeyond, road } = site, pic = new Map(art.pictures.map((p, i) => [p.id, i])), aspect = (i: number) => art.pictures[i]!.w / art.pictures[i]!.h, ids = (k: string) => art.pictures.flatMap((p, i) => (p.id.startsWith(k) ? [i] : []));

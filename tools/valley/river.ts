@@ -2,9 +2,9 @@
  * The Don and its branches on the Don Valley sheet: where the water runs, how wide and how high. The lines and the outlines come from the map (© OpenStreetMap contributors, ODbL), the heights from the measured
  * ground, evened out so that the water never runs uphill. mesh.ts digs the bed, src/world/river.ts draws the water.
  */
-import { WORLD } from '../../src/shared/geo-ref.ts';
+import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt } from '../../src/shared/rise.ts';
-import { LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { INLAND, LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { areas } from '../data/streets-ground.ts';
 import type { Osm } from '../data/streets-osm.ts';
 import { Field, inter, pointAt, rect, union, type Line } from '../data/streets-geom.ts';
@@ -32,7 +32,7 @@ export function rivers(osm: Osm): Station[][] {
     const L = run.at(-1)!, n = Math.max(1, Math.round(L / EVERY)), half = HALF(w.tags.name ?? ''); let open: Station[] = [];
     for (let k = 0, i = 0; k <= n; k++) {
       const s = (L * k) / n; while (i < refs.length - 2 && run[i + 1]! < s) i++; const t = run[i + 1]! > run[i]! ? Math.min(1, (s - run[i]!) / (run[i + 1]! - run[i]!)) : 0, p = pointAt(line, s), a = pointAt(line, Math.max(0, s - 5)), b = pointAt(line, Math.min(L, s + 5)), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
-      const high = level(refs[i]!) + (level(refs[i + 1]!) - level(refs[i]!)) * t, y = (high - SHORE - riseAt(p.x, p.z)) * LOW_FREE(p.x, p.z); if (!(y < -0.8) || reliefAt(p.x, p.z) > -0.8) { if (open.length > 1) out.push(open); open = []; continue; }
+      const high = level(refs[i]!) + (level(refs[i + 1]!) - level(refs[i]!)) * t, lake = LAKE_Y + 0.08 - riseAt(p.x, p.z), mouth = p.z > INLAND, y = mouth ? lake : Math.max(lake, (high - SHORE - riseAt(p.x, p.z)) * LOW_FREE(p.x, p.z)); /* (never lower than the lake it runs into) */ if (!(y < -0.8) || (!mouth && reliefAt(p.x, p.z) > -0.8)) { if (open.length > 1) out.push(open); open = []; continue; }
       const reach = (sx: number, sz: number): number => { if (!wet.inside(p.x, p.z)) return half; for (let d = 1; d < 34; d++) if (!wet.inside(p.x + sx * d, p.z + sz * d)) return Math.max(half * 0.6, d - 0.5); return half; }; // (downstream along dx, dz: left is where z runs into x)
       open.push([p.x, p.z, y, reach(dz, -dx), reach(-dz, dx)]);
     }

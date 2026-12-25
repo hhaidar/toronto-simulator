@@ -12,6 +12,8 @@ import { SHEET } from './sheets.ts';
 export const VALLEY = SHEET.id === 'valley';
 /** Metres between two heights, cells along the edge of the squares that the triangles are cut from, heights across and down. */
 export const V_CELL = 5, V_TILE = 128, V_W = WORLD.sizeX / V_CELL + 1, V_H = WORLD.sizeZ / V_CELL + 1;
+/** North of this line no water is the lake: rivers and ponds have a height of their own. */
+export const INLAND = 4560;
 /** How much of its depth the valley has at a place: all of it, except towards the edge of the sheet, where it ends in the flat plan that surrounds it. */
 export const LOW_FREE = (x: number, z: number): number => { const t = Math.max(0, Math.min(1, (Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) - 15) / 260)); return t * t * (3 - 2 * t); };
 /** Heights in metres, below zero nearly everywhere (roads climb a little above the streets here and there); empty until `setValley`. */
@@ -29,7 +31,7 @@ export function walkValley(cut: (mx: number, my: number, ax: number, ay: number,
 }
 
 /** What rise.json holds of it. `mesh`: number of bits, number of heights, the bits, then the heights in centimetres as differences, low bytes and high bytes apart, all of it in base 64. `spans`: outlines of the street bridges over it. */
-export interface ValleyFile { mesh: string; spans: number[][]; /** Outlines of the woods and of the clearings in them, for the look of the ground (tools/valley/woods.ts). */ woods?: { in: number[][]; out: number[][] }; /** The river, piece by piece: x, z, height of the water, metres to the left and to the right of there (tools/valley/river.ts). */ river?: number[][]; /** Where streets lie over the ground (tools/valley/trim.ts): triangles that are not drawn, and what is drawn in their place: corners (x, z from the corner of the sheet and height, in centimetres) and which three make a triangle. Every number is the difference to the one before of its kind. */ trim?: { gone: number[]; at: number[]; of: number[] } }
+export interface ValleyFile { mesh: string; spans: number[][]; /** Outlines of the woods and of the clearings in them, for the look of the ground (tools/valley/woods.ts). */ woods?: { in: number[][]; out: number[][] }; /** The river, piece by piece: x, z, height of the water, metres to the left and to the right of there (tools/valley/river.ts). */ river?: number[][]; /** The ponds: height of the water, then the outline (tools/valley/ponds.ts). */ ponds?: number[][]; /** Where streets lie over the ground (tools/valley/trim.ts): triangles that are not drawn, and what is drawn in their place: corners (x, z from the corner of the sheet and height, in centimetres) and which three make a triangle. Every number is the difference to the one before of its kind. */ trim?: { gone: number[]; at: number[]; of: number[] } }
 let given: ValleyFile | null = null;
 /** As it was given, for another thread. */
 export const valleyNow = (): ValleyFile | null => given;

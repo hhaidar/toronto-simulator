@@ -24,7 +24,7 @@ function fromTiff(): Grid {
 }
 
 /** The lowest part of the river, for the guess: metres to it. */
-const COURSE = [-1900, 3560, -1900, 3719, -1900, 3805, -1856, 3916, -1772, 4103, -1682, 4322, -1667, 4425, -1596, 4692, -1592, 4781, -1590, 4896];
+const COURSE = [-1840, 2880, -1850, 3032, -1865, 3259, -1882, 3486, -1893, 3629, -1900, 3719, -1900, 3805, -1856, 3916, -1772, 4103, -1682, 4322, -1667, 4425, -1596, 4692, -1592, 4781, -1590, 4896];
 const course = (x: number, z: number): number => { let d = 1e9; for (let i = 2; i < COURSE.length; i += 2) { const ax = COURSE[i - 2]!, az = COURSE[i - 1]!, dx = COURSE[i]! - ax, dz = COURSE[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return d; };
 
 /** The guess: table land from the heights at which buildings stand, a valley along the rivers. Made once, in data/raw/rise. */
@@ -37,7 +37,9 @@ async function guess(): Promise<Grid> {
     g = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = X0 + i * C, z = Z0 + j * C; let river = 1e9; for (const [a, b] of pts) river = Math.min(river, Math.hypot(a - x, b - z)); let s = 0, c = 0; for (const [a, b, e] of ground) { const d2 = (a - x) ** 2 + (b - z) ** 2; if (e < floor(b) + 9 && z < 2600) continue; const q = 1 / (d2 + 6000) ** 1.6; s += e * q; c += q; } const top = s / c, low = floor(z), t = Math.max(0, Math.min(1, (river - 130) / 110)); g.push(Math.round((low + (top - low) * t * t * (3 - 2 * t)) * 100) / 100); }
     writeFileSync(file, JSON.stringify(g));
   }
-  return { w, h, at(x, z) { const u = (x - X0) / C, v = (z - Z0) / C, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return NaN; const p = u - i, q = v - j, o = j * w + i, dry = z < 3600 ? 0 : 75 + 1.9 * Math.max(0, Math.min(1, (course(x, z) - 14) / 20)) - Math.max(0, 3900 - z) / 120; /* (above the lake where it is near, but for the river) */ return Math.max(dry, (g[o]! * (1 - p) + g[o + 1]! * p) * (1 - q) + (g[o + w]! * (1 - p) + g[o + w + 1]! * p) * q); } };
+  /** Down by the lake the guess knows too little: there the river lies as high as the lake, and the streets on both sides of it some metres higher. */
+  const lower = (x: number, z: number, was: number): number => { const k = Math.max(0, Math.min(1, (z - 2900) / 250)); if (!k) return was; const t = Math.max(0, Math.min(1, (course(x, z) - 14) / 95)), top = 84 - 6.2 * Math.max(0, Math.min(1, (z - 4050) / 400)), river = 74.9 + 1.5 * Math.max(0, 3500 - z) / 600, y = river + (top - river) * t * t * (3 - 2 * t); return was + (y - was) * k * k * (3 - 2 * k); };
+  return { w, h, at(x, z) { const u = (x - X0) / C, v = (z - Z0) / C, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return NaN; const p = u - i, q = v - j, o = j * w + i; return lower(x, z, (g[o]! * (1 - p) + g[o + 1]! * p) * (1 - q) + (g[o + w]! * (1 - p) + g[o + w + 1]! * p) * q); } };
 }
 const G = STANDIN ? await guess() : fromTiff();
 /** Height of the bare ground above the sea, or NaN where nobody has measured it. */

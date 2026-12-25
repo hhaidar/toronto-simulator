@@ -17,7 +17,7 @@ import { PrimKind, PrimList, primFlags } from '../render/bvh.ts';
 import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
 import { clear, Elevated } from './ramps.ts';
 import { valleyGround } from './parkway.ts';
-import { riverWater } from './river.ts';
+import { pondWater, riverWater } from './river.ts';
 import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import { rounder } from './slivers.ts';
 import { deckCells, deckLines } from './viaduct-lines.ts';
@@ -471,6 +471,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   for (const [colour, wide, on, off, ...p] of (s.deckPaint?.lines ?? []) as [number, number, number, number, ...number[]][]) for (let i = 3, run = 0; i < p.length; i += 3) { const dx = p[i]! - p[i - 3]!, dy = p[i + 1]! - p[i - 2]!, dz = p[i + 2]! - p[i - 1]!, len = Math.hypot(dx, dz); if (len < 0.02) continue; lines.push([p[i - 3]!, p[i - 1]!, dx / len, dz / len, len, wide / 2, p[i - 2]! + 0.004, (colour | ((Math.round((dy / len) * 4096) & 0xffff) << 16)) >>> 0, on, off, run, 0.35]); run += len; }
   if (VALLEY) valleyGround((x, y, z, u, v) => m.v(x, y, z, u, v, K.Grass + 0.25), (a, b, c, [ax, ay, az, bx, by, bz, cx, cy, cz]: readonly number[]) => { m.i.push(a, b, c); flatTri(ax!, ay!, az!, bx!, by!, bz!, cx!, cy!, cz!, CURB_H, K.Grass); });
   if (VALLEY) riverWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
+  if (VALLEY) pondWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c) => m.i.push(a, b, c));
   for (const p of (s as { sites?: Poly[] }).sites ?? []) solids.push(p.outer);
   solids.push(...hard);
 

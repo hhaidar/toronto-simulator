@@ -22,7 +22,7 @@ import { ROOMY, type Bin } from '../sim/den.ts';
 import { MAX_LIGHTS } from './lights.ts';
 import { OWN_FRONTS } from '../shared/eateries.ts';
 import { hire, inTurn } from '../shared/room.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
+import { ART_PAGE, DOWNTOWN } from '../shared/sheets.ts';
 import { inRing } from './rings.ts';
 import type { EarlyExtras, ExtrasPart, PackedModels, PackedThings } from '../workers/extras.ts';
 import { Beads, crownSpots, GAY, hang, limbSpots, snowflake, WARM, type Stand } from './beads.ts';
@@ -99,7 +99,7 @@ export class Extras {
 
   /** Starts right away and is done as soon as it is known what stands where; `place` waits for the rest. Null when there is nothing to show. */
   static async load(pack: Promise<Packer>, late: Late): Promise<Extras | null> {
-    const gardens = run('gardens').then(away).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: ['/textures/art.webp'], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
+    const gardens = run('gardens').then(away).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: [`/textures/${ART_PAGE}.webp`], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
     return new Promise((ok) => { const things: Promise<PackedThings | null> = run<PackedThings>('things', (early) => ok(new Extras(early, { things, gardens, art, market, dirt }))).then(away).catch((err: unknown) => { ok(null); return without('wires, bins and the like were')(err); }); });
   }
 

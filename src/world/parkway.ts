@@ -2,6 +2,7 @@
  * The roads of the Don Valley sheet and the ground they run through. A road lies on the land there, in cuts and on banks, and only its bridges stand free: so it has a verge and a guide rail instead of walls and
  * parapets, and a concrete barrier between its two directions. The land itself comes from src/shared/valley.ts, piers and barrier from tools/valley/furnish.ts.
  */
+import type { Column } from './spans.ts';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { V_CELL, V_W, valley, valleyAt, valleyNow, valleyTris } from '../shared/valley.ts';
@@ -55,7 +56,7 @@ export function buildParkway(e: Elevated, out: RampSink): number[][] {
 }
 
 /** Guide rails beside the roads: a folded steel band on posts; and the piers below the bridges. `at` gives the part of the map that a place belongs to. */
-export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: [number, number, number][]): void {
+export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: Column[]): void {
   const PROFILE = [[0.05, 0.5], [-0.03, 0.57], [0.05, 0.66], [-0.03, 0.75], [0.05, 0.82]] as const, POST = 3.8;
   for (const r of e.roads) for (const k of [-1, 1] as const) {
     let next = 0, run = 0; for (let i = 0; i + 1 < r.n; i++) {
@@ -78,7 +79,7 @@ export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: num
 
 /** The masts that light the parkway: thirty metres of dark steel with a crown of lamps, standing on the grass. */
 const MAST = 30; export const HIGH_LIGHT: PropSpec['lights'] = [{ pos: [0, MAST - 0.7, 0], color: [1, 0.88, 0.72], intensity: 620, range: 82, dir: [0, -1, 0], cone: 1.2, wide: true }];
-export function highMasts(s: StreetsFile, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: [number, number, number][]): void {
+export function highMasts(s: StreetsFile, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: Column[]): void {
   for (const [x, y, z, yaw] of s.masts ?? []) {
     const c = at(x, z), u = x - c.x, w = z - c.z, g = c.geo; columns.push([x, z, 0.42]);
     g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.35, w], 0.5, 0.5, 16, 'top').use(M.steelDark).cylinder([u, y + 0.3, w], [u, y + MAST, w], 0.32, 0.12, 12, false).cylinder([u, y + MAST - 0.55, w], [u, y + MAST + 0.15, w], 0.34, 0.26, 12);

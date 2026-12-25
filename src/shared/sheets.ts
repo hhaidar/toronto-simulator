@@ -48,6 +48,8 @@ export const downtown = <T>(table: readonly T[]): T[] => (DOWNTOWN ? (table as T
 export const onSheet = <T>(id: SheetId, table: readonly T[]): T[] => (SHEET.id === id ? (table as T[]) : []);
 /** Name of the pictures with all signs of this sheet, to which their number is added (tools/signs). */
 export const SIGN_PAGES = DOWNTOWN ? 'signs' : `signs-${SHEET.id}`;
+/** The page with posters, tags and banners (tools/art): one for all sheets but that of the Don Valley, whose streets hang up others. */
+export const ART_PAGE = SHEET.id === 'valley' ? 'art-valley' : 'art';
 
 /**
  * The land in full detail and the railway at its real height (public/data/land.json, `bedAt` in rail.ts), or the smooth land of rise.json with the railway as it was. This is the one switch:
