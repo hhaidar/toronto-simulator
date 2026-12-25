@@ -2,7 +2,7 @@
  * Don Mills: the front building of the Ontario Science Centre (Raymond Moriyama, 1969; dome of 1996, glass hall of 2006), closed since 2024, and the square of the Shops at Don Mills with its fountain and the clock
  * tower on which small houses grow. Outlines after OpenStreetMap, heights and shapes read off photographs (docs/credits/landmarks.md). The buildings of the Science Centre down in the valley are ordinary ones.
  */
-import { Geo, rng, type V3 } from '../../core/geo.ts';
+import { Geo, m4, rng, type V3 } from '../../core/geo.ts';
 import { defineMaterial, Emit, M } from '../../core/materials.ts';
 import { ccw, Face, ringCircle, ringOffset, ringRect, shift, skirt, TAU } from './kit.ts';
 import { letters, type Sheet } from './letters.ts';
@@ -24,8 +24,9 @@ const BODY = at([1170.8, -2070.5, 1171.1, -2058.5, 1171.4, -2040.6, 1160.3, -204
 /** Foot of the glass hall from its north end to where it meets the drum; its roof climbs to the north. */
 const GLASS = [1169.3, -2126.3, 1173.4, -2125.2, 1176.7, -2123.7, 1180.6, -2121.2, 1184, -2118.1, 1187.4, -2114.2, 1190.3, -2109, 1191.8, -2104.9, 1192.7, -2100.4, 1190.3, -2095.7].map((v, i) => v - (i % 2 ? Z : X)), WEST = 1169.6 - X, climb = (z: number): number => 7.4 + Math.max(0, Math.min(1, (-2097 - Z - z) / 29)) * 6.6;
 
+/** The lawn before its doors lies lower than Don Mills Road, and behind it the ground falls away: how high its floor is, and how far below that the foundations reach. */ const FLOOR = -2.8, DEEP = -9, settled = (g: Geo): Geo => g.transformed(m4.translate(0, FLOOR, 0));
 function centre(hi: boolean): Geo {
-  const g = new Geo(), seg = hi ? 48 : 18; g.use(DM.concrete).extrude(BODY, 0, 9, { topMat: M.concrete }); g.extrude(NORTH, 0, 10, { topMat: M.concrete }); g.extrude(BLOCK, 6, 15, { topMat: M.concrete });
+  const g = new Geo(), seg = hi ? 48 : 18; for (const r of [BODY, NORTH, ringCircle(CX, CZ, DRUM, seg), ccw([...GLASS, WEST, -2097 - Z])]) g.use(DM.concrete).extrude(r, DEEP, 0.02, { top: false }); g.use(DM.concrete).extrude(BODY, 0, 9, { topMat: M.concrete }); g.extrude(NORTH, 0, 10, { topMat: M.concrete }); g.extrude(BLOCK, 6, 15, { topMat: M.concrete });
   if (hi) { // ribs of the cast walls, a dark band of windows under the edge of the roof
     for (const f of [...Face.ring(BODY), ...Face.ring(NORTH)]) { if (f.len < 9 || f.p(f.len / 2, 0, 1)[0] > 10.5 && f.p(f.len / 2, 0, 1)[2] < 28 && f.p(f.len / 2, 0, 1)[2] > -32) continue; const n = Math.round(f.len / 1.5); g.use(DM.rib); for (let i = 0; i < n; i++) { const u = ((i + 0.5) * f.len) / n; g.quad(f.p(u - 0.2, 0.3, 0.02), f.p(u + 0.2, 0.3, 0.02), f.p(u + 0.2, 6.3, 0.02), f.p(u - 0.2, 6.3, 0.02)); } g.use(DM.glass).quad(f.p(0.6, 6.7, 0.02), f.p(f.len - 0.6, 6.7, 0.02), f.p(f.len - 0.6, 8, 0.02), f.p(0.6, 8, 0.02)); }
     g.use(DM.rib); const inner = ringOffset(BODY, -0.4); skirt(g, BODY, 9, BODY, 9.5); skirt(g, inner.slice(), 9.5, inner.slice(), 9.02); g.cap(BODY, 9.5, true, [inner]); g.use(M.galvanised); const r = rng(1969); for (let i = 0; i < 9; i++) g.box(-26 + r() * 26, 9.8, -58 + i * 12.5, 2.5 + r() * 4, 1.6, 2.5 + r() * 3, 'y');
@@ -47,7 +48,7 @@ function grid(): Geo { const g = new Geo().use(L.alu), n = GLASS.length / 2; for
 export const scienceCentre: LandmarkDef = {
   id: 'science-centre', name: 'Ontario Science Centre', blurb: 'Concrete halls that climb down into the valley, by Raymond Moriyama, with a silver dome for films out in front. Its doors have been closed since June 2024.',
   x: X, z: Z, yaw: 0, clear: [ccw(OUTLINE)], view: { x: 1228, z: -2122, yaw: 2.25 },
-  build(): LandmarkBuild { const pieces: Piece[] = [{ id: 'science-grid', lods: [grid()], maxDist: 260, at: [[0, 0, 0, 0]] }]; return { geo: centre(true), far: centre(false), pieces, solid: [ccw(OUTLINE)], loose: [[X + CX + 17.6, Z + CZ + 17, 0.32]], lights: [{ pos: [22, 5.2, -24], color: [0.95, 0.97, 1], intensity: 26, range: 18 }] }; },
+  build(): LandmarkBuild { const pieces: Piece[] = [{ id: 'science-grid', lods: [settled(grid())], maxDist: 260, at: [[0, 0, 0, 0]] }]; return { geo: settled(centre(true)), far: settled(centre(false)), pieces, solid: [ccw(OUTLINE)], loose: [[X + CX + 17.6, Z + CZ + 17, 0.32]], lights: [{ pos: [22, 5.2 + FLOOR, -24], color: [0.95, 0.97, 1], intensity: 26, range: 18 }] }; },
 };
 
 // ---- the square of the Shops: a dandelion of water in a black basin, and the clock

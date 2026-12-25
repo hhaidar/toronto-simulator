@@ -120,6 +120,7 @@ function rawEdges(o: Osm, sv: Survey): { raw: Raw[]; pos: Map<number, [number, n
     if (t.access === 'private' || t.access === 'no' && t.highway !== 'construction' && covered(wayLine(o, w), cls === 'motorway' ? rampF : sv.streetF) < 0.6) continue; // closed for works, but there
     if (/^Harbour Square/.test(t.name ?? '')) continue; // private condo loops on Queens Quay
     if (t.tunnel === 'yes' && RANK[cls] < 3) continue;
+    if (VALLEY && !t.name && /^(primary|secondary|tertiary)_link$/.test(t.highway ?? '') && wayLine(o, w).every((x, i, l) => i % 2 || beyond(x, l[i + 1]!) > 8)) continue; // a ramp wholly outside of the band leads nowhere
     sel.push({ w, cls, pts: wayLine(o, w) });
   }
   const use = new Map<number, number>();

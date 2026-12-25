@@ -14,8 +14,9 @@ export const VALLEY = SHEET.id === 'valley';
 export const V_CELL = 5, V_TILE = 128, V_W = WORLD.sizeX / V_CELL + 1, V_H = WORLD.sizeZ / V_CELL + 1;
 /** North of this line no water is the lake: rivers and ponds have a height of their own. */
 export const INLAND = 4560;
-/** How much of its depth the valley has at a place: all of it, except towards the edge of the sheet, where it ends in the flat plan that surrounds it. */
-export const LOW_FREE = (x: number, z: number): number => { const t = Math.max(0, Math.min(1, (Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) - 15) / 260)); return t * t * (3 - 2 * t); };
+/** How much of its depth the valley has at a place: all of it, except towards the edge of the sheet, where it ends in the flat plan that surrounds it: soon in the east and west, where only a slope lies there, and slowly in the north, where the parkway comes in. */
+const ends = (m: number, over: number): number => { const t = Math.max(0, Math.min(1, m / over)); return t * t * (3 - 2 * t); };
+export const LOW_FREE = (x: number, z: number): number => ends(Math.min(x - WORLD.minX, WORLD.maxX - x) - 12, 88) * ends(z - WORLD.minZ - 15, 385) * ends(WORLD.maxZ - z - 15, 260);
 /** Heights in metres, below zero nearly everywhere (roads climb a little above the streets here and there); empty until `setValley`. */
 export let valley: Float32Array | null = null;
 /** Corners of the triangles (numbers of the grid), three each, only those that reach below the streets. */
