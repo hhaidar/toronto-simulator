@@ -6,6 +6,7 @@
 import { bedAt } from '../shared/rail.ts';
 import type { RoadEdge, StreetsFile } from '../shared/city-types.ts';
 import { VALLEY } from '../shared/valley.ts';
+import { flareReach, flares, widened } from '../shared/flare.ts';
 import { buildParkway } from './parkway.ts';
 
 /** Thickness of a deck, height from which a ramp stands on columns, height of a parapet and of the road where it begins; what a parapet takes on either side of the lanes. */
@@ -45,10 +46,11 @@ export class Elevated {
     for (const d of s.decks) if (d.kind === 'expressway') for (const r of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) for (let j = Math.floor(Math.min(r[k + 1]!, r[i + 1]!) / ROW); j <= Math.floor(Math.max(r[k + 1]!, r[i + 1]!) / ROW); j++) { let rows = this.rows.get(d.top); if (!rows) this.rows.set(d.top, (rows = new Map())); const l = rows.get(j); if (l) l.push(r[k]!, r[k + 1]!, r[i]!, r[i + 1]!); else rows.set(j, [r[k]!, r[k + 1]!, r[i]!, r[i + 1]!]); }
     // where a ramp gains or loses a lane it widens over some way: half its width at either end, seen from its own
     const ends = (e: RoadEdge, ni: number): number => { const l = s.nodes[ni]?.edges ?? [], f = l.length === 2 ? s.edges[l[0] === s.edges.indexOf(e) ? l[1]! : l[0]!] : undefined; return f?.elev && f !== e && f.cls === e.cls ? ((f.width + e.width) / 4 + SIDE) / (e.width / 2 + SIDE) : 1; };
-    for (const e of s.edges) if (e.elev && e.pts.length >= 4) this.add(e, ends(e, e.a), ends(e, e.b));
+    const met = (n: number): RoadEdge[] => (s.nodes[n]?.edges ?? []).map((k) => s.edges[k]!);
+    for (const e of s.edges) if (e.elev && e.pts.length >= 4) { if (VALLEY) { const f = flares(e, met), k = (m: number): number => 1 + m / (e.width + 2 * SIDE); this.add(e, k(f[0]), k(f[1]), f); } else this.add(e, ends(e, e.a), ends(e, e.b)); }
   }
-  private add(e: RoadEdge, wa: number, wb: number): void {
-    const pts = e.pts.slice(), y = e.elev!.slice(); let L = 0; for (let i = 2; i < pts.length; i += 2) L += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!); const far = Math.min(TAPER, L * 0.45), near = Math.abs(wa - 1) > 0.01, late = Math.abs(wb - 1) > 0.01;
+  private add(e: RoadEdge, wa: number, wb: number, flare: [number, number] | null = null): void {
+    const pts = e.pts.slice(), y = e.elev!.slice(); let L = 0; for (let i = 2; i < pts.length; i += 2) L += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!); const far = flare ? flareReach(flare, L) : Math.min(TAPER, L * 0.45), near = Math.abs(wa - 1) > 0.01, late = Math.abs(wb - 1) > 0.01;
     for (const at of [...(near ? [0.25, 0.5, 0.75, 1].map((f) => far * f) : []), ...(late ? [1, 0.75, 0.5, 0.25].map((f) => L - far * f) : [])]) { let run = 0; for (let i = 2; i < pts.length; i += 2) { const l = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!); if (at < run + l - 0.3) { if (at > run + 0.3) { const t = (at - run) / l, k = i / 2; y.splice(k, 0, y[k - 1]! + (y[k]! - y[k - 1]!) * t); pts.splice(i, 0, pts[i - 2]! + (pts[i]! - pts[i - 2]!) * t, pts[i - 1]! + (pts[i + 1]! - pts[i - 1]!) * t); } break; } run += l; } }
     // pieces that go on up there overlap a little: their ends are not cut at the same angle
     for (const k of [0, pts.length - 2]) { const i = k / 2; if (Math.abs(y[i]!) < 0.3 || pts.length < 4) continue; const j = k ? k - 2 : 2, dx = pts[k]! - pts[j]!, dz = pts[k + 1]! - pts[j + 1]!, l = Math.hypot(dx, dz) || 1; const on = VALLEY ? 1.6 : 0.35; if (VALLEY) y[i]! += ((y[i]! - y[j / 2]!) / l) * on; pts[k]! += (dx / l) * on; pts[k + 1]! += (dz / l) * on; }
@@ -58,8 +60,8 @@ export class Elevated {
     for (let i = 0; i + 1 < n; i++) r.len.push(Math.hypot(r.x[i + 1]! - r.x[i]!, r.z[i + 1]! - r.z[i]!) || 1e-3);
     const dir = (i: number) => [(r.x[i + 1]! - r.x[i]!) / r.len[i]!, (r.z[i + 1]! - r.z[i]!) / r.len[i]!];
     for (let i = 0; i < n; i++) { const [ax, az] = dir(Math.max(0, i - 1)), [bx, bz] = dir(Math.min(n - 2, i)), k = 1 / Math.max(0.5, 1 + ax! * bx! + az! * bz!); r.nx.push(-(az! + bz!) * k); r.nz.push((ax! + bx!) * k); }
-    if (VALLEY && (near || late)) { // there the inner edge goes straight on, a lane comes and goes on the outer side
-      let run = 0; for (let i = 0; i < n; i++) { const a = 1 - Math.min(1, run / far), b = 1 - Math.min(1, (L - run) / far), k = 1 + (Math.min(1, wa) - 1) * a * a * (3 - 2 * a) + (Math.min(1, wb) - 1) * b * b * (3 - 2 * b), nx = r.nx[i]!, nz = r.nz[i]!; r.x[i]! -= nx * r.half * (1 - k); r.z[i]! -= nz * r.half * (1 - k); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; }
+    if (flare && (near || late)) { // there the inner edge goes straight on, a lane comes and goes on the outer side
+      let run = 0; for (let i = 0; i < n; i++) { const k = 1 + widened(flare, run, L) / (e.width + 2 * SIDE), nx = r.nx[i]!, nz = r.nz[i]!; r.x[i]! -= nx * r.half * (1 - k); r.z[i]! -= nz * r.half * (1 - k); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; }
     } else if (near || late) { let run = 0; for (let i = 0; i < n; i++) { const a = 1 - Math.min(1, run / far), b = 1 - Math.min(1, (L - run) / far), k = 1 + (wa - 1) * a * a * (3 - 2 * a) + (wb - 1) * b * b * (3 - 2 * b); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; } }
     for (let i = 0; i + 1 < n; i++) { const w = r.half + 1; for (let a = Math.floor((Math.min(r.x[i]!, r.x[i + 1]!) - w) / CELL); a <= (Math.max(r.x[i]!, r.x[i + 1]!) + w) / CELL; a++) for (let b = Math.floor((Math.min(r.z[i]!, r.z[i + 1]!) - w) / CELL); b <= (Math.max(r.z[i]!, r.z[i + 1]!) + w) / CELL; b++) { const k = key(a, b), l = this.cells.get(k); if (l) l.push([r, i]); else this.cells.set(k, [[r, i]]); } }
     this.roads.push(r);

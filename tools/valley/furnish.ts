@@ -1,4 +1,5 @@
 /** What the parkway has besides asphalt: the barrier between its directions, lines, lamps, and the piers below its bridges and those of the streets. */
+import { flares, widened } from '../../src/shared/flare.ts';
 import { underHigh } from '../../src/shared/spans.ts';
 import type { Deck } from '../data/streets-ground.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
@@ -32,13 +33,14 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   }
 
   // lines: yellow on the left, white on the right, dashes between the lanes; none where another road joins
-  const lines: number[][] = [];
+  const lines: number[][] = [], met = new Map<number, Edge[]>(); for (const e of low) for (const n of [e.a, e.b]) (met.get(n) ?? met.set(n, []).get(n)!).push(e);
   for (const e of low) {
     const L = len.get(e)!, lay = layoutOf({ ...e, parking: [false, false] }, false, false), n = Math.max(2, Math.round(L / 4)), mates = close(e, 2), fast = e.cls === 'motorway', at: [o: number, colour: 0 | 1, wide: number, on: number, off: number][] = [], w = lay.laneW, lo = fast && !e.back ? -e.width / 2 + (e.width > (e.fwd + e.back) * 3.7 + 1 ? 0.6 : 0) : -e.width / 2 + 0.3, hi = fast && !e.back ? lo + e.fwd * w : e.width / 2 - 0.3;
     if (e.back) { at.push([lo, 0, 0.12, 0, 0], [hi, 0, 0.12, 0, 0]); const mid = -e.width / 2 + e.back * w; at.push([mid - 0.11, 1, 0.1, 0, 0], [mid + 0.11, 1, 0.1, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([mid + k * w, 0, 0.12, 3, 6]); for (let k = 1; k < e.back; k++) at.push([mid - k * w, 0, 0.12, 3, 6]); }
     else { at.push([Math.max(lo, -e.width / 2 + 0.25), 1, 0.12, 0, 0], [Math.min(hi, e.width / 2 - 0.25), 0, 0.12, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([lo + k * w, 0, 0.12, 3, 9]); }
-    for (const [o, colour, wide, dash, off] of at) { let run: number[] = []; const end = (): void => { if (run.length >= 6) lines.push([colour, wide, dash, off, ...run]); run = []; };
-      for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, s), x = p.x - p.dz * o, z = p.z + p.dx * o, y = heightAt(e, s); if (Math.abs(y) < 0.03) { end(); continue; }
+    const more = flares(e, (k) => met.get(k)!), outer = at.length > 1 && !e.back ? at[1] : null;
+    for (const line of at) { const [o0, colour, wide, dash, off] = line; let run: number[] = []; const end = (): void => { if (run.length >= 6) lines.push([colour, wide, dash, off, ...run]); run = []; };
+      for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, s), o = o0 + (line === outer ? widened(more, s, L) : 0), x = p.x - p.dz * o, z = p.z + p.dx * o, y = heightAt(e, s); if (Math.abs(y) < 0.03) { end(); continue; }
         const covered = mates.some((g) => { const c = on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 - (dash ? 0.1 : 0.45) && (!dash || g.width > e.width); }); if (covered) end(); else run.push(r2(x), r2(y), r2(z)); } end(); }
   }
 

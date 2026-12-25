@@ -41,6 +41,12 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
   const mains = low.filter(isMain), after = new Map<Edge, Edge>(), before = new Map<Edge, Edge>(); for (const e of mains) { const g = next(e); if (g && !before.has(g)) { after.set(e, g); before.set(g, e); } }
   for (const e of low) e.width = Math.round(widthOf(e) * 100) / 100;
   const mainOf = new Set<Edge>();
+  // where an exit leaves on the left, or a ramp arrives there, the lanes of the parkway are those on the right: metres to the right of where its left edge would be
+  const onLeft = (e: Edge, end: 0 | 1): number => {
+    const wide = (end ? after : before).get(e); if (!wide || wide.width <= e.width) return 0; const ni = end ? e.b : e.a, L = lineLen(e.pts);
+    const other = nodes[ni]!.edges.map((i) => edges[i]!).find((g) => g !== e && g !== wide && g.elevated && (end ? g.b : g.a) === ni); if (!other) return 0; const M = lineLen(other.pts), q = pointAt(other.pts, end ? Math.max(0, M - 60) : Math.min(M, 60)), c = beside(e.pts, q.x, q.z); return c.s > -5 && c.s < L + 5 && c.o < -2 ? wide.width - e.width : 0;
+  };
+  const moved = new Map(mains.map((e) => [e, [onLeft(e, 0), onLeft(e, 1)] as const])), yields = (e: Edge, s: number, L: number): number => { const [a, b] = moved.get(e)!, far = Math.min(110, L * 0.48), k = (d: number): number => { const t = 1 - Math.max(0, Math.min(1, d / far)); return t * t * (3 - 2 * t); }; return a * k(s) + b * k(L - s); };
   for (const first of mains) {
     if (before.has(first)) continue; const chain: Edge[] = []; for (let e: Edge | undefined = first; e && !chain.includes(e); e = after.get(e)) chain.push(e);
     const all: Line = []; for (const e of chain) for (let i = all.length ? 2 : 0; i < e.pts.length; i += 2) all.push(e.pts[i]!, e.pts[i + 1]!);
@@ -48,7 +54,7 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
     // the left edge of the pavement, beside the median
     const left = calm(Array.from({ length: n }, (_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = line[b * 2]! - line[a * 2]!, dz = line[b * 2 + 1]! - line[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1, x = line[i * 2]!, z = line[i * 2 + 1]!; if (!F.inside(x, z)) return NaN; const d = F.ray(x, z, dz / l, -dx / l, 14); return d > 4.2 && d < 10.5 ? d : NaN; }), 6, 40), S = lineLen(line);
     for (const [k, e] of chain.entries()) { // (the middle of the road, given its left edge)
-      const s0 = cut[k]!, s1 = Math.max(s0 + 1, cut[k + 1]!), m = Math.max(2, Math.round((s1 - s0) / STEP)), p: Line = [], by: number[] = []; for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m, q = pointAt(line, s), u = Math.min(n - 1.001, (s / S) * (n - 1)), j = Math.floor(u), l = Math.max(5.6, Math.min(8.6, left[j]! + (left[j + 1]! - left[j]!) * (u - j))); p.push(q.x, q.z); by.push(e.width / 2 - l); }
+      const s0 = cut[k]!, s1 = Math.max(s0 + 1, cut[k + 1]!), m = Math.max(2, Math.round((s1 - s0) / STEP)), p: Line = [], by: number[] = []; for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m, q = pointAt(line, s), u = Math.min(n - 1.001, (s / S) * (n - 1)), j = Math.floor(u), l = Math.max(5.6, Math.min(8.6, left[j]! + (left[j + 1]! - left[j]!) * (u - j))); p.push(q.x, q.z); by.push(e.width / 2 - l + yields(e, (s - s0), s1 - s0)); }
       e.pts = shift(p, by); mainOf.add(e); done.mains++;
     }
   }
@@ -69,8 +75,10 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
     const T = widest(ni, (g) => g !== e && mainOf.has(g)) ?? widest(ni, (g) => g !== e && g.width >= e.width && !(g.width === e.width && edges.indexOf(g) > edges.indexOf(e))); if (!T) continue;
     // the road beside the ramp: the one that goes on from here, or arrives here; its left edge is that of the road before it, lanes come and go on the right
     const onMain = mainOf.has(T), B = onMain ? node.edges.map((i) => edges[i]!).find((g) => mainOf.has(g) && (end ? g.b : g.a) === ni) ?? T : T, line = B.pts.slice(); if (onMain) for (let g = B, k = lineLen(line); k < 500;) { const h = end ? before.get(g) : after.get(g); if (!h || h === B) break; if (end) line.unshift(...h.pts.slice(0, -2)); else line.push(...h.pts.slice(2)); k += lineLen(h.pts); g = h; }
-    const L = lineLen(e.pts), far = pointAt(e.pts, end ? Math.max(0, L - 70) : Math.min(L, 70)), side = Math.sign(beside(line, far.x, far.z).o) || 1, others = node.edges.map((i) => edges[i]!).filter((g) => g !== e && g !== T && g.elevated);
-    const v = onMain ? (side > 0 ? T.width - B.width / 2 - e.width / 2 : e.width / 2 - B.width / 2) : others.length ? side * (T.width / 2 - e.width / 2) : 0, at = beside(line, node.x, node.z);
+    const L = lineLen(e.pts), far = pointAt(e.pts, end ? Math.max(0, L - 70) : Math.min(L, 70)), others = node.edges.map((i) => edges[i]!).filter((g) => g !== e && g !== T && g.elevated), twin = onMain ? undefined : others.find((g) => !mainOf.has(g) && (end ? g.b : g.a) === ni), away = twin ? pointAt(twin.pts, end ? Math.max(0, lineLen(twin.pts) - 70) : Math.min(lineLen(twin.pts), 70)) : null;
+    // (two that part from here: one keeps to the left of the other)
+    const turned = away ? ((): number => { const d = pointAt(line, end ? 0 : lineLen(line)); return Math.sign(-(far.x - away.x) * d.dz + (far.z - away.z) * d.dx); })() : 0, side = turned || Math.sign(beside(line, far.x, far.z).o) || 1;
+    const v = onMain ? (side > 0 ? T.width - B.width / 2 - e.width / 2 : e.width / 2 - B.width / 2 - (moved.get(B)?.[end] ?? 0)) : others.length ? side * (T.width / 2 - e.width / 2) : 0, at = beside(line, node.x, node.z);
     if (onMain) { // while it is on the common roadway the ramp runs beside the lanes, not across them
       const n = Math.max(2, Math.round(L / 4)), out: Line = []; let gone = false; for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, end ? L - s : s), c = beside(line, p.x, p.z); if (c.o * side > Math.abs(v) + 2.5 || c.s < 0 || s > 480) gone = true; if (gone) { out.push(p.x, p.z); continue; } const o = c.o * side < v * side ? v : c.o; out.push(c.x - c.dz * o, c.z + c.dx * o); } e.pts = end ? reverse(out) : out;
     }

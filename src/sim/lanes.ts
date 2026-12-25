@@ -8,7 +8,7 @@
 import type { RoadClass, RoadEdge, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { VALLEY } from '../shared/valley.ts';
-import { followed } from './lowlanes.ts';
+import { followed, paired } from './lowlanes.ts';
 import { Mask, NumList, along, boundsOf, clamp, csr, hypot, polyLength, project, relax, resample, smooth, within, wrap } from './util.ts';
 import { RouteIndex, type Route } from './tracks.ts';
 
@@ -224,7 +224,7 @@ export class Net {
     const legsOf = nodes.map(() => [] as Leg[]);
     for (const l of this.legs) if (l) legsOf[l.node]!.push(l);
     this.dropDoubles(els);
-    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); if (VALLEY) for (const c of made[ni]!) { const a = edges[els[c.from]!.edge], b = edges[els[c.to]!.edge]; if (!a || !b || a === b || !(a.elev || b.elev)) continue; const p = followed(a, b, c.pts); if (p) c.pts = p; } };
+    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); if (VALLEY && legsOf[ni]!.some((l) => edges[l.edge]!.elev)) { const only = paired(legsOf[ni]!.map((l) => ({ e: edges[l.edge]!, dx: l.dx, dz: l.dz, in: l.in, out: l.out }))); if (only) made[ni] = this.straightOn(els, made[ni]!, only); } if (VALLEY) for (const c of made[ni]!) { const a = edges[els[c.from]!.edge], b = edges[els[c.to]!.edge]; if (!a || !b || a === b || !(a.elev || b.elev)) continue; const p = followed(a, b, c.pts); if (p) c.pts = p; } };
     nodes.forEach((_, ni) => {
       if (!legsOf[ni]!.length) return;
       link(ni);
@@ -265,7 +265,7 @@ export class Net {
       const v = bendLimits(p, el.limit, el.flag & F.Bike ? 1.5 : 2.4, el.flag & F.Bike ? 1.1 : 2);
       // a connection lies on the road it comes from up to its end, then on the one it goes to; at both ends it meets its lanes
       const lift = y0 && el.kind === CONN ? [el.from, el.to].map((q) => edges[els[q]!.edge]).filter((e) => !!e).map((e) => ({ e, L: polyLength(e.pts) })) : [];
-      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
+      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; if (VALLEY) { let best = Infinity, by = end; for (const low of [true, false]) for (const { e, L } of lift) { if (!e.elev === low) continue; const c = project(e.pts, x, z), over = Math.max(0, c[0] - e.width / 2) + (c[1] > 0.01 && c[1] < L - 0.01 ? 0 : 0.5 + c[0]); if (over < best && over < 5) { best = over; by = low ? heights(e, [x, z])[0]! : 0; } } return best < 5 ? by : end; } for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
       const off = lift.length ? [y0![0]! - bed(p[0]!, p[1]!, y0![0]!), y0![y0!.length - 1]! - bed(p[m * 2 - 2]!, p[m * 2 - 1]!, y0![y0!.length - 1]!)] : [];
       // a lane is as high as its street right beside it: its own heights slipped when an end of it was cut off to make room
       const up = y0 && el.kind === LANE ? heights(edges[el.edge]!, p) : null;
@@ -750,6 +750,13 @@ export class Net {
         for (const o of b) if (o.turn !== TURN.Left || !fwd) add(A.bikeIn, o.B.bikeOut, o.turn, F.Bike);
       }
     }
+  }
+
+  /** Of these connections those between the lanes that belong together (lowlanes.ts), and the ones that are missing. */
+  private straightOn(els: Elem[], made: Elem[], only: ReadonlySet<string>): Elem[] {
+    const out = made.filter((c) => only.has(`${c.from},${c.to}`)), has = new Set(out.map((c) => `${c.from},${c.to}`));
+    for (const k of only) { if (has.has(k)) continue; const [from, to] = k.split(',').map(Number) as [number, number], like = made.find((c) => c.from === from) ?? made[0], a = els[from]!, b = els[to]!; if (!like) continue; out.push({ ...like, from, to, turn: TURN.Straight, idx: a.idx, cnt: a.cnt, leg: a.leg, rule: a.rule, pts: this.path(a, b, TURN.Straight, false), y: [a.y?.at(-1) ?? 0, b.y?.[0] ?? 0], limit: Math.max(a.limit, b.limit) }); }
+    return out;
   }
 
   /** A turn between lanes that were cut back a long way stays on their lines and turns where they really meet. */

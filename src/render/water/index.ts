@@ -8,6 +8,7 @@
  * the waves mirror. Both cost next to nothing when no water is in view.
  */
 import * as pc from 'playcanvas';
+import { valleyNow } from '../../shared/valley.ts';
 import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
@@ -69,7 +70,8 @@ class WaterLight extends LightPass {
 }
 
 /** Middle and radius of every pool and fountain basin in town. */
-const poolsOf = (streets: StreetsFile): [number, number, number][] => streets.pool.map(({ outer: o }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]!); c = Math.max(c, o[i]!); b = Math.min(b, o[i + 1]!); d = Math.max(d, o[i + 1]!); } return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b) / 2]; });
+/** The river in the valley counts as a row of them, seen from farther off. */ const riverPools = (): [number, number, number][] => (valleyNow()?.river ?? []).flatMap((r) => { const out: [number, number, number][] = []; for (let i = 0; i < r.length; i += 5) { const l = out.at(-1); if (!l || Math.hypot(l[0] - r[i]!, l[1] - r[i + 1]!) > 90) out.push([r[i]!, r[i + 1]!, 700]); } return out; });
+const poolsOf = (streets: StreetsFile): [number, number, number][] => [...riverPools(), ...streets.pool.map(({ outer: o }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]!); c = Math.max(c, o[i]!); b = Math.min(b, o[i + 1]!); d = Math.max(d, o[i + 1]!); } return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b) / 2] as [number, number, number]; })];
 /** Is the lake in sight from here? */ export const lakeSeen = (p: Eye): boolean => p.y > 12 || (DOWNTOWN && (p.z > 520 || p.x < WORLD.minX - 120 || p.x > WORLD.maxX + 120));
 const poolsSeen = (pools: readonly [number, number, number][], p: Eye): boolean => pools.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 260);
 /** Is any water in sight from here? */ export const waterSeen = (streets: StreetsFile, p: Eye): boolean => lakeSeen(p) || poolsSeen(poolsOf(streets), p);

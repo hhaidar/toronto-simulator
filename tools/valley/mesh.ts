@@ -5,10 +5,11 @@
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import type { RiseFile } from '../../src/shared/rise.ts';
 import { V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
-import { diff, polySet, tidy, type Line, type Paths } from '../data/streets-geom.ts';
+import { diff, lineLen, polySet, tidy, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import type { Edge } from './align.ts';
 import type { Span } from './heights.ts';
+import { flares, widened } from '../../src/shared/flare.ts';
 import { relief } from './relief.ts';
 import { dig, packRivers, type Station } from './river.ts';
 
@@ -20,13 +21,14 @@ const FINE = 0.05, ROUGH = 0.28;
 /** Heights of the ground after the roads went in, and how close to a road each place is. */
 export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = []): { h: Float32Array; tol: Float32Array } {
   const h = relief().slice(), n = h.length, cut = new Float32Array(n).fill(1e6), fill = new Float32Array(n).fill(-1e6), near = new Float32Array(n).fill(1e6), R = 60;
+  const met = new Map<number, Edge[]>(); for (const e of low) for (const n of [e.a, e.b]) (met.get(n) ?? met.set(n, []).get(n)!).push(e);
   for (const e of low) {
-    const half = e.width / 2 + 0.35, own = spans.get(e) ?? [], best = new Map<number, [d: number, y: number, open: boolean]>(); let run = 0; // (of every road the nearest place counts: farther along it is higher or lower)
+    const wide = flares(e, (k) => met.get(k)!), long = lineLen(e.pts), half = e.width / 2 + 0.35, own = spans.get(e) ?? [], best = new Map<number, [d: number, y: number, open: boolean]>(); let run = 0; // (of every road the nearest place counts: farther along it is higher or lower)
     for (let i = 1; i < e.elev!.length; i++) {
       const x0 = e.pts[i * 2 - 2]!, z0 = e.pts[i * 2 - 1]!, x1 = e.pts[i * 2]!, z1 = e.pts[i * 2 + 1]!, y0 = e.elev![i - 1]!, y1 = e.elev![i]!, dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), s0 = run; run += L; if (L < 1e-6) continue;
       const open = own.some(([a, b]) => s0 + L / 2 > a && s0 + L / 2 < b), deep = Math.max(Math.abs(y0), Math.abs(y1)); if (deep < 0.01 && L > 200) continue;
       for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + R - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - R - WORLD.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + R - WORLD.minX) / V_CELL); k++) {
-        const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half, o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * t, open]);
+        const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half - (-(x - x0) * dz + (z - z0) * dx > 0 ? widened(wide, s0 + L * t, long) : 0), o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * t, open]);
       }
     }
     for (const [o, [d, y, open]] of best) {

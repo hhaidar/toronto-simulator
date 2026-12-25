@@ -3,6 +3,7 @@
  * Parapets and the barrier between the two directions hold back whatever would leave them.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { Elevated, type Ribbon, SIDE } from '../world/ramps.ts';
 
 /** How far above and below somebody's feet a road counts as the one they are on: a long bus on a ramp has its ends that much higher and lower. */ const ABOVE = 0.75, BELOW = 0.95;
@@ -31,11 +32,11 @@ export class Skyway {
   private look(x: number, z: number, feet: number): boolean {
     this.deep = -Infinity; this.y = NaN; this.runs = false; let top = -Infinity, mine = NaN; const lo = feet - BELOW, hi = feet + ABOVE;
     // Of every road the stretch that is nearest: its neighbours end at the corner between them. Would they count beyond it, a slope became a stair with a step at every corner.
-    let road: Ribbon | null = null, best = -Infinity, hb = 0, nx = 0, nz = 0, flat = true; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
+    let road: Ribbon | null = null, best = -Infinity, rank = -Infinity, hb = 0, nx = 0, nz = 0, flat = true; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
     this.roads.each(x, z, (r, i) => {
-      if (r !== road) { end(); road = r; best = -Infinity; } const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi) return;
-      const ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.hypot(ex, ez), k = Math.hypot(r.nx[i]! + (r.nx[i + 1]! - r.nx[i]!) * t, r.nz[i]! + (r.nz[i + 1]! - r.nz[i]!) * t); let deep = r.half * Math.min(k, 1.3) - SIDE - d; if ((i === 0 && u < 0) || (i + 2 === r.n && u > 1)) deep = Math.min(deep, 0.6 - Math.abs(u - t) * l);
-      if (deep > best) { best = deep; hb = h; nx = d > 1e-6 ? ex / d : 0; nz = d > 1e-6 ? ez / d : 0; flat = Math.max(Math.abs(r.y[i]!), Math.abs(r.y[i + 1]!)) < FLAT; }
+      if (r !== road) { end(); road = r; best = rank = -Infinity; } const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi) return;
+      const ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.hypot(ex, ez), k = Math.hypot(r.nx[i]! + (r.nx[i + 1]! - r.nx[i]!) * t, r.nz[i]! + (r.nz[i + 1]! - r.nz[i]!) * t); let deep = r.half * Math.min(k, VALLEY ? 3 : 1.3) - SIDE - d; const near = deep; if ((i === 0 && u < 0) || (i + 2 === r.n && u > 1)) deep = Math.min(deep, 0.6 - Math.abs(u - t) * l);
+      if (VALLEY ? near > rank : deep > best) { /* (on a wide road the second piece would win at its very end) */ rank = near; best = deep; hb = h; nx = d > 1e-6 ? ex / d : 0; nz = d > 1e-6 ? ez / d : 0; flat = Math.max(Math.abs(r.y[i]!), Math.abs(r.y[i + 1]!)) < FLAT; }
     }); end();
     if (this.deep === -Infinity && !this.rim.at(x, z).length) return false; // (a level deck has a road or its own edge everywhere)
     const deck = this.roads.level(x, z, lo, hi); if (deck === deck) { this.runs = true; if (deck > top) top = deck; let d = 2, nx = 0, nz = 0; for (const s of this.rim.at(x, z)) { if (Math.abs(s[4] - deck) > 0.01) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, q = Math.hypot(ex, ez); if (q < d) { d = q; nx = ex / (q || 1); nz = ez / (q || 1); } } if (d - SIDE > this.deep) { this.deep = d - SIDE; this.nx = nx; this.nz = nz; } }

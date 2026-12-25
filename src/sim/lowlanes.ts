@@ -19,7 +19,9 @@ export function followed(a: RoadEdge, b: RoadEdge, way: ArrayLike<number>): numb
   const fa = level(a, endA > 0 ? 1 : 0), fb = level(b, endB > 0 ? 0 : 1), out: number[] = [];
   if (fa === 0 && fb === 0) { // both lie down there: end to end
     const T = da + db, ea = onA(da), sb = onB(0); if (T < 4 || ea[2] * sb[2] + ea[3] * sb[3] < 0.5) return null; const jx = sb[0] - ea[0], jz = sb[1] - ea[1], m = Math.max(4, Math.round(T / STEP));
-    for (let k = 0; k <= m; k++) { const s = (T * k) / m, t = k / m, w = t * t * (3 - 2 * t); if (s < da) { const q = onA(s); out.push(q[0] + jx * w, q[1] + jz * w); } else { const q = onB(s - da); out.push(q[0] - jx * (1 - w), q[1] - jz * (1 - w)); } }
+    // across the road only where there is room for it: on the wider one of the two
+    const more = a.width - b.width, w0 = more < -1 && db > 8 ? da : 0, w1 = more > 1 ? Math.min(T, da > 8 ? da : da + 44) : T; // (a narrower one is still wide where it begins, src/shared/flare.ts)
+    for (let k = 0; k <= m; k++) { const s = (T * k) / m, t = Math.max(0, Math.min(1, (s - w0) / (w1 - w0))), w = t * t * (3 - 2 * t); if (s < da) { const q = onA(s); out.push(q[0] + jx * w, q[1] + jz * w); } else { const q = onB(s - da); out.push(q[0] - jx * (1 - w), q[1] - jz * (1 - w)); } }
   } else { // on the slope of a ramp, freely over what is level, down the slope of the next
     const s1 = Math.max(0, da - fa), u0 = Math.min(db, fb), p = onA(s1), q = onB(u0), D = Math.hypot(q[0] - p[0], q[1] - p[1]), h = D * 0.42, k1 = Math.max(2, Math.round((D * 1.1) / STEP));
     for (let k = 0, m = Math.round(s1 / STEP); k < m; k++) { const r = onA((s1 * k) / m); out.push(r[0], r[1]); }
@@ -34,4 +36,16 @@ export function followed(a: RoadEdge, b: RoadEdge, way: ArrayLike<number>): numb
 export function level(e: RoadEdge, end: 0 | 1): number {
   if (!e.elev) return Infinity; const y = e.elev, n = y.length, at = (i: number) => (end ? n - 1 - i : i); let s = 0; if (Math.abs(y[at(0)]!) > 0.02) return 0;
   for (let i = 1; i < n && Math.abs(y[at(i)]!) < 0.02; i++) s += Math.hypot(e.pts[at(i) * 2]! - e.pts[at(i - 1) * 2]!, e.pts[at(i) * 2 + 1]! - e.pts[at(i - 1) * 2 + 1]!); return s;
+}
+
+/**
+ * Which lane leads where when low roads join and part: the lanes that arrive, counted from the left, go on into those that leave, counted from the left. Where there are more on one side the outer ones share.
+ * `legs`: every road at the place with its lanes there, the one at the kerb first, and which way it leads away from it. Pairs of lanes, or null where a street has a part in it.
+ */
+export function paired(legs: readonly { e: RoadEdge; dx: number; dz: number; in: readonly number[]; out: readonly number[] }[]): Set<string> | null {
+  if (legs.some((l) => !l.e.elev || (l.in.length && l.out.length))) return null; const from = legs.filter((l) => l.in.length), to = legs.filter((l) => l.out.length); if (!from.length || !to.length) return null;
+  // from the left to the right: by where a road is some way off (dx, dz point away from the junction), as seen by somebody who drives through
+  const w = [...from, ...to].reduce((a, b) => (b.e.width > a.e.width ? b : a)), sign = w.out.length ? 1 : -1, ux = w.dx * sign, uz = w.dz * sign, place = (l: (typeof legs)[number]): number => { const p = l.e.pts, L = polyLength(p), out = l.out.length > 0, q = along(p, out ? Math.min(L, 60) : Math.max(0, L - 60)), o = along(p, out ? 0 : L); return -(q[0] - o[0]) * uz + (q[1] - o[1]) * ux + (-o[0] * uz + o[1] * ux); };
+  if (from.some((q) => to.some((t) => -(q.dx * t.dx + q.dz * t.dz) < 0.3))) return null; const order = (l: typeof from): typeof from => l.map((q) => [place(q), q] as const).sort((a, b) => a[0] - b[0]).map((q) => q[1]), a = order(from).flatMap((l) => [...l.in].reverse()), b = order(to).flatMap((l) => [...l.out].reverse()), out = new Set<string>(), n = Math.max(a.length, b.length);
+  for (let k = 0; k < n; k++) out.add(`${a[Math.min(k, a.length - 1)]},${b[Math.min(k, b.length - 1)]}`); return out;
 }

@@ -1,6 +1,6 @@
 /** What stops the walker and what carries them: building outlines, landmark footprints, the edge of the lake, and street furniture and vehicles, which have heights. */
 import { CURB_H, WORLD, worldGrid } from '../shared/geo-ref.ts';
-import type { BuildingRec } from '../shared/city-types.ts';
+import { FacadeStyle, type BuildingRec } from '../shared/city-types.ts';
 import type { Footholds } from '../world/footholds.ts';
 import { K } from '../world/ground.ts';
 import { pushOut, topOf, type Block, type Carrier, type Relief, type Storey } from '../world/relief.ts';
@@ -54,7 +54,7 @@ export class Collider {
       this.span(x0, z0, x1, z1, 0.8, (c) => this.segCell[c]!.push(id));
     }
   }
-  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && b.y1 > 0.6) this.ring(b.outer); }
+  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (b.y0 < -1 && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
   circle(x: number, z: number, r: number, mark = false): void {
     if (r <= 0) return;
     const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => this.circCell[c]!.push(id));
