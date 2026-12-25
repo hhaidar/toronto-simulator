@@ -5,6 +5,7 @@
  */
 import type { BuildingsFile, Poly, RoadClass, StreetsFile } from '../shared/city-types.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { VALLEY, valleyNow } from '../shared/valley.ts';
 import { splitStreet } from './format.ts';
 import type { Park } from './parks.ts';
 
@@ -13,18 +14,18 @@ export interface HudMapData { streets: StreetsFile; buildings: BuildingsFile }
 export interface MapInk {
   /** beyond the sheet */ paper: string; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;
   /** by height: up to 9, 18, 40, 90 metres, and above */ roof: readonly [string, string, string, string, string]; edge: string; shade: string;
-  water: string; wave: string; shore: string; park: string; paved: string; yard: string; sand: string; tree: string; deck: string; deckEdge: string; rail: string; tram: string; label: string; halo: string; /** names of parks and of squares, of buildings, of shops */ green: string; quiet: string; house: string; shop: string;
+  water: string; wave: string; shore: string; park: string; paved: string; yard: string; sand: string; tree: string; deck: string; deckEdge: string; /** the parkway, for whom that part of the city is there */ way: string; rail: string; tram: string; label: string; halo: string; /** names of parks and of squares, of buildings, of shops */ green: string; quiet: string; house: string; shop: string;
 }
 /** A building or a shop with its name; `side` = about how wide a building is, `nx, nz` = the way out of the door of a shop. */
 export interface Named { name: string; x: number; z: number; side?: number; nx?: number; nz?: number }
 /** Two states of the same plate: eggshell by day, sign blue by night. */
 export const MAP_DAY: MapInk = {
   paper: '#DCD6C7', block: '#EFEADD', street: '#FFFEFA', road: '#E7E3D9', bar: '#FFFEFA', roof: ['#DED7C8', '#D2CABA', '#C3BAA9', '#ACA393', '#8E877B'], edge: 'rgba(52,44,32,.36)', shade: 'rgba(44,40,62,.17)',
-  water: '#BDD5EA', wave: 'rgba(40,94,164,.32)', shore: 'rgba(32,82,146,.62)', park: '#CEDCB6', paved: '#F7F3E9', yard: '#E6E0D2', sand: '#F1E2B8', tree: 'rgba(104,138,82,.46)', deck: '#FBF9F3', deckEdge: 'rgba(52,44,32,.42)', rail: 'rgba(52,44,32,.42)', tram: '#C4262E', label: '#16191C', halo: '#FFFEFA', green: '#2C5A2A', quiet: '#5B5140', house: '#4A4336', shop: '#7A4312',
+  water: '#BDD5EA', wave: 'rgba(40,94,164,.32)', shore: 'rgba(32,82,146,.62)', park: '#CEDCB6', paved: '#F7F3E9', yard: '#E6E0D2', sand: '#F1E2B8', tree: 'rgba(104,138,82,.46)', deck: '#FBF9F3', deckEdge: 'rgba(52,44,32,.42)', way: '#F4C95D', rail: 'rgba(52,44,32,.42)', tram: '#C4262E', label: '#16191C', halo: '#FFFEFA', green: '#2C5A2A', quiet: '#5B5140', house: '#4A4336', shop: '#7A4312',
 };
 export const MAP_NIGHT: MapInk = {
   paper: '#071329', block: '#0D2046', street: '#1D3868', road: '#152C57', bar: '#3A5688', roof: ['#20407A', '#2B4F8F', '#3C64A8', '#5880C4', '#84A8E2'], edge: 'rgba(4,10,26,.62)', shade: 'rgba(2,6,18,.4)',
-  water: '#061631', wave: 'rgba(110,160,230,.28)', shore: 'rgba(122,172,240,.6)', park: '#143F55', paved: '#142B57', yard: '#122750', sand: '#3E4660', tree: 'rgba(92,164,150,.4)', deck: '#33507F', deckEdge: 'rgba(4,10,26,.75)', rail: 'rgba(170,196,236,.42)', tram: '#FF6F61', label: '#F4F1E8', halo: '#0A1B3C', green: '#9ADBBE', quiet: '#B9C8E4', house: '#D3DEF2', shop: '#F2C98F',
+  water: '#061631', wave: 'rgba(110,160,230,.28)', shore: 'rgba(122,172,240,.6)', park: '#143F55', paved: '#142B57', yard: '#122750', sand: '#3E4660', tree: 'rgba(92,164,150,.4)', deck: '#33507F', deckEdge: 'rgba(4,10,26,.75)', way: '#86A9E4', rail: 'rgba(170,196,236,.42)', tram: '#FF6F61', label: '#F4F1E8', halo: '#0A1B3C', green: '#9ADBBE', quiet: '#B9C8E4', house: '#D3DEF2', shop: '#F2C98F',
 };
 
 /** Keep long jobs off the frame: hand the thread back whenever ~5 ms have been used. */
@@ -55,6 +56,9 @@ function cut(r: readonly number[], axis: 0 | 1, at: number, below: boolean): num
 }
 
 const RANK: Record<RoadClass, number> = { motorway: 2, primary: 3, secondary: 3, tertiary: 2, residential: 1, pedestrian: 1, service: 0 };
+/** So wide, metres, are the carriageways of the parkway and the expressway; ramps are narrower. */ const WAY = 10;
+/** What lies in the valley of the Don, and the raised roads there, which have no deck of their own in the file. */
+interface Vale { ground: Path2D; wood: Path2D; water: Path2D; low: Road[]; high: Road[] }
 export interface Chain { name: string; text: string; rank: number; pts: Float32Array; /** running length at each point */ at: Float32Array; length: number }
 
 export class CityMap {
@@ -63,6 +67,7 @@ export class CityMap {
   private readonly express = new Path2D(); private readonly expressShade = new Path2D(); private readonly viaduct = new Path2D(); private readonly tram = new Path2D(); private readonly rail = new Path2D();
   readonly chains: Chain[] = []; /** Whose names stand on the map, largest first. */ parks: readonly Park[] = []; /** The same for whoever looks closer. */ houses: readonly Named[] = []; shops: readonly Named[] = [];
 
+  private vale: Vale | null = null;
   /** All at once this takes 20 ms on a computer. With `calm` it lets the page breathe in between. */
   /** The one that was built last, for whoever else needs a plan of the city. */ static made: CityMap | null = null;
   static async build(data: HudMapData, calm = true): Promise<CityMap> {
@@ -75,6 +80,7 @@ export class CityMap {
     for (const e of s.edges) {
       if (e.elev || e.pts.length < 4) continue; const rank = RANK[e.cls] ?? 0, width = Math.round(e.width + (rank ? 7 : 1.5)), q = boxOf(e.pts), c = m.over(q); let r = c.roads.find((o) => o.rank === rank && o.width === width); if (!r) c.roads.push((r = { width, rank, path: new Path2D() })); addLine(r.path, e.pts); grow(c, [q[0] - width, q[1] - width, q[2] + width, q[3] + width]);
     }
+    if (VALLEY) { m.vale = vale(s); if ((pause = rest())) await pause; }
     // the roadway is one large shape, so it is cut into the squares
     for (const g of s.road) for (const r of [g.outer, ...(g.holes ?? [])]) {
       const q = boxOf(r), i1 = Math.min(NX - 1, Math.floor((q[2] - WORLD.minX) / CELL)); for (let i = Math.max(0, Math.floor((q[0] - WORLD.minX) / CELL)); i <= i1; i++) {
@@ -111,7 +117,8 @@ export class CityMap {
     g.save(); g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.beginPath(); g.rect(WORLD.minX, WORLD.minZ, WORLD.sizeX, WORLD.sizeZ); g.clip(); g.lineJoin = g.lineCap = 'round';
     const seen = this.cells.filter((c) => c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0), fill = (color: string, of: (c: Cell) => Path2D | undefined) => { g.fillStyle = color; for (const c of seen) { const p = of(c); if (p) g.fill(p, 'evenodd'); } };
     /** As one shape, so that where two of them overlap it does not get darker. */ const together = (of: (c: Cell) => Path2D | undefined): Path2D | null => { let all: Path2D | null = null; for (const c of seen) { const p = of(c); if (p) (all ??= new Path2D()).addPath(p); } return all; };
-    g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]);
+    const v = this.vale, lines = (l: readonly Road[]): void => { for (const edge of [true, false]) for (const r of l) { g.strokeStyle = edge ? ink.deckEdge : r.rank > 1 ? ink.way : ink.deck; g.lineWidth = Math.max(r.width, (r.rank > 1 ? 2.2 : 1.4) * hair) + (edge ? 1.5 * hair : 0); g.stroke(r.path); } };
+    g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); if (v) { g.fillStyle = ink.park; g.fill(v.ground); g.globalAlpha = 0.5; g.fillStyle = ink.tree; g.fill(v.wood, 'evenodd'); g.globalAlpha = 1; } fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]);
 
     const [a, b, c, d] = this.wet; if (a < x1 && c > x0 && b < z1 && d > z0) { // water with engraver's lines following the shore
       g.save(); g.clip(this.lake); g.fillStyle = ink.water; g.fillRect(x0, z0, w / s, h / s); const gap = Math.max(5, 4.2 / css), thin = Math.max(0.3, 0.6 / css);
@@ -119,6 +126,7 @@ export class CityMap {
       g.restore(); g.strokeStyle = ink.shore; g.lineWidth = hair * 0.9; g.stroke(this.shore);
     }
 
+    if (v) { g.fillStyle = ink.water; g.fill(v.water); g.strokeStyle = ink.shore; g.lineWidth = hair * 0.7; g.stroke(v.water); lines(v.low); }
     g.strokeStyle = ink.street; for (let rank = 0; rank < 4; rank++) for (const c of seen) for (const r of c.roads) if (r.rank === rank) { g.lineWidth = Math.max(r.width, (rank > 1 ? 2.4 : 1.2) * hair); g.stroke(r.path); }
     if (css > 0.9) fill(ink.road, (c) => c.road); if (css > 2.2) fill(ink.bar, (c) => c.bars);
     g.fillStyle = ink.water; g.fill(this.pool); g.fillStyle = ink.paved; g.fill(this.walk); g.strokeStyle = ink.shore; g.lineWidth = hair * 0.5; g.stroke(this.walk); g.fillStyle = ink.block; g.fill(this.viaduct);
@@ -129,9 +137,16 @@ export class CityMap {
       if (k > 0 || css > 0.6) { const p = together((c) => c.shade[k]); if (p) { g.fillStyle = ink.shade; g.fill(p); } } fill(ink.roof[k]!, (c) => c.roof[k]);
       if (css > 0.5) { g.strokeStyle = ink.edge; g.lineWidth = hair * Math.min(0.75, css * 0.55); for (const c of seen) { const p = c.roof[k]; if (p) g.stroke(p); } }
     }
-    g.fillStyle = ink.shade; g.fill(this.expressShade); g.strokeStyle = ink.deckEdge; g.lineWidth = hair * 1.5; g.stroke(this.express); g.fillStyle = ink.deck; g.fill(this.express);
+    if (v) lines(v.high); g.fillStyle = ink.shade; g.fill(this.expressShade); g.strokeStyle = ink.deckEdge; g.lineWidth = hair * 1.5; g.stroke(this.express); g.fillStyle = ink.deck; g.fill(this.express);
     g.restore();
   }
+}
+/** Ground, woods, water and the roads with a height of their own: those below the streets, and those above them. */
+function vale(s: StreetsFile): Vale {
+  const file = valleyNow(), v: Vale = { ground: new Path2D(), wood: new Path2D(), water: new Path2D(), low: [], high: [] }; for (const r of file?.plan ?? []) if (r.length > 5) addRing(v.ground, r); for (const r of [...(file?.woods?.in ?? []), ...(file?.woods?.out ?? [])]) if (r.length > 5) addRing(v.wood, r); for (const [, ...r] of file?.ponds ?? []) if (r.length > 5) addRing(v.water, r);
+  for (const r of file?.river ?? []) { const left: number[] = [], right: number[] = [], n = r.length / 5; for (let i = 0; i < n; i++) { const o = i * 5, a = Math.max(0, i - 1) * 5, b = Math.min(n - 1, i + 1) * 5, dx = r[b]! - r[a]!, dz = r[b + 1]! - r[a + 1]!, L = Math.hypot(dx, dz) || 1; left.push(r[o]! + (dz / L) * r[o + 3]!, r[o + 1]! - (dx / L) * r[o + 3]!); right.unshift(r[o]! - (dz / L) * r[o + 4]!, r[o + 1]! + (dx / L) * r[o + 4]!); } if (n > 1) addRing(v.water, [...left, ...right]); }
+  for (const e of s.edges) { if (!e.elev || e.pts.length < 4) continue; const l = e.elev.reduce((a, b) => a + b, 0) / e.elev.length > 0.5 ? v.high : v.low, width = Math.round(e.width), rank = e.cls === 'motorway' && width >= WAY ? 2 : 1; let r = l.find((q) => q.width === width && q.rank === rank); if (!r) l.push((r = { width, rank, path: new Path2D() })); addLine(r.path, e.pts); }
+  for (const l of [v.low, v.high]) l.sort((a, b) => a.rank - b.rank || a.width - b.width); return v;
 }
 const grow = (c: Cell, q: Box): void => { c.x0 = Math.min(c.x0, q[0]); c.z0 = Math.min(c.z0, q[1]); c.x1 = Math.max(c.x1, q[2]); c.z1 = Math.max(c.z1, q[3]); };
 /** The shadow of a prism: what the edges on its lee side sweep over. Returns how far it falls. */
