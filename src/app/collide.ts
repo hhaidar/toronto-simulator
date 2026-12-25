@@ -54,7 +54,7 @@ export class Collider {
       this.span(x0, z0, x1, z1, 0.8, (c) => this.segCell[c]!.push(id));
     }
   }
-  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (b.y0 < -1 && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
+  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (VALLEY && b.y0 < -1 && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
   circle(x: number, z: number, r: number, mark = false): void {
     if (r <= 0) return;
     const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => this.circCell[c]!.push(id));
