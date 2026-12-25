@@ -25,7 +25,7 @@ export const SHEETS = {
   /** Mimico and south Etobicoke along the lake. */
   mimico: { id: 'mimico', name: 'Mimico', lat0: 43.6165, lon0: -79.4975, bearing: -16.7, minX: -2560, maxX: 2560, minZ: -1160, maxZ: 2424, folder: 'mimico/', crop: '-mimico' },
   /** The Don Valley Parkway from Lawrence Avenue to the Gardiner Expressway with its valley, the Danforth and Don Mills Road. Its x and z are those of downtown minus 4320 and plus 4320. */
-  valley: { id: 'valley', name: 'Don Valley', lat0: 43.6954, lon0: -79.3451, bearing: -16.7, minX: -2560, maxX: 2560, minZ: -4800, maxZ: 4800, folder: 'valley/', crop: '-valley', texel: [2.5, 4], band: [
+  valley: { id: 'valley', name: 'Don Valley', lat0: 43.6954, lon0: -79.3451, bearing: -16.7, minX: -2560, maxX: 2560, minZ: -4800, maxZ: 4800, folder: 'valley/', crop: '-valley', texel: [2.5, 4], places: ['viaduct', 'danforth', 'parkway', 'greektown', 'donmills', 'sciencecentre', 'agakhan', 'shopsdonmills', 'leaside', 'queeneast'], band: [
     { half: 360, line: [2560, -4800, 2371, -4300, 2208, -3400, 2035, -2700, 2024, -2208, 2128, -1728, 2102, -1512, 1951, -1308, 1491, -1017, 1264, -597, 1121, -459, 318, -173, -216, -379, -459, -386, -1134, 21, -1385, 290, -1811, 1123, -1911, 1748, -1778, 2477, -1869, 3730, -1651, 4358] },
     { half: 200, line: [-2560, 4700, -1991, 4773, -1442, 4657, -600, 4480] }, // the Gardiner Expressway and Lake Shore Boulevard
     { half: 130, line: [-2560, 1760, -1860, 1745, 150, 1775] }, // Bloor Street East and the Danforth
