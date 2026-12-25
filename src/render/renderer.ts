@@ -8,7 +8,7 @@ import * as pc from 'playcanvas';
 import type { EnvState } from '../shared/env.ts';
 import { LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
-import { landSlope, riseAt } from '../shared/rise.ts';
+import { landSlope, liftAt, riseAt, slopeFrom } from '../shared/rise.ts';
 import { FrameData, RT_FLAG } from './frame.ts';
 import { Kernel, KernelPass, storage, tex2D, upload, type ParamValue } from './gpu.ts';
 import { meanwhile } from './ahead.ts';
@@ -373,10 +373,11 @@ export class Renderer {
   private flat = new pc.Mat4(); private wideP = new pc.Mat4(); private wide = new pc.Mat4(); private prevUp = 0;
   private sweepSwap = -1; private sunMaps: pc.RenderPassForward[] = [];
 
+  /** How much higher or lower than the land the camera is lifted by a large building that stands level, metres: shared/level.ts. */ private own = NaN;
   /** The heights of the land have arrived. The engine drops what its camera does not see: that camera looks along flat land, so it has to see a little further up and down. */
   climb(): void {
     this.frame.land(); if (!landSlope()) return; const cam = this.camera.camera!;
-    cam.calculateProjection = (m) => { const s = landSlope(), t = Math.tan((cam.fov * Math.PI) / 360), w = t + 2 * s * (1 + t * t); m.setPerspective((Math.atan(w) * 360) / Math.PI, (t * cam.aspectRatio * (1 + 2 * s)) / w, cam.nearClip, cam.farClip); };
+    cam.calculateProjection = (m) => { const at = this.camera.getPosition(), s = slopeFrom(at.x, at.z), t = Math.tan((cam.fov * Math.PI) / 360), w = t + 2 * s * (1 + t * t); m.setPerspective((Math.atan(w) * 360) / Math.PI, (t * cam.aspectRatio * (1 + 2 * s)) / w, cam.nearClip, cam.farClip); };
   }
 
   /** Update constants. Call once per frame after moving the camera, before PlayCanvas renders. */
@@ -391,12 +392,13 @@ export class Renderer {
     const tan = Math.tan((cam.fov * Math.PI) / 360), asp = this.outW / this.outH, near = cam.nearClip, i = this.frameIndex;
     const hal = (n: number, b: number) => { let r = 0, q = 1 / b; while (n > 0) { r += (n % b) * q; n = Math.floor(n / b); q /= b; } return r; };
     const phases = this.phases = Math.max(8, Math.min(48, Math.round(8 * (this.outW / t.w) ** 2))), jx = hal((i % phases) + 1, 2) - 0.5, jy = hal((i % phases) + 1, 3) - 0.5;
-    const up = riseAt(p.x, p.z); this.flat.copy(this.camera.getWorldTransform()).invert(); // everything is laid out on a flat world; on its way to the screen it climbs with the land (onLand), and so does the camera, here
+    const land = riseAt(p.x, p.z), own = liftAt(p.x, p.y, p.z) - land; this.own = Number.isNaN(this.own) ? own : this.own + Math.max(-3 * dt, Math.min(3 * dt, own - this.own)); const up = land + this.own; // (whoever flies in over the edge of a building that stands level gets there little by little)
+    this.flat.copy(this.camera.getWorldTransform()).invert(); // everything is laid out on a flat world; on its way to the screen it climbs with the land (onLand), and so does the camera, here
     this.view.copy(this.camera.getWorldTransform()); this.view.data[13]! += up; this.view.invert();
     const P = this.proj.data; P.fill(0);
     P[0] = 1 / (tan * asp); P[5] = 1 / tan; P[11] = -1; P[14] = near;
     // what may be in the picture: a little more than the flat camera sees, because things further off stand higher or lower
-    const steep = landSlope(), W = this.wideP.data; W.set(P); W[0] = 1 / (tan * asp * (1 + 2 * steep)); W[5] = 1 / (tan + 2 * steep * (1 + tan * tan)); this.wide.mul2(this.wideP, this.flat);
+    const steep = slopeFrom(p.x, p.z), W = this.wideP.data; W.set(P); W[0] = 1 / (tan * asp * (1 + 2 * steep)); W[5] = 1 / (tan + 2 * steep * (1 + tan * tan)); this.wide.mul2(this.wideP, this.flat);
     f.copyMat('prevViewProjU', 'viewProjU');
     this.vpu.mul2(this.proj, this.view); f.mat('viewProjU', this.vpu.data);
     P[8] = (-2 * jx) / t.w; P[9] = (2 * jy) / t.h; // moves the image by +jitter pixels
@@ -546,7 +548,7 @@ export class Renderer {
   hurry(seconds = 0.5): void { this.haste = Math.max(this.haste, seconds); }
   /** A new view that has nothing to do with the last one. The last picture stays for a few frames, while the light of the new one settles, and dissolves. */
   cut(seconds = 0.35): void {
-    this.resetTaa = 2; if (this.frameIndex < 2 || !this.hist) return;
+    this.resetTaa = 2; this.own = NaN; if (this.frameIndex < 2 || !this.hist) return;
     this.hurry(0.25); this.span = seconds; this.share = 1; this.still = 5; if (this.keptNow) return; // two cuts between two frames: the picture is safe already
     const back = 1 - this.old, format = (this.device as unknown as { backBufferFormat: number }).backBufferFormat; let rt = this.kept[back]!;
     if (!rt || rt.width !== this.outW || rt.height !== this.outH) { if (rt) { rt.colorBuffer.destroy(); rt.destroy(); } rt = this.kept[back] = new pc.RenderTarget({ name: `Kept${back}`, colorBuffer: tex2D(this.device, `kept${back}`, this.outW, this.outH, format), depth: false }); }

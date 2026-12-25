@@ -1,6 +1,6 @@
 import { ask } from './ask.ts';
 import { FILES } from './files.ts';
-import { DOWNTOWN, SHEET } from './sheets.ts';
+import { DOWNTOWN, LAND_FINE, LAND_NOW, SHEET } from './sheets.ts';
 
 /** Where the app's files are: next to the page. So dist/ works in any folder of a server. */
 let page = typeof document === 'undefined' ? '' : document.baseURI;
@@ -9,8 +9,8 @@ const BAKED = /^\/data\/(?!art\.)([a-z]+\.(?:json|png|bin))$/;
 export const dataPath = (path: string): string => (SHEET.folder ? path.replace(BAKED, `/data/${SHEET.folder}$1`) : path);
 /** What a file is called in a finished build: a new content has a new name, so a browser may keep what it has for good. */
 export const marked = (path: string, mark: string): string => `f/${path.replace(/(\.\w+)$/, `.${mark}$1`)}`;
-/** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet is meant, before anything in them is worked out; it stands behind a #, so that a browser takes the same file for every sheet. */
-export const at = (path: string): string => { const p = dataPath(path).replace(/^\//, ''), mark = FILES[p]; return new URL((mark ? marked(p, mark) : p) + (!DOWNTOWN && path.startsWith('/workers/') ? `#sheet=${SHEET.id}` : ''), page).href; };
+/** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet and which land is meant, before anything in them is worked out; it stands behind a #, so that a browser takes the same file for every sheet. */
+export const at = (path: string): string => { const p = dataPath(path).replace(/^\//, ''), mark = FILES[p]; return new URL((mark ? marked(p, mark) : p) + (!path.startsWith('/workers/') ? '' : !DOWNTOWN ? `#sheet=${SHEET.id}` : LAND_FINE !== (LAND_NOW === 'fine') ? `#land=${LAND_FINE ? 'fine' : 'old'}` : ''), page).href; };
 /** A worker has no page of its own and is told by whoever starts it. */
 export const pageIs = (address: string): void => { page = address; };
 /** Path of the small copy of a picture, which stands in until there is time for the large one (render/late.ts). Null when there is none, as while developing. */

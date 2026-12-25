@@ -7,6 +7,7 @@ import { at, packedOf } from '../shared/at.ts';
 import { fetchBundles, nearly } from '../shared/bundle.ts';
 import { hold } from '../shared/line.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
+import { LAND_PATH } from '../shared/rise.ts';
 import { ALL_YARDS } from '../world/yards.ts';
 
 /** How the workers of a computer are called, see app/jobs.ts. */ const COMPUTER = '?device=computer'; /** The painted walls of Kensington Market. */ const MARKET = DOWNTOWN ? ['/data/murals.json', '/data/market-art.json'] : [];
@@ -17,7 +18,7 @@ export const EARLY = ['/textures/rooms/rooms.json'] as const;
 /** Paths, and what follows them in the address: the map, which the start screen draws, small ones that somebody waits for, such as the picture on the start screen, then the workers and the map. */
 export const FIRST: readonly (readonly [path: string, more?: string])[] = [
   ['/data/streets.json'], ['/data/buildings.json'], ...['/textures/rooms/rooms.json', '/textures/manifest.json', '/assets/people/people.json', '/assets/people/wear.json', '/data/parks.json', '/data/art.json', ...MARKET, '/assets/places/cityhall.avif'].map((f) => [f] as const),
-  ['/workers/site.js', COMPUTER], ['/workers/build.js', COMPUTER], ['/workers/extras.js'], ['/workers/land.js'], ['/workers/nature.js'], ...['homes', 'parking', 'horizon', 'rise', 'metro'].map((n) => [`/data/${n}.json`] as const), ...ALL_YARDS.map((f) => [f] as const),
+  ['/workers/site.js', COMPUTER], ['/workers/build.js', COMPUTER], ['/workers/extras.js'], ['/workers/land.js'], ['/workers/nature.js'], ...['/data/homes.json', '/data/parking.json', '/data/horizon.json', LAND_PATH, '/data/metro.json'].map((f) => [f] as const), ...ALL_YARDS.map((f) => [f] as const),
   ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => [`/data/${n}.json`] as const), ['/data/town.bin'], ['/data/harbour.png'],
 ];
 /** The rest of what the first picture needs: the small copies of the pictures and the few that have none, signs first. Without them the page cannot go on building. */ const PICTURES = ['signs', 'plain', 'small'] as const;

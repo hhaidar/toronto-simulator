@@ -15,3 +15,13 @@
 | Lower Simcoe | [Simcoe Street Tunnel -throughglass (35678681063).jpg](https://commons.wikimedia.org/wiki/File:Simcoe_Street_Tunnel_-throughglass_(35678681063).jpg) | CC BY 2.0 |
 
 The row of arches in the middle of York Street is taken from its sister bridge at Bay Street; no openly licensed photograph of the roadway below the York Street bridge was found.
+
+# Bridges of the railway over King, Queen and Dufferin Street
+
+`src/world/rail-girders.ts` and the abutments in `src/world/ground.ts` are modelled after three old photographs in the City of Toronto Archives, all in the public domain. They show riveted plate girders that span the whole street without a column, on abutments of light stone. They were only looked at; sizes were judged by eye, and the bridges of today may differ in details. How high the tracks and the streets lie comes from the land and `src/shared/rail.ts` (docs/credits/land.md).
+
+| Street | File on Wikimedia Commons | Licence |
+| --- | --- | --- |
+| Dufferin, 1894 | [Queen Street subway southwest side, along Dufferin Street (8471155034).jpg](https://commons.wikimedia.org/wiki/File:Queen_Street_subway_southwest_side,_along_Dufferin_Street_(8471155034).jpg) | Public domain |
+| Queen, 1896 | [Queen Street near Dufferin.jpg](https://commons.wikimedia.org/wiki/File:Queen_Street_near_Dufferin.jpg), Josiah Bruce | Public domain |
+| Queen and Dufferin, 1899 | [QueenStSubwayAtDufferin1899.jpg](https://commons.wikimedia.org/wiki/File:QueenStSubwayAtDufferin1899.jpg), Josiah Bruce | Public domain |

@@ -12,7 +12,10 @@ import { GATE_X } from '../../src/shared/rail.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import { FAR_REACH } from './streets-graph.ts';
+import { LAND_FINE } from '../../src/shared/sheets.ts';
+import { layLand } from '../lib/land.ts';
 import { baked } from '../lib/where.ts';
+import { raiseNorth } from './rail-west.ts';
 
 const ROOT = join(import.meta.dir, '../..'), BOX = edges(AROUND.plan);
 /** Where the streets of the square end, west and east. */
@@ -93,6 +96,6 @@ const decks = streets.decks.filter((d) => d.kind !== 'bridge' && (d.kind !== 'un
 
 const pack = (l: Line) => { const o: number[] = []; let px = 0, pz = 0, py = 0; for (const p of l.pts) { const x = Math.round(p.x * 20), z = Math.round(p.z * 20), y = Math.round(p.y * 20); if (o.length && x === px && z === pz) continue; o.push(x - px, z - pz, y - py, p.open); px = x; pz = z; py = y; } return o; };
 const file: WaysFile = { version: 1, attribution: '© OpenStreetMap contributors, ODbL 1.0', unit: 0.05, rail: rail.map(pack).filter((l) => l.length > 4), road: road.map((l) => [l.lanes, ...pack(l)]).filter((l) => l.length > 5), decks };
-const text = JSON.stringify(file); await Bun.write(baked('ways.json'), text);
+await layLand(); if (LAND_FINE) raiseNorth(file); const text = JSON.stringify(file); await Bun.write(baked('ways.json'), text);
 const top = (ls: Line[]) => ls.reduce((n, l) => n + l.pts.reduce((m, p, i) => m + (i && p.y > 0.5 ? Math.hypot(p.x - l.pts[i - 1]!.x, p.z - l.pts[i - 1]!.z) : 0), 0), 0);
 console.log(`raised: ${(top(rail) / 1000).toFixed(1)} km of track, ${(top(road) / 1000).toFixed(1)} km of expressway; ${bridges} pieces of track over streets; ${decks.length} ends of viaducts; ${(text.length / 1024).toFixed(0)} KB, gzipped ${(Bun.gzipSync(text).length / 1024).toFixed(0)} KB`);

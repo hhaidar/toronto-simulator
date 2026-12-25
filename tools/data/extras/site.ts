@@ -2,6 +2,7 @@
  * The finished map as somebody sees it who wants to put something down: what is road and what pavement, where walls and shop doors are, and
  * what stands there already. Reads only the published files, and numbers walls the way the running city does.
  */
+import { layLand } from '../../lib/land.ts';
 import type { PatiosFile } from '../../../src/shared/patios-types.ts';
 import '../../lib/flat-canvas.ts';
 import { resolve } from 'node:path';
@@ -35,6 +36,7 @@ export const hash1 = (h: number, k: number): number => (pcg((h + Math.imul(k, 0x
 
 /** `pillars: false` leaves out what stands under overhangs, `signs: false` the posts of the street names, `fences: false` the fences, each for whoever puts them there. `yards: true` lays the ground between the houses into the streets, for the steps that run after yards.ts and write no streets.json: the others would see the yards of an earlier bake, and whoever writes the streets back would put everything there twice. */
 export async function loadSite(o: { pillars?: boolean; signs?: boolean; fences?: boolean; patios?: boolean; yards?: boolean } = {}) {
+  await layLand();
   const streets = (await Bun.file(baked('streets.json')).json()) as StreetsFile, file = (await Bun.file(baked('buildings.json')).json()) as BuildingsFile;
   // the ground between the houses, from yards.ts: one file for each square of the map
   for (let n = 0; o.yards; n++) { const f = Bun.file(baked(yardFile(n).replace(/^\/?data\//, ''))); if (!(await f.exists())) break; addYards(streets, unpackYards(await f.arrayBuffer())); }

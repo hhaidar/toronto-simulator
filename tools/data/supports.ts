@@ -10,6 +10,7 @@
  * lines and whatever stands there already. Before all that, bridges and buildings make way for the trains. Running it again keeps the walls and
  * sets the columns anew.
  */
+import { cutFloor } from '../../src/shared/rail-bends.ts';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuildingRec } from '../../src/shared/city-types.ts';
@@ -25,7 +26,7 @@ import { OSM_PBF, RAW } from './buildings-source.ts';
 import { lookFor, zoneOf } from './buildings-style.ts';
 import { OsmIndex } from './buildings-tags.ts';
 import { loadSite, type Site } from './extras/site.ts';
-import { DIVE, bedAt, diveAt, diving } from '../../src/shared/rail.ts';
+import { DIVE, VIADUCT_X, bedAt, diveAt, diving } from '../../src/shared/rail.ts';
 import { Field } from './streets-geom.ts';
 import { trainWalls } from './train-walls.ts';
 import { baked } from '../lib/where.ts';
@@ -45,7 +46,7 @@ function paint(b: { outer: number[]; holes?: number[][] }, fn: (k: number) => vo
 const mark = (lines: ArrayLike<number>[], half: number): Uint8Array => { const m = new Uint8Array(W * H); for (const l of lines) for (let i = 2; i < l.length; i += 2) { const ax = l[i - 2]!, az = l[i - 1]!, n = Math.ceil(Math.hypot(l[i]! - ax, l[i + 1]! - az) / 0.25) || 1; for (let q = 0; q <= n; q++) for (let dz = -half; dz <= half; dz += 0.5) for (let dx = -half; dx <= half; dx += 0.5) { const k = cell(ax + ((l[i]! - ax) * q) / n + dx, az + ((l[i + 1]! - az) * q) / n + dz); if (k >= 0 && k < m.length) m[k] = 1; } } return m; };
 
 /** Height of the railway's bed: on its embankment, on the slope west of the station, and down in the cut (below zero). 0 = no railway. */
-const bed = new Float32Array(W * H); for (const d of streets.decks) if (d.kind === 'rail') paint(d.poly, (k) => { bed[k] = d.top; }); else if (d.kind === 'cut') paint(d.poly, (k) => { bed[k] = bedAt(px(k)) || 0.01; });
+const bed = new Float32Array(W * H); for (const d of streets.decks) if (d.kind === 'rail') paint(d.poly, (k) => { bed[k] = px(k) < VIADUCT_X ? bedAt(px(k), pz(k)) : d.top; }); else if (d.kind === 'cut') paint(d.poly, (k) => { bed[k] = bedAt(px(k), pz(k)) || 0.01; });
 /** The highest piece of bed under these cells that a track lies on. */
 const highest = (b: BuildingRec): { n: number; over: number; high: number; /** share that stands down in the cut, and how deep */ down: number; deep: number } => { let n = 0, over = 0, high = -99, m = 0, sum = 0; paint(b, (k) => { n++; if (bed[k]) { high = Math.max(high, bed[k]!); if (rails[k]) over++; if (bed[k]! < -0.5) { m++; sum += bed[k]!; } } }); return { n, over, high: over ? high : 0, down: m / (n || 1), deep: sum / (m || 1) }; };
 /** Height of what stands there without a gap below, per half metre. Filled from the lowest part to the highest; landmarks hold themselves up. */
@@ -187,7 +188,7 @@ for (const b of all.sort(low)) {
 }
 
 // ---- the streets that cross the railway's cut: rows of columns between the tracks, where these leave room
-const piers: Pillar[] = [], down = diving(streets), dive = Field.lines(streets.rail.filter((_, i) => down[i])), BESIDE = 0.42 + DIVE.half + 0.4; // (and none in the walls of the fly-under's trench)
+const floorAt = cutFloor(streets), piers: Pillar[] = [], down = diving(streets), dive = Field.lines(streets.rail.filter((_, i) => down[i])), BESIDE = 0.42 + DIVE.half + 0.4; // (and none in the walls of the fly-under's trench)
 /** Beside the roads that pass below as well: how much room is left between a place and their parapets. */
 const sunkRoads = streets.edges.filter((e) => e.elev?.some((v) => v < -1)), beside = (x: number, z: number): number => { let d = 99; for (const e of sunkRoads) for (let i = 2; i < e.pts.length; i += 2) { const ax = e.pts[i - 2]!, az = e.pts[i - 1]!, dx = e.pts[i]! - ax, dz = e.pts[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t) - e.width / 2 - 0.65); } return d; };
 for (const d of streets.decks) if (d.kind === 'bridge') {
@@ -196,7 +197,7 @@ for (const d of streets.decks) if (d.kind === 'bridge') {
   const at = (s: number, v: number): [number, number] => [cx + ux * s - uz * v, cz + uz * s + ux * v], long = Math.hypot(bx - ax, bz - az) / 2, room = (s: number, v: number): boolean => { const [x, z] = at(s, v); return inRing(o, x, z) && rail.near(x, z, need).d >= need && beside(x, z) > R + 0.25 && (diveAt(x) < 0.05 || dive.near(x, z, BESIDE).d >= BESIDE); }; let last = -Infinity, rows = 0;
   for (let v = -long; v <= long; v += 0.1) { // a row where most of its columns find room, in the middle of the gap, and not sooner than 8 m after the last one
     const seat = (w: number): number[] => { const s: number[] = []; for (let q = -long; q <= long; q += 0.5) if ([-1.3, 0, 1.3].every((e) => inRing(o, ...at(q + e, w)))) s.push(q); return s; }, s = seat(v); if (v < last + 8 || s.length < 14) continue; const n = Math.max(2, Math.round((s.at(-1)! - s[0]!) / 6.4) + 1), spots = (w: number) => { const g = seat(w); return Array.from({ length: n }, (_, i) => g[0]! + ((g.at(-1)! - g[0]!) * i) / (n - 1)).filter((q) => room(q, w)); };
-    if (spots(v).length < n * 0.7) continue; let wide = v; while (wide < v + 3 && seat(wide + 0.1).length && spots(wide + 0.1).length >= n * 0.7) wide += 0.1; const mid = (v + wide) / 2; for (const q of spots(mid)) { const [x, z] = at(q, mid); piers.push([r2(x), r2(z), R, r2(bedAt(x)), r2(-d.thickness), POST.Concrete, r2(Math.atan2(-uz, ux))]); } last = mid; rows++;
+    if (spots(v).length < n * 0.7) continue; let wide = v; while (wide < v + 3 && seat(wide + 0.1).length && spots(wide + 0.1).length >= n * 0.7) wide += 0.1; const mid = (v + wide) / 2; for (const q of spots(mid)) { const [x, z] = at(q, mid); piers.push([r2(x), r2(z), R, r2(floorAt(x, z)), r2(-d.thickness), POST.Concrete, r2(Math.atan2(-uz, ux))]); } last = mid; rows++;
   }
   console.log(`bridge at ${cx.toFixed(0)}, ${cz.toFixed(0)}: ${rows} rows of columns between the tracks`);
 }

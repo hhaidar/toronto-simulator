@@ -106,7 +106,7 @@ export class Lake {
   }
 
   /** Around the part of the railway that lies below the lake's level: x0, z0, x1, z1. */
-  private cutBox(s: StreetsFile): number[] { const b = [1e6, 1e6, -1e6, -1e6]; for (const { kind, poly: { outer: o } } of s.decks) if (kind === 'cut') for (let i = 0; i < o.length; i += 2) if (bedAt(o[i]!) < LAKE_Y + 0.4) { b[0] = Math.min(b[0]!, o[i]!); b[2] = Math.max(b[2]!, o[i]!); b[1] = Math.min(b[1]!, o[i + 1]!); b[3] = Math.max(b[3]!, o[i + 1]!); } return b; }
+  private cutBox(s: StreetsFile): number[] { const b = [1e6, 1e6, -1e6, -1e6]; for (const { kind, poly: { outer: o } } of s.decks) if (kind === 'cut') for (let i = 0; i < o.length; i += 2) if (Math.min(bedAt(o[i]!), bedAt(o[i]!, o[i + 1]!)) < LAKE_Y + 0.4) { b[0] = Math.min(b[0]!, o[i]!); b[2] = Math.max(b[2]!, o[i]!); b[1] = Math.min(b[1]!, o[i + 1]!); b[3] = Math.max(b[3]!, o[i + 1]!); } return b; }
 
   /** How much of the long waves gets to a place, 0..1. */ private calm: (x: number, z: number) => number = () => 1;
   /** Height of the water's surface, for whatever swims on it. */ surfaceAt = (x: number, z: number): number => this.sea.heightAt(x, z, this.calm(x, z));

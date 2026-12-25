@@ -12,6 +12,7 @@ export type WireRun = [id: 'wire' | 'wire-black', h: number, a: V3, b: V3];
 export interface Piece { id: string; lods: Geo[]; lodDist?: number[]; maxDist: number; /** Only there in winter (src/world/seasonal.ts), and then in the way: circles x, z, radius about its middle. */ winter?: true; bump?: readonly (readonly [number, number, number])[]; at: readonly (readonly [number, number, number, number])[] }
 
 export interface LandmarkBuild {
+  /** Numbers in `geo.pos` before it was cut along the bends of the land, if it already is: that is how the stairs know a landmark (`seen` in world/footholds.ts). */ corners?: number;
   geo: Geo; /** Small things that cost nothing from afar. */ pieces?: readonly Piece[];
   /** ≤ 25 % of the triangles, used far away and for ray tracing. */ far: Geo;
   /** Parts better drawn by the procedural facade shader, world coordinates. */ buildings?: BuildingRec[];
@@ -32,6 +33,8 @@ export interface LandmarkDef {
   /** World rings where the ground is left out, because the model has its own floor below: pits, sunken courts. tools/data/streets.ts cuts them. */ pits?: number[][];
   /** What `build` returns has `pits` as well: whoever works out the ground waits for this one. */ digs?: true;
   /** World rings where people walk, but no tree, lamp or bench of the city may stand: rails, yards, decks. tools/data/streets.ts keeps them free. */ bare?: number[][];
+  /** It has to do with the railway, whose height is known only when the land is there (`bedAt`): `all` of it stands beside the tracks and was built for a bed at CUT_H, or only its `feet` reach down to them, everything more than FEET below the street. */ rails?: 'all' | 'feet';
+  /** It asks how high the land lies while it is built, so it has to wait for it (models/landmarks/on-land.ts). */ late?: true;
   /** Best place to stand and look at it. */ view: { x: number; z: number; yaw: number };
   build(): LandmarkBuild;
 }

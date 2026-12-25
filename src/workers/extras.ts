@@ -6,9 +6,10 @@ import { EXTRA_SPECS } from '../models/props/extras.ts';
 import { toModel } from '../models/props/kit.ts';
 import type { PropLight, PropModel } from '../models/props/types.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
-import { pageIs } from '../shared/at.ts';
+import { at, pageIs } from '../shared/at.ts';
+import { type LandFile, setLand } from '../shared/rise.ts';
 import { WINTER } from '../shared/bentway-ground.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
+import { DOWNTOWN, LAND_FINE } from '../shared/sheets.ts';
 import { fetchLines } from '../shared/lines.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
@@ -39,8 +40,8 @@ function pack(names: Iterable<string>, tiles: Iterable<{ x: number; z: number; l
   for (const t of tiles) out.tiles.push({ x: t.x, z: t.z, lods: t.lods.map(packGeo) }); return out;
 }
 
-async function things(): Promise<PackedThings> {
-  const [file, streets] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchLines<StreetsFile>('/data/streets.json')]);
+async function things(land: string): Promise<PackedThings> {
+  const [file, streets, high] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchLines<StreetsFile>('/data/streets.json'), LAND_FINE ? fetch(at(land)).then((r) => (r.ok ? (r.json() as Promise<LandFile>) : null)).catch(() => null) : null]); setLand(high); // (dirt and tubs on the terraces of a park, see shared/canoe-ground.ts)
   if (file.lamps !== lampsKey(streets.lamps)) throw new Error('extras.json was made for other street lamps, run: bun tools/data/extras.ts');
   clearThings(file);
   // every tub gets its filling of cut spruce
@@ -54,7 +55,7 @@ async function things(): Promise<PackedThings> {
 /** Steps, porches and fences of houses, and their small things in tiles. */
 async function gardens(): Promise<PackedModels> { const homes = await fetchHomes(); return homes ? pack([...Object.keys(homes.models), ...(homes.fences.length ? ['fence_iron', 'fence_picket'] : [])], buildHomes(homes)) : pack([], []); }
 
-const scope = self as unknown as { onmessage: (e: MessageEvent<{ page: string; part: ExtrasPart }>) => void; postMessage(m: { early: EarlyExtras } | { value: PackedModels } | { error: string }, t?: Transferable[]): void };
+const scope = self as unknown as { onmessage: (e: MessageEvent<{ page: string; part: ExtrasPart; land: string }>) => void; postMessage(m: { early: EarlyExtras } | { value: PackedModels } | { error: string }, t?: Transferable[]): void };
 scope.onmessage = async (e) => {
-  pageIs(e.data.page); try { const value: PackedModels & Partial<PackedThings> = await (e.data.part === 'gardens' ? gardens() : things()); scope.postMessage({ value }, [...(value.strands ? [value.strands.data] : []), ...(value.grime ? [value.grime.buffer] : []), ...[...value.models, ...value.tiles].flatMap((m) => (m.lods as PackedGeo[]).flatMap(buffersOf))]); } catch (err) { scope.postMessage({ error: String((err as Error)?.stack ?? err) }); }
+  pageIs(e.data.page); try { const value: PackedModels & Partial<PackedThings> = await (e.data.part === 'gardens' ? gardens() : things(e.data.land)); scope.postMessage({ value }, [...(value.strands ? [value.strands.data] : []), ...(value.grime ? [value.grime.buffer] : []), ...[...value.models, ...value.tiles].flatMap((m) => (m.lods as PackedGeo[]).flatMap(buffersOf))]); } catch (err) { scope.postMessage({ error: String((err as Error)?.stack ?? err) }); }
 };

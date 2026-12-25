@@ -12,6 +12,7 @@ import type { Renderer } from '../render/renderer.ts';
 import shadeSrc from '../render/wgsl/fenceshade.wgsl' with { type: 'text' };
 import src from '../render/wgsl/fence.wgsl' with { type: 'text' };
 import { at } from '../shared/at.ts';
+import { landStops } from '../shared/rise.ts';
 import { BAY, CLIMB, FENCES, grounded, SOLID_KINDS, WEAVE, type FencesFile } from './fences-types.ts';
 import type { Objects } from './objects.ts';
 import type { Relief } from './relief.ts';
@@ -23,6 +24,13 @@ const packed = (c: readonly number[], a: number): number => ((Math.round(c[0]! *
 const tone = (x: number, z: number): number => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** A thin outline around a line, closed on all sides. */
 const thin = (x0: number, z0: number, x1: number, z1: number, w: number): number[] => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, ex = ((x1 - x0) / L) * w, ez = ((z1 - z0) / L) * w; return [x0 - ex - ez, z0 - ez + ex, x1 + ex - ez, z1 + ez + ex, x1 + ex + ez, z1 + ez - ex, x0 - ex + ez, z0 - ez - ex]; };
+
+type Run = [kind: number, h: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
+/** A run is one straight rectangle between its ends, so it ends where the slope of the land changes, and the next one begins there. */
+function bent(q: Run): Run[] {
+  const [kind, h, x0, y0, z0, x1, y1, z1] = q, L = Math.hypot(x1 - x0, z1 - z0), cuts = [0]; for (const t of landStops(x0, z0, x1, z1)) if ((t - cuts[cuts.length - 1]!) * L > 0.8 && (1 - t) * L > 0.8) cuts.push(t); if (cuts.length < 2) return [q];
+  cuts.push(1); return cuts.slice(1).map((t, i) => { const s = cuts[i]!; return [kind, h, x0 + (x1 - x0) * s, y0 + (y1 - y0) * s, z0 + (z1 - z0) * s, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t]; });
+}
 
 export class Fences {
   private mat: pc.ShaderMaterial | null = null; private made: pc.MeshInstance[] = []; private shades: pc.MeshInstance[] = []; private models: number[] = [];
@@ -56,7 +64,7 @@ export class Fences {
 
   attach(device: pc.GraphicsDevice, r: Renderer, lampMap: pc.Texture): void {
     const tiles = new Map<string, Tile>(); // (whole words are kept as -1 - word in between)
-    for (const [kind, h, x0, y0, z0, x1, y1, z1] of this.file.runs as [number, number, number, number, number, number, number, number][]) {
+    for (const [kind, h, x0, y0, z0, x1, y1, z1] of (this.file.runs as Run[]).flatMap(bent)) {
       const k = FENCES[kind]; if (!k) continue; const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, key = `${Math.floor(mx / TILE)},${Math.floor(mz / TILE)}`, L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / k.post));
       let t = tiles.get(key); if (!t) tiles.set(key, (t = { runs: [], sticks: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }));
       for (const [i, v] of [[0, x0], [0, x1], [1, Math.min(y0, y1) - 0.1], [1, Math.max(y0, y1) + h + 0.5], [2, z0], [2, z1]] as const) { t.lo[i] = Math.min(t.lo[i]!, v - 0.2); t.hi[i] = Math.max(t.hi[i]!, v + 0.2); }

@@ -2,6 +2,7 @@
  * The city as src/app/world.ts puts it together, without a graphics card: every standing model with its place, walls, decks, signs, trees.
  * For checks that have to know what is really in the way. Vehicles and people are not in it.
  */
+import { layLand } from '../../lib/land.ts';
 import '../../lib/flat-canvas.ts';
 import type { Geo } from '../../../src/core/geo.ts';
 import { LANDMARKS } from '../../../src/models/landmarks/index.ts';
@@ -60,6 +61,7 @@ const meshOf = (g: Geo): Mesh => mesh(g.pos, g.idx);
 const NONE: ExtrasFile = { version: 1, lamps: '', wires: [], wooden: [], poles: [], lines: [], drops: [], things: {}, winter: {}, walls: [], coats: [], prints: [], papers: [], vents: [], litTrees: [], flakes: [], festoons: [], spruce: null, people: { rink: [], benches: [], buskers: [] } };
 /** `streets`: another map than the published one. */
 export async function loadScene(streets?: StreetsFile): Promise<Scene> {
+  await layLand();
   const [buildings, signs, extras] = await Promise.all([read<BuildingsFile>('buildings.json'), read<SignsFile>('signs.json'), (await Bun.file(baked('extras.json')).exists()) ? read<ExtrasFile>('extras.json') : NONE]); streets = streets ? structuredClone(streets) : await read<StreetsFile>('streets.json'); const surveyed = streets.trees.length; moreTrees(streets, buildings);
   let things: Thing[] = []; const add = (what: string, of: string, m: Mesh, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = sx, pitch = 0): void => { if (m.idx.length) things.push({ what, of, mesh: m, x, y, z, yaw, pitch, sx, sy }); };
 

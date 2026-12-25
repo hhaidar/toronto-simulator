@@ -38,3 +38,12 @@ export const downtown = <T>(table: readonly T[]): T[] => (DOWNTOWN ? (table as T
 export const onSheet = <T>(id: SheetId, table: readonly T[]): T[] => (SHEET.id === id ? (table as T[]) : []);
 /** Name of the pictures with all signs of this sheet, to which their number is added (tools/signs). */
 export const SIGN_PAGES = DOWNTOWN ? 'signs' : `signs-${SHEET.id}`;
+
+/**
+ * The land in full detail and the railway at its real height (public/data/land.json, `bedAt` in rail.ts), or the smooth land of rise.json with the railway as it was. This is the one switch:
+ * everything else asks `LAND_FINE`. `?land=fine` or `?land=old` on the page and LAND=fine for tools choose without touching it. Downtown only.
+ * The baked files (streets.json, fences.json, extras.json, ways.json, footholds.bin) belong to the new land: with the old one King, Queen and Dufferin Street have no bridge over the railway.
+ */
+export const LAND_NOW: 'fine' | 'old' = 'fine';
+const land = typeof location === 'undefined' ? (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LAND : query!.get('land');
+export const LAND_FINE = DOWNTOWN && (land === 'fine' || land === 'old' ? land : LAND_NOW) === 'fine';

@@ -4,7 +4,10 @@
  */
 import earcut from 'earcut';
 import { CURB_H, LAKE_Y, WORLD, worldGrid } from '../shared/geo-ref.ts';
-import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, bedAt, bedLines, diveAt, diving } from '../shared/rail.ts';
+import { LAND_CELL, landPieces, riseAt } from '../shared/rise.ts';
+import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving } from '../shared/rail.ts';
+import { bends, trackless } from '../shared/rail-bends.ts';
+import { LAND_FINE } from '../shared/sheets.ts';
 import { FOLDS, isHilly, landAt } from '../shared/land.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import type { Poly, StreetsFile } from '../shared/city-types.ts';
@@ -13,6 +16,7 @@ import { M, defineMaterial } from '../core/materials.ts';
 import { PrimKind, PrimList, primFlags } from '../render/bvh.ts';
 import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
 import { clear, Elevated } from './ramps.ts';
+import { rounder } from './slivers.ts';
 import { deckCells, deckLines } from './viaduct-lines.ts';
 import { EXACT, islands } from './islands.ts';
 import { FLOORS, PAVE, stepped, WALK_UP, WALK_WIDTH, WALKS } from '../shared/bentway-ground.ts';
@@ -37,6 +41,7 @@ export interface GroundData {
   /** RGBA8 like the height field: sqrt albedo, a = 255 where water. */ map: Uint8ClampedArray;
   /** Manholes that may steam in the cold. */ vents: [number, number, number][];
   /** What nobody walks through: ramps where they stand on the ground, building sites. Counter-clockwise from above. */ solids: number[][];
+  /** Vertices whose triangles already lie as they should in the world, so nothing may cut them along the bends of the land: from, to (without the last), from, to … Of those on the railway only what lies west of its viaduct. */ firm: number[];
   /** What kind of surface is where, a byte per texel of the height field (1.25 m), and the lookup in it. */ kinds: Uint8Array; kindAt(x: number, z: number): number;
 }
 
@@ -76,6 +81,30 @@ function triangulate(poly: Poly, up: boolean, emit: (ax: number, az: number, bx:
   return f;
 }
 
+/** The bed of the railway for rays: where its pieces fill a triangle of the land's grid, that triangle in one piece, or there would be three times as much to search. */
+class Whole {
+  private readonly of = new Map<number, { area: number; half: number; i: number; j: number; p: number[] }>();
+  /** The part (0, k, k + 3) of a piece: x, height, z of each corner. */
+  add(q: readonly number[], k: number, low: number): void {
+    const ax = q[0]!, az = q[2]!, bx = q[k]!, bz = q[k + 2]!, cx = q[k + 3]!, cz = q[k + 5]!, x = ((ax + bx + cx) / 3 - WORLD.minX) / LAND_CELL, z = ((az + bz + cz) / 3 - WORLD.minZ) / LAND_CELL, i = Math.floor(x), j = Math.floor(z), half = x - i > z - j ? 1 : 0, key = (i + 4096) * 16384 + (j + 4096) * 2 + half;
+    let c = this.of.get(key); if (!c) this.of.set(key, (c = { area: 0, half, i, j, p: [] })); const n = ((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2; c.area += n; if (Math.abs(n) > 0.01) c.p.push(ax, q[1]! - low, az, bx, q[k + 1]! - low, bz, cx, q[k + 4]! - low, cz);
+  }
+  /** `alone`: nothing else lies below the land in this square. There the floor may go on below its banks, where no ray comes. */
+  each(bed: (x: number, z: number) => number, alone: (x0: number, z0: number, x1: number, z1: number) => boolean, ray: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => void): void {
+    for (const { area, half, i, j, p } of this.of.values()) {
+      const x0 = WORLD.minX + i * LAND_CELL, z0 = WORLD.minZ + j * LAND_CELL, x1 = x0 + LAND_CELL, z1 = z0 + LAND_CELL, mx = half ? x1 : x0, mz = half ? z0 : z1, turn = area > 0 === !!half, a = [x0, bed(x0, z0), z0] as const, b = [mx, bed(mx, mz), mz] as const, c = [x1, bed(x1, z1), z1] as const;
+      if (Math.abs(area) < (LAND_CELL * LAND_CELL) / 2 - 0.5 && !(Math.max(a[1], b[1], c[1]) < -1 && alone(x0, z0, x1, z1))) { for (let k = 0; k < p.length; k += 9) ray(p[k]!, p[k + 1]!, p[k + 2]!, p[k + 3]!, p[k + 4]!, p[k + 5]!, p[k + 6]!, p[k + 7]!, p[k + 8]!); continue; }
+      if (turn) ray(...a, ...b, ...c); else ray(...a, ...c, ...b);
+    }
+  }
+}
+
+/** `triangulate` for the bed of the railway: with the new land without slivers, since every triangle is cut wherever the bed bends. */
+function rounded(p: Poly, up: boolean, emit: (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => void): void {
+  if (!LAND_FINE) { triangulate(p, up, emit); return; } const l: number[] = [], f = triangulate(p, up, (_a, _b, _c, _d, _e, _f, a, b, c) => l.push(a, b, c)), v = new Float32Array((f.length / 2) * 3); for (let i = 0; i < f.length; i += 2) { v[(i / 2) * 3] = f[i]!; v[(i / 2) * 3 + 2] = f[i + 1]!; }
+  const o = rounder(v, 3, Uint32Array.from(l)); for (let i = 0; i < o.length; i += 3) { const a = o[i]! * 2, b = o[i + 1]! * 2, c = o[i + 2]! * 2; emit(f[a]!, f[a + 1]!, f[b]!, f[b + 1]!, f[c]!, f[c + 1]!); }
+}
+
 /** What a ray sees of a lawn that is not flat, as bright as in the coarse map of the flat ones. */
 const LAWN = FOLDS.length ? defineMaterial('lawn.slope', { color: [0.08, 0.11, 0.035], rough: 1 }) : 0;
 /** Side of the squares into which hilly ground is cut, metres. */
@@ -97,27 +126,91 @@ function facets(tri: readonly number[], emit: (piece: number[]) => void): void {
   for (const p of rest) emit(p);
 }
 
+/** With the new land hilly ground comes in squares as large as their ground is even in the world (within `EVEN` metres), since the terraces level out what the land does below them. */
+const SIDES = [FACET * 4, FACET * 2, FACET], EVEN = 0.002;
+/** A flat piece of a square: x, height in the world, z of its corners. */
+type Slab = readonly number[];
+/** The surface of one square. All that lies on it, lawn or paving, lies on these same pieces, so nothing comes through what is 3 mm above it: an even square in two halves, the smallest ones cut where the land bends as well. */
+interface Cell { x: number; z: number; side: number; slabs: Slab[] }
+const cells = new Map<string, Cell | null>(), world = (x: number, z: number): number => landAt(x, z) + riseAt(x, z);
+/** Null where a square has to be divided. */
+function cellAt(x: number, z: number, side: number): Cell | null {
+  const key = `${x},${z},${side}`; let c = cells.get(key); if (c !== undefined) return c; const H = (a: number, b: number): number => world(x + a, z + b), h = H(0, 0), sx = (H(side, 0) - h) / side, sz = (H(0, side) - h) / side; let even = true;
+  for (let a = 0; a <= side && even; a += FACET / 4) for (let b = 0; b <= side; b += FACET / 4) if (Math.abs(H(a, b) - h - sx * a - sz * b) > EVEN) { even = false; break; }
+  if (!even && side > FACET) c = null; else {
+    c = { x, z, side, slabs: [] }; const X = x + side, Z = z + side, put = (r: readonly number[]): void => { for (let i = 2; i + 3 < r.length; i += 2) c!.slabs.push([r[0]!, world(r[0]!, r[1]!), r[1]!, r[i]!, world(r[i]!, r[i + 1]!), r[i + 1]!, r[i + 2]!, world(r[i + 2]!, r[i + 3]!), r[i + 3]!]); };
+    for (const half of [[x, z, X, z, X, Z], [x, z, X, Z, x, Z]]) if (even) put(half); else landPieces(half, put);
+  } cells.set(key, c); return c;
+}
+/** Twice the area of a piece, signed. */
+const area2 = (p: readonly number[]): number => { let s = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) s += p[j]! * p[i + 1]! - p[i]! * p[j + 1]!; return s; };
+/** The part of a convex piece that lies on a slab. */
+function onSlab(p: readonly number[], t: Slab): number[] {
+  const turn = Math.sign(area2([t[0]!, t[2]!, t[3]!, t[5]!, t[6]!, t[8]!])); let q = p as number[];
+  for (let e = 0; e < 9 && q.length > 5; e += 3) {
+    const f = (e + 3) % 9, ax = t[e]!, az = t[e + 2]!, dx = t[f]! - ax, dz = t[f + 2]! - az, L = turn / (Math.hypot(dx, dz) || 1), side = (i: number): number => { const d = (dx * (q[i + 1]! - az) - dz * (q[i]! - ax)) * L; return Math.abs(d) < 1e-6 ? 0 : d; }, o: number[] = [];
+    for (let i = 0; i < q.length; i += 2) { const j = (i + 2) % q.length, a = side(i), b = side(j); if (a >= 0) o.push(q[i]!, q[i + 1]!); if (a * b < 0) { const u = a / (a - b); o.push(q[i]! + (q[j]! - q[i]!) * u, q[i + 1]! + (q[j + 1]! - q[i + 1]!) * u); } } q = o;
+  } return q;
+}
+const slabAt = (t: Slab): ((x: number, z: number) => number) => { const bx = t[3]! - t[0]!, bz = t[5]! - t[2]!, cx = t[6]! - t[0]!, cz = t[8]! - t[2]!, d = bx * cz - cx * bz, sx = ((t[4]! - t[1]!) * cz - (t[7]! - t[1]!) * bz) / d, sz = ((t[7]! - t[1]!) * bx - (t[4]! - t[1]!) * cx) / d; return (x, z) => t[1]! + sx * (x - t[0]!) + sz * (z - t[2]!); };
+/** The corners of a slab, in the order in which its area has this sign. */
+const facing = (t: Slab, turn: number): number[] => { const a = [t[0]!, t[2]!, t[3]!, t[5]!, t[6]!, t[8]!]; return area2(a) * turn < 0 ? [a[0]!, a[1]!, a[4]!, a[5]!, a[2]!, a[3]!] : a; };
+/** Shares a triangle out among the squares: `into` gets the part on each of them, `rest` what lies outside all hills. */
+function shared(tri: readonly number[], into: (piece: number[], c: Cell) => void, rest: (piece: number[]) => void): void {
+  const down = (q: number[], x0: number, z0: number, k: number): void => {
+    const side = SIDES[k]!, xs = q.filter((_, i) => !(i & 1)), a = Math.floor((Math.min(...xs) - x0) / side), b = Math.ceil((Math.max(...xs) - x0) / side);
+    for (let i = a; i < b; i++) { const s = part(part(q, 0, x0 + i * side, false), 0, x0 + (i + 1) * side, true); if (s.length < 6) continue; const zs = s.filter((_, n) => n & 1), c = Math.floor((Math.min(...zs) - z0) / side), d = Math.ceil((Math.max(...zs) - z0) / side);
+      for (let j = c; j < d; j++) { const t = part(part(s, 1, z0 + j * side, false), 1, z0 + (j + 1) * side, true); if (t.length < 6) continue; const x = x0 + i * side, z = z0 + j * side, cell = cellAt(x, z, side); if (cell) into(t, cell); else down(t, x, z, k + 1); } }
+  };
+  let left: number[][] = [tri.slice()];
+  for (const { box: [x0, z0, x1, z1] } of FOLDS) {
+    const next: number[][] = []; for (const p of left) { let q = p; for (const [axis, at, below] of [[0, x0, true], [0, x1, false], [1, z0, true], [1, z1, false]] as const) { if (q.length < 6) break; const out = part(q, axis, at, below); if (out.length >= 6) next.push(out); q = part(q, axis, at, !below); } if (q.length >= 6) down(q, x0, z0, 0); } left = next;
+  }
+  for (const p of left) rest(p);
+}
+
 const PER_M = 1 / HF_TEXEL;
 /** What lies under a point. On its own, because a function made inside buildGround would keep alive everything that was made there. */
 export const finder = (kinds: Uint8Array) => (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) * PER_M), j = Math.floor((z - WORLD.minZ) * PER_M); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? K.Outer : kinds[j * HF_W + i]!; };
 
 /** `pits`: openings that landmarks need in the pavement, such as stairs to the subway. */
 export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Array, pits: readonly number[][] = []): GroundData {
-  const m = new MeshOut(), R = rng(99);
+  const m = new MeshOut(), R = rng(99), firm: number[] = [];
   height.fill(LAKE_Y);
-  const cuts = s.decks.filter((d) => d.kind === 'cut'), unders = s.decks.filter((d) => d.kind === 'under'); // the floor of the railway cut, before the land around it is put on top
-  const floor = (d: (typeof cuts)[number], x: number): number => bedAt(x) - (d.dive ? diveAt(x) : 0);
-  for (const d of cuts) triangulate(d.poly, true, (ax, az, bx, bz, cx, cz) => rasterTri(height, ax, floor(d, ax), az, bx, floor(d, bx), bz, cx, floor(d, cx), cz, true));
+  /** With the new land the bed of the railway bends every few metres. The expressway lies in cuts of its own in the west, whose floor stays as deep below the land as it was. */
+  const bent = (d: StreetsFile['decks'][number]): StreetsFile['decks'][number] => (LAND_FINE && !trackless(d, s.rail) ? { ...d, poly: { outer: bends(d.poly.outer), ...(d.poly.holes ? { holes: d.poly.holes.map(bends) } : {}) } } : d);
+  const cuts = s.decks.filter((d) => d.kind === 'cut').map(bent), unders = s.decks.filter((d) => d.kind === 'under').map(bent); // the floor of the railway cut, before the land around it is put on top
+  const sunk = new Set([...cuts, ...unders].filter((d) => LAND_FINE && trackless(d, s.rail))), bed = (d: (typeof cuts)[number], x: number, z: number): number => bedAt(x, sunk.has(d) ? undefined : z);
+  const pieces = (d: (typeof cuts)[number], tri: number[], emit: (q: number[]) => void): void => { if (sunk.has(d)) emit([0, 2, 4].flatMap((i) => [tri[i]!, bedAt(tri[i]!), tri[i + 1]!])); else bedPieces(tri, emit); };
+  const floor = (d: (typeof cuts)[number], x: number, z: number): number => bed(d, x, z) - (d.dive ? diveAt(x) : 0);
+  for (const d of cuts) rounded(d.poly, true, (ax, az, bx, bz, cx, cz) => pieces(d, [ax, az, bx, bz, cx, cz], (q) => { const y = (i: number): number => q[i + 1]! - (d.dive ? diveAt(q[i]!) : 0); for (let i = 3; i + 3 < q.length; i += 3) rasterTri(height, q[0]!, y(0), q[2]!, q[i]!, y(i), q[i + 2]!, q[i + 3]!, y(i + 3), q[i + 5]!, true); }));
+  /** One triangle of hilly ground, laid at `y` where nothing rises, for the height field and for rays, which know the plane of the streets only. */
+  const flatTri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, y: number, kind: number, what: 'both' | 'height' | 'ray' = 'both'): void => {
+    const deep = Math.min(ay, by, cy) < y - 0.01, high = Math.max(ay, by, cy) > y + 0.01; if (what !== 'ray') rasterTri(height, ax, ay, az, bx, by, bz, cx, cy, cz, deep);
+    if (what !== 'height' && (deep || high)) prims.push(ax, ay, az, bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az, primFlags(false, PrimKind.Mesh, kind === K.Grass ? LAWN : M.concrete), 0);
+  };
+  /** Rays need the surface of a square of hilly ground once, not again for every path and lawn on it: what covers most of it gives the colour. `parts`: the pieces, for a square that is not covered all over. */
+  const squares = new Map<Cell, { area: number; most: number; turn: number; y: number; kind: number; parts: { p: number[]; t: Slab; y: number; kind: number }[] }>();
+  const laidOn = (p: readonly number[], t: Slab, y: number, kind: number, what: 'height' | 'ray'): void => { const h = slabAt(t), high = (x: number, z: number): number => y + h(x, z) - riseAt(x, z); landPieces(p, (r) => { for (let n = 2; n + 3 < r.length; n += 2) flatTri(r[0]!, high(r[0]!, r[1]!), r[1]!, r[n]!, high(r[n]!, r[n + 1]!), r[n + 1]!, r[n + 2]!, high(r[n + 2]!, r[n + 3]!), r[n + 3]!, y, kind, what); }); }; // (rays and the height field know the flat world, where the land bends below even ground)
   /** Ground that rises or falls: u and v carry its slope, and a quarter more on the kind says so to the shader. */
   const hilly = (poly: Poly, y: number, kind: number): void => {
-    const seen = new Map<number, number>(), at = (x: number, z: number): number => { const key = (Math.round(x * 500) + 2 ** 22) * 2 ** 23 + Math.round(z * 500) + 2 ** 22; let i = seen.get(key); if (i === undefined) { const e = 0.6; i = m.v(x, y + landAt(x, z), z, (landAt(x + e, z) - landAt(x - e, z)) / (2 * e), (landAt(x, z + e) - landAt(x, z - e)) / (2 * e), kind + 0.25); seen.set(key, i); } return i; };
-    triangulate(poly, true, (ax, az, bx, bz, cx, cz) => facets([ax, az, bx, bz, cx, cz], (p) => {
-      for (let i = 1; i + 1 < p.length / 2; i++) {
-        const x1 = p[i * 2]!, z1 = p[i * 2 + 1]!, x2 = p[i * 2 + 2]!, z2 = p[i * 2 + 3]!, [a, b, c] = [at(p[0]!, p[1]!), at(x1, z1), at(x2, z2)]; if (a === b || b === c || a === c || Math.abs((x1 - p[0]!) * (z2 - p[1]!) - (x2 - p[0]!) * (z1 - p[1]!)) < 1e-4) continue; m.i.push(a, b, c);
-        const A = a * 6, B = b * 6, C = c * 6, q = m.p.a, deep = Math.min(q[A + 1]!, q[B + 1]!, q[C + 1]!) < y - 0.01, high = Math.max(q[A + 1]!, q[B + 1]!, q[C + 1]!) > y + 0.01; rasterTri(height, q[A]!, q[A + 1]!, q[A + 2]!, q[B]!, q[B + 1]!, q[B + 2]!, q[C]!, q[C + 1]!, q[C + 2]!, deep);
-        if (deep || high) prims.push(q[A]!, q[A + 1]!, q[A + 2]!, q[B]! - q[A]!, q[B + 1]! - q[A + 1]!, q[B + 2]! - q[A + 2]!, q[C]! - q[A]!, q[C + 1]! - q[A + 1]!, q[C + 2]! - q[A + 2]!, primFlags(false, PrimKind.Mesh, kind === K.Grass ? LAWN : M.concrete), 0); // rays know the plane of the streets only
+    const seen = new Map<number, number>(), at = (x: number, z: number, high?: (x: number, z: number) => number): number => { const key = (Math.round(x * 500) + 2 ** 22) * 2 ** 23 + Math.round(z * 500) + 2 ** 22; let i = seen.get(key); if (i === undefined) { const e = 0.6; i = m.v(x, high ? high(x, z) : y + landAt(x, z), z, (landAt(x + e, z) - landAt(x - e, z)) / (2 * e), (landAt(x, z + e) - landAt(x, z - e)) / (2 * e), kind + 0.25); seen.set(key, i); } return i; };
+    const tell = (A: number, B: number, C: number): void => { const q = m.p.a; flatTri(q[A]!, q[A + 1]!, q[A + 2]!, q[B]!, q[B + 1]!, q[B + 2]!, q[C]!, q[C + 1]!, q[C + 2]!, y, kind); }; // (in numbers of the vertices)
+    const fan = (p: readonly number[], told: boolean): void => { for (let i = 1; i + 1 < p.length / 2; i++) {
+      const x1 = p[i * 2]!, z1 = p[i * 2 + 1]!, x2 = p[i * 2 + 2]!, z2 = p[i * 2 + 3]!, [a, b, c] = [at(p[0]!, p[1]!), at(x1, z1), at(x2, z2)]; if (a === b || b === c || a === c || Math.abs((x1 - p[0]!) * (z2 - p[1]!) - (x2 - p[0]!) * (z1 - p[1]!)) < 1e-4) continue; m.i.push(a, b, c); if (told) tell(a * 6, b * 6, c * 6);
+    } };
+    if (!LAND_FINE) { triangulate(poly, true, (ax, az, bx, bz, cx, cz) => facets([ax, az, bx, bz, cx, cz], (p) => fan(p, true))); return; }
+    const outside: number[][] = [], on = new Map<Cell, { pieces: number[][]; area: number }>(), from = m.p.length / 6;
+    triangulate(poly, true, (ax, az, bx, bz, cx, cz) => shared([ax, az, bx, bz, cx, cz], (p, c) => { let e = on.get(c); if (!e) on.set(c, (e = { pieces: [], area: 0 })); e.pieces.push(p); e.area += area2(p); }, (p) => outside.push(p)));
+    for (const [c, { pieces, area }] of on) {
+      const full = Math.abs(area) > 2 * c.side * c.side - 0.004; let q = squares.get(c); if (!q) squares.set(c, (q = { area: 0, most: 0, turn: area, y, kind, parts: [] })); q.area += Math.abs(area); if (Math.abs(area) > q.most) Object.assign(q, { most: Math.abs(area), y, kind }); for (const t of c.slabs) {
+        const h = slabAt(t), high = (x: number, z: number): number => y + h(x, z) - riseAt(x, z), whole = facing(t, area);
+        for (const p of full ? [whole] : pieces.map((q) => onSlab(q, t))) {
+          if (Math.abs(area2(p)) < 2e-4) continue; for (let i = 2; i + 3 < p.length; i += 2) { const A = at(p[0]!, p[1]!, high), B = at(p[i]!, p[i + 1]!, high), C = at(p[i + 2]!, p[i + 3]!, high); if (A !== B && B !== C && A !== C) m.i.push(A, B, C); }
+          laidOn(p, t, y, kind, 'height'); q.parts.push({ p, t, y, kind });
+        }
       }
-    }));
+    } firm.push(from, m.p.length / 6); seen.clear(); for (const p of outside) fan(p, true);
   };
   const isles = islands(s.road), onIsle = (p: Poly): boolean => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.outer.length; i += 2) { x0 = Math.min(x0, p.outer[i]!); x1 = Math.max(x1, p.outer[i]!); z0 = Math.min(z0, p.outer[i + 1]!); z1 = Math.max(z1, p.outer[i + 1]!); } return isles.some(({ box: b }) => x0 > b[0] - 0.05 && z0 > b[1] - 0.05 && x1 < b[2] + 0.05 && z1 < b[3] + 0.05); };
   const flat = (polys: Poly[], y: number, kind: number) => {
@@ -143,20 +236,27 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     for (const { north: n, south: s } of WALKS) for (let i = 0; i + 1 < n.length; i++) { const a = n[i]!, b = n[i + 1]!, c = s[i + 1]!, d = s[i]!, t = Math.atan2(b[1] - a[1], b[0] - a[0]), y = CURB_H + WALK_UP / 1000, base = m.p.length / 6; for (const [p, w] of [[a, 0], [b, 0], [c, WALK_WIDTH], [d, WALK_WIDTH]] as const) m.v(p[0], y, p[1], PAVE.boards + w / 100, t, K.Plaza); m.i.push(base, base + 2, base + 1, base, base + 3, base + 2); }
   };
   // sand and gravel on the paving: a rim that thins out towards the edge, and the rest
+  /** Is the ground below it a terrace, as high everywhere in the world and only not in the flat one? Then sand goes up with it. */
+  const terrace = ({ outer: o }: Poly, within: number): boolean => {
+    if (!LAND_FINE) return false; let lo = 1e9, hi = -1e9, up = false, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const ask = (x: number, z: number): boolean => { const w = world(x, z); lo = Math.min(lo, w); hi = Math.max(hi, w); up ||= Math.abs(landAt(x, z)) > 0.01; return hi - lo < within; };
+    for (let i = 0; i < o.length; i += 2) { x0 = Math.min(x0, o[i]!); x1 = Math.max(x1, o[i]!); z0 = Math.min(z0, o[i + 1]!); z1 = Math.max(z1, o[i + 1]!); if (!ask(o[i]!, o[i + 1]!)) return false; }
+    for (let x = x0 + 1; x < x1; x += 2) for (let z = z0 + 1; z < z1; z += 2) if (inRing(o, x, z) && !ask(x, z)) return false; return up;
+  };
   /** Sand and gravel lie flat, so they stay away from hollows and hills: there the lawn below shows. */
   const level = ({ outer: o }: Poly): boolean => {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < o.length; i += 2) { x0 = Math.min(x0, o[i]!); x1 = Math.max(x1, o[i]!); z0 = Math.min(z0, o[i + 1]!); z1 = Math.max(z1, o[i + 1]!); if (Math.abs(landAt(o[i]!, o[i + 1]!)) > 0.1) return false; }
     for (let x = x0 + 2; x < x1; x += 4) for (let z = z0 + 2; z < z1; z += 4) if (Math.abs(landAt(x, z)) > 0.1) return false; return true;
   };
-  const RIM_ = 0.6, heap = (poly: Poly, y: number, coarse: 0 | 1): void => {
+  const RIM_ = 0.6, heap = (poly: Poly, up: number, coarse: 0 | 1, raised = false): void => {
+    const y = (x: number, z: number): number => (raised ? up + landAt(x, z) : up), from = m.p.length / 6;
     const r = poly.outer, n = r.length / 2, inner: number[] = []; let twice = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; twice += r[i * 2]! * r[j * 2 + 1]! - r[j * 2]! * r[i * 2 + 1]!; } const way = Math.sign(twice) || 1;
     for (let i = 0; i < n; i++) {
       const p = (i + n - 1) % n, q = (i + 1) % n; let ax = r[i * 2]! - r[p * 2]!, az = r[i * 2 + 1]! - r[p * 2 + 1]!, bx = r[q * 2]! - r[i * 2]!, bz = r[q * 2 + 1]! - r[i * 2 + 1]!; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb;
       let nx = -(az + bz) * way, nz = (ax + bx) * way; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const k = RIM_ / Math.max(0.4, (nz * bx - nx * bz) * way); inner.push(r[i * 2]! + nx * k, r[i * 2 + 1]! + nz * k);
     }
-    const base = m.p.length / 6, f = triangulate({ outer: inner, holes: poly.holes }, true, (_ax, _az, _bx, _bz, _cx, _cz, a, b, c) => { m.i.push(base + a, base + b, base + c); }); for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y, f[i + 1]!, RIM_, coarse, K.Sand);
-    const rim = m.p.length / 6; for (let i = 0; i < n; i++) { m.v(r[i * 2]!, y, r[i * 2 + 1]!, 0, coarse, K.Sand); m.v(inner[i * 2]!, y, inner[i * 2 + 1]!, RIM_, coarse, K.Sand); }
-    for (let i = 0; i < n; i++) { const a = rim + i * 2, b = rim + ((i + 1) % n) * 2; if (way > 0) m.i.push(a, a + 1, b, b, a + 1, b + 1); else m.i.push(a, b, a + 1, b, b + 1, a + 1); }
+    const base = m.p.length / 6, f = triangulate({ outer: inner, holes: poly.holes }, true, (_ax, _az, _bx, _bz, _cx, _cz, a, b, c) => { m.i.push(base + a, base + b, base + c); }); for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y(f[i]!, f[i + 1]!), f[i + 1]!, RIM_, coarse, K.Sand);
+    const rim = m.p.length / 6; for (let i = 0; i < n; i++) { m.v(r[i * 2]!, y(r[i * 2]!, r[i * 2 + 1]!), r[i * 2 + 1]!, 0, coarse, K.Sand); m.v(inner[i * 2]!, y(inner[i * 2]!, inner[i * 2 + 1]!), inner[i * 2 + 1]!, RIM_, coarse, K.Sand); }
+    for (let i = 0; i < n; i++) { const a = rim + i * 2, b = rim + ((i + 1) % n) * 2; if (way > 0) m.i.push(a, a + 1, b, b, a + 1, b + 1); else m.i.push(a, b, a + 1, b, b + 1, a + 1); } if (raised) firm.push(from, m.p.length / 6);
   };
 
   flat(s.road.map((p) => ({ ...p, holes: (p.holes ?? []).map((ring) => isles.find((q) => q.ring === ring)?.band?.flat() ?? ring) })), 0, K.Road);
@@ -164,10 +264,13 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     const n = band.length, j = (i + 1) % n, next = band[j]!, x = ring[i * 2]!, z = ring[i * 2 + 1]!, X = ring[j * 2]!, Z = ring[j * 2 + 1]!, tri = (p: number[], q: number[], r: number[]): void => { const [a, b, c] = (q[0]! - p[0]!) * (r[1]! - p[1]!) - (r[0]! - p[0]!) * (q[1]! - p[1]!) > 0 ? [p, r, q] : [p, q, r]; m.i.push(...([a!, b!, c!].map((v) => m.v(v[0]!, 0, v[1]!, v[2]!, EXACT, K.Road)) as [number, number, number])); rasterTri(height, a![0]!, 0, a![1]!, b![0]!, 0, b![1]!, c![0]!, 0, c![1]!); };
     for (let k = 0; k + 3 < l.length; k += 2) tri([x, z, 0], [l[k]!, l[k + 1]!, wide], [l[k + 2]!, l[k + 3]!, wide]); const a = [l.at(-2)!, l.at(-1)!, wide], b = [next[0]!, next[1]!, wide]; tri([x, z, 0], a, b); tri([x, z, 0], b, [X, Z, 0]);
   });
-  if (s.yards) { const { grass, lot, paved, sand, gravel } = s.yards; flat(besides(grass), CURB_H + 0.003, K.Grass); flat(besides(lot), CURB_H + 0.002, K.Lot); flat(besides(paved), CURB_H + 0.002, K.Plaza); for (const p of sand) if (level(p)) heap(p, CURB_H + 0.004, 0); for (const p of gravel) if (level(p)) heap(p, CURB_H + 0.003, 1); } /* first: what lies below them need not be painted */ flat(dug(s.sidewalk), CURB_H, K.Walk); flat(dug(s.plaza), CURB_H, K.Plaza); flat(s.grass, CURB_H, K.Grass); for (const p of s.sand ?? []) heap(p, CURB_H + 0.02, 0); if (DOWNTOWN) bentway();
+  if (s.yards) { const { grass, lot, paved, sand, gravel } = s.yards; flat(besides(grass), CURB_H + 0.003, K.Grass); flat(besides(lot), CURB_H + 0.002, K.Lot); flat(besides(paved), CURB_H + 0.002, K.Plaza); for (const [l, y, coarse] of [[sand, 0.004, 0], [gravel, 0.003, 1]] as const) for (const p of l) { const up = terrace(p, 0.001); if (up || level(p)) heap(p, CURB_H + y, coarse, up); } } /* first: what lies below them need not be painted */ flat(dug(s.sidewalk), CURB_H, K.Walk); flat(dug(s.plaza), CURB_H, K.Plaza); flat(s.grass, CURB_H, K.Grass); for (const p of s.sand ?? []) heap(p, CURB_H + 0.02, 0, terrace(p, 0.01)); if (DOWNTOWN) bentway();
   for (const outer of pits) triangulate({ outer }, true, (ax, az, bx, bz, cx, cz) => rasterTri(height, ax, CURB_H, az, bx, CURB_H, bz, cx, CURB_H, cz)); // the coarse map of heights knows nothing of them, so that nobody sinks in beside the edge
   const whole = (p: Poly) => p.outer.every((v, i) => (i & 1 ? v > WORLD.minZ - 59.9 && v < WORLD.maxZ + 59.9 : v > WORLD.minX - 59.9 && v < WORLD.maxX + 59.9)); // a pool cut in half by the end of the data becomes a lawn
   flat(s.lot, CURB_H, K.Lot); flat(s.boardwalk, CURB_H, K.Board); flat(s.pool.filter(whole), CURB_H + 0.02, K.Pool); flat(s.pool.filter((p) => !whole(p)), CURB_H, K.Grass);
+  for (const [c, q] of squares) { // the surface of hilly ground, for rays
+    if (q.area > 1.96 * c.side * c.side) for (const t of c.slabs) laidOn(facing(t, q.turn), t, q.y, q.kind, 'ray'); else for (const { p, t, y, kind } of q.parts) laidOn(p, t, y, kind, 'ray');
+  } squares.clear();
 
   // walls along polygon borders. `into` = +1 when the wall faces the polygon's outside.
   const onEdge = (x0: number, z0: number, x1: number, z1: number) => {
@@ -226,6 +329,8 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   };
   // ---- the railway west of the station, down in its cut: src/shared/rail.ts ----
   const RIM = 1.2, inAny = (l: typeof cuts, x: number, z: number) => l.some((o) => inRing(o.poly.outer, x, z)), hard: number[][] = [];
+  /** Bridges that carry the tracks over a street west of the station: they follow the bed, not one height. */
+  const carried = s.decks.filter((d) => d.kind === 'rail' && d.poly.outer.every((v, i) => i & 1 || v < VIADUCT_X)).map(bent);
   /** A wall whose foot and top follow the slope. */
   const tilted = (x0: number, z0: number, x1: number, z1: number, lo0: number, lo1: number, hi0: number, hi1: number, inside: boolean, u: number): number => {
     const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) return u; const h0 = hi0 - lo0, h1 = hi1 - lo1, k = K.Retain, a = m.v(x0, lo0, z0, u, inside ? -1e-3 : h0, k), b = m.v(x1, lo1, z1, u + L, inside ? -1e-3 : h1, k), c = m.v(x1, hi1, z1, u + L, inside ? -h1 : 0, k), e = m.v(x0, hi0, z0, u, inside ? -h0 : 0, k); m.i.push(a, b, c, a, c, e); return u + L;
@@ -244,32 +349,57 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     let ox = nx, oz = nz, most = dive ? 0.7 : -0.2; for (const [a, b, mx, mz, o] of joints) { if (o !== dive || Math.abs(a - x) > 0.002 || Math.abs(b - z) > 0.002) continue; const k = (nx * mx + nz * mz) / 0.3; if (k > most && k < 1 - 1e-9) { most = k; ox = (nx + mx * 0.3) / (1 + k); oz = (nz + mz * 0.3) / (1 + k); } } return [ox, oz];
   };
   const trench = (d: (typeof cuts)[number], x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, px: number, pz: number, L: number, u: number): number => {
-    const gate = mouth(x0, x1), b0 = bedAt(x0), b1 = bedAt(x1), f0 = floor(d, x0), f1 = floor(d, x1); if (dives.some((o) => o !== d && o.dive === d.dive && inRing(o.poly.outer, px, pz)) || (gate && d.dive === 2) || Math.max(b0 - f0, b1 - f1) < 0.03) return u + L;
+    const gate = mouth(x0, x1), b0 = bedAt(x0, z0), b1 = bedAt(x1, z1), f0 = floor(d, x0, z0), f1 = floor(d, x1, z1); if (dives.some((o) => o !== d && o.dive === d.dive && inRing(o.poly.outer, px, pz)) || (gate && d.dive === 2) || Math.max(b0 - f0, b1 - f1) < 0.03) return u + L;
     const shut = d.dive === 2, l0 = gate ? b0 - DIVE.roof : f0, l1 = gate ? b1 - DIVE.roof : f1, t0 = shut ? b0 - DIVE.roof : b0 + (gate ? 1 : Math.min(0.45, b0 - f0)), t1 = shut ? b1 - DIVE.roof : b1 + (gate ? 1 : Math.min(0.45, b1 - f1)), low = Math.min(l0, l1); tilted(x1, z1, x0, z0, l1, l0, t1, t0, true, u); prims.push(x0, low, z0, x1 - x0, 0, z1 - z0, 0, Math.max(t0, t1) - low, 0, deckFlag(M.concreteDark, true), 0); if (shut) return u + L;
     const [p0, q0] = corner(x0, z0, nx, nz, true), [p1, q1] = corner(x1, z1, nx, nz, true);
     tilted(x0 + p0, z0 + q0, x1 + p1, z1 + q1, b0, b1, t0, t1, false, u); const a = m.v(x0, t0, z0, u, 0, K.Kerb), b = m.v(x1, t1, z1, u + L, 0, K.Kerb), c = m.v(x1 + p1, t1, z1 + q1, u + L, 0.3, K.Kerb), e = m.v(x0 + p0, t0, z0 + q0, u, 0.3, K.Kerb); m.i.push(a, b, c, a, c, e); return u + L;
   };
-  const roofed = (d: (typeof cuts)[number]): void => { const y = (x: number): number => bedAt(x) - DIVE.roof, base = m.p.length / 6, f = triangulate(d.poly, false, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); prims.push(ax, y(ax), az, bx - ax, y(bx) - y(ax), bz - az, cx - ax, y(cx) - y(ax), cz - az, deckFlag(M.concreteDark, false), 0); }); for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y(f[i]!), f[i + 1]!, f[i]!, f[i + 1]!, K.Side); };
+/** Where something lies deeper than the bed: the trench of the fly-under and the sunken expressway. */
+  const other = [...cuts, ...unders].filter((d) => d.dive || sunk.has(d)).map(({ poly: { outer: r } }) => { const xs = r.filter((_, i) => !(i & 1)), zs = r.filter((_, i) => i & 1); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] as const; });
+/** A surface that lies `low` under the bed, or in the trench of the fly-under, in pieces that are flat however the land bends. */
+  const laid = (d: (typeof cuts)[number], upward: boolean, low: number, kind: number, mat: number, dive = false, raster = false): void => {
+    const ray = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): void => prims.push(ax, ay, az, bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az, deckFlag(mat, false), 0), rays = LAND_FINE && !dive && !sunk.has(d) ? new Whole() : null; // (rays need no corner where nothing bends)
+    const seen = new Map<string, number>(), y = (q: readonly number[], i: number): number => q[i + 1]! - low - (dive ? diveAt(q[i]!) : 0), v = (q: readonly number[], i: number): number => { const k = `${Math.round(q[i]! * 500)},${Math.round(q[i + 2]! * 500)}`; let n = seen.get(k); if (n === undefined) seen.set(k, (n = m.v(q[i]!, y(q, i), q[i + 2]!, q[i]!, q[i + 2]!, kind))); return n; };
+    const own = LAND_FINE && !sunk.has(d), from = m.p.length / 6, draw = (q: readonly number[]): void => { for (let i = 3; i + 3 < q.length; i += 3) m.i.push(v(q, 0), v(q, i), v(q, i + 3)); };
+    rounded(d.poly, upward, (ax, az, bx, bz, cx, cz) => { const tri = [ax, az, bx, bz, cx, cz]; if (own) bedSpans(tri, draw, dive ? DIVE_LINES : []); pieces(d, tri, (q) => { if (!own) draw(q); for (let i = 3; i + 3 < q.length; i += 3) { const j = i + 3, y0 = y(q, 0), y1 = y(q, i), y2 = y(q, j); if (raster) rasterTri(height, q[0]!, y0, q[2]!, q[i]!, y1, q[i + 2]!, q[j]!, y2, q[j + 2]!); if (rays) rays.add(q, i, low); else ray(q[0]!, y0, q[2]!, q[i]!, y1, q[i + 2]!, q[j]!, y2, q[j + 2]!); } }); }); if (own) firm.push(from, m.p.length / 6);
+    rays?.each((x, z) => bedAt(x, z) - low, (x0, z0, x1, z1) => upward && !other.some((b) => b[0] < x1 && b[2] > x0 && b[1] < z1 && b[3] > z0), ray);
+  };
+  const roofed = (d: (typeof cuts)[number]): void => laid(d, false, DIVE.roof, K.Side, M.concreteDark);
   for (const d of [...cuts, ...unders]) {
-    const base = m.p.length / 6, f = triangulate(d.poly, true, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); const y = floor(d, ax); prims.push(ax, y, az, bx - ax, floor(d, bx) - y, bz - az, cx - ax, floor(d, cx) - y, cz - az, deckFlag(M.soil, false), 0); });
-    for (let i = 0; i < f.length; i += 2) m.v(f[i]!, floor(d, f[i]!), f[i + 1]!, f[i]!, f[i + 1]!, K.Ballast); if (d.dive === 2) roofed(d); if (d.kind === 'cut') hard.push(d.poly.outer);
+    laid(d, true, 0, K.Ballast, M.soil, !!d.dive); if (d.dive === 2) roofed(d); if (d.kind === 'cut') hard.push(d.poly.outer);
     for (const ring of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, n = ring.length / 2, u = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01 || Math.max(x0, x1) < WORLD.minX - 239) continue; const nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3, px = (x0 + x1) / 2 + nx * 1.4, pz = (z0 + z1) / 2 + nz * 1.4;
       if (d.dive) { u = trench(d, x0, z0, x1, z1, nx, nz, px, pz, L, u); continue; } const c0 = corner(x0, z0, nx, nz, false), c1 = corner(x1, z1, nx, nz, false);
       if (d.kind === 'cut' && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => gate(x0 + (x1 - x0) * t + nx, z0 + (z1 - z0) * t + nz))) { // here a road comes down into the cut: below it the earth has a face, beside it stands the wall
-        const open = (t: number): boolean => gate(x0 + (x1 - x0) * t + nx, z0 + (z1 - z0) * t + nz), P = (t: number): [number, number] => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], bed = bedAt((x0 + x1) / 2);
-        for (const [shut, l] of [[false, clear(L, (t) => !open(t))], [true, clear(L, open)]] as const) for (const [p, q] of l) { const [ax, az] = P(p), [bx, bz] = P(q), top = shut ? RIM : -0.06, [p0, q0] = p < 1e-6 ? c0 : [nx, nz], [p1, q1] = q > 1 - 1e-6 ? c1 : [nx, nz]; tilted(bx - p1, bz - q1, ax - p0, az - q0, bed, bed, top, top, true, u + p * L); prims.push(ax - nx, bed, az - nz, bx - ax, 0, bz - az, 0, top - bed, 0, deckFlag(M.concreteDark, true), 0); if (!shut) continue;
+        const open = (t: number): boolean => gate(x0 + (x1 - x0) * t + nx, z0 + (z1 - z0) * t + nz), P = (t: number): [number, number] => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], low = bed(d, (x0 + x1) / 2, (z0 + z1) / 2);
+        for (const [shut, l] of [[false, clear(L, (t) => !open(t))], [true, clear(L, open)]] as const) for (const [p, q] of l) { const [ax, az] = P(p), [bx, bz] = P(q), top = shut ? RIM : -0.06, [p0, q0] = p < 1e-6 ? c0 : [nx, nz], [p1, q1] = q > 1 - 1e-6 ? c1 : [nx, nz]; tilted(bx - p1, bz - q1, ax - p0, az - q0, low, low, top, top, true, u + p * L); prims.push(ax - nx, low, az - nz, bx - ax, 0, bz - az, 0, top - low, 0, deckFlag(M.concreteDark, true), 0); if (!shut) continue;
           tilted(ax, az, bx, bz, 0, 0, RIM, RIM, false, u + p * L); const a = m.v(ax - p0, RIM, az - q0, p * L, 0, K.Kerb), b = m.v(bx - p1, RIM, bz - q1, q * L, 0, K.Kerb), c = m.v(bx, RIM, bz, q * L, 0.3, K.Kerb), e = m.v(ax, RIM, az, p * L, 0.3, K.Kerb); m.i.push(a, b, c, a, c, e);
           for (const [ex, ez] of [[ax, az], [bx, bz]] as const) { wall(ex, ez, ex - nx, ez - nz, -0.06, RIM, K.Side, 0); wall(ex - nx, ez - nz, ex, ez, -0.06, RIM, K.Side, 0); } hard.push([ax, az, bx, bz, bx - nx, bz - nz, ax - nx, az - nz]); }
         u += L; continue;
       }
-      if (under(px, pz)) continue; const [p0, q0] = c0, [p1, q1] = c1;
-      const b0 = bedAt(x0), b1 = bedAt(x1), bridged = d.kind === 'under', t0 = bridged ? -0.05 : Math.max(b0 + 0.5, RIM), t1 = bridged ? -0.05 : Math.max(b1 + 0.5, RIM), lo = Math.min(b0, b1); if (bridged) { /* in one line with the wall of the open cut, or the sky shows through where they meet */ tilted(x1 - p1, z1 - q1, x0 - p0, z0 - q0, b1, b0, t1, t0, true, x0 + x1 < 2 * GATE_X - 30 ? 1e5 : u); /* (at the end of the tracks it is dark) */ prims.push(x0 - nx, lo, z0 - nz, x1 - x0, 0, z1 - z0, 0, -0.05 - lo, 0, deckFlag(M.concreteDark, true), 0); u += L; continue; }
+      const over = d.kind === 'cut' ? carried.find((o) => inRing(o.poly.outer, px, pz)) : undefined; if (over) { // the bank ends here at a street that passes below: a wall up to the bridge
+        const h0 = bedAt(x0, z0) - over.thickness, h1 = bedAt(x1, z1) - over.thickness; if (Math.min(h0, h1) > 0.3) { u = tilted(x0, z0, x1, z1, 0, 0, h0, h1, false, u); prims.push(x0, 0, z0, x1 - x0, 0, z1 - z0, 0, Math.max(h0, h1), 0, deckFlag(M.concreteDark, true), 0); } continue;
+      }
+      const b0 = bed(d, x0, z0), b1 = bed(d, x1, z1); if (under(px, pz)) { // no wall within the cut, but a face where the next piece lies deeper: beside the sunken expressway
+        const o = LAND_FINE && x0 < VIADUCT_X ? [...cuts, ...unders].find((e) => e !== d && inRing(e.poly.outer, px, pz)) : undefined, l0 = o ? bed(o, x0, z0) : b0, l1 = o ? bed(o, x1, z1) : b1; if (Math.min(b0 - l0, b1 - l1) > 0.05) { u = tilted(x0, z0, x1, z1, l0, l1, b0, b1, false, u); prims.push(x0, Math.min(l0, l1), z0, x1 - x0, 0, z1 - z0, 0, Math.max(b0 - l0, b1 - l1), 0, deckFlag(M.concreteDark, true), 0); } continue;
+      }
+      const [p0, q0] = c0, [p1, q1] = c1, bridged = d.kind === 'under', t0 = bridged ? -0.05 : Math.max(b0 + 0.5, RIM), t1 = bridged ? -0.05 : Math.max(b1 + 0.5, RIM), lo = Math.min(b0, b1); if (bridged) { /* in one line with the wall of the open cut, or the sky shows through where they meet */ tilted(x1 - p1, z1 - q1, x0 - p0, z0 - q0, b1, b0, t1, t0, true, x0 + x1 < 2 * GATE_X - 30 ? 1e5 : u); /* (at the end of the tracks it is dark) */ prims.push(x0 - nx, lo, z0 - nz, x1 - x0, 0, z1 - z0, 0, -0.05 - lo, 0, deckFlag(M.concreteDark, true), 0); u += L; continue; }
       tilted(x1 - p1, z1 - q1, x0 - p0, z0 - q0, b1, b0, t1, t0, lo < 0, u); tilted(x0, z0, x1, z1, 0, 0, t0, t1, false, u);
       const a = m.v(x0 - p0, t0, z0 - q0, u, 0, K.Kerb), b = m.v(x1 - p1, t1, z1 - q1, u + L, 0, K.Kerb), c = m.v(x1, t1, z1, u + L, 0.3, K.Kerb), e = m.v(x0, t0, z0, u, 0.3, K.Kerb); m.i.push(a, b, c, a, c, e);
       prims.push(x0, Math.min(lo, 0), z0, x1 - x0, 0, z1 - z0, 0, Math.max(t0, t1) - Math.min(lo, 0), 0, deckFlag(M.concreteDark, true), 0); u += L;
     }
   }
+  /** One of `carried`: ballast on top, a plain underside, and beams at its edges that stand half a metre above the ballast. */
+  const span = (d: (typeof cuts)[number]): void => {
+    const T = d.thickness; laid(d, true, 0, K.Ballast, M.soil, false, true); laid(d, false, T, K.Quay, M.concreteDark);
+    for (const ring of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, n = ring.length / 2, u = 0; i < n; i++) {
+      const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) continue; const nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3, mx = (x0 + x1) / 2 + nx * 1.4, mz = (z0 + z1) / 2 + nz * 1.4;
+      if (inAny(cuts, mx, mz) || carried.some((o) => o !== d && inRing(o.poly.outer, mx, mz))) { u += L; continue; }
+      const y0 = bedAt(x0, z0), y1 = bedAt(x1, z1), P = 0.5; tilted(x0, z0, x1, z1, y0 - T, y1 - T, y0 + P, y1 + P, false, u); tilted(x1 - nx, z1 - nz, x0 - nx, z0 - nz, y1, y0, y1 + P, y0 + P, false, u); prims.push(x0, Math.min(y0, y1) - T, z0, x1 - x0, 0, z1 - z0, 0, T + P, 0, deckFlag(M.concreteDark, true), 0);
+      const a = m.v(x0 - nx, y0 + P, z0 - nz, u, 0, K.Kerb), b = m.v(x1 - nx, y1 + P, z1 - nz, u + L, 0, K.Kerb), c = m.v(x1, y1 + P, z1, u + L, 0.3, K.Kerb), e = m.v(x0, y0 + P, z0, u, 0.3, K.Kerb); m.i.push(a, b, c, a, c, e); u += L;
+    }
+  };
+  carried.forEach(span);
   for (const d of s.decks) if (d.kind === 'bridge') { // a street over the cut: the asphalt is there already, this is what carries it, and its parapets
     const y = -d.thickness, base = m.p.length / 6, f = triangulate(d.poly, false, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); prims.push(ax, y, az, bx - ax, 0, bz - az, cx - ax, 0, cz - az, deckFlag(M.concreteDark, false), 0); });
     for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y, f[i + 1]!, f[i]!, f[i + 1]!, K.Side);
@@ -279,7 +409,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     }
   }
   for (const d of s.decks) {
-    if (d.kind === 'cut' || d.kind === 'under' || d.kind === 'bridge') continue; if (d.kind === 'rail' && d.thickness > d.top - 1) hard.push(d.poly.outer);
+    if (d.kind === 'cut' || d.kind === 'under' || d.kind === 'bridge' || (d.kind === 'rail' && d.poly.outer[0]! < VIADUCT_X)) continue; if (d.kind === 'rail' && d.thickness > d.top - 1) hard.push(d.poly.outer);
     const top = d.top, bot = d.top - d.thickness, kind = d.kind === 'rail' ? K.Ballast : d.kind === 'expressway' ? K.Deck : K.Walk, mat = d.kind === 'rail' ? M.soil : M.concreteDark;
     let base = m.p.length / 6;
     let f = triangulate(d.poly, true, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); rasterTri(height, ax, top, az, bx, top, bz, cx, top, cz); prims.push(ax, top, az, bx - ax, 0, bz - az, cx - ax, 0, cz - az, deckFlag(mat, false), 0); });
@@ -337,10 +467,10 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   solids.push(...hard);
 
   // railway tracks on their viaduct: a ribbon of ballast and sleepers, and the two rails standing on it
-  const even = bedLines(-1e4, 1e4), steep = [...even, ...DIVE_LINES].sort((a, b) => a - b), dips = diving(s); // where the bed bends the rails need a point
+  const dips = diving(s); // where the bed bends the rails need a point
   [...s.rail, ...(s.low ?? [])].forEach((raw, q) => {
-    const dip = dips[q] ?? true, bends = dip ? steep : even, bed = (x: number): number => bedAt(x) - (dip ? diveAt(x) : 0);
-    const p: number[] = [raw[0]!, raw[1]!]; for (let i = 2; i < raw.length; i += 2) { const ax = raw[i - 2]!, az = raw[i - 1]!, bx = raw[i]!, bz = raw[i + 1]!; if (Math.abs(bx - ax) > 0.02) { const cross = bends.filter((x) => x > Math.min(ax, bx) + 0.05 && x < Math.max(ax, bx) - 0.05); if (bx < ax) cross.reverse(); for (const x of cross) p.push(x, az + ((bz - az) * (x - ax)) / (bx - ax)); } p.push(bx, bz); }
+    const dip = dips[q] ?? true, bed = (x: number, z: number): number => bedAt(x, z) - (dip ? diveAt(x) : 0);
+    const way: number[] = [raw[0]!, raw[1]!]; for (let i = 2; i < raw.length; i += 2) { const ax = raw[i - 2]!, az = raw[i - 1]!, bx = raw[i]!, bz = raw[i + 1]!; if (Math.abs(bx - ax) > 0.02) { const x0 = Math.min(ax, bx) + 0.04, x1 = Math.max(ax, bx) - 0.04, cross = bedLines(x0, x1, (az + bz) / 2); if (dip) { cross.push(...DIVE_LINES.filter((x) => x > x0 + 0.01 && x < x1 - 0.01)); cross.sort((a, b) => a - b); } if (bx < ax) cross.reverse(); for (const x of cross) way.push(x, az + ((bz - az) * (x - ax)) / (bx - ax)); } way.push(bx, bz); } const p = bedRun(way);
     const n = p.length / 2, nx: number[] = [], nz: number[] = [], along: number[] = [0];
     const dir = (i: number): [number, number] => { const dx = p[i * 2 + 2]! - p[i * 2]!, dz = p[i * 2 + 3]! - p[i * 2 + 1]!, L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L]; };
     for (let i = 0; i < n; i++) {
@@ -348,10 +478,10 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
       if (i) along.push(along[i - 1]! + Math.hypot(p[i * 2]! - p[i * 2 - 2]!, p[i * 2 + 1]! - p[i * 2 - 1]!));
     }
     // u = metres from the centre line + 8 per track (tells the tracks apart), v = metres along it
-    const band = (o0: number, y0: number, o1: number, y1: number) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const xa = p[i * 2]! + nx[i]! * o0, xb = p[i * 2]! + nx[i]! * o1, c = m.v(xa, bed(xa) + y0, p[i * 2 + 1]! + nz[i]! * o0, q * 8 + o0, along[i]!, K.Track), d = m.v(xb, bed(xb) + y1, p[i * 2 + 1]! + nz[i]! * o1, q * 8 + o1, along[i]!, K.Track); if (i) m.i.push(a, b, d, a, d, c); a = c; b = d; } };
-    const y = 0.012 + (q % 5) * 0.003, head = RAIL_TOP; // tracks that cross at a switch must not lie in one plane
+    const band = (o0: number, y0: number, o1: number, y1: number) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const xa = p[i * 2]! + nx[i]! * o0, xb = p[i * 2]! + nx[i]! * o1, za = p[i * 2 + 1]! + nz[i]! * o0, zb = p[i * 2 + 1]! + nz[i]! * o1, c = m.v(xa, bed(xa, za) + y0, za, q * 8 + o0, along[i]!, K.Track), d = m.v(xb, bed(xb, zb) + y1, zb, q * 8 + o1, along[i]!, K.Track); if (i) m.i.push(a, b, d, a, d, c); a = c; b = d; } };
+    const from = m.p.length / 6, y = 0.012 + (q % 5) * 0.003, head = RAIL_TOP; // tracks that cross at a switch must not lie in one plane
     band(-1.75, y, 1.75, y);
-    for (const c of [-0.7525, 0.7525]) { band(c - 0.036, head, c + 0.036, head); band(c - 0.07, y, c - 0.036, head); band(c + 0.036, head, c + 0.07, y); }
+    for (const c of [-0.7525, 0.7525]) { band(c - 0.036, head, c + 0.036, head); band(c - 0.07, y, c - 0.036, head); band(c + 0.036, head, c + 0.07, y); } if (LAND_FINE) firm.push(from, m.p.length / 6);
   });
 
   // ---- centreline lookup ----
@@ -437,8 +567,8 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   // ---- what is set into the pavement ----
   const paved = (x: number, z: number) => { const k = kindAt(x, z); return k === K.Walk || k === K.Plaza; }, tubs = new Map<number, number[][]>(), tubAt = (x: number, z: number): number => Math.floor(x / 1.2) * 65536 + Math.floor(z / 1.2); for (const f of s.furniture) if (f[0] === 'planter') { const k = tubAt(f[1], f[2]), l = tubs.get(k); if (l) l.push([f[1], f[2]]); else tubs.set(k, [[f[1], f[2]]]); }
   const byTub = (x: number, z: number): boolean => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (tubs.get(tubAt(x, z) + i * 65536 + j)?.some((f) => Math.abs(f[0]! - x) < 1.2 && Math.abs(f[1]! - z) < 1.2)) return true; return false; };
-  const trail = (s as StreetsFile & { trails?: number[][] }).trails?.[0] ?? [], bed = (x: number, z: number): number => { let d = 1e9; if (x > QUAY_TRAIL[0] && x < QUAY_TRAIL[1]) for (let i = 0; i + 3 < trail.length; i += 2) { const ax = trail[i]!, az = trail[i + 1]!, dx = trail[i + 2]! - ax, dz = trail[i + 3]! - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = x - ax - dx * u, ez = z - az - dz * u; if (ex * ex + ez * ez < d * d * 1.000001) d = Math.min(d, Math.hypot(ex, ez)); } return d < 9.5 ? Math.min(0.9, d - 1.87) : 0; };
-  for (const [x, z] of s.trees) if (bed(x, z)) { const r = bed(x, z); if (r > 0.35 && paved(x, z)) mark(x - r, z, 1, 0, r * 2, r, MARK_TREE, 0, 0, 0, 1 + (((x * 7.3) % 1) + 1) / 2.1); } // (a seed above 1: round, with broken stone, as wide as the strip beside the trail allows)
+  const trail = (s as StreetsFile & { trails?: number[][] }).trails?.[0] ?? [], treeBed = (x: number, z: number): number => { let d = 1e9; if (x > QUAY_TRAIL[0] && x < QUAY_TRAIL[1]) for (let i = 0; i + 3 < trail.length; i += 2) { const ax = trail[i]!, az = trail[i + 1]!, dx = trail[i + 2]! - ax, dz = trail[i + 3]! - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = x - ax - dx * u, ez = z - az - dz * u; if (ex * ex + ez * ez < d * d * 1.000001) d = Math.min(d, Math.hypot(ex, ez)); } return d < 9.5 ? Math.min(0.9, d - 1.87) : 0; };
+  for (const [x, z] of s.trees) if (treeBed(x, z)) { const r = treeBed(x, z); if (r > 0.35 && paved(x, z)) mark(x - r, z, 1, 0, r * 2, r, MARK_TREE, 0, 0, 0, 1 + (((x * 7.3) % 1) + 1) / 2.1); } // (a seed above 1: round, with broken stone, as wide as the strip beside the trail allows)
   else if (paved(x, z) && [-0.9, 0.9].every((o) => paved(x + o, z) && paved(x, z + o)) && !byTub(x, z)) { const h = 0.7 + 0.12 * Math.floor(R() * 3), long = R() < 0.3 ? h * 1.6 : h; if (R() < 0.5) mark(x - long, z, 1, 0, long * 2, h, MARK_TREE); else mark(x, z - long, 0, 1, long * 2, h, MARK_TREE); }
   // kerb stones by place, to find where a crossing meets the pavement
   const near = new Map<number, number[]>(), key = (x: number, z: number) => Math.floor(x / 8) * 4096 + Math.floor(z / 8), kerb: number[] = [];
@@ -468,5 +598,5 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const marks = new ArrayBuffer(Math.max(1, mk.length) * 48), mf = new Float32Array(marks), mu = new Uint32Array(marks);
   mk.forEach((q, i) => { mf.set(q, i * 12); mu[i * 12 + 7] = q[7]!; });
 
-  return { vertices: new Float32Array(m.p.all), indices: new Uint32Array(m.i.all), segs, segCells, segIdx: new Uint32Array(idx.length ? idx : [0]), marks, markCount: mk.length, map, vents, solids, kinds, kindAt };
+  return { vertices: new Float32Array(m.p.all), indices: new Uint32Array(m.i.all), segs, segCells, segIdx: new Uint32Array(idx.length ? idx : [0]), marks, markCount: mk.length, map, vents, solids, kinds, kindAt, firm };
 }

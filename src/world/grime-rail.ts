@@ -40,7 +40,7 @@ export function paintRailway(m: Marks, s: StreetsFile, art: ArtFile, top: (x: nu
     // inside, seen from the bridges, from across the tracks and from the trains
     const IN = [-1.5, -3], inward = Math.atan2(f.nx, f.nz); let last = '';
     for (let u = 1 + R() * 3; u < f.L - 2.5; ) {
-      if (built(u, 1, IN)) { u += 1; continue; } const [x, z] = at(u, 0), foot = bedAt(x); if (foot > -2.4) break; const room = f.L - 1 - u, close = off(x, z) < 130, k = R(), middle = (w: number): [number, number] => at(u + w / 2, -THICK - 0.012), hue = (): number => (R() < 0.4 ? 0 : (R() - 0.5) * 1.6);
+      if (built(u, 1, IN)) { u += 1; continue; } const [x, z] = at(u, 0), foot = bedAt(x, z); if (foot > -2.4) break; const room = f.L - 1 - u, close = off(x, z) < 130, k = R(), middle = (w: number): [number, number] => at(u + w / 2, -THICK - 0.012), hue = (): number => (R() < 0.4 ? 0 : (R() - 0.5) * 1.6);
       if (foot < -6.2 && room > 11.4 && last !== 'mural' && k < (close ? 0.24 : 0.06)) { const h = 5 + R() * 0.55, p = mural(), w = h * aspect(p), [mx, mz] = middle(w); if (w < room && !built(u, w, IN)) { out.push([p, SPRAY, mx, foot + 0.75 + h / 2, mz, inward, w, h, 0, 0, hue()]); u += w + 1.2 + R() * 5; last = 'mural'; continue; } }
       if (k > (close ? 0.45 : 0.72) && room > 6.4) { const p = pieces[Math.floor(R() * pieces.length)]!, w = 4.4 + R() * 1.5, h = w / aspect(p), [mx, mz] = middle(w); if (built(u, w, IN)) { u += 1; continue; } out.push([p, SPRAY, mx, foot + 0.35 + h / 2 + R() * 0.3, mz, inward, w, h, 0, (R() - 0.5) * 0.04, (R() - 0.5) * 5]); u += w + 0.5 + R() * (close ? 2 : 9); last = 'piece'; continue; }
       const small = R() < 0.45, w = small ? 1 + R() * 0.8 : 2 + R() * 1.4, [mx, mz] = middle(w); if (w < room) paintField(m, small ? 'tag' : 'throw', mx, foot + 0.9 + R() * 0.9, mz, inward, w, w / 2); u += w + 0.4 + R() * (close ? 3 : 11); last = 'small';
@@ -48,7 +48,7 @@ export function paintRailway(m: Marks, s: StreetsFile, art: ArtFile, top: (x: nu
     // outside, where one walks past
     const OUT = [1, 2.5, 4], outward = Math.atan2(-f.nx, -f.nz);
     for (let u = 1 + R() * 6; u < f.L - 2; ) {
-      const [x] = at(u, 0), high = Math.max(bedAt(x) + 0.5, RIM); if (high > 3.2 && f.L - u > 8 && R() < 0.3) { const h = Math.min(4.6, high - 1), p = mural(), w = h * aspect(p), [mx, mz] = at(u + w / 2, 0.012); if (w < f.L - u - 0.6 && !built(u, w, OUT)) { out.push([p, SPRAY, mx, 0.35 + h / 2, mz, outward, w, h, 0, 0, R() < 0.4 ? 0 : (R() - 0.5) * 1.6]); u += w + 3 + R() * 9; continue; } }
+      const [x, z] = at(u, 0), high = Math.max(bedAt(x, z) + 0.5, RIM); if (high > 3.2 && f.L - u > 8 && R() < 0.3) { const h = Math.min(4.6, high - 1), p = mural(), w = h * aspect(p), [mx, mz] = at(u + w / 2, 0.012); if (w < f.L - u - 0.6 && !built(u, w, OUT)) { out.push([p, SPRAY, mx, 0.35 + h / 2, mz, outward, w, h, 0, 0, R() < 0.4 ? 0 : (R() - 0.5) * 1.6]); u += w + 3 + R() * 9; continue; } }
       const small = high < 2.4 || R() < 0.6, w = small ? 0.75 + R() * 0.55 : 1.5 + R() * 0.7, [mx, mz] = at(u + w / 2, 0.012), lo = 0.2 + w / 4, hi = Math.min(1.7, high - 0.1 - w / 4); if (hi > lo && !built(u, w, OUT)) paintField(m, small ? 'tag' : 'throw', mx, lo + (hi - lo) * R(), mz, outward, w, w / 2); u += w + 3 + R() * 15;
     }
   }

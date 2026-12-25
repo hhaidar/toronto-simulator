@@ -90,7 +90,7 @@ function brock(): LandmarkBuild {
 
 const strip = (x0: number, z0: number, x1: number, z1: number, w: number): number[] => { const f = Face.from(x0, z0, x1, z1); return flat([f.p(0, 0, w), f.p(f.len, 0, w), f.p(f.len, 0, -w), f.p(0, 0, -w)]); };
 export const WEST_BRIDGES: LandmarkDef[] = [
-  { id: 'garrison-crossing', name: 'Garrison Crossing', blurb: 'Two stainless steel arches that lean away from each other over the railway', x: -2338, z: 160, yaw: 0, clear: [], bare: [strip(...NA, ...NB, 5), strip(...SA, ...SB, 5)], view: lookFrom(-2338, 194, -2328, 225), build: garrison },
-  { id: 'puente-de-luz', name: 'Puente de Luz', blurb: 'The yellow Bridge of Light by the Chilean artist Francisco Gazitúa', x: -1520, z: 240, yaw: 0, clear: [], bare: [strip(N0[0], N0[2], N1[0] + 3, N1[2], 3.4), strip(S0[0], S0[2], S1[0] + 3, S1[2], 3.4), strip(N1[0], N1[2], S1[0], S1[2], 4)], view: lookFrom(-1528, 302, -1494, 262), build: puente },
-  { id: 'bathurst-bridge', name: 'Sir Isaac Brock Bridge', blurb: 'Steel trusses of 1903 that carry Bathurst Street over the railway', x: -1777.7, z: 236, yaw: 0, clear: [], view: lookFrom(-1786, 290, -1777, 250), build: brock },
+  { id: 'garrison-crossing', name: 'Garrison Crossing', blurb: 'Two stainless steel arches that lean away from each other over the railway', x: -2338, z: 160, yaw: 0, clear: [], rails: 'feet', bare: [strip(...NA, ...NB, 5), strip(...SA, ...SB, 5)], view: lookFrom(-2338, 194, -2328, 225), build: garrison },
+  { id: 'puente-de-luz', name: 'Puente de Luz', blurb: 'The yellow Bridge of Light by the Chilean artist Francisco Gazitúa', x: -1520, z: 240, yaw: 0, clear: [], rails: 'feet', bare: [strip(N0[0], N0[2], N1[0] + 3, N1[2], 3.4), strip(S0[0], S0[2], S1[0] + 3, S1[2], 3.4), strip(N1[0], N1[2], S1[0], S1[2], 4)], view: lookFrom(-1528, 302, -1494, 262), build: puente },
+  { id: 'bathurst-bridge', name: 'Sir Isaac Brock Bridge', blurb: 'Steel trusses of 1903 that carry Bathurst Street over the railway', x: -1777.7, z: 236, yaw: 0, clear: [], rails: 'feet', view: lookFrom(-1786, 290, -1777, 250), build: brock },
 ];

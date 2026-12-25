@@ -6,6 +6,7 @@
 import type { StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { RAIL_TOP, bedAt } from '../shared/rail.ts';
+import { farBed, farNorth } from '../shared/rail-bends.ts';
 import type { Ctx } from './ctx.ts';
 import { LINES, TIMES, limitAt, type Group, type RailRoute } from './rail-lines.ts';
 import type { Route } from './tracks.ts';
@@ -36,7 +37,7 @@ function yard(s: StreetsFile): Rake[] {
     const cars = Math.min(10, Math.floor((head - tail - LOCO - 4) / (COACH + GAP))); if (cars < 4) continue;
     const r: Rake = { n: cars + 1, x: new Float64Array(cars + 1), z: new Float64Array(cars + 1), y: new Float32Array(cars + 1), yaw: new Float32Array(cars + 1), pitch: new Float32Array(cars + 1), seen: 0, here: true, rank: (j * 3 + 1) % sides.length }; let e = head - 2;
     const at = (d: number): [number, number] => { const i = clamp(Math.floor(d), 0, n - 2), t = d - i; return [p[i * 2]! + (p[i * 2 + 2]! - p[i * 2]!) * t, p[i * 2 + 1]! + (p[i * 2 + 3]! - p[i * 2 + 1]!) * t]; };
-    for (let k = 0; k <= cars; k++) { const L = k ? COACH : LOCO, wb = DIMS[k ? VT.Coach : VT.Loco]!.wheelbase, [ax, az] = at(e - L / 2 + wb / 2), [bx, bz] = at(e - L / 2 - wb / 2), ya = bedAt(ax), yb = bedAt(bx); r.x[k] = (ax + bx) / 2; r.z[k] = (az + bz) / 2; r.y[k] = (ya + yb) / 2 + RAIL_TOP; r.yaw[k] = Math.atan2(bx - ax, bz - az); r.pitch[k] = Math.atan2(ya - yb, hypot(ax - bx, az - bz)); e -= L + GAP; }
+    for (let k = 0; k <= cars; k++) { const L = k ? COACH : LOCO, wb = DIMS[k ? VT.Coach : VT.Loco]!.wheelbase, [ax, az] = at(e - L / 2 + wb / 2), [bx, bz] = at(e - L / 2 - wb / 2), ya = bedAt(ax, az), yb = bedAt(bx, bz); r.x[k] = (ax + bx) / 2; r.z[k] = (az + bz) / 2; r.y[k] = (ya + yb) / 2 + RAIL_TOP; r.yaw[k] = Math.atan2(bx - ax, bz - az); r.pitch[k] = Math.atan2(ya - yb, hypot(ax - bx, az - bz)); e -= L + GAP; }
     out.push(r);
   }
   return out;
@@ -130,7 +131,7 @@ export class Trains {
   }
   private at(q: number, s: number): void { const r = this.routes[q]!, i = clamp(Math.floor(s), 0, r.n - 2), t = s - i; this.P[0] = r.x[i]! + (r.x[i + 1]! - r.x[i]!) * t; this.P[1] = r.z[i]! + (r.z[i + 1]! - r.z[i]!) * t; }
   /** Height of the bed below the point that `at` has just found. */
-  private bed(q: number, s: number): number { const r = this.routes[q]!, i = clamp(Math.floor(s), 0, r.n - 2), t = clamp(s - i, 0, 1); return bedAt(this.P[0]!) + r.up[i]! + (r.up[i + 1]! - r.up[i]!) * t; }
+  private bed(q: number, s: number): number { const r = this.routes[q]!, i = clamp(Math.floor(s), 0, r.n - 2), t = clamp(s - i, 0, 1); return (farNorth(this.P[0]!, this.P[1]!) ? farBed(this.P[0]!, this.P[1]!) : bedAt(this.P[0]!, this.P[1]!)) + r.up[i]! + (r.up[i + 1]! - r.up[i]!) * t; }
 
   // ---- what of it is drawn
   /** Nothing but open ground and railway between the camera and a point? */

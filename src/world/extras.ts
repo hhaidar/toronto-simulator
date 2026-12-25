@@ -14,6 +14,7 @@ import { upload } from '../render/gpu.ts';
 import type { Renderer, WorldBuffers } from '../render/renderer.ts';
 import { at } from '../shared/at.ts';
 import { LEAN } from '../shared/device.ts';
+import { LAND_PATH, LAND_PHONE } from '../shared/rise.ts';
 import { Season } from '../shared/env.ts';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
@@ -64,7 +65,7 @@ const LIGHT_SLOTS = MAX_LIGHTS - 96;
 const run = <T extends PackedModels>(part: ExtrasPart, early?: (e: EarlyExtras) => void): Promise<T> => inTurn(() => new Promise<T>((ok, fail) => {
   const w = hire(at('/workers/extras.js'), { type: 'module' }), end = () => w.terminate();
   w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: T; error?: string }>) => { if (data.early) { early?.(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
-  w.onerror = (e) => { end(); fail(new Error(`${part} worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, part });
+  w.onerror = (e) => { end(); fail(new Error(`${part} worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, part, land: LEAN ? LAND_PHONE : LAND_PATH });
 }));
 const without = (what: string) => (err: unknown): null => { console.warn(`${what} left out:`, err); return null; };
 /** Takes over what a worker built, with its materials. */

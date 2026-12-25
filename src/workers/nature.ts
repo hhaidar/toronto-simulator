@@ -6,6 +6,7 @@ import type { Clip, SkinMesh } from '../models/animals/flesh.ts';
 import { PLANTS, growPlant } from '../models/plants/species.ts';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { at, pageIs } from '../shared/at.ts';
+import { type RiseFile, setLand } from '../shared/rise.ts';
 import { fetchLines } from '../shared/lines.ts';
 import type { PlantModel } from '../world/flora.ts';
 import type { FencesFile } from '../world/fences-types.ts';
@@ -26,7 +27,8 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     const value: PlantModel[] = PLANTS.map((p, i) => ({ id: p.id, far: p.far, high: p.high, wide: p.wide, big: !!p.big, meshes: [0, 1, 2, 3].map((s) => [0, 1, 2].map((l) => growPlant(i, s, l))) }));
     return { value, transfer: value.flatMap((p) => p.meshes.flat().flatMap((m) => [m.data, m.idx.buffer])) as Transferable[] };
   },
-  async planting({ beds, seed }: { beds: TreeBed[]; seed: number }) {
+  async planting({ beds, seed, land }: { beds: TreeBed[]; seed: number; land: RiseFile | null }) {
+    setLand(land);
     const [streets, buildings, fences, homes] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), json<FencesFile>('/data/fences.json').catch(() => null), fetchHomes()]); for (const y of await fetchAllYards()) addYards(streets, y); const value = plant(streets, buildings, beds, seed, fences, homes);
     return { value, transfer: [value.plants, value.kinds.buffer, value.starts.buffer, value.lawns.edges.buffer, value.lawns.starts.buffer, value.lawns.items.buffer, value.lawns.mask.buffer, ...value.soil.flatMap((s) => [s.mesh.data, s.mesh.idx.buffer])] as Transferable[] };
   },

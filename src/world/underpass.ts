@@ -11,6 +11,7 @@ import { defineMaterial, Emit, M } from '../core/materials.ts';
 import { PrimKind, primFlags, type PrimList } from '../render/bvh.ts';
 import { LightList } from './lights.ts';
 import { downtown } from '../shared/sheets.ts';
+import { railGirders } from './rail-girders.ts';
 
 type Line = readonly (readonly [z: number, x: number])[];
 /** `glazed`: arches at the kerb with window frames, behind them the way into the station; `blind`: arches on the wall; `columns`: round columns at the kerb. */
@@ -115,7 +116,7 @@ export class Underpasses {
   readonly tiles: UnderpassTile[] = []; /** Outlines nobody walks through, counter-clockwise from above. */ readonly rings: number[][] = []; readonly columns: [number, number, number][] = [];
   private readonly blocks: [x: number, z: number, yaw: number, halfX: number, halfZ: number, y0: number, y1: number, mat: number][] = []; private readonly lamps = new LightList(); private near: number[] = []; private from: [number, number] = [1e9, 0];
 
-  constructor(s: Pick<StreetsFile, 'decks' | 'road'>) { for (const q of STREETS) this.build(s, q); }
+  constructor(s: Pick<StreetsFile, 'decks' | 'road'>) { for (const q of STREETS) this.build(s, q); this.tiles.push(...railGirders(s)); }
 
   private build(s: Pick<StreetsFile, 'decks' | 'road'>, q: Street): void {
     const cuts = (r: readonly number[], v: number, a: 0 | 1): number[] => { const o: number[] = []; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) { const p = r[k + a]!, t = r[i + a]!; if (p > v !== t > v) o.push(r[k + 1 - a]! + ((r[i + 1 - a]! - r[k + 1 - a]!) * (v - p)) / (t - p)); } return o.sort((m, n) => m - n); };

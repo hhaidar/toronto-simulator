@@ -1,4 +1,5 @@
 /** Everything that is in the way of the visitor, put together as src/app/world.ts does it but without a page: for tests that walk with the real Player. Vehicles, people and what is only there at times (works, stands) are not in it. */
+import { layLand } from '../lib/land.ts';
 import { baked, BAKED } from '../lib/where.ts';
 import '../lib/flat-canvas.ts';
 import { Collider } from '../../src/app/collide.ts';
@@ -35,6 +36,7 @@ export interface Street { col: Collider; metro: Metro; file: MetroFile; streets:
 
 const json = async <T>(name: string): Promise<T | null> => { const f = Bun.file(baked(name)); return (await f.exists()) ? ((await f.json()) as T) : null; };
 export async function street(): Promise<Street> {
+  await layLand();
   // the classes of the page fetch their files themselves
   pageIs('http://localhost/');
   const real = globalThis.fetch; globalThis.fetch = ((u: string, o?: RequestInit) => { const m = /\/data\/(.+)$/.exec(String(u)); return m ? Promise.resolve(new Response(Bun.file(`${BAKED}/${m[1]}`))) : real(u, o); }) as typeof fetch;

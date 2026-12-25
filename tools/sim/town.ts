@@ -2,6 +2,7 @@
 import { SHEET } from '../../src/shared/sheets.ts';
 import { BAKED } from '../lib/where.ts';
 import '../lib/flat-canvas.ts';
+import { layLand } from '../lib/land.ts';
 import { Metro } from '../../src/app/metro.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import { PrimList } from '../../src/render/bvh.ts';
@@ -25,6 +26,7 @@ const DATA = `${BAKED}/`;
 export interface Town { streets: StreetsFile; buildings: BuildingsFile; /** Outlines of everything that stands on the ground. */ solid: number[][]; /** What is on top of a place: roofs, canopies, bridges. */ heightAt: (x: number, z: number) => number; made: Prebuilt; /** The stairs to the subway, for `CitySim.stairs`, and the middle of every station. */ stairs: Stair[]; stations: Record<string, [number, number]>; /** The ground as it is drawn. */ base: ReturnType<typeof buildGround> }
 /** Streets, houses and everything solid, without the paths and lanes of the living city, which take longest. */
 export async function ground(): Promise<Omit<Town, 'made'>> {
+  await layLand();
   const streets = (await Bun.file(`${DATA}streets.json`).json()) as StreetsFile, buildings = (await Bun.file(`${DATA}buildings.json`).json()) as BuildingsFile, plans = Bun.file(`${DATA}metro.json`), metro = new Metro((await plans.exists()) ? ((await plans.json()) as MetroFile) : /* (only downtown has them) */ { version: 1, attribution: '', tracks: [{ p: [0, 0, 0, 1, 0, 0] }, { p: [0, 0, 0, 1, 0, 0] }] as unknown as MetroFile['tracks'], stations: [] }, 1834), marks = LANDMARKS.map((d) => ({ d, b: d.build() })), taken = marks.flatMap((m) => m.d.clear);
   const prims = new PrimList(), height = new Float32Array(HF_W * HF_H), base = buildGround(streets, prims, height, [...marks.flatMap((m) => m.b.pits ?? []), ...metro.pits]), city = buildCity(buildings, prims, { height, skip: (b) => insideAny(taken, b.outer), extra: marks.flatMap((m) => m.b.buildings ?? []) });
   const solid = [...city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...base.solids, ...metro.outlines];

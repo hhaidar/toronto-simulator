@@ -10,6 +10,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { bedAt } from '../../src/shared/rail.ts';
+import { carries } from '../../src/world/rail-girders.ts';
+import { bends } from '../../src/shared/rail-bends.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
 import { landAt } from '../../src/shared/land.ts';
 import { fenceKind, grounded, SOLID_KINDS, type FenceLine, type FencesFile } from '../../src/world/fences-types.ts';
@@ -134,9 +136,10 @@ for (const { osm: id, kind, h } of LOTS) { const w = osm.ways.find((q) => q.id =
   const put = (h: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, what: string): void => { // where no house stands on the wall
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.4)); let from = -1; for (let i = 0; i <= n; i++) { const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, ok = i < n && x > WORLD.minX && x < WORLD.maxX && !houses.inside(x, z); if (ok && from < 0) from = i / n; if (!ok && from >= 0) { const to = i / n; if ((to - from) * L > 1.2) { const p = (q: number): number[] => [r2(ax + (bx - ax) * q), r2(ay + (by - ay) * q), r2(az + (bz - az) * q)]; file.runs.push([chain, h, ...p(from), ...p(to)]); tally(what, (to - from) * L); } from = -1; } }
   };
-  for (const [list, kind] of [[cuts, 'cut'], [of('bridge'), 'bridge'], [of('rail'), 'rail']] as const) for (const d of list) for (const ring of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, n = ring.length / 2; i < n; i++) {
-    const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L, px = (x0 + x1) / 2 + nx * 1.4 * T, pz = (z0 + z1) / 2 + nz * 1.4 * T; if (kind === 'bridge' ? !any(cuts, px, pz) : any(closed.filter((q) => q !== d), px, pz)) continue; if (kind === 'cut' && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => up.road(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0, null, 0, 0.5))) continue; // (the expressway comes down there)
-    const a: V2 = [x0 - nx * T * 0.5, z0 - nz * T * 0.5], b: V2 = [x1 - nx * T * 0.5, z1 - nz * T * 0.5], y = (x: number): number => (kind === 'cut' ? Math.max(bedAt(x) + 0.5, 1.2) : kind === 'bridge' ? 1.2 : d.top + 0.5) - 0.01; put(kind === 'rail' || y(x0) > 3.2 ? 1.2 : 1.8, a[0], y(x0), a[1], b[0], y(x1), b[1], `railway, ${kind}`);
+  for (const [list, kind] of [[cuts, 'cut'], [of('bridge'), 'bridge'], [of('rail'), 'rail']] as const) for (const d of list) for (const ring of [d.poly.outer, ...(d.poly.holes ?? [])].map(kind === 'bridge' ? (r) => r : bends)) for (let i = 0, n = ring.length / 2; i < n; i++) {
+    const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L, px = (x0 + x1) / 2 + nx * 1.4 * T, pz = (z0 + z1) / 2 + nz * 1.4 * T; if (kind === 'bridge' ? !any(cuts, px, pz) : any(closed.filter((q) => q !== d), px, pz) || (kind === 'rail' && carries(d))) continue; // (the bridges in the west have girders instead, src/world/rail-girders.ts)
+    if (kind === 'cut' && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => up.road(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0, null, 0, 0.5))) continue; // (the expressway comes down there)
+    const a: V2 = [x0 - nx * T * 0.5, z0 - nz * T * 0.5], b: V2 = [x1 - nx * T * 0.5, z1 - nz * T * 0.5], y = (x: number, z: number): number => (kind === 'cut' ? Math.max(bedAt(x, z) + 0.5, 1.2) : kind === 'bridge' ? 1.2 : d.top + 0.5) - 0.01; put(kind === 'rail' || y(x0, z0) > 3.2 ? 1.2 : 1.8, a[0], y(x0, z0), a[1], b[0], y(x1, z1), b[1], `railway, ${kind}`);
   }
 }
 

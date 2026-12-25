@@ -49,7 +49,7 @@ carries the licence explicitly but has positions only, no species or sizes.
 ## Estimated or arranged for this project
 
 - Tree height and crown width follow from trunk diameter and species; parks without mapped trees get a random scatter.
-- CityPlace: `tools/data/cityplace-trees.ts` puts some 60 trees right by hand and keeps the old birches of the park lower. Kinds and trunks are the City's, places along Fort York Boulevard those of OpenStreetMap, places on the Canoe Landing Campus read off the Province's air photo (SCOOP 2023, Open Government Licence – Ontario). Which kind stands where on the campus is a guess.
+- CityPlace: `tools/data/cityplace-trees.ts` puts some 60 trees right by hand and keeps the old birches of the park lower. Kinds and trunks are the City's, places along Fort York Boulevard those of OpenStreetMap, places on the Canoe Landing Campus read off the Province's air photo (SCOOP 2023, Open Government Licence – Ontario). Which kind stands where on the campus is a guess. `tools/data/canoe-banks.ts` puts grass along the southern and western edge of the park, after the same air photo.
 - Lamps where the inventory has none, manhole covers, pay stations, signal cabinets, planters, quay bollards.
 - Beach umbrellas and chairs (Sugar Beach, HTO Park), hot-dog carts, food trucks, café tables in front of the shop nearest to each
   licence, chalk boards, fences, cranes and scaffolds at real construction sites, birds.

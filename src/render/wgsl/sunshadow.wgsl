@@ -94,7 +94,7 @@ fn halled(p: vec2f) -> bool { return DOWNTOWN && all(abs(p - vec2f(-23.9, 203.7)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= frame.res.xy)) { return; }
   let z = textureLoad(gbDepth, id.xy, 0); if (z <= 0.0) { textureStore(outTex, id.xy, vec4f(1.0, 1.0, 1.0, 0.0)); return; }
-  let uv = (vec2f(id.xy) + 0.5) * frame.res.zw; let seen = seenAt(uv, z); let land = riseWithSlope(seen.xz); let P = vec3f(seen.x, seen.y - land.x, seen.z); let vz = frame.camUp.w / z;
+  let uv = (vec2f(id.xy) + 0.5) * frame.res.zw; let seen = seenAt(uv, z); let land = landUnder(seen); let P = vec3f(seen.x, seen.y - land.x, seen.z); let vz = frame.camUp.w / z;
   let N = octDecode(textureLoad(gbN, id.xy, 0).xy); let ao = nearby(id.xy, seen, land.yz, N, vz); let L = frame.keyDir.xyz; let nl = dot(N, L); let leaf = u32(textureLoad(gbA, id.xy, 0).a * 255.0 + 0.5) == 1u;
   // behind a closed cloud cover the sun adds less than one per cent: not worth a ray
   if ((nl <= 0.0 && !leaf) || lum(frame.keyCol.rgb) < max(1e-5, 0.03 * lum(frame.amb.rgb))) { textureStore(outTex, id.xy, vec4f(0.0, ao, 0.0, 1.0)); return; } // (w = 1: dark for good)
@@ -134,7 +134,7 @@ fn unhindered(ro: vec3f, l: vec3f, len: f32, vz: f32, jit: f32) -> f32 {
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= frame.res.xy)) { return; } let deep = mLight[0].x > 1.5; let z = textureLoad(gbDepth, id.xy, 0); if (z <= 0.0) { if (deep) { textureStore(outTex, id.xy, vec4f(1.0, 1.0, 1.0, 0.0)); } return; }
-  let uv = (vec2f(id.xy) + 0.5) * frame.res.zw; let seen = seenAt(uv, z); let land = riseWithSlope(seen.xz); let P = vec3f(seen.x, seen.y - land.x, seen.z); if (!below(P)) { return; } let vz = frame.camUp.w / z; let N = octDecode(textureLoad(gbN, id.xy, 0).xy); let ao = nearby(id.xy, seen, land.yz, N, vz); let ro = P + N * (0.006 + 0.0008 * vz);
+  let uv = (vec2f(id.xy) + 0.5) * frame.res.zw; let seen = seenAt(uv, z); let land = landUnder(seen); let P = vec3f(seen.x, seen.y - land.x, seen.z); if (!below(P)) { return; } let vz = frame.camUp.w / z; let N = octDecode(textureLoad(gbN, id.xy, 0).xy); let ao = nearby(id.xy, seen, land.yz, N, vz); let ro = P + N * (0.006 + 0.0008 * vz);
   var q = noise1(id.xy, frame.count.x, 1u); let q2 = noise1(id.xy, frame.count.x, 2u); let q3 = noise1(id.xy, frame.count.x, 3u); var sum = 0.0; var pick = 0u; var vis = 1.0; var part = 0;
   for (var i = 0u; i < rows(); i++) {
     let r = rowAt(i); let k = reach(r, P); if (k <= 0.0) { continue; } let v = rowIrr(r, P, N, 0.0); let w = lum(r.c) * k * (max(dot(v, N), 0.0) + 0.02 * length(v)); if (w <= 0.0) { continue; }

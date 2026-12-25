@@ -14,7 +14,7 @@ const RAIL = m('rail', [0.2, 0.15, 0.12], 0.7, { metal: 0.4 }), RED = m('red', [
 const GAUGE = 0.7525;
 
 function stop(g: Geo, [x, z, dx, dz]: (typeof STOPS)[number], ox: number, oz: number, hi: boolean): void {
-  /** u = out over the end of the track, v = to the right of that. */ const y0 = bedAt(x), P = (u: number, v: number, y: number): V3 => [x + dx * u - dz * v - ox, y0 + y, z + dz * u + dx * v - oz], up: V3 = [0, 1, 0], T = 0.1;
+  /** u = out over the end of the track, v = to the right of that. */ const y0 = bedAt(x, z), P = (u: number, v: number, y: number): V3 => [x + dx * u - dz * v - ox, y0 + y, z + dz * u + dx * v - oz], up: V3 = [0, 1, 0], T = 0.1;
   g.use(RAIL); for (const s of [-1, 1]) { const v = s * GAUGE; beam(g, P(-2.5, v, RAIL_TOP), P(-0.75, v, 1.3), T, T, up); beam(g, P(0.35, v, RAIL_TOP), P(-0.75, v, 1.3), T, T, up); beam(g, P(-0.75, v, RAIL_TOP - 0.05), P(-0.75, v, 1.32), T, T, [dx, 0, dz]); }
   beam(g, P(-0.72, -GAUGE, 0.45), P(-0.72, GAUGE, 0.45), T, T, up); g.use(M.concreteDark ?? RAIL); beam(g, P(-0.9, -0.32, 0.98), P(-0.9, 0.32, 0.98), 0.16, 0.5, up); // the plate that the coupler meets
   const n = 5, W = 1.35; for (let i = 0; i < n; i++) { g.use(i & 1 ? WHITE : RED); beam(g, P(-0.78, -W + (2 * W * i) / n, 1.42), P(-0.78, -W + (2 * W * (i + 1)) / n, 1.42), 0.12, 0.3, up); }
@@ -23,7 +23,7 @@ function stop(g: Geo, [x, z, dx, dz]: (typeof STOPS)[number], ox: number, oz: nu
 }
 const cluster = (id: string, at: string, list: readonly (typeof STOPS)[number][], view: LandmarkDef['view']): LandmarkDef => {
   const ox = list.reduce((s, q) => s + q[0], 0) / list.length, oz = list.reduce((s, q) => s + q[1], 0) / list.length, make = (hi: boolean): Geo => { const g = new Geo(); for (const q of list) stop(g, q, ox, oz, hi); return clean(g); };
-  return { id, name: `Buffer stops ${at}`, blurb: 'Here the track ends: sidings and spare tracks stop at bent rails with a red and white beam.', x: ox, z: oz, yaw: 0, clear: [], view, build: () => ({ geo: make(true), far: make(false), solid: [] }) };
+  return { id, name: `Buffer stops ${at}`, blurb: 'Here the track ends: sidings and spare tracks stop at bent rails with a red and white beam.', x: ox, z: oz, yaw: 0, clear: [], view, late: true, build: () => ({ geo: make(true), far: make(false), solid: [] }) };
 };
 const near = (x: number, r: number) => STOPS.filter((q) => Math.abs(q[0] - x) < r);
 export const BUFFER_STOPS: LandmarkDef[] = [

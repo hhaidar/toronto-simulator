@@ -6,6 +6,8 @@ import type { EnvState } from '../shared/env.ts';
 import type { Packer } from '../render/bc.ts';
 import type { Renderer } from '../render/renderer.ts';
 import { at } from '../shared/at.ts';
+import { landBase, landNow } from '../shared/rise.ts';
+import { LAND_FINE } from '../shared/sheets.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import type { Wildlife } from '../sim/wildlife.ts';
 import type { PackedBeast } from '../workers/nature.ts';
@@ -45,7 +47,7 @@ export class Nature {
       // The planting worker rebuilds the whole map for flower beds and individual blades of grass.
       // Phones keep the lawn surfaces, the street trees and the walls of the planters (see build).
       plants: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<PlantModel[]>('plants')),
-      planted: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<Planted>('planting', { beds: bedsOf(ground), seed })),
+      planted: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<Planted>('planting', { beds: bedsOf(ground), seed, land: LAND_FINE && landBase() !== null ? landNow() : null })),
     };
   }
   /** Before the first picture: adds everything to the layers. */

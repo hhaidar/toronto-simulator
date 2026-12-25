@@ -3,6 +3,7 @@
  * is near, poles of its own; pull-offs in the curves; hangers under bridges, where the wire comes down as far as it has to; a pair of feeder
  * cables along one side of the street.
  */
+import { belowTracks } from '../rail-west.ts';
 import { CURB_H } from '../../../src/shared/geo-ref.ts';
 import { END, WIRE, type ExtrasFile } from '../../../src/world/extras-types.ts';
 import { wireHeight, WIRE_Y } from '../../../src/world/wire-height.ts';
@@ -78,11 +79,11 @@ export function tramLines(site: Site, out: ExtrasFile, way: Corridor, roof: Ceil
   });
 
   // ---- long gaps get walls or poles
-  let poles = 0; const own = new PointGrid<Anchor>(12), pole = (x: number, z: number, dx: number, dz: number): Anchor => { (out.things.tram_pole ??= []).push([r2(x), CURB_H, r2(z), r2(yawOf(dx, dz)), 1, r2(site.R())]); claim(x, z, 0.35); poles++; const a = { x, z, end: END.Pole as number }; own.add(x, z, a); return a; };
+  const below = belowTracks(streets); let poles = 0; const own = new PointGrid<Anchor>(12), pole = (x: number, z: number, dx: number, dz: number): Anchor => { (out.things.tram_pole ??= []).push([r2(x), CURB_H, r2(z), r2(yawOf(dx, dz)), 1, r2(site.R())]); claim(x, z, 0.35); poles++; const a = { x, z, end: END.Pole as number }; own.add(x, z, a); return a; };
   const anchor = (x: number, z: number, nx: number, nz: number, dx: number, dz: number): (() => Anchor) | null => {
     for (const q of own.within(x + nx * 6, z + nz * 6, 9)) if (Math.abs((q.x - x) * dx + (q.z - z) * dz) < 5 && (q.x - x) * nx + (q.z - z) * nz > 1.8) return () => q.v;
     const w = wallBeyond(x, z, nx, nz, 15, 8.5); if (w && w.d > 3) return () => ({ x: x + nx * (w.d - 0.02), z: z + nz * (w.d - 0.02), end: END.Wall });
-    for (let d = 2.1; d < 17; d += 0.35) for (const o of [0, 1.5, -1.5, 3, -3]) { const px = x + nx * d + dx * o, pz = z + nz * d + dz * o; if (!grid.within(px, pz, 2.4).next().done) continue; if (fits(px, pz, 0.16, { lane: 0.25, kerb: 0.3 })) return () => pole(px, pz, -nx, -nz); }
+    for (let d = 2.1; d < 17; d += 0.35) for (const o of [0, 1.5, -1.5, 3, -3]) { const px = x + nx * d + dx * o, pz = z + nz * d + dz * o; if (!grid.within(px, pz, 2.4).next().done) continue; if (fits(px, pz, 0.16, { lane: 0.25, kerb: 0.3 }) && !below(px, pz)) return () => pole(px, pz, -nx, -nz); }
     for (const q of near.within(x, z, 22)) { const l = lamps[q.v]!, ox = l.x - x, oz = l.z - z; if (ox * nx + oz * nz > 2.5 && Math.abs(ox * dx + oz * dz) < 11) return () => l; }
     return null;
   };

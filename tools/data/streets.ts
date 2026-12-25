@@ -8,6 +8,9 @@
  * Sources: OpenStreetMap (ODbL) and City of Toronto open data; see docs/credits/streets.md. Downloads are cached in data/raw.
  * If public/data/buildings.json exists its walls keep people, props and laneways out of the buildings (bake that file first).
  */
+import { LAND_FINE } from '../../src/shared/sheets.ts';
+import { layLand } from '../lib/land.ts';
+import { tracksOver } from './rail-west.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuildingsFile, Poly, RoadEdge, StreetsFile } from '../../src/shared/city-types.ts';
@@ -62,7 +65,7 @@ export async function bake(log: (s: string) => void = () => {}, built?: Building
   for (const e of g.edges) if (!e.elevated) { e.tram = e.back > 0 && trackCover(e.pts, tr.tram, 3.2) > 0.6; e.rails = e.tram || trackCover(e.pts, tr.tram, 5) > 0.15; }
   const net = measure(g, sv, trackMiddle(tr.tram), trackBeside(tr.tram), crossingLines(osm));
   ownTracks(net, osm.ways.filter((w) => w.tags.highway === 'cycleway').map((w) => wayLine(osm, w)).filter((l) => l.length >= 4)); furnish(net); reservations(net, tr.tram); const bents = (await city('bridge')).filter((b) => /Bent/.test(b.props.STR_USE ?? '')).map((b) => ({ id: b.props.STR_ID ?? '', x: b.pts![0]![0]!, z: b.pts![0]![1]! })); align(net, sv, bents, new Set(osm.ways.filter((w) => w.tags.bridge === 'yes').map((w) => w.id))); elevations(net, sv, bents); lap('graph');
-  const land = ground(osm, net, sv, tr, built ? walls(built) : []), dk = decks(net, sv, tr, built ? union(walls({ ...built, buildings: built.buildings.filter((b) => !insideAny(clear, b.outer)) }), solid) : solid), hole = openCut(dk); for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool'] as const) { land[k] = dropSmall(diff(land[k], hole), 0.02); if (pits.length && k !== 'road') land[k] = diff(land[k], pits); } lap('ground');
+  const land = ground(osm, net, sv, tr, built ? walls(built) : []), laid = decks(net, sv, tr, built ? union(walls({ ...built, buildings: built.buildings.filter((b) => !insideAny(clear, b.outer)) }), solid) : solid); await layLand(); const dk = LAND_FINE ? tracksOver({ decks: laid, rail: tr.rail, edges: net.edges }).decks : laid, hole = openCut(dk); for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool'] as const) { land[k] = dropSmall(diff(land[k], hole), 0.02); if (pits.length && k !== 'road') land[k] = diff(land[k], pits); } lap('ground');
   const roadF = new Field(land.road); clearParking(net, roadF); const walks = crosswalks(net, roadF, (ei, end) => yields(net, ei, end)), marks = paint(net, new Field(offset(land.road, -0.35)), walks); lap('paint');
   // real stairs take the place of the closed ones around them
   const real = realStairs(), stairs = [...subwayStairs(osm, net, land, walks).filter((q) => !real.some((r) => Math.hypot(r.x - q.x, r.z - q.z) < 45)), ...real], walk = walkNetwork(osm, net, land, dk, sv.lane, walks, stairs, union(solid, polySet(AVENUE.map((p) => [p.ring])))); lap('walk'); // (nobody walks through the low beds of University Avenue either)

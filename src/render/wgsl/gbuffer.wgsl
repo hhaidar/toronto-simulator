@@ -4,7 +4,7 @@
 //  color2 rg11b10f     emitted / transmitted radiance
 //  color3 rgba16f      uv velocity, sun micro-visibility, ambient occlusion (negative: it only sways in the wind, or shows through glass)
 fn velocityOf(w: vec3f, wp: vec3f) -> vec2f {
-  let up = vec3f(0.0, rise(w.xz), 0.0); let a = frame.viewProjU * vec4f(w + up, 1.0); let b = frame.prevViewProjU * vec4f(wp + up, 1.0);
+  let up = vec3f(0.0, raised(w), 0.0); let a = frame.viewProjU * vec4f(w + up, 1.0); let b = frame.prevViewProjU * vec4f(wp + up, 1.0);
   return (a.xy / a.w - b.xy / b.w) * vec2f(0.5, -0.5);
 }
 /** Marks what stays where it is although it moves, or moves otherwise than the surface it is seen in: the memory of the picture need not be wiped as behind somebody walking by. */

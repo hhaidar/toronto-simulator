@@ -55,7 +55,7 @@ function build(hi: boolean): Geo {
 }
 
 export const railyard: LandmarkDef = {
-  id: 'railyard', name: 'The rail corridor', blurb: 'Signal gantries, light masts and relay huts over the tracks into Union Station', x: OX, z: OZ, yaw: 0, clear: [], view: { x: -1432, z: 181, yaw: 1.72 },
+  id: 'railyard', name: 'The rail corridor', blurb: 'Signal gantries, light masts and relay huts over the tracks into Union Station', x: OX, z: OZ, yaw: 0, clear: [], rails: 'all', view: { x: -1432, z: 181, yaw: 1.72 },
   build() {
     const lights: PropLight[] = MASTS.map(([x, z]) => ({ pos: P(x, 8.1, z), color: [1, 0.9, 0.74], intensity: 900, range: 58, dir: [0, -1, 0], cone: 1.25 }));
     return { geo: build(true), far: build(false), lights, solid: [] };
