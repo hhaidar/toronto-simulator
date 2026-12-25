@@ -3,6 +3,7 @@
  * previous frame's palette is kept so moving limbs get correct motion vectors.
  */
 import { atOnce } from '../shared/breathe.ts';
+import { footFit } from './foot-fit.ts';
 import { earFit, hatFit } from './hat-fit.ts';
 import * as pc from 'playcanvas';
 import { poseAt, socketGrip, type PeopleAssets, type PersonModel } from './people-assets.ts';
@@ -204,6 +205,8 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
   grip(slot: number, socket: string, out: [number, number, number], look?: [number, number, number]): boolean {
     const A = this.assets, bone = A.sockets[socket], g = socketGrip(A.people[this.pickPerson[slot]!]!, socket); if (bone === undefined || !g) return false; const a = socket === 'helmet' && (this.u[slot * 16 + 15]! & 0x7f804000) === 0x7f804000 ? this.gaze[slot]! : 0; this.held(slot, bone, a ? turnedAbout(g, a) : g, out, look); return true;
   }
+  /** Where the sole of a foot is, below the ankle, and where its toes point; 0 = left. Returns how much larger it is, shoe and all, than the foot that skates are made for. */
+  foot(slot: number, side: 0 | 1, out: [number, number, number], look: [number, number, number]): number { const q = footFit(this.assets.people[this.pickPerson[slot]!]!, side); this.held(slot, q.bone, q.g, out, look); return q.size; }
   /** The same for something thin between the first two fingers of the right hand; `look` points out of the back of the hand. */
   between(slot: number, out: [number, number, number], look: [number, number, number]): void { this.held(slot, this.arms.gapBone, this.arms.gap(this.assets.people[this.pickPerson[slot]!]!), out, look); }
   /** Is this one still on the way into the pose they are in? */ settling(slot: number): boolean { return this.mixT[slot]! < 0.75; }

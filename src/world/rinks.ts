@@ -6,7 +6,7 @@ import { downtown } from '../shared/sheets.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { Season, type EnvState } from '../shared/env.ts';
 import type { PedState } from '../sim/types.ts';
-import { ring, skate, STEP, type Lane, type Ring } from './skating.ts';
+import { BLADE, ring, skate, STEP, type Lane, type Ring } from './skating.ts';
 
 /** Round a middle: half as long and half as deep, and how square its corners are (2 = ellipse); a turn of the clock. */
 function loop(cx: number, cz: number, a: number, b: number, k: number): number[] {
@@ -32,7 +32,7 @@ export class RinkPeople {
   people(o: PedState, n: number, end: number, env: EnvState, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean }, lodScale: number): number {
     if (cam.y < 0 || env.season !== Season.Winter) return n; const reach = REACH / lodScale;
     for (const [k, r] of RINKS.entries()) { if (Math.hypot(cam.x - r.x, cam.z - r.z) > reach + 30) continue; const share = RinkPeople.busy(r, env); if (share <= 0) continue; let rings = this.rings.get(r); if (!rings) this.rings.set(r, (rings = r.loops().map(ring)));
-      for (const [i, l] of r.lanes.entries()) n = skate(o, n, end, rings[l[0]]!, l, IDS, k * 256 + i * 64, share, CURB_H + 0.024, env.time, cam, reach, this.tilt()); }
+      for (const [i, l] of r.lanes.entries()) n = skate(o, n, end, rings[l[0]]!, l, IDS, k * 256 + i * 64, share, CURB_H + 0.024 + BLADE, env.time, cam, reach, this.tilt()); }
     return n;
   }
 }

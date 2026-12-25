@@ -1,11 +1,14 @@
 /**
  * People who go round a rink: everybody on one ring equally fast and all the same way round, so that nobody runs into anybody. There is no clip for skating: it is a walk whose steps
- * are stretched over a long glide, with the weight swinging from side to side and the body leaning into every bend. No skates can be seen on their feet.
+ * are stretched over a long glide, with the weight swinging from side to side and the body leaning into every bend. What they have on their feet is in src/app/skates.ts.
  */
 import { ACT, WHO, type PedState } from '../sim/types.ts';
 import { aside, put } from './roof-bars.ts';
 
+/** So much higher than the ice does the sole of a skate stand, m. */ export const BLADE = 0.055;
 export const STEP = 0.5; const TAU = Math.PI * 2;
+/** Is somebody with this number on the ice? Numbers as `skate` gives them: the trail below the Gardiner has three rings in winter, City Hall and Lake Devo have three each. */
+export const onSkates = (id: number): boolean => { const k = ((id & 0xffffff) - 1) / 360, at = id >>> 24; return (at === 0x32 && k < 192) || (at === 0x33 && k < 512); };
 export const pick = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 export interface Ring { /** x, z, heading as cosine and sine, how sharply it bends to the left (1/m), every STEP metres */ at: Float32Array; n: number; long: number }
 export function ring(points: number[]): Ring {

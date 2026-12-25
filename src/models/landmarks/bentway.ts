@@ -170,6 +170,6 @@ function buildStage(): LandmarkBuild {
 
 export const BENTWAY: readonly LandmarkDef[] = [
   { id: 'the-bentway', name: 'The Bentway', blurb: 'A walk of boards between tall grasses, below an expressway that nobody used to look at from here', x: OX, z: OZ, yaw: 0, clear: [], bare: [...WALKS.map((w) => w.ring), ...BORDERS.map((b) => b.ring)], view: lookFrom(-2349.5, 385.8, -2300, 396), build: buildWalk },
-  { id: 'bentway-skate-trail', name: 'Bentway Skate Trail', blurb: 'An eight of ice between the pillars of the Gardiner, a track for wheels and walks from spring to autumn', x: RX, z: RZ, yaw: 0, clear: [], bare: [TRAIL, MATS], view: lookFrom(-2199, 416.6, -2160, 422), build: buildRink },
+  { id: 'bentway-skate-trail', name: 'Bentway Skate Trail', blurb: 'An eight of ice between the pillars of the Gardiner, a place to walk from spring to autumn', x: RX, z: RZ, yaw: 0, clear: [], bare: [TRAIL, MATS], view: lookFrom(-2199, 416.6, -2160, 422), build: buildRink },
   { id: 'bentway-staging-grounds', name: 'Bentway Staging Grounds', blurb: 'A raised way over river pebbles that drink the rain of the expressway, between tubs of corrugated steel', x: SX, z: SZ, yaw: 0, clear: [], bare: [PEBBLES], view: lookFrom(-1503.2, 594.2, -1535, 600), build: buildStage },
 ];
