@@ -571,6 +571,11 @@ Shops at Don Mills:
 - Jeff Hitchcock from Seattle, WA, USA, "Shops at Don Mills (37496324736)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Shops_at_Don_Mills_(37496324736).jpg
 - The clock tower is a free version of the one on the square ("Supernova" by Douglas Coupland, 2009), with houses of our own.
 
+The high masts of the Don Valley Parkway (`highMasts` in `src/world/parkway.ts`), their lantern read off two photographs; their places are our own, about as far apart as there:
+
+- Leslie, "Don Valley Parkway", CC BY-SA 2.5, https://commons.wikimedia.org/wiki/File:Don_Valley_Parkway.jpg
+- Doug Kerr, "Prince Edward Viaduct Toronto", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Prince_Edward_Viaduct_Toronto.jpg
+
 Chester Hill Lookout, the power line and the railway bridge below it (`src/models/landmarks/chester-hill.ts`, `src/world/valley-marks.ts`, `src/world/valley-ways.ts`); outline of the lookout, places of the towers and of the chimney © OpenStreetMap contributors, ODbL:
 
 - Dillan Payne, "Chester Hill Lookout Toronto, October 18 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chester_Hill_Lookout_Toronto,_October_18_2026.jpg

@@ -77,14 +77,17 @@ export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: num
   }
 }
 
-/** The masts that light the parkway: thirty metres of dark steel with a crown of lamps, standing on the grass. */
-const MAST = 30; export const HIGH_LIGHT: PropSpec['lights'] = [{ pos: [0, MAST - 0.7, 0], color: [1, 0.88, 0.72], intensity: 620, range: 82, dir: [0, -1, 0], cone: 1.2, wide: true }];
+/** The masts that light the parkway: thirty metres of dark steel with a lantern like an open drum, so wide from its middle, standing on the grass. */
+const MAST = 30, DRUM = 1.3; export const HIGH_LIGHT: PropSpec['lights'] = [{ pos: [0, MAST - 0.7, 0], color: [1, 0.88, 0.72], intensity: 620, range: 82, dir: [0, -1, 0], cone: 1.2, wide: true }];
 export function highMasts(s: StreetsFile, at: (x: number, z: number) => { x: number; z: number; geo: Geo }, columns: Column[]): void {
   for (const [x, y, z, yaw] of s.masts ?? []) {
     const c = at(x, z), u = x - c.x, w = z - c.z, g = c.geo; columns.push([x, z, 0.42]);
-    g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.35, w], 0.5, 0.5, 16, 'top').use(M.steelDark).cylinder([u, y + 0.3, w], [u, y + MAST, w], 0.32, 0.12, 12, false).cylinder([u, y + MAST - 0.55, w], [u, y + MAST + 0.15, w], 0.34, 0.26, 12);
-    const ring: [number, number, number][] = [], N = 8; for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2; ring.push([u + Math.cos(a) * 1.05, y + MAST - 0.3, w + Math.sin(a) * 1.05]); } g.tube(ring, 0.045, 6, false);
-    for (let i = 0; i < N; i++) { const a = yaw + (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), p = (r: number, h: number): [number, number, number] => [u + dx * r, y + MAST + h, w + dz * r]; if (i & 1) g.use(M.steelDark).cylinder(p(0.25, -0.3), p(1.05, -0.3), 0.03, 0.03, 6, false); g.use(M.steelDark).cylinder(p(1.3, -0.52), p(1.3, -0.2), 0.27, 0.14, 12, 'top').use(M.lampWarm).cylinder(p(1.3, -0.56), p(1.3, -0.52), 0.24, 0.26, 12, 'bottom'); }
+    g.use(M.concrete).cylinder([u, y - 0.8, w], [u, y + 0.35, w], 0.5, 0.5, 16, 'top').use(M.steelDark).cylinder([u, y + 0.3, w], [u, y + MAST, w], 0.32, 0.12, 12, false).cylinder([u, y + MAST - 0.5, w], [u, y + MAST + 0.12, w], 0.24, 0.2, 10, 'top');
+    // an open drum, dark outside and in, held by four arms: the lamps hang inside it and are seen from below only
+    const N = 22, on = (i: number, r: number, h: number): [number, number, number] => { const a = yaw + (i / N) * Math.PI * 2; return [u + Math.cos(a) * r, y + MAST + h, w + Math.sin(a) * r]; };
+    for (let i = 0; i < N; i++) { const lo = -0.72, hi = 0.08; g.quad(on(i + 1, DRUM, lo), on(i, DRUM, lo), on(i, DRUM, hi), on(i + 1, DRUM, hi)).quad(on(i, DRUM - 0.05, lo), on(i + 1, DRUM - 0.05, lo), on(i + 1, DRUM - 0.05, hi), on(i, DRUM - 0.05, hi)).quad(on(i, DRUM - 0.05, hi), on(i + 1, DRUM - 0.05, hi), on(i + 1, DRUM, hi), on(i, DRUM, hi)).quad(on(i, DRUM, lo), on(i + 1, DRUM, lo), on(i + 1, DRUM - 0.05, lo), on(i, DRUM - 0.05, lo)); }
+    for (let i = 0; i < 4; i++) { const a = yaw + (i / 4) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a); g.cylinder([u + dx * 0.2, y + MAST - 0.12, w + dz * 0.2], [u + dx * (DRUM - 0.03), y + MAST - 0.12, w + dz * (DRUM - 0.03)], 0.045, 0.045, 5, false); }
+    for (let i = 0; i < 8; i++) { const a = yaw + ((i + 0.5) / 8) * Math.PI * 2, px = u + Math.cos(a) * 0.86, pz = w + Math.sin(a) * 0.86; g.use(M.steelDark).cylinder([px, y + MAST - 0.5, pz], [px, y + MAST - 0.14, pz], 0.27, 0.12, 9, 'top').use(M.lampWarm).cylinder([px, y + MAST - 0.54, pz], [px, y + MAST - 0.5, pz], 0.25, 0.26, 9, 'bottom'); }
   }
 }
 
