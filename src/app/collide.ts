@@ -5,6 +5,7 @@ import type { Footholds } from '../world/footholds.ts';
 import { K } from '../world/ground.ts';
 import { pushOut, topOf, type Block, type Carrier, type Relief, type Storey } from '../world/relief.ts';
 import { landAt } from '../shared/land.ts';
+import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import type { Skyway } from './skyway.ts';
 
 const { cell: CELL, w: N, h: H } = worldGrid(8);
@@ -72,13 +73,13 @@ export class Collider {
   private calm = false;
   /** Is there anything within r of that point that a car without a visitor cannot drive through or over? Other vehicles do not count. `y`: height of the road it is on. */
   bars(x: number, z: number, r: number, y = 0): boolean {
-    const up = y > 0.25 && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
+    const up = (y > 0.25 || (VALLEY && y < -0.25)) && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
     this.calm = true; const [a, b] = up ? this.move(x, z, 0, 0, r, y + 0.3, y) : this.move(x, z, 0, 0, r); this.calm = false; return Math.hypot(a - x, b - z) > 0.04;
   }
   mover(id: number): Carrier | undefined { return this.movers.find((m) => m.id === id) ?? this.storeys.reduce<Carrier | undefined>((a, s) => a ?? s.mover?.(id), undefined); }
   /** Highest place that a foot at height `feet` gets onto with a step: the ground, a landmark, street furniture, a vehicle (then it is in `on`), a floor of the subway. -Infinity: there is nothing below, nobody may go there. */
   floor(x: number, z: number, feet: number, step: number): number {
-    const p = this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
+    const p = this.valleyFloor(x, z, feet) ?? this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
     if (!deep) { this.each(x, z, (b) => { const y = topOf(b, x, z, FOOT, feet + step); if (y > g + 0.01) { g = y; this.on = b.id === undefined ? null : b; this.raised = b.id === undefined; } }); if (!this.on && !this.raised && this.pit(x, z)) g = -Infinity; }
     for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; return up <= feet + step && (up > g || (up < 0 && this.sky!.sunk)) ? up : g; // (where the expressway goes down into its cut there is no pavement above it)
   }
@@ -103,7 +104,9 @@ export class Collider {
   /** Feet height of the surface under a point. */
   ground(x: number, z: number): number { if (this.holds?.hole(x, z)) return -9; const k = this.kindAt(x, z); return k === K.Road ? 0 : k === K.Outer ? CURB_H - 0.05 : CURB_H + landAt(x, z); }
   /** The same for somebody whose feet are at that height: up on a ramp or the expressway it is the road there. */
-  level(x: number, z: number, feet: number): number { const h = this.sky?.at(x, z, feet) ?? NaN; return h === h ? h : this.ground(x, z); }
+  level(x: number, z: number, feet: number): number { const h = this.sky?.at(x, z, feet) ?? NaN; return h === h ? h : this.valleyFloor(x, z, feet) ?? this.ground(x, z); }
+  /** The ground of the valley below a street bridge, for somebody who is down there. */
+  private valleyFloor(x: number, z: number, feet: number): number | null { if (!VALLEY || feet > -1.2 || !spanned(x, z)) return null; const y = valleyAt(x, z); return y < -1.2 ? CURB_H + y : null; }
   surface(x: number, z: number): number { return this.kindAt(x, z); }
   /** Water, the railway in its cut, the end of the world. */
   private wet(x: number, z: number): boolean { const k = this.kindAt(x, z); return k === K.Quay || k === K.Outer || k === K.Ballast; }

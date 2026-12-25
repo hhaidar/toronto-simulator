@@ -1,5 +1,5 @@
 /**
- * The valley of the Don as real ground below the level of the streets (public/data/valley/valley.bin, made by tools/valley/lie.ts and tools/valley/mesh.ts). The table land around it is what rise.json
+ * The valley of the Don as real ground below the level of the streets (part of public/data/valley/rise.json, made by tools/valley/lie.ts and tools/valley/mesh.ts). The table land around it is what rise.json
  * lifts, gently; the valley itself is far too steep for that, so it is a hollow in the flat world as the dog bowl is (land.ts): heights below zero, whatever stands there stands on them.
  *
  * Heights stand on a grid of 5 m. Large even parts are few large triangles: right-angled ones, halved again and again where the land needs it, so a triangle's corners always lie on the grid
@@ -28,9 +28,15 @@ export function walkValley(cut: (mx: number, my: number, ax: number, ay: number,
   for (let y = 0; y + 1 < V_H; y += V_TILE) for (let x = 0; x + 1 < V_W; x += V_TILE) { const u = x + V_TILE, v = y + V_TILE; go(x, y, u, v, u, y); go(u, v, x, y, x, v); }
 }
 
-/** The file: number of bits, number of heights, the bits, then the heights in centimetres as differences, low bytes and high bytes apart. */
-export function setValley(file: ArrayBuffer | null): void {
-  if (!file) { valley = null; valleyTris = new Uint32Array(0); return; }
+/** What rise.json holds of it. `mesh`: number of bits, number of heights, the bits, then the heights in centimetres as differences, low bytes and high bytes apart, all of it in base 64. `spans`: outlines of the street bridges over it. */
+export interface ValleyFile { mesh: string; spans: number[][] }
+let given: ValleyFile | null = null;
+/** As it was given, for another thread. */
+export const valleyNow = (): ValleyFile | null => given;
+/** Called by `setLand` with every map: nobody else has to fetch it. */
+export function setValley(from: ValleyFile | null): void {
+  given = from; spans = (from?.spans ?? []).map((r) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!); } return { r, x0, z0, x1, z1 }; });
+  if (!from) { valley = null; valleyTris = new Uint32Array(0); return; } const bin = atob(from.mesh), all = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) all[i] = bin.charCodeAt(i); const file = all.buffer;
   const [bits, count] = new Uint32Array(file, 0, 2) as unknown as [number, number], flags = new Uint8Array(file, 8, (bits + 7) >> 3), lo = new Uint8Array(file, 8 + flags.length, count), hi = new Uint8Array(file, 8 + flags.length + count, count), used = new Uint8Array(V_W * V_H), tri: number[] = []; let bit = 0;
   walkValley(() => { const on = (flags[bit >> 3]! >> (bit & 7)) & 1; bit++; return !!on; }, (ax, ay, bx, by, cx, cy) => { const a = ay * V_W + ax, b = by * V_W + bx, c = cy * V_W + cx; used[a] = used[b] = used[c] = 1; tri.push(a, b, c); });
   const h = new Float32Array(V_W * V_H); for (let o = 0, k = 0, y = 0; o < h.length; o++) if (used[o]) { y += ((lo[k]! | (hi[k]! << 8)) << 16) >> 16; k++; h[o] = y / 100; }
@@ -43,6 +49,11 @@ function flatten(h: Float32Array, a: number, b: number, c: number): void {
   for (let y = Math.min(ay, by, cy); y <= Math.max(ay, by, cy); y++) for (let x = Math.min(ax, bx, cx); x <= Math.max(ax, bx, cx); x++) { const v = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, w = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d; if (v < -1e-9 || w < -1e-9 || v + w > 1 + 1e-9) continue; h[y * V_W + x] = h[a]! + (h[b]! - h[a]!) * v + (h[c]! - h[a]!) * w; }
 }
 
+let spans: { r: number[]; x0: number; z0: number; x1: number; z1: number }[] = [];
+/** Does a street cross the valley here on a bridge? */
+export const spanned = (x: number, z: number): boolean => spans.some(({ r, x0, z0, x1, z1 }) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; });
+/** For whoever walks up there: the ground, or the bridge where there is one. */
+export const footing = (x: number, z: number): number => { const y = valleyAt(x, z); return y && spanned(x, z) ? 0 : y; };
 /** Height of the valley's ground at a place, zero where there is none: exactly that of the triangle there. */
 export function valleyAt(x: number, z: number): number {
   if (!valley) return 0; const u = (x - WORLD.minX) / V_CELL, v = (z - WORLD.minZ) / V_CELL, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= V_W - 1 || j >= V_H - 1) return 0;

@@ -3,6 +3,7 @@
  * boardwalks come from OpenStreetMap. Every class at kerb height is cut out of the ones below it, so nothing overlaps:
  * pool > boardwalk > plaza > grass > lot > sidewalk.
  */
+import { VALLEY } from '../../src/shared/valley.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
 import { corePaths } from '../lib/core.ts';
 import { HEADS } from '../../src/shared/slips.ts';
@@ -98,7 +99,7 @@ export function carriageway(o: Osm, net: Network, sv: Survey, tr: Tracks, buildi
     if (e.elevated) { // the foot of a ramp lies on the ground
       let run: Line = [];
       e.elev!.forEach((v, k) => {
-        const x = e.pts[k * 2]!, z = e.pts[k * 2 + 1]!, on = v < 1.1;
+        const x = e.pts[k * 2]!, z = e.pts[k * 2 + 1]!, on = VALLEY ? Math.abs(v) < 0.12 : v < 1.1;
         if (on) run.push(x, z);
         // once it is on the surveyed street there is nothing to add
         if (on && known.inside(x, z) && run.length > 2 && known.inside(run[run.length - 4]!, run[run.length - 3]!)) run = run.length === 4 ? [x, z] : (extra.push(buffer([run.slice(0, -2)], e.width / 2, 'butt')), [x, z]);
@@ -155,8 +156,8 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
 
   // --- cycle paths, and building sites that nothing stands on yet (their fence leaves people a pavement)
   const trail = dropSmall(tidy(opening(diff(inter(cyclePaths(o), land), offset(road, 0.6), boardwalk, buildings), 0.75), 0.04), 30, 0.5);
-  const sites = areas(o, (t) => t.landuse === 'construction' && !below(t)).flatMap((a) => {
-    const free = tidy(opening(diff(inter(a.set, land), offset(road, 3.4), offset(buildings, 0.8), offset(trail, 1.5), boardwalk), 4, 'miter'), 0.35, 260);
+  const keep = [offset(road, 3.4), offset(buildings, 0.8), offset(trail, 1.5), boardwalk].flat(), sites = areas(o, (t) => t.landuse === 'construction' && !below(t)).flatMap((a) => {
+    const free = tidy(opening(diff(inter(a.set, land), keep), 4, 'miter'), 0.35, 260);
     return setArea(free) > setArea(a.set) * 0.45 ? pieces(free).filter((p) => setArea(p) > 260) : [];
   });
   const fixed = union(trail, ...sites);

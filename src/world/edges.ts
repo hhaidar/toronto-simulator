@@ -4,9 +4,10 @@
  */
 import { LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { SHEET } from '../shared/sheets.ts';
 
 /** Metres per cell, columns, rows. */
-export const { cell: CELL, w: EDGE_W, h: EDGE_H } = worldGrid(LEAN ? 2.5 : 1.25);
+export const { cell: CELL, w: EDGE_W, h: EDGE_H } = worldGrid(SHEET.texel?.[LEAN ? 1 : 0] ?? (LEAN ? 2.5 : 1.25));
 /** Metres: distances are kept between these two. Negative = on the road, or inside a building. */
 export const NEAR = -2, FAR = 10;
 

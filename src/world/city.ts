@@ -5,6 +5,7 @@
 import earcut from 'earcut';
 import { LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { SHEET } from '../shared/sheets.ts';
 import { FacadeStyle, RoofKind, type BuildingRec, type BuildingsFile, type RGB } from '../shared/city-types.ts';
 import { PART_STEP, rowRoof } from './rowroofs.ts';
 import type { PlacedShop } from './fronts.ts';
@@ -18,7 +19,7 @@ import { coverOf, crests } from './covers.ts';
 const rgb = (c: RGB) => (c[0] & 255) | ((c[1] & 255) << 8) | ((c[2] & 255) << 16);
 
 /** The height field: metres per texel, columns, rows. */
-export const { cell: HF_TEXEL, w: HF_W, h: HF_H } = worldGrid(LEAN ? 2.5 : 1.25);
+export const { cell: HF_TEXEL, w: HF_W, h: HF_H } = worldGrid(SHEET.texel?.[LEAN ? 1 : 0] ?? (LEAN ? 2.5 : 1.25));
 
 /** Numbers per wall in `CityData.walls`; the struct is in facade.wgsl. */
 export const WALL_WORDS = 10;

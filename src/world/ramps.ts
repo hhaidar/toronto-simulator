@@ -5,6 +5,8 @@
  */
 import { bedAt } from '../shared/rail.ts';
 import type { RoadEdge, StreetsFile } from '../shared/city-types.ts';
+import { VALLEY } from '../shared/valley.ts';
+import { buildParkway } from './parkway.ts';
 
 /** Thickness of a deck, height from which a ramp stands on columns, height of a parapet and of the road where it begins; what a parapet takes on either side of the lanes. */
 const THICK = 1.7, OPEN = 4.2, PARAPET = 0.95, LOW = 0.35;
@@ -51,12 +53,14 @@ export class Elevated {
     // pieces that go on up there overlap a little: their ends are not cut at the same angle
     for (const k of [0, pts.length - 2]) { const i = k / 2; if (Math.abs(y[i]!) < 0.3 || pts.length < 4) continue; const j = k ? k - 2 : 2, dx = pts[k]! - pts[j]!, dz = pts[k + 1]! - pts[j + 1]!, l = Math.hypot(dx, dz) || 1; pts[k]! += (dx / l) * 0.35; pts[k + 1]! += (dz / l) * 0.35; }
     // the two directions of the expressway meet in the middle, where the barrier stands: no gap and no parapets between them
-    const wide = /Gardiner/.test(e.name) ? (MEDIAN - SIDE) / 2 : 0; if (wide) pts.splice(0, pts.length, ...shifted(pts, -wide));
+    const wide = /Gardiner/.test(e.name) && !VALLEY ? (MEDIAN - SIDE) / 2 : 0; if (wide) pts.splice(0, pts.length, ...shifted(pts, -wide));
     const n = pts.length / 2, r: Ribbon = { id: this.roads.length, n, x: [], z: [], y, nx: [], nz: [], len: [], half: e.width / 2 + SIDE + wide, way: e.width / 2, lanes: Math.max(1, e.fwd + e.back), name: e.name }; for (let i = 0; i < n; i++) { r.x.push(pts[i * 2]!); r.z.push(pts[i * 2 + 1]!); }
     for (let i = 0; i + 1 < n; i++) r.len.push(Math.hypot(r.x[i + 1]! - r.x[i]!, r.z[i + 1]! - r.z[i]!) || 1e-3);
     const dir = (i: number) => [(r.x[i + 1]! - r.x[i]!) / r.len[i]!, (r.z[i + 1]! - r.z[i]!) / r.len[i]!];
     for (let i = 0; i < n; i++) { const [ax, az] = dir(Math.max(0, i - 1)), [bx, bz] = dir(Math.min(n - 2, i)), k = 1 / Math.max(0.5, 1 + ax! * bx! + az! * bz!); r.nx.push(-(az! + bz!) * k); r.nz.push((ax! + bx!) * k); }
-    if (near || late) { let run = 0; for (let i = 0; i < n; i++) { const a = 1 - Math.min(1, run / far), b = 1 - Math.min(1, (L - run) / far), k = 1 + (wa - 1) * a * a * (3 - 2 * a) + (wb - 1) * b * b * (3 - 2 * b); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; } }
+    if (VALLEY && (near || late)) { // there the inner edge goes straight on, a lane comes and goes on the outer side
+      let run = 0; for (let i = 0; i < n; i++) { const a = 1 - Math.min(1, run / far), b = 1 - Math.min(1, (L - run) / far), k = 1 + (Math.min(1, wa) - 1) * a * a * (3 - 2 * a) + (Math.min(1, wb) - 1) * b * b * (3 - 2 * b), nx = r.nx[i]!, nz = r.nz[i]!; r.x[i]! -= nx * r.half * (1 - k); r.z[i]! -= nz * r.half * (1 - k); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; }
+    } else if (near || late) { let run = 0; for (let i = 0; i < n; i++) { const a = 1 - Math.min(1, run / far), b = 1 - Math.min(1, (L - run) / far), k = 1 + (wa - 1) * a * a * (3 - 2 * a) + (wb - 1) * b * b * (3 - 2 * b); r.nx[i]! *= k; r.nz[i]! *= k; run += r.len[i] ?? 0; } }
     for (let i = 0; i + 1 < n; i++) { const w = r.half + 1; for (let a = Math.floor((Math.min(r.x[i]!, r.x[i + 1]!) - w) / CELL); a <= (Math.max(r.x[i]!, r.x[i + 1]!) + w) / CELL; a++) for (let b = Math.floor((Math.min(r.z[i]!, r.z[i + 1]!) - w) / CELL); b <= (Math.max(r.z[i]!, r.z[i + 1]!) + w) / CELL; b++) { const k = key(a, b), l = this.cells.get(k); if (l) l.push([r, i]); else this.cells.set(k, [[r, i]]); } }
     this.roads.push(r);
   }
@@ -83,6 +87,8 @@ export class Elevated {
   }
   /** Does another elevated road pass here at about this height? `major`: only one that goes before `self` when lines are painted; `ramps`: only where it has a road of its own, not where it runs on the level deck. */
   road(x: number, z: number, y: number, self: Ribbon | null, inset: number, dy = 0.8, major = false, ramps = false): boolean { return !!this.other(x, z, y, self, inset, dy, major, ramps); }
+  /** The other road whose pavement lies there at about that height, and which piece of it. */
+  meets(x: number, z: number, y: number, self: Ribbon | null, dy: number): { r: Ribbon; i: number } | null { const r = this.other(x, z, y, self, 0, dy); if (!r) return null; let best = 0, d = Infinity; this.each(x, z, (q, i) => { if (q !== r) return; const e = Math.hypot((r.x[i]! + r.x[i + 1]!) / 2 - x, (r.z[i]! + r.z[i + 1]!) / 2 - z); if (e < d) { d = e; best = i; } }); return { r, i: best }; }
   private other(x: number, z: number, y: number, self: Ribbon | null, inset: number, dy = 0.8, major = false, ramps = false): Ribbon | null {
     for (const [r, i] of this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
       if (r === self || (major && self && (r.lanes < self.lanes || (r.lanes === self.lanes && r.id > self.id)))) continue;
@@ -94,6 +100,7 @@ export class Elevated {
 
   /** Builds everything that is not part of the level deck, and the lines on all roads. Returns outlines nobody can walk through. */
   build(out: RampSink): number[][] {
+    if (VALLEY) return buildParkway(this, out);
     const solid: number[][] = [];
     for (const r of this.roads) {
       const h = r.half, at = (i: number, t: number, o: number, y: number, u: number, v: number): P5 => [r.x[i]! + r.nx[i]! * o + (r.x[i + 1]! + r.nx[i + 1]! * o - r.x[i]! - r.nx[i]! * o) * t, y, r.z[i]! + r.nz[i]! * o + (r.z[i + 1]! + r.nz[i + 1]! * o - r.z[i]! - r.nz[i]! * o) * t, u, v];

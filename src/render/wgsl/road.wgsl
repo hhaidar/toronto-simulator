@@ -75,13 +75,13 @@ fn deckAt(p: vec2f, y: f32) -> Deck {
   let at = vec2i(floor((p - DECK_AT) / DECK_CELL)); if (at.x < 0 || at.y < 0 || at.x >= DECK_W || at.y >= DECK_H) { return D; }
   let cell = segCells[arrayLength(&segCells) - u32(DECK_W * DECK_H) + u32(at.y * DECK_W + at.x)]; var best = 5.0;
   for (var i = 0u; i < cell.y; i++) {
-    let g = segs[segIdx[cell.x + i]]; if (abs(f32((g.info >> 9u) & 127u) * 0.25 - 8.0 - y) > 1.4) { continue; }
+    let g = segs[segIdx[cell.x + i]]; if (abs(f32((g.info >> 9u) & 127u) * DECK_STEP - DECK_LOW - y) > 1.4) { continue; }
     let ab = g.b - g.a; let L = max(length(ab), 1e-3); let d = ab / L; let ap = p - g.a; let t = dot(ap, d); let s = dot(ap, vec2f(-d.y, d.x));
     if ((g.info & 1u) == 1u) { if (t > 0.0 && t < L && abs(s) < abs(D.j)) { D.j = s; D.bent = g.info >> 16u; } continue; }
     let past = max(max(-t, t - L), 0.0); if (past > 0.4 + 0.22 * abs(s)) { continue; } // (on the outer side of a bend two stretches gape)
     let q = abs(s) - g.half_ + 0.5 * past; if (q < best) { best = q; D.r.s = s; D.r.half_ = g.half_; D.r.t = g.t0 + t; D.r.info = g.info & 0xffu; D.r.seg = g.info >> 16u; D.r.dir = d; }
   }
-  if (abs(D.j) > 13.0) { let k = floor(D.r.t / 21.0 + 0.5); D.j = D.r.t - 21.0 * k; D.bent = 900u + u32(i32(k) + 64); } // (in the cut and on short ramps no bent is near)
+  if (DECK_JOINTS && abs(D.j) > 13.0) { let k = floor(D.r.t / 21.0 + 0.5); D.j = D.r.t - 21.0 * k; D.bent = 900u + u32(i32(k) + 64); } // (in the cut and on short ramps no bent is near)
   return D;
 }
 /** What crosses the deck above a bent. x = steel edges, y = the open gap between them, z = the strip that was cut out and filled again on both sides, w = how that strip looks: 0 pale concrete, 1 black asphalt. */

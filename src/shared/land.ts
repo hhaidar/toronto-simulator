@@ -4,8 +4,9 @@
  */
 import { HILL_BOX, hillHeight } from './canoe-ground.ts';
 import { bankHeight, fortHeight } from './fort-ground.ts';
-import { CURB_H } from './geo-ref.ts';
+import { CURB_H, WORLD } from './geo-ref.ts';
 import { DOWNTOWN } from './sheets.ts';
+import { footing, VALLEY } from './valley.ts';
 
 /** `height`: metres above the pavement around it, null or 0 where the land is as it is everywhere. Outside `box` (x0, z0, x1, z1) nobody asks. */
 export interface Relief { id: string; box: readonly [number, number, number, number]; height(x: number, z: number): number | null; /** A landmark draws this ground itself, the lawn of the streets stays flat below it. */ own?: true }
@@ -41,7 +42,7 @@ function bowl(x: number, z: number): number {
 
 /** Everything that is not flat. Give each a box that is as small as it can be. */
 export const RELIEFS: Relief[] = DOWNTOWN ? [{ id: 'dogbowl', box: [-2637, -1086, -2464, -820], height: bowl }, { id: 'fort', box: [-2140, 246, -1796, 427], own: true, height: (x, z) => { const y = fortHeight(x, z); return y === null ? null : y - CURB_H; } },
-  { id: 'fort-centre', box: [-2360, 308, -2180, 405], own: true, height: (x, z) => { const y = bankHeight(x, z); return y === null ? null : y - CURB_H; } }, { id: 'canoe', box: HILL_BOX, height: hillHeight }] : [];
+  { id: 'fort-centre', box: [-2360, 308, -2180, 405], own: true, height: (x, z) => { const y = bankHeight(x, z); return y === null ? null : y - CURB_H; } }, { id: 'canoe', box: HILL_BOX, height: hillHeight }] : VALLEY ? [{ id: 'valley', box: [WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ], own: true, height: footing }] : [];
 
 /** Metres that the land lies above the pavement of the streets around, below 0 in a hollow. */
 export function landAt(x: number, z: number): number {

@@ -8,6 +8,7 @@
  * The heights stand on a wide grid and run straight in between, on two triangles per cell. A large surface that is cut along the lines of that grid (`cutToLand`)
  * fits everything that stands on it exactly; small things can do without. On the fine grid of land.json most lines bend nothing, and only those that do are cut along.
  */
+import { setValley, VALLEY, valleyNow, type ValleyFile } from './valley.ts';
 import type { Geo } from '../core/geo.ts';
 import { LAND } from './land-box.ts';
 import { cutRungs, frontBody, layLevel, type LevelFront, levelNear, levelled, levelSlope, type LevelBody, spliced, standsLevel } from './level.ts';
@@ -27,7 +28,7 @@ export const landHeights = new Float32Array(Math.ceil((LAND_COLS * LAND_ROWS) / 
 export const landPlanes = new Float32Array((LAND_COLS - 1) * (LAND_ROWS - 1) * 8);
 
 /** public/data/rise.json, made by tools/data/rise.ts. `cm`: centimetres above the shore. */
-export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number> }
+export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number>; /** The valley of the Don, on its own sheet. */ valley?: ValleyFile }
 /**
  * public/data/land.json, made by tools/data/land.ts. Squares of `block` cells, row by row, are cut in four wherever the land inside is not flat, again and again: `split` holds a bit for
  * each square of more than one cell (1 = cut), four to a letter. `step`: heights in centimetres of the corners of what is left, row by row, each as the difference to the one before.
@@ -51,7 +52,7 @@ export function joinSquares(f: LandFile): Float64Array {
   return h;
 }
 export function setLand(file: RiseFile | LandFile | null): void {
-  landHeights.fill(0); landPlanes.fill(0); layLevel([], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1); steepest = 0; base = null; if (!file) return;
+  landHeights.fill(0); landPlanes.fill(0); layLevel([], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1); steepest = 0; base = null; if (VALLEY) setValley((file && 'valley' in file && file.valley) || null); if (!file) return;
   if (file.cell !== LAND_CELL || file.cols !== LAND_COLS || file.rows !== LAND_ROWS) { console.warn('the heights of the land belong to another map: it stays flat'); return; }
   base = file.base; if ('split' in file) landHeights.set(joinSquares(file)); else for (let i = 0; i < file.cm.length; i++) landHeights[i] = file.cm[i]! / 100;
   const named = layLevel('split' in file ? [...(file.level ?? []), ...(file.fronts ?? []).map(frontBody)] : [], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1);
@@ -59,7 +60,7 @@ export function setLand(file: RiseFile | LandFile | null): void {
   findBends(); findWide(); seenX = NaN; steepest = 0; for (let j = 0; j < LAND_ROWS - 1; j++) for (let i = 0; i < LAND_COLS - 1; i++) { const [a, b, c, d] = [0, 1, LAND_COLS, LAND_COLS + 1].map((o) => landHeights[j * LAND_COLS + i + o]!) as [number, number, number, number]; steepest = Math.max(steepest, Math.hypot(b - a, d - b) / LAND_CELL, Math.hypot(d - c, c - a) / LAND_CELL); }
 }
 /** The land as it lies now, for another thread. */
-export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: Array.from(landHeights.subarray(0, LAND_COLS * LAND_ROWS), (h) => h * 100) });
+export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: Array.from(landHeights.subarray(0, LAND_COLS * LAND_ROWS), (h) => h * 100), ...(VALLEY ? { valley: valleyNow() ?? undefined } : {}) });
 let steepest = 0, base: number | null = null;
 /** Metres above the sea of height 0 of the land, or null as long as there is none. */
 export const landBase = (): number | null => base;
