@@ -18,7 +18,7 @@ import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
 import { clear, Elevated } from './ramps.ts';
 import { valleyGround } from './parkway.ts';
 import { riverWater } from './river.ts';
-import { VALLEY, valleyAt } from '../shared/valley.ts';
+import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import { rounder } from './slivers.ts';
 import { deckCells, deckLines } from './viaduct-lines.ts';
 import { EXACT, islands } from './islands.ts';
@@ -409,7 +409,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y, f[i + 1]!, f[i]!, f[i + 1]!, K.Side);
     const ring = d.poly.outer, n = ring.length / 2; for (let i = 0, u = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) continue; const nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3; const shut = (ax: number, az: number, bx: number, bz: number, v: number): void => { wall(ax, az, bx, bz, y, RIM, K.Side, v); prims.push(ax, y, az, bx - ax, 0, bz - az, 0, RIM - y, 0, deckFlag(M.concreteDark, true), 0); parapet(ax, az, bx, bz, nx, nz, 0, RIM, v); hard.push([ax, az, bx, bz, bx - nx, bz - nz, ax - nx, az - nz]); };
-      if (VALLEY) { for (const [p, q] of clear(L, (t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return !gapAt(x + nx * 4.7, z + nz * 4.7) || [2, 6, 12].some((k) => gate(x + nx * k, z + nz * k)); })) if ((q - p) * L > 0.3) shut(x0 + (x1 - x0) * p, z0 + (z1 - z0) * p, x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, u + p * L); u += L; continue; } // (open where a ramp comes up to the street)
+      if (VALLEY) { for (const [p, q] of clear(L, (t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return !gapAt(x + nx * 4.7, z + nz * 4.7) || spanned(x + nx * 1.5, z + nz * 1.5) || spanned(x + nx * 4.7, z + nz * 4.7) || [2, 6, 12].some((k) => gate(x + nx * k, z + nz * k)); })) if ((q - p) * L > 0.3) shut(x0 + (x1 - x0) * p, z0 + (z1 - z0) * p, x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, u + p * L); u += L; continue; } // (open where a ramp comes up to the street, and where the next piece of the bridge begins)
       if (!gapAt((x0 + x1) / 2 + nx * 1.4, (z0 + z1) / 2 + nz * 1.4)) { u += L; continue; }
       shut(x0, z0, x1, z1, u); u += L;
     }

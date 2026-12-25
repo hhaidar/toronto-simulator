@@ -4,7 +4,7 @@
  */
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
-import { spanned, V_CELL, V_W, valley, valleyAt, valleyTris } from '../shared/valley.ts';
+import { V_CELL, V_W, valley, valleyAt, valleyNow, valleyTris } from '../shared/valley.ts';
 import { M } from '../core/materials.ts';
 import type { Geo } from '../core/geo.ts';
 import { clear, type Elevated, type RampSink, type Ribbon } from './ramps.ts';
@@ -77,8 +77,13 @@ export function parkwaySteel(s: StreetsFile, e: Elevated, at: (x: number, z: num
 
 /** The land of the valley as triangles: corners x, y, z, and how it rises to the east and to the south. */
 export function valleyGround(corner: (x: number, y: number, z: number, u: number, v: number) => number, tri: (a: number, b: number, c: number, at: readonly number[]) => void): void {
-  if (!valley) return; const seen = new Map<number, number>(), h = valley, X = (o: number) => WORLD.minX + (o % V_W) * V_CELL, Z = (o: number) => WORLD.minZ + Math.floor(o / V_W) * V_CELL, Y = (o: number): number => { const y = CURB_H + h[o]!; return y > -0.4 && spanned(X(o), Z(o)) ? -0.4 : y; }, // (below a street bridge it stays under the asphalt)
+  if (!valley) return; const seen = new Map<number, number>(), h = valley, X = (o: number) => WORLD.minX + (o % V_W) * V_CELL, Z = (o: number) => WORLD.minZ + Math.floor(o / V_W) * V_CELL, Y = (o: number): number => CURB_H + h[o]!,
     rise = (a: number, b: number, d: number) => ((h[b] ?? 0) - (h[a] ?? 0)) / d;
   const id = (o: number): number => { let i = seen.get(o); if (i === undefined) { const c = o % V_W, e = c < V_W - 1 ? o + 1 : o, w = c ? o - 1 : o, s = o + V_W < h.length ? o + V_W : o, n = o >= V_W ? o - V_W : o; i = corner(X(o), Y(o), Z(o), rise(w, e, 2 * V_CELL), rise(n, s, 2 * V_CELL)); seen.set(o, i); } return i; };
-  for (let t = 0; t < valleyTris.length; t += 3) { const a = valleyTris[t]!, b = valleyTris[t + 1]!, c = valleyTris[t + 2]!; tri(id(a), id(b), id(c), [X(a), Y(a), Z(a), X(b), Y(b), Z(b), X(c), Y(c), Z(c)]); }
+  const trim = valleyNow()?.trim, gone = new Set<number>(); let last = 0; for (const d of trim?.gone ?? []) gone.add((last += d));
+  for (let t = 0; t < valleyTris.length; t += 3) { if (gone.has(t / 3)) continue; const a = valleyTris[t]!, b = valleyTris[t + 1]!, c = valleyTris[t + 2]!; tri(id(a), id(b), id(c), [X(a), Y(a), Z(a), X(b), Y(b), Z(b), X(c), Y(c), Z(c)]); }
+  // beside and below the streets, what is left of those that would come up through the asphalt
+  if (!trim) return; const p = trim.at.slice(), ids: number[] = [], near = (x: number, z: number): number => Math.min(V_W - 1, Math.max(0, Math.round((x - WORLD.minX) / V_CELL))) + V_W * Math.max(0, Math.round((z - WORLD.minZ) / V_CELL));
+  for (let i = 3; i < p.length; i++) p[i]! += p[i - 3]!; for (let i = 0; i < p.length; i += 3) { const x = (p[i] = WORLD.minX + p[i]! / 100), z = WORLD.minZ + p[i + 1]! / 100, y = CURB_H + p[i + 2]! / 100, o = near(x, z), q = o % V_W; p[i + 1] = y; p[i + 2] = z; ids.push(corner(x, y, z, rise(q ? o - 1 : o, q < V_W - 1 ? o + 1 : o, 2 * V_CELL), rise(o >= V_W ? o - V_W : o, o + V_W < h.length ? o + V_W : o, 2 * V_CELL))); }
+  for (let k = 0, o = 0, three: number[] = []; k < trim.of.length; k++) { three.push((o += trim.of[k]!)); if (three.length === 3) { tri(ids[three[0]!]!, ids[three[1]!]!, ids[three[2]!]!, three.flatMap((v) => [p[v * 3]!, p[v * 3 + 1]!, p[v * 3 + 2]!])); three = []; } }
 }

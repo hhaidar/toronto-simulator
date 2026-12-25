@@ -7,7 +7,7 @@ import { SHEETS } from '../../src/shared/sheets.ts';
 
 const ROOT = join(import.meta.dir, '../..'), [sheet = '', from] = process.argv.slice(2), STEPS = ['buildings', 'streets', 'rise', 'ramp-clear', 'viaduct', 'lane-room', 'bikeshare', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'tram-room', 'supports', 'roadsigns', 'parking', 'patios', 'yards', 'extras --first', 'fences', 'extras', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket'];
 /** The Don Valley has ground of its own (tools/valley), and no rails, patios of streetcars or gardens seen from above yet. `bun tools/valley/fetch.ts` has to have run once. */
-if (sheet === 'valley') STEPS.splice(0, STEPS.length, 'buildings', 'valley/lie', 'streets', 'valley/woods', 'valley/settle', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'extras --first', 'fences', 'extras', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket');
+if (sheet === 'valley') STEPS.splice(0, STEPS.length, 'buildings', 'valley/lie', 'streets', 'lane-room', 'valley/woods', 'valley/settle', 'valley/trim', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'extras --first', 'fences', 'extras', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket');
 if (!(sheet in SHEETS) || sheet === 'downtown') { console.error(`which sheet? ${Object.keys(SHEETS).filter((s) => s !== 'downtown').join(', ')}`); process.exit(1); }
 const first = from ? STEPS.indexOf(from) : 0; if (first < 0) { console.error(`steps: ${STEPS.join(', ')}`); process.exit(1); }
 for (const step of STEPS.slice(first)) {

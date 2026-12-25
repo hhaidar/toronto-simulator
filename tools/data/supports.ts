@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { BuildingRec } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
 import { CURB_H, worldGrid } from '../../src/shared/geo-ref.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { inRing } from '../../src/world/rings.ts';
 import { POST, type Pillar, type Rod } from '../../src/world/supports-types.ts';
 import { flags } from '../lib/browser.ts';
@@ -191,7 +192,7 @@ for (const b of all.sort(low)) {
 const floorAt = cutFloor(streets), piers: Pillar[] = [], down = diving(streets), dive = Field.lines(streets.rail.filter((_, i) => down[i])), BESIDE = 0.42 + DIVE.half + 0.4; // (and none in the walls of the fly-under's trench)
 /** Beside the roads that pass below as well: how much room is left between a place and their parapets. */
 const sunkRoads = streets.edges.filter((e) => e.elev?.some((v) => v < -1)), beside = (x: number, z: number): number => { let d = 99; for (const e of sunkRoads) for (let i = 2; i < e.pts.length; i += 2) { const ax = e.pts[i - 2]!, az = e.pts[i - 1]!, dx = e.pts[i]! - ax, dz = e.pts[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t) - e.width / 2 - 0.65); } return d; };
-for (const d of streets.decks) if (d.kind === 'bridge') {
+for (const d of streets.decks) if (d.kind === 'bridge' && !VALLEY) { // (the bridges of the Don Valley have theirs from tools/valley/furnish.ts)
   const o = d.poly.outer, [ax, az, bx, bz] = bounds(o), cx = (ax + bx) / 2, cz = (az + bz) / 2, R = 0.42, need = R + 1.95; let ux = 1, uz = 0, best = Infinity;
   for (const l of streets.rail) for (let i = 2; i < l.length; i += 2) { const q = Math.hypot((l[i]! + l[i - 2]!) / 2 - cx, (l[i + 1]! + l[i - 1]!) / 2 - cz); if (q < best && Math.abs(l[i]! - l[i - 2]!) > 0.5) { best = q; [ux, uz] = unit(l[i]! - l[i - 2]!, l[i + 1]! - l[i - 1]!); if (ux < 0) { ux = -ux; uz = -uz; } } }
   const at = (s: number, v: number): [number, number] => [cx + ux * s - uz * v, cz + uz * s + ux * v], long = Math.hypot(bx - ax, bz - az) / 2, room = (s: number, v: number): boolean => { const [x, z] = at(s, v); return inRing(o, x, z) && rail.near(x, z, need).d >= need && beside(x, z) > R + 0.25 && (diveAt(x) < 0.05 || dive.near(x, z, BESIDE).d >= BESIDE); }; let last = -Infinity, rows = 0;
