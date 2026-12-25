@@ -33,7 +33,7 @@ async function guess(): Promise<Grid> {
     g = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = X0 + i * C, z = Z0 + j * C; let river = 1e9; for (const [a, b] of pts) river = Math.min(river, Math.hypot(a - x, b - z)); let s = 0, c = 0; for (const [a, b, e] of ground) { const d2 = (a - x) ** 2 + (b - z) ** 2; if (e < floor(b) + 9 && z < 2600) continue; const q = 1 / (d2 + 6000) ** 1.6; s += e * q; c += q; } const top = s / c, low = floor(z), t = Math.max(0, Math.min(1, (river - 130) / 110)); g.push(Math.round((low + (top - low) * t * t * (3 - 2 * t)) * 100) / 100); }
     writeFileSync(file, JSON.stringify(g));
   }
-  return { w, h, at(x, z) { const u = (x - X0) / C, v = (z - Z0) / C, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return NaN; const p = u - i, q = v - j, o = j * w + i; return (g[o]! * (1 - p) + g[o + 1]! * p) * (1 - q) + (g[o + w]! * (1 - p) + g[o + w + 1]! * p) * q; } };
+  return { w, h, at(x, z) { const u = (x - X0) / C, v = (z - Z0) / C, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return NaN; const p = u - i, q = v - j, o = j * w + i, dry = 76.6 - Math.max(0, 3900 - z) / 120; /* (above the lake where it is near) */ return Math.max(dry, (g[o]! * (1 - p) + g[o + 1]! * p) * (1 - q) + (g[o + w]! * (1 - p) + g[o + w + 1]! * p) * q); } };
 }
 const G = STANDIN ? await guess() : fromTiff();
 /** Height of the bare ground above the sea, or NaN where nobody has measured it. */

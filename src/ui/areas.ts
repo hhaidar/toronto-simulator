@@ -5,7 +5,7 @@
 import { SHEET, SHEETS, type Sheet } from '../shared/sheets.ts';
 
 /** Those that are ready. */
-export const AREAS: readonly Sheet[] = [SHEETS.downtown, SHEETS.queenspark];
+export const AREAS: readonly Sheet[] = [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley];
 /** The one this page shows. */
 export const AREA = SHEET;
 /** Where that part of the city is found. What belongs to a spot of this one stays behind; whatever else stands in the address comes along. `place`: one of its well-known places. */

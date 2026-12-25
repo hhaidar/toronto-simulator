@@ -54,8 +54,8 @@ export function dig(h: Float32Array, near: Float32Array, tol: Float32Array, all:
     }
   }
   for (const [o, [d, y]] of best) {
-    if (near[o]! < 2.6) continue; const free = Math.min(1, (near[o]! - 2.6) / 4), was = h[o]!, wish = d < 0 ? Math.min(was, y - 0.15 - 0.85 * Math.min(1, -d / 3.5)) : Math.max(y + 0.12 + 0.3 * Math.min(1, d / 2), Math.min(was, y + 0.35 + d * 0.8)); // (drawn a kerb's height higher, as everything here)
-    h[o] = was + (wish - was) * free; tol[o] = Math.min(tol[o]!, 0.1);
+    if (near[o]! < 2.6) continue; const free = Math.min(1, (near[o]! - 2.6) / 4), was = h[o]!, at = y - 0.15 + d * 0.27, wish = d < 0 ? Math.max(y - 1.15, at) : Math.max(Math.min(at, y + 0.5), Math.min(was, y + 0.1 + d * 0.8)); // (evenly through the level of the water, or the shore has teeth; drawn a kerb's height higher, as everything here)
+    h[o] = was + (wish - was) * free; tol[o] = Math.min(tol[o]!, Math.abs(d) < 7 ? 0.05 : 0.1);
   }
 }
 

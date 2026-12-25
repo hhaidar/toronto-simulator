@@ -594,7 +594,7 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
     case 13u: { s = trackSurf(p, d, dx, dy, fp); flat_ = 0.6; keep = gKeep; }
     case 9u: { let tt = frame.camPos.w;
       if (gWild) { // the Don: shallow and brown, it runs along d
-        let q = vec2f(dot(p, d), d.x * p.y - d.y * p.x); let quick = 0.55 + 0.5 * vnoise(p * 0.05); let near = 1.0 - smoothstep(0.03, 0.3, fp);
+        let q = vec2f(dot(p, d), d.x * p.y - d.y * p.x); let quick = 0.62; /* the same everywhere: times the clock, any difference would tear the ripples apart */ let near = 1.0 - smoothstep(0.03, 0.3, fp);
         let a = vnoised(q * vec2f(0.5, 1.1) - vec2f(tt * quick, 0.0)); let b = vnoised(q * vec2f(1.7, 3.1) - vec2f(tt * quick * 2.1, 7.0)); let n = (a.yz * 0.035 + b.yz * 0.03 * near) + ringsAt(p, tt, frame.wx0.x) * 0.12 * near; let w2 = d * n.x + vec2f(-d.y, d.x) * n.y;
         s = Surf(vec3f(0.0), 0.7, vec3f(0.0, 1.0, 0.0), 0.0002, (frame.ambUp.rgb + frame.keyCol.rgb * max(frame.keyDir.y, 0.0) * 0.2) * mix(vec3f(0.082, 0.078, 0.042), vec3f(0.050, 0.060, 0.034), fbm2(p * 0.04)), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(-w2.x, 1.0, -w2.y)); return s;
       }
