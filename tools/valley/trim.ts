@@ -9,7 +9,7 @@ import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import type { RiseFile } from '../../src/shared/rise.ts';
 import { setValley, V_CELL, V_W, valley, valleyTris, VALLEY, type ValleyFile } from '../../src/shared/valley.ts';
-import { diff, fromPath, inter, pieces, polySet, setArea, shoelace, type Line, type Paths } from '../data/streets-geom.ts';
+import { buffer, diff, fromPath, inter, pieces, polySet, setArea, shoelace, toPolys, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 
 if (!VALLEY) throw new Error('only for SHEET=valley');
@@ -18,7 +18,9 @@ const DEEP = -0.3, CELL = 60;
 const s = (await Bun.file(baked('streets.json')).json()) as StreetsFile, rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley: ValleyFile }; delete rise.valley.trim; setValley(rise.valley);
 const h = valley!, X = (o: number) => WORLD.minX + (o % V_W) * V_CELL, Z = (o: number) => WORLD.minZ + Math.floor(o / V_W) * V_CELL;
 
-const polys = [...s.road, ...s.sidewalk].map((p) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.outer.length; i += 2) { a = Math.min(a, p.outer[i]!); c = Math.max(c, p.outer[i]!); b = Math.min(b, p.outer[i + 1]!); d = Math.max(d, p.outer[i + 1]!); } return { rings: [p.outer, ...(p.holes ?? [])], box: [a, b, c, d] as const }; });
+/** Raised roads near the height of the street, over which the ground would come up just the same. */
+const raised = toPolys(union(...s.edges.flatMap((e) => (e.elev ?? []).flatMap((y, i, l) => (i && Math.min(Math.abs(y), Math.abs(l[i - 1]!)) < 0.35 ? [buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2 - 0.05, 'butt')] : [])))), 0.3);
+const polys = [...s.road, ...s.sidewalk, ...raised].map((p) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.outer.length; i += 2) { a = Math.min(a, p.outer[i]!); c = Math.max(c, p.outer[i]!); b = Math.min(b, p.outer[i + 1]!); d = Math.max(d, p.outer[i + 1]!); } return { rings: [p.outer, ...(p.holes ?? [])], box: [a, b, c, d] as const }; });
 /** What is paved within one square of the city: the streets are one outline of some hundred thousand corners. */
 const cells = new Map<string, Paths>(), paved = (i: number, j: number): Paths => { const k = `${i},${j}`; let p = cells.get(k); if (!p) { const x = i * CELL, z = j * CELL, sq = polySet([[[x, z, x + CELL, z, x + CELL, z + CELL, x, z + CELL]]]); p = []; for (const q of polys) if (q.box[0] < x + CELL && q.box[2] > x && q.box[1] < z + CELL && q.box[3] > z) p.push(...inter(polySet([q.rings]), sq)); cells.set(k, p); } return p; };
 
