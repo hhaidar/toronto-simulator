@@ -3,9 +3,10 @@
  * that still meets something taller than a quay. A ray that climbs faster can only reach the sky, so nobody has to trace it.
  * Always errs on the high side.
  */
-import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
+import { AROUND } from '../../shared/around.ts';
+import { LAKE_Y } from '../../shared/geo-ref.ts';
 
-export const SKYLINE = { cell: 25, x0: WORLD.minX - 20, z0: WORLD.maxZ - 600, w: Math.ceil((WORLD.sizeX + 40) / 25), h: 40, headings: 64 };
+const [x0, z0, cell, w, h] = AROUND.skyline; export const SKYLINE = { cell, x0, z0, w, h, headings: 64 };
 const BLOCKED = 1e4, LOW = 2.4;
 
 export interface HeightMap { data: Float32Array; w: number; h: number; texel: number; x0: number; z0: number }

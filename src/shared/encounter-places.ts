@@ -1,8 +1,10 @@
 /** Where the rare figures of world/encounters.ts turn up. Metres, x to the east, z to the south; `yaw` 0 looks north, a quarter turn more looks west. */
+/** x, z, and metres above the pavement. */ export type Tread = readonly [x: number, z: number, high: number];
 export interface EncounterPlace {
   act: 'strong' | 'star' | 'premier' | 'mayor'; /** sheet of the map (shared/sheets.ts), if it is not downtown */ sheet?: string; /** where the one stands whom all this is about, and which way they look */ x: number; z: number; yaw: number;
-  /** hours of the day between which it may begin */ from: number; till: number;
+  /** hours of the day between which it may begin */ from: number; till: number; /** on how many of the parts of a day, if not as often as the others of its kind (encounters.ts) */ odds?: number;
   /** the star and the premier: the door that they come out of, and where their car stands at the kerb (its middle and which way it points) */ door?: readonly [x: number, z: number]; car?: readonly [x: number, z: number, yaw: number];
+  /** instead of `door`, where the simulation knows neither door nor kerb: out of the house, from behind the wall to where they stand and wave, then down to the pavement; and the drive that the car takes, up to where it waits for a gap in the street, before the path of those who walk along it */ steps?: { out: readonly Tread[]; down: readonly Tread[] }; drive?: readonly (readonly [x: number, z: number])[];
 }
 export const ENCOUNTER_PLACES: readonly EncounterPlace[] = [
   // the strong man, on the pavement of the square, a few metres beside the lines on which people cross it: at the corner of Yonge Street, in the south, and at Dundas Street
@@ -50,6 +52,10 @@ export const ENCOUNTER_PLACES: readonly EncounterPlace[] = [
   { act: 'premier', x: -225.6, z: 750.2, yaw: -1.65, from: 8, till: 17.5, door: [-236.3, 745.8], car: [-226.7, 752.7, 1.49] }, // Queens Quay
   { act: 'premier', x: -963.5, z: -554.4, yaw: 1.56, from: 11, till: 17.5, door: [-961.5, -558.8], car: [-968.6, -547.9, 1.56] }, // Queen Street West
   { act: 'premier', x: -1036.5, z: -554.1, yaw: 1.56, from: 10, till: 17.5, door: [-1032.8, -559.7], car: [-1034.6, -548.6, 1.56] }, // Queen Street West
+  // the premier at the seat of the government: out of the main door, down the steps, and the car waits on the drive
+  { act: 'premier', sheet: 'queenspark', x: -7.25, z: 781.6, yaw: 3.14, from: 8.5, till: 17.5, odds: 0.35 /* one arrives right before it */, car: [3.4, 793.1, 1.571],
+    steps: { out: [[-5.55, 763.6, 1.96], [-7.42, 763.9, 1.96], [-7.41, 766.7, 1.96], [-7.39, 768.5, 0.85], [-7.33, 773.3, 0.85], [-7.32, 773.9, 0.56], [-7.3, 775.6, 0.56]], down: [[-7.27, 777.3, 0.56], [-7.26, 778.9, 0]] },
+    drive: [[-12, 794.6], [-28, 798.8], [-37, 800], [-47, 803], [-55, 805], [-63, 808.6], [-69, 811.2], [-74.6, 814.4]] },
 ];
 /** Frames of the clip `press` in which the arms are straight again: whoever claps along claps then (tools/encounters/moves.ts checks it). */
 export const PRESS_TOPS: readonly number[] = [31, 67, 101, 149];

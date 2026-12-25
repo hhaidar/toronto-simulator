@@ -9,7 +9,7 @@ export interface PropLight { pos: V3; color: [number, number, number]; intensity
 export type WireRun = [id: 'wire' | 'wire-black', h: number, a: V3, b: V3];
 
 /** Something of a landmark that is only drawn from nearby, or that stands in many places: its levels from near to far, how far away each gives way to the next, from where on none is drawn, and where it stands: x, y, z and turn in the landmark's own frame. Rays do not see it: what matters to them belongs into `far`. */
-export interface Piece { id: string; lods: Geo[]; lodDist?: number[]; maxDist: number; at: readonly (readonly [number, number, number, number])[] }
+export interface Piece { id: string; lods: Geo[]; lodDist?: number[]; maxDist: number; /** Only there in winter (src/world/seasonal.ts), and then in the way: circles x, z, radius about its middle. */ winter?: true; bump?: readonly (readonly [number, number, number])[]; at: readonly (readonly [number, number, number, number])[] }
 
 export interface LandmarkBuild {
   geo: Geo; /** Small things that cost nothing from afar. */ pieces?: readonly Piece[];

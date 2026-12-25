@@ -8,9 +8,11 @@
  * the waves mirror. Both cost next to nothing when no water is in view.
  */
 import * as pc from 'playcanvas';
+import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
 import { bedAt } from '../../shared/rail.ts';
+import { DOWNTOWN } from '../../shared/sheets.ts';
 import type { StreetsFile } from '../../shared/city-types.ts';
 import type { Renderer } from '../renderer.ts';
 import { soon } from '../ahead.ts';
@@ -44,7 +46,7 @@ const QUAD = 'attribute aPosition: vec2f;\n@vertex fn vertexMain(input: VertexIn
 const sheltered = (open: number): number => { const t = Math.min(1, Math.max(0, (open - 0.06) / 0.54)); return 0.2 + 0.8 * t * t * (3 - 2 * t); };
 
 // here and not in the constructor, so that the programs can be compiled long before the lake is there
-registerChunk('shore', `const LAKE_Y: f32 = ${LAKE_Y};\n${shoreSrc}`); registerChunk('sea', `const CELL: f32 = ${CELL};\nconst SPAN: f32 = ${SPAN}.0;\n${seaSrc}`); registerChunk('wake', `${WAKE_CONSTS}${wakeSrc}`);
+registerChunk('shore', `const LAKE_Y: f32 = ${LAKE_Y};\nconst QUAYS: f32 = ${AROUND.quays.toFixed(1)};\n${shoreSrc}`); registerChunk('sea', `const CELL: f32 = ${CELL};\nconst SPAN: f32 = ${SPAN}.0;\n${seaSrc}`); registerChunk('wake', `${WAKE_CONSTS}${wakeSrc}`);
 
 /** The program of WaterLight. */
 export const waterLight = (): { vertexWGSL: string; fragmentWGSL: string } => { const [vertexWGSL, fragmentWGSL] = shareStructs(QUAD, assemble(lightSrc)); return { vertexWGSL, fragmentWGSL }; };
@@ -68,7 +70,7 @@ class WaterLight extends LightPass {
 
 /** Middle and radius of every pool and fountain basin in town. */
 const poolsOf = (streets: StreetsFile): [number, number, number][] => streets.pool.map(({ outer: o }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]!); c = Math.max(c, o[i]!); b = Math.min(b, o[i + 1]!); d = Math.max(d, o[i + 1]!); } return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b) / 2]; });
-/** Is the lake in sight from here? */ export const lakeSeen = (p: Eye): boolean => p.y > 12 || p.z > 520 || p.x < WORLD.minX - 120 || p.x > WORLD.maxX + 120;
+/** Is the lake in sight from here? */ export const lakeSeen = (p: Eye): boolean => p.y > 12 || (DOWNTOWN && (p.z > 520 || p.x < WORLD.minX - 120 || p.x > WORLD.maxX + 120));
 const poolsSeen = (pools: readonly [number, number, number][], p: Eye): boolean => pools.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 260);
 /** Is any water in sight from here? */ export const waterSeen = (streets: StreetsFile, p: Eye): boolean => lakeSeen(p) || poolsSeen(poolsOf(streets), p);
 interface Eye { readonly x: number; readonly y: number; readonly z: number }
@@ -112,8 +114,13 @@ export class Lake {
   /** Metres from a point to the water's edge, negative on land. Known near the modelled city only. */
   distanceToWater(x: number, z: number): number { return toWater(this.near, x, z); }
 
+  /** From the street water shows up to this many metres away: farther off houses hide it. Downtown it lies in the south only, on other sheets it may be a brook in some corner. */
+  private byWater(x: number, z: number): boolean {
+    if (DOWNTOWN) return z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
+  }
+
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }): void {
-    const seen = lakeSeen(cam); this.mesh.visible = seen; this.light.enabled = seen || poolsSeen(this.pools, cam); if (seen) soon('Lake'); if (this.light.enabled) soon('WaterLight');
+    const seen = DOWNTOWN ? lakeSeen(cam) : cam.y > 12 || this.byWater(cam.x, cam.z); this.mesh.visible = seen; this.light.enabled = seen || poolsSeen(this.pools, cam); if (seen) soon('Lake'); if (this.light.enabled) soon('WaterLight');
     const s = this.sea; s.update(env.time, dt, env.wind * (1 - 0.5 * env.night), env.windDir); // the air over a harbour calms down at night
     const wx = Math.cos(env.windDir), wz = Math.sin(env.windDir); this.gx += wx * env.wind * 0.55 * dt; this.gz += wz * env.wind * 0.55 * dt; s.drift[0] = (this.gx * 0.25) % 23600; s.drift[1] = (this.gz * 0.25) % 23600;
     this.land.update(env, dt, cam, seen);

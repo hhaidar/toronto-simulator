@@ -15,12 +15,16 @@ import { POT, POTS } from '../models/landmarks/square-seats.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { grounded, type FencesFile } from './fences-types.ts';
-import { climb } from './ivy.ts';
+import { DRAPES } from '../models/landmarks/campus-plan.ts';
+import { UOFT_IVY } from '../models/landmarks/uoft-ivy.ts';
+import { climb, climbLandmarks, drape, greenWalls, type Stick } from './ivy.ts';
 import { moreTrees } from './lawntrees.ts';
 import { PLANTS } from '../models/plants/species.ts';
 import { FrontGardens } from './front-gardens.ts';
 import type { HomesFile } from './homes-types.ts';
 import { landAt } from '../shared/land.ts';
+import { LAWN } from '../models/landmarks/uoft-circle-plan.ts';
+import { SHEET, downtown } from '../shared/sheets.ts';
 
 export const { cell: CELL, w: COLS, h: ROWS, x0: CX, z0: CZ } = worldGrid(24, 12);
 /** A bed around a street tree, as src/world/ground.ts draws it: middle, half sizes along x and z, and the number that decides what lies in it. */
@@ -43,11 +47,11 @@ const rim = (r: readonly number[], x: number, z: number): number => { let b = 1e
 const smooth2 = (x: number, z: number, k: number): number => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash2(i + k * 57, j) * (1 - u) + hash2(i + 1 + k * 57, j) * u) * (1 - v) + (hash2(i + k * 57, j + 1) * (1 - u) + hash2(i + 1 + k * 57, j + 1) * u) * v; };
 const rgb = (r: number, g: number, b: number): number => (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16)) >>> 0;
 /** Squares and traffic islands that carry raised beds with a stone rim: pavements whose middle lies in one of these boxes (x0, z0, x1, z1). */
-const RAISED: [number, number, number, number][] = [[-345, -1395, -285, -300]];
+const RAISED: [number, number, number, number][] = downtown([[-345, -1395, -285, -300]]);
 /** Meadows between the paths of the Music Garden and on the dunes of HTO: x, z, radius, recipe, how full. */
-const MEADOWS: [number, number, number, number, number][] = [[-1378, 748, 20, 3, 0.8], [-1350, 747, 11, 0, 0.85], [-1262, 800, 7, 6, 0.8], [-905, 838, 6, 6, 0.75]];
+const MEADOWS: [number, number, number, number, number][] = downtown([[-1378, 748, 20, 3, 0.8], [-1350, 747, 11, 0, 0.85], [-1262, 800, 7, 6, 0.8], [-905, 838, 6, 6, 0.75]]);
 /** The wild western and southern slope of the hill in Canoe Landing Park, with shrubs in the long grass; planted last. */
-const WILD: typeof MEADOWS = [[-1511, 505, 7, 3, 0.4], [-1504.5, 521, 7.5, 0, 0.45], [-1509, 514, 6, 5, 0.3], [-1501, 535, 7, 5, 0.35], [-1484, 547.5, 5, 3, 0.4], [-1473, 545, 5, 5, 0.3]];
+const WILD: typeof MEADOWS = downtown([[-1511, 505, 7, 3, 0.4], [-1504.5, 521, 7.5, 0, 0.45], [-1509, 514, 6, 5, 0.3], [-1501, 535, 7, 5, 0.35], [-1484, 547.5, 5, 3, 0.4], [-1473, 545, 5, 5, 0.3]]);
 /** Flower colours as gardeners buy them. */
 const PAINT = { summer: [rgb(0.9, 0.34, 0.56), rgb(0.86, 0.12, 0.16), rgb(0.95, 0.95, 0.93), rgb(0.5, 0.27, 0.68), rgb(0.98, 0.62, 0.68), rgb(0.96, 0.78, 0.2)], lily: [rgb(0.96, 0.58, 0.14), rgb(0.97, 0.82, 0.25), rgb(0.78, 0.2, 0.14)], daisy: [rgb(0.96, 0.73, 0.12), rgb(0.8, 0.4, 0.62), rgb(0.95, 0.94, 0.9)], canna: [rgb(0.9, 0.16, 0.08), rgb(0.98, 0.52, 0.12), rgb(0.93, 0.32, 0.36), rgb(0.97, 0.8, 0.22)], vine: [rgb(0.37, 0.47, 0.16), rgb(0.41, 0.49, 0.2), rgb(0.3, 0.13, 0.24), rgb(0.44, 0.58, 0.36)], spike: [rgb(0.38, 0.29, 0.68), rgb(0.5, 0.42, 0.78), rgb(0.3, 0.3, 0.7)] };
 /** What a gardener puts together: along the edge, in the middle, behind, and what closes the gaps. */
@@ -131,7 +135,7 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   // ovals of summer flowers in the larger lawns, where people pass
   const walk = new Mask(0.5); for (const l of [s.sidewalk, s.plaza]) for (const p of l) walk.fill(p); const ovals: [number, number][] = [];
   for (const p of s.grass) {
-    const r = p.outer, a = area(r), size = Math.abs(a); if (size < 320 || size > 60000) continue; const sg = a > 0 ? 1 : -1, n = r.length / 2, spots: [number, number, number, number][] = []; let want = Math.min(5, Math.round(size / 1500 + 0.5)), walked = 5;
+    const r = p.outer, a = area(r), size = Math.abs(a); if (size < 320 || size > 60000 || (SHEET.id === 'queenspark' && within(r, LAWN[0], LAWN[1]))) continue; const sg = a > 0 ? 1 : -1, n = r.length / 2, spots: [number, number, number, number][] = []; let want = Math.min(5, Math.round(size / 1500 + 0.5)), walked = 5;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = r[i * 2]!, az = r[i * 2 + 1]!, dx = r[j * 2]! - ax, dz = r[j * 2 + 1]! - az, L = Math.hypot(dx, dz) || 1; for (; walked < L; walked += 4) { const x = ax + (dx * walked) / L, z = az + (dz * walked) / L, nx = (-dz / L) * sg, nz = (dx / L) * sg; if (walk.at(x - nx * 1.3, z - nz * 1.3) && !lots.at(x - nx * 1.3, z - nz * 1.3)) spots.push([x + nx * 2.5, z + nz * 2.5, dx / L, dz / L]); } walked -= L; }
     spots.sort((u, v) => hash2(Math.round(u[0] * 3), Math.round(u[1] * 3)) - hash2(Math.round(v[0] * 3), Math.round(v[1] * 3)));
     for (const [x, z, ux, uz] of spots) { if (want < 1) break; const k = hash2(Math.round(x), Math.round(z)), A = 2 + 0.9 * k, B = 1.05 + 0.3 * k; if (ovals.some(([u, v]) => Math.hypot(u - x, v - z) < 17)) continue; const at = (e: number, t: number): [number, number] => [x + ux * Math.cos(t) * A * e - uz * Math.sin(t) * B * e, z + uz * Math.cos(t) * A * e + ux * Math.sin(t) * B * e]; let ok = true; for (let t = 0; t < 6.28 && ok; t += 0.35) for (const e of [0.1, 0.55, 1, 1.3]) { const [X, Z] = at(e, t); if (!mown.at(X, Z) || dug.at(X, Z) || paths.at(X, Z) || solid.at(X, Z) || g.busy.at(X, Z) || Math.abs(landAt(X, Z)) > 0.03) { ok = false; break; } } if (!ok) continue;
@@ -146,7 +150,8 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   }
   // hedges of the map, clipped, in pieces of a metre
   for (const [x0, z0, x1, z1] of (fences?.hedges ?? []) as [number, number, number, number][]) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L)), ux = (x1 - x0) / (L || 1), uz = (z1 - z0) / (L || 1), h = hash2(Math.round(x0 / 40), Math.round(z0 / 40)), kind = h < 0.5 ? 'yew' : 'privet'; for (let i = 0; i < n; i++) { const d = ((i + 0.5) * L) / n, x = x0 + ux * d, z = z0 + uz * d; if (paths.at(x, z) || solid.at(x, z)) continue; g.put(kind, x, z, Math.atan2(-uz, ux) + (R.next() < 0.5 ? Math.PI : 0), Math.max(0.6, L / n) * 1.02, (0.9 + 0.25 * h) * R.range(0.985, 1.015)); g.block(x, z, 0.45); } }
-  climb(b, solid, R, (kind, x, y, z, yaw, size, turn) => g.put(kind, x, z, yaw, size, 1, (((Math.max(1, Math.min(255, Math.round((turn / Math.PI) * 127) + 128)) << 24) >>> 0) + 0xffffff) >>> 0, G + y));
+  const stick: Stick = (kind, x, y, z, yaw, size, turn) => g.put(kind, x, z, yaw, size, 1, (((Math.max(1, Math.min(255, Math.round((turn / Math.PI) * 127) + 128)) << 24) >>> 0) + 0xffffff) >>> 0, G + y);
+  climb(b, solid, R, stick); greenWalls(new Rand(9157), stick); drape(DRAPES, stick); if (SHEET.id === 'queenspark') climbLandmarks(UOFT_IVY, stick);
   // tubs on the squares, baskets under the old lamps: neighbours carry the same colours
   for (const [id, x, z, yaw] of s.furniture) if (id === 'planter') { const block = Math.floor(hash2(Math.round(x / 75), Math.round(z / 75)) * 64), c = Math.cos(yaw), n = Math.sin(yaw), at = (kind: string, u: number, v: number, turn: number, size: number, tint: number, y = 0.5): void => g.put(kind, x + c * u + n * v, z - n * u + c * v, yaw + turn, size, R.range(0.93, 1.07), tint, G + y), one = PAINT.summer[block % 6]!, two = PAINT.summer[(block * 5 + 2) % 6]!, vine = PAINT.vine[(block >> 2) % 4]!;
     at('urn', 0, 0, R.next() * 6.283, R.range(0.88, 1.05), PAINT.canna[(block >> 1) % 4]!); for (let k = 0; k < 4; k++) { const a = k * 1.5708; at('annual', Math.sin(a + 0.785) * 0.42, Math.cos(a + 0.785) * 0.42, R.next() * 6.283, R.range(0.72, 0.84), k & 1 ? one : two); at('trail', -Math.sin(a) * 0.58, -Math.cos(a) * 0.58, a, 1, vine, 0.56); } }

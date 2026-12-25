@@ -50,12 +50,12 @@ export function plateFine(g: Geo, c: V3, n: V3, rear: boolean): void {
   if (rear) for (const x of [-0.07, 0.07]) { const A = P(x - 0.02, h + 0.012, 0.012), B = P(x + 0.02, h + 0.012, 0.012); g.use(VM.trim); sweep(g, [A, B], n, barProfile(0.012, 0.03, 0.003), {}); g.use(FM.white); g.quad(P(x - 0.015, h + 0.0055, 0.02), P(x + 0.015, h + 0.0055, 0.02), P(x + 0.015, h + 0.0055, 0.004), P(x - 0.015, h + 0.0055, 0.004)); }
 }
 
-/** The arm of a wiper with the cap over its nut, and the blade with the bow it hangs in. `on` gives points above the glass for a share of the way from the pivot to the tip. */
-export function wiperFine(g: Geo, on: (t: number, side: number, up: number) => V3): void {
-  g.use(VM.gap); const n = 8, arm = Array.from({ length: n + 1 }, (_, i) => { const t = 0.02 + (0.5 * i) / n; return on(t, mix(-1, 0.15, i / n), 0.022 + 0.012 * Math.sin((i / n) * Math.PI)); }), up: V3 = [0, 1, 0.4];
-  sweep(g, arm, up, (t) => barProfile(mix(0.022, 0.0085, t ** 0.6), mix(0.014, 0.008, t), 0.002), { flat: false }); const a = on(0.02, -1, 0.012), b = on(0.02, -1, 0.034); g.cylinder(a, b, 0.0135, 0.0115, 16, 'top');
-  sweep(g, Array.from({ length: n + 1 }, (_, i) => on(i / n, 0.2, 0.0065)), up, barProfile(0.0045, 0.011), {}); sweep(g, Array.from({ length: n + 1 }, (_, i) => on(i / n, 0.2, 0.0155)), up, (t) => { const k = 1 - 0.55 * Math.abs(2 * t - 1) ** 2; return [[-0.008 * k, -0.003], [0.008 * k, -0.003], [0.002, 0.0075 * k], [-0.004, 0.006 * k]]; }, { flat: false });
-  const m = on(0.5, 0.2, 0.021); pod(g, [{ c: on(0.44, 0.2, 0.02), r: [0.0005, 0.0005] }, { c: on(0.45, 0.2, 0.02), r: [0.009, 0.007], e: 3 }, { c: m, r: [0.0105, 0.009], e: 3 }, { c: on(0.55, 0.2, 0.02), r: [0.009, 0.007], e: 3 }, { c: on(0.56, 0.2, 0.02), r: [0.0005, 0.0005] }], 8);
+/** The arm of a wiper with the cap over its nut, and the blade with the bow it hangs in. `on` gives points above the glass for a share of the way from the pivot to the tip; the blade begins at `from`, its arm ends in its middle. */
+export function wiperFine(g: Geo, on: (t: number, side: number, up: number) => V3, from: number): void {
+  g.use(VM.gap); const n = 8, mid = (1 + from) / 2, arm = Array.from({ length: n + 1 }, (_, i) => { const t = mix(0.01, mid, i / n); return on(t, mix(-1, 0.15, i / n), 0.014 + 0.005 * Math.sin((i / n) * Math.PI)); }), up: V3 = [0, 1, 0.4], along = (i: number, h: number): V3 => on(mix(from, 1, i / n), 0.2, h);
+  sweep(g, arm, up, (t) => barProfile(mix(0.017, 0.0095, t ** 0.6), mix(0.0095, 0.0055, t), 0.0014), { flat: false }); const a = on(0.01, -1, 0.006), b = on(0.01, -1, 0.024); g.cylinder(a, b, 0.0145, 0.012, 16, 'top');
+  sweep(g, Array.from({ length: n + 1 }, (_, i) => along(i, 0.004)), up, barProfile(0.0045, 0.008), {}); sweep(g, Array.from({ length: n + 1 }, (_, i) => along(i, 0.0095)), up, (t) => { const k = 1 - 0.45 * Math.abs(2 * t - 1) ** 2; return [[-0.0088 * k, -0.002], [0.0088 * k, -0.002], [0.002, 0.0046 * k], [-0.004, 0.0038 * k]]; }, { flat: false });
+  const at = (d: number): V3 => on(mid + d, 0.2, 0.0125); pod(g, [{ c: at(-0.055), r: [0.0005, 0.0005] }, { c: at(-0.046), r: [0.0085, 0.0044], e: 3 }, { c: at(0), r: [0.0105, 0.0056], e: 3 }, { c: at(0.046), r: [0.0085, 0.0044], e: 3 }, { c: at(0.055), r: [0.0005, 0.0005] }], 8);
 }
 /** An aerial like a fin, on a rubber foot. */
 export function finFine(g: Geo, b: Body, z0: number, mat: number): void {

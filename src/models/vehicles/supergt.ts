@@ -95,7 +95,7 @@ function behind(g: Geo, b: Body, o: { pipes: [x: number, y: number][]; r: number
 const FRONT_GT: WheelStyle = { r: 0.345, w: 0.255, rim: 0.274, kind: 'multi' }, REAR_GT: WheelStyle = { r: 0.352, w: 0.295, rim: 0.28, kind: 'multi' };
 export function supergt(lod: number): Geo {
   const g = new Geo(), b = buildBody(GT_LOOK, lod, g); wheels(b, g, FRONT_GT, REAR_GT, 0.81, VM.red);
-  trimmings(b, g, { body: VM.paint, reg: 'DBWT 916', mirror: { z: -0.24, y: 0.945, size: [0.19, 0.11, 0.115] }, handles: { z: [], up: 0 }, plateF: 0.37, plateR: 0.672, sink: -0.003, wipers: { z0: -0.55, bow: 0.36, x: [[-0.5, 0.08], [0.12, 0.6]] } });
+  trimmings(b, g, { body: VM.paint, reg: 'DBWT 916', mirror: { z: -0.24, y: 0.945, size: [0.19, 0.11, 0.115] }, handles: { z: [], up: 0 }, plateF: 0.37, plateR: 0.672, sink: -0.003, wipers: { z0: -0.55, bow: 0.36, x: [[-0.49, 0.26], [0, 0.64]], blade: [0.58, 0.48] } });
   behind(g, b, { pipes: [[0.5, 0.315], [0.61, 0.315]], r: 0.042, fins: [0.1, 0.24, 0.38], y: [0.125, 0.3] }); calipers(g, b, FRONT_GT, REAR_GT, 0.81, VM.red);
   const foot = b.s.over(0, 1.83); stopLamp(g, foot.p, foot.n, 0.3, lod); return g;
 }

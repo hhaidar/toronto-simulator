@@ -23,12 +23,12 @@ export interface PartDef {
    * By the clock of the city: 'hand' points up from the middle of a dial at `pivot` that looks along `radius`, and goes round `rate` times in twelve hours: 1 or 12.
    * 'lift' goes up and down `radius` metres from where it is drawn and waits at both ends; `rate` 0 to 1 = where in its round trip it is ahead of the others.
    * 'wipe' is a windscreen wiper of a vehicle under way, drawn where it rests: when it rains or snows it goes up over the glass and back round `pivot`; `radius` and `rate` are x and z of the glass's
-   * normal there, `rise` follows its curve.
+   * normal there, `rise` follows its curve, `turn` says how far it goes. 'blade' is the blade between two such arms: it stays upright and goes with their ends from one side to the other, `pivot` is halfway between theirs.
    * A crane at work: 'slew' is all that turns with the jib, around the axis through `pivot`, `radius` radians to either side (0 = as the instance says); 'fall' is the trolley with its ropes and the hook, which hang
    * from the height of `pivot`: `level` = where the hook is drawn below it, and at the same time how far (z) the trolley may go to either side. `rate` 0 to 1 sets cranes on the same roof apart.
    * 'door' is a cabin door: it turns like 'swing', to the right for a positive `radius`, when the instance says that the doors on that side move.
    */
-  kind: 'wheel' | 'steer' | 'spin' | 'rigid' | 'jet' | 'swing' | 'roll' | 'door' | 'hang' | 'skirt' | 'hand' | 'lift' | 'wipe' | 'slew' | 'fall';
+  kind: 'wheel' | 'steer' | 'spin' | 'rigid' | 'jet' | 'swing' | 'roll' | 'door' | 'hang' | 'skirt' | 'hand' | 'lift' | 'wipe' | 'blade' | 'slew' | 'fall';
   pivot: V3;
   /** Wheel radius (m) so spin can be derived from distance travelled; how far doors open. */
   radius?: number;
@@ -38,8 +38,10 @@ export interface PartDef {
   when?: 0 | 1 | 2;
   /** Of what swings, turns by the clock or rides: see above. */
   rate?: number;
-  /** Of a 'wipe': how far it has to rise from its plane, for the square of the sine and for sine times cosine of its angle, both times the square of the distance to the pivot. */
+  /** Of a 'wipe': how far it has to rise from its plane, for the square of the sine and for sine times cosine of its angle, both times the square of the distance to the pivot. Of a 'blade': the length of its arms, and how far it rises halfway across. */
   rise?: V2;
+  /** Of a 'wipe' and a 'blade': how far it goes, 1 (if left out) = 1.42 radians to the left as one sees it from inside, less than 0 to the right, between -2 and 2. */
+  turn?: number;
 }
 
 /** Math.hypot of three numbers, the same to the last bit as V8 has it. That one first puts what it gets into a list of its own, and the models ask for it millions of times. */

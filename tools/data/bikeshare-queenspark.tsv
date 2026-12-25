@@ -1,0 +1,90 @@
+# Bike Share Toronto stations on the map: number, name, latitude, longitude, docks, and whether a pay column stands there or only a panel. Made by tools/data/bikeshare.ts --fetch. Contains information licensed under the Open Government Licence – Toronto, see docs/credits/vehicles.md
+7001	Wellesley Station Green P	43.664964	-79.383550	23	kiosk
+7002	St. George St / Bloor St W	43.667131	-79.399555	19	kiosk
+7003	Madison Ave / Bloor St W	43.667018	-79.402796	15	kiosk
+7006	Bay St / College St (East Side)	43.660439	-79.385525	31	kiosk
+7007	College St / Huron St	43.658148	-79.398167	19	kiosk
+7008	Wellesley St W / Queen's Park Cres	43.663376	-79.392125	19	kiosk
+7023	College St / Borden St	43.657100	-79.405600	11	kiosk
+7024	Dundonald St / Church St	43.666630	-79.381480	39	kiosk
+7025	Ted Rogers Way / Bloor St E	43.671293	-79.380471	27	kiosk
+7026	Bay St / St. Joseph St	43.665527	-79.387499	15	kiosk
+7029	Bay St / Bloor St W (East Side)	43.669430	-79.389150	15	kiosk
+7030	Bay St / Wellesley St W	43.664088	-79.387095	35	kiosk
+7031	Jarvis St / Isabella St	43.668991	-79.379385	39	kiosk
+7034	Church St / Bloor St E	43.671389	-79.382919	15	kiosk
+7044	Church St / Alexander St	43.663722	-79.380288	35	kiosk
+7055	Jarvis St / Carlton St	43.662070	-79.376170	15	kiosk
+7058	Huron St / Harbord St	43.663700	-79.400053	39	kiosk
+7061	Dalton Rd / Bloor St W	43.666294	-79.406643	15	kiosk
+7063	Queen's Park / Bloor St W	43.668456	-79.393899	23	kiosk
+7066	Willcocks St / St. George St	43.662085	-79.397735	15	kiosk
+7077	College Park South	43.659457	-79.382365	19	kiosk
+7078	College St / Major St	43.657600	-79.403200	15	kiosk
+7079	McGill St / Church St	43.660694	-79.379052	19	kiosk
+7089	Church St / Wood St	43.662712	-79.379903	27	kiosk
+7126	Yonge St / Yorkville Ave	43.671944	-79.387778	17	kiosk
+7127	Bay St / Scollard St	43.672152	-79.390180	15	kiosk
+7128	Yonge St / Aylmer Ave	43.675492	-79.388858	23	kiosk
+7129	Davenport Rd / Avenue Rd	43.674991	-79.396273	11	kiosk
+7130	Davenport Rd / Bedford Rd	43.674446	-79.398331	15	kiosk
+7131	Taddle Creek Park	43.669860	-79.398443	15	kiosk
+7132	Kendal Ave / Spadina Rd	43.670318	-79.405181	9	kiosk
+7133	Summerhill Subway Station	43.682012	-79.391307	11	kiosk
+7139	Glen Edyth Dr / Davenport Rd	43.677974	-79.405328	15	kiosk
+7140	Macpherson Ave / Spadina Rd	43.675791	-79.406980	14	kiosk
+7143	Kendal Ave / Bernard Ave	43.671513	-79.408317	15	kiosk
+7161	Beverley St / College St	43.657500	-79.395278	23	kiosk
+7162	Hayter St / La Plante Ave	43.659167	-79.385556	23	kiosk
+7170	Spadina Ave / Willcocks St	43.661667	-79.401389	15	kiosk
+7190	St. George St / Hoskin Ave	43.663740	-79.398064	15	kiosk
+7235	Bay St / College St (West Side)	43.660087	-79.385655	16	panel
+7241	519 Church St	43.666833	-79.381204	10	kiosk
+7246	Yonge St / Bloor St	43.669969	-79.386532	19	kiosk
+7250	Ursula Franklin St / St. George St	43.660296	-79.397107	16	panel
+7252	Robert St / Bloor St W	43.665846	-79.404998	18	panel
+7264	Bloor St E / Huntley St	43.671535	-79.379173	20	panel
+7271	Yonge St / Alexander St	43.662862	-79.383572	18	panel
+7272	Yonge St / Dundonald St	43.665960	-79.384614	27	kiosk
+7273	Bay St / Charles St W	43.668153	-79.388910	20	panel
+7276	Bloor St W / Balmuto St	43.669811	-79.388011	11	kiosk
+7281	Charles St W / Balmuto St	43.668427	-79.387250	24	panel
+7285	Spadina Ave / Harbord St	43.662923	-79.401845	36	panel
+7292	Granby St / Church St	43.661460	-79.378946	24	panel
+7332	200 Bloor St E	43.671561	-79.381170	23	kiosk
+7335	Bay St / Bloor St W (West Side)	43.669244	-79.389400	19	kiosk
+7358	Gailbraith Rd / King's College Rd	43.660387	-79.395378	17	kiosk
+7384	Cumberland St / Bay St	43.670454	-79.390140	9	panel
+7385	20 Charles St E	43.669110	-79.385510	33	kiosk
+7409	Isabella St / Church St	43.668340	-79.382350	27	kiosk
+7418	College Park - Yonge St Entrance	43.659880	-79.382790	25	kiosk
+7419	Bloor St W / Huron St	43.667023	-79.401805	27	kiosk
+7453	Jarvis St / Maitland Pl	43.664769	-79.377260	17	kiosk
+7457	Queen's Park Cres W / Hoskin Ave	43.665221	-79.394009	23	kiosk
+7494	Davenport Rd / McAlpine St	43.673768	-79.391253	12	panel
+7502	University Ave / College St (East)	43.659950	-79.389640	20	kiosk
+7528	Spadina Rd / Austin Terrace	43.678830	-79.408723	17	kiosk
+7531	541 Huron St	43.670206	-79.402643	20	panel
+7543	Nassau St / Bellevue Ave	43.654842	-79.403512	15	kiosk
+7546	Ross St / Cecil St	43.656825	-79.396616	18	panel
+7547	Orde St / McCaul St	43.658044	-79.392740	15	kiosk
+7548	St. Joseph St / Bay St	43.665880	-79.387610	20	panel
+7600	Ursula Franklin St / Huron St	43.660274	-79.398049	20	panel
+7667	Spadina Ave / Sussex Ave	43.664100	-79.402794	15	kiosk
+7710	11 Spadina Rd	43.667725	-79.404137	18	kiosk
+7725	Yonge St / Macpherson Ave	43.679188	-79.390719	15	kiosk
+7762	College St / Henry St	43.659153	-79.394795	14	kiosk
+7810	Avenue Rd / Cumberland St	43.669822	-79.394446	15	kiosk
+7815	Avenue Rd / Macpherson Ave	43.677944	-79.398363	15	kiosk
+7864	Sussex Ave / St George St	43.665304	-79.399383	15	kiosk
+7867	15 Price St	43.679948	-79.389948	15	kiosk
+7899	Queens Park Cres / College St	43.660181	-79.390833	23	kiosk
+7913	St. George St / Willcocks St	43.662453	-79.397838	35	kiosk
+7935	Ramsden Park	43.676185	-79.389625	15	kiosk
+7955	Wellesley St E / Jarvis St	43.666205	-79.379012	23	kiosk
+7993	Wells St / Brunswick Ave	43.671052	-79.409048	15	kiosk
+8084	Grenville St / Yonge St	43.662029	-79.383610	15	kiosk
+8152	Surrey Pl / Dr. Emily Stowe Way	43.661043	-79.387966	16	panel
+8189	25 St. Mary St	43.667569	-79.387494	15	kiosk
+8213	Yonge St / College St	43.660860	-79.382980	17	kiosk
+8255	Dartnell Ave / Bridgman Ave	43.675161	-79.411471	15	kiosk

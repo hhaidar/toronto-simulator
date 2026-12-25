@@ -34,6 +34,7 @@ import { buildWires, type Strands } from '../../../src/world/wires.ts';
 import { Underpasses } from '../../../src/world/underpass.ts';
 import { landAt } from '../../../src/shared/land.ts';
 import { baked } from '../../lib/where.ts';
+import { DOWNTOWN } from '../../../src/shared/sheets.ts';
 
 /** Corners [x, y, z, …] and triangles. `stride` = numbers per corner. */
 export interface Mesh { pos: ArrayLike<number>; idx: ArrayLike<number>; stride: number; min: number[]; max: number[] }
@@ -55,9 +56,11 @@ function mesh(pos: ArrayLike<number>, idx: ArrayLike<number>, stride = 3): Mesh 
 }
 const meshOf = (g: Geo): Mesh => mesh(g.pos, g.idx);
 
+/** What is there of extras.json before its first run on a new sheet of the map: nothing. */
+const NONE: ExtrasFile = { version: 1, lamps: '', wires: [], wooden: [], poles: [], lines: [], drops: [], things: {}, winter: {}, walls: [], coats: [], prints: [], papers: [], vents: [], litTrees: [], flakes: [], festoons: [], spruce: null, people: { rink: [], benches: [], buskers: [] } };
 /** `streets`: another map than the published one. */
 export async function loadScene(streets?: StreetsFile): Promise<Scene> {
-  const [buildings, signs, extras] = await Promise.all([read<BuildingsFile>('buildings.json'), read<SignsFile>('signs.json'), read<ExtrasFile>('extras.json')]); streets = streets ? structuredClone(streets) : await read<StreetsFile>('streets.json'); const surveyed = streets.trees.length; moreTrees(streets, buildings);
+  const [buildings, signs, extras] = await Promise.all([read<BuildingsFile>('buildings.json'), read<SignsFile>('signs.json'), (await Bun.file(baked('extras.json')).exists()) ? read<ExtrasFile>('extras.json') : NONE]); streets = streets ? structuredClone(streets) : await read<StreetsFile>('streets.json'); const surveyed = streets.trees.length; moreTrees(streets, buildings);
   let things: Thing[] = []; const add = (what: string, of: string, m: Mesh, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = sx, pitch = 0): void => { if (m.idx.length) things.push({ what, of, mesh: m, x, y, z, yaw, pitch, sx, sy }); };
 
   const marks = LANDMARKS.map((d) => ({ d, b: d.build() })), taken = marks.flatMap((m) => m.d.clear), prims = new PrimList(), height = new Float32Array(HF_W * HF_H), cleared = (b: { outer: number[] }) => insideAny(taken, b.outer);

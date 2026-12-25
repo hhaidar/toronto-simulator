@@ -21,6 +21,7 @@ fn ashlar(s0: Surf, k: u32, w: vec3f, I: Inst, n0: vec3f, g0: vec3f, fp: f32) ->
   let a = hash1(id, 1u) - 0.5; let b = hash1(id, 2u) - 0.5; let odd = select(1.0, 0.87, hash1(id, 4u) > 0.93 && K.kind != 1u); let whole = smoothstep(0.6, 0.15, fp / min(K.len, min(K.high, 1.2)));
   let cloud = fbm2(q * vec2f(0.7, 0.9) + vec2f(f32(id & 255u), 3.0) * select(0.0, 0.37, K.kind != 1u)) - 0.5; let grain = (vnoise(q * vec2f(9.0, 23.0)) - 0.5) * smoothstep(0.06, 0.01, fp);
   s.albedo *= mix(1.0, (1.0 + 2.0 * K.tone * a) * odd, whole) * (1.0 + 0.2 * cloud + 0.07 * grain) * (vec3f(1.0) + vec3f(0.035, 0.0, -0.055) * b * 2.0 * whole);
+  if (K.hue > 0.0) { s.albedo *= mix(vec3f(0.92), select(select(vec3f(1.17, 1.165, 1.145), vec3f(0.89, 0.9, 0.89), b > 0.02), vec3f(0.76, 0.73, 0.765), b > 0.27), K.hue * whole); }
   // ---- its joints: a groove with rounded, here and there chipped edges
   let chip = 1.0 + 1.3 * smoothstep(0.62, 0.9, vnoise(q * 17.0)); let gap = K.gap * chip; let near_ = min(e.x, e.y); let wide = max(gap, 0.55 * fp); let line = (1.0 - smoothstep(wide * 0.6, wide * 1.35, near_)) * min(1.0, gap / wide);
   s.albedo *= 1.0 - 0.52 * line; s.ao *= 1.0 - 0.45 * line; var n = n0;

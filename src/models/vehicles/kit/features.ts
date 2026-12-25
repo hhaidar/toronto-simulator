@@ -114,7 +114,7 @@ export interface Trimmings {
   mirror: { z: number; y: number; size: V3; mat?: number };
   /** Handle positions along z, height above the crease, material. */ handles: { z: number[]; up: number; len?: number; mat?: number };
   /** Plate heights on nose and tail. */ plateF: number; plateR: number; /** Depth of the rear recess; 1 = no plate here (box bodies carry their own). */ sink?: number;
-  /** Wiper blades [x0, x1] parked at screen line z0. */ wipers?: { z0: number; bow: number; x: V2[] };
+  /** Wipers: [foot of the arm, end of the blade] along the lower edge of the glass, first the driver's, which rests above the other one; parked at screen line z0. `blade` lengths in metres, if not BLADE. */ wipers?: { z0: number; bow: number; x: V2[]; blade?: V2 };
   fin?: number;
   /** What `warp` does to the finished body afterwards: wipers have to follow the glass as it is then. */ bent?: (p: V3) => V3;
 }
@@ -126,8 +126,8 @@ export const WIPE = 1.42;
  */
 type Over = (x: number, z: number) => { p: V3; n: V3 };
 /** The plane in which a wiper turns: it touches the glass at `a`, u runs towards `b`, v up the glass; and how high the glass is above it, so far along u and v. */
-function lay(over: Over, a: V2, b: V2): { o: V3; n: V3; u: V3; v: V3; L: number; height: (p: number, q: number) => number; flat: (x: number, z: number) => V2 } {
-  const { p: o, n } = over(a[0], a[1]), d = v3.sub(over(b[0], b[1]).p, o), f = v3.sub(d, v3.scale(n, v3.dot(d, n))), L = v3.len(f), u = v3.scale(f, 1 / L), v = v3.cross(u, n);
+function lay(over: Over, a: V2, b: V2, turn?: V3): { o: V3; n: V3; u: V3; v: V3; L: number; height: (p: number, q: number) => number; flat: (x: number, z: number) => V2 } {
+  const at = over(a[0], a[1]), o = at.p, n = turn ?? at.n, d = v3.sub(over(b[0], b[1]).p, o), f = v3.sub(d, v3.scale(n, v3.dot(d, n))), L = v3.len(f), u = v3.scale(f, 1 / L), v = v3.cross(u, n);
   const height = (p: number, q: number): number => { let x = o[0] + u[0] * p + v[0] * q, z = o[2] + u[2] * p + v[2] * q, h = 0; for (let i = 0; i < 6; i++) { const r = v3.sub(over(x, z).p, o); h = v3.dot(r, n); x += (p - v3.dot(r, u)) * u[0] + (q - v3.dot(r, v)) * v[0]; z += (p - v3.dot(r, u)) * u[2] + (q - v3.dot(r, v)) * v[2]; } return h; };
   return { o, n, u, v, L, height, flat: (x, z) => { const r = v3.sub(over(x, z).p, o); return [v3.dot(r, u), v3.dot(r, v)]; } };
 }
@@ -140,10 +140,29 @@ function straight(over: Over, x0: number, foot: number, low: number, x1: number,
   const P = lay(over, [x0, foot], [x1, high]), a = P.flat(x0, low), b = P.flat(x1, high);
   return (t, side, up) => { const k = 1 - Math.min(1, (side + 1) / 1.2), p = mix(a[0], b[0], t) - a[0] * k, q = mix(a[1], b[1], t) - a[1] * k; return v3.add(v3.add(P.o, v3.scale(P.u, p)), v3.add(v3.scale(P.v, q), v3.scale(P.n, P.height(p, q) + up))); };
 }
+/** Length of the blades in metres: 26 inches before the driver and 20 beside, as one buys them for a sedan. The arm holds its blade in the middle and turns below the glass. */
+const BLADE: V2 = [0.66, 0.51];
 export function wipe(over: Over, a: V2, b: V2): PartDef {
-  const { o, n, L, height } = lay(over, a, b), S = [0, 0, 0, 0, 0];
-  for (let i = 1; i <= 8; i++) for (const k of [0.4, 0.7, 1]) { const t = (WIPE * i) / 8, r = L * k, f = r * r * Math.sin(t) ** 2, h = r * r * Math.sin(t) * Math.cos(t), y = height(r * Math.cos(t), r * Math.sin(t)) - height(r, 0); S[0]! += f * f; S[1]! += f * h; S[2]! += h * h; S[3]! += f * y; S[4]! += h * y; }
-  const det = S[0]! * S[2]! - S[1]! * S[1]!; return { kind: 'wipe', pivot: o, radius: n[0], rate: n[2], rise: [(S[3]! * S[2]! - S[4]! * S[1]!) / det, (S[0]! * S[4]! - S[1]! * S[3]!) / det] };
+  // Next to its foot the glass may already bend into the cowl, so the wiper turns in a plane that lies along the glass it wipes. How that plane has to tilt and how the wiper rises on its
+  // way come out of one sum of least squares; the second round is there because the first one has tilted the plane.
+  let turn: V3 | undefined, p = lay(over, a, b), k = [0, 0, 0, 0];
+  for (let round = 0; round < 3; round++) {
+    const M = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0]);
+    for (let i = 1; i <= 8; i++) for (const share of [0.4, 0.7, 1]) {
+      const t = (WIPE * i) / 8, r = p.L * share, s = Math.sin(t), c = Math.cos(t), y = p.height(r * c, r * s) - p.height(r, 0), row = [r * r * s * s, r * r * s * c, r * (c - 1), r * s, y];
+      for (let m = 0; m < 4; m++) for (let q = 0; q < 5; q++) M[m]![q]! += row[m]! * row[q]!;
+    }
+    const size = round < 2 ? 4 : 2; // the last round leaves the plane as it is
+    k = solve(M, size); if (round === 2) break;
+    turn = v3.norm(v3.sub(p.n, v3.add(v3.scale(p.u, k[2]!), v3.scale(p.v, k[3]!)))); p = lay(over, a, b, turn);
+  }
+  return { kind: 'wipe', pivot: p.o, radius: p.n[0], rate: p.n[2], rise: [k[0]!, k[1]!] };
+}
+/** The first `n` unknowns of equations whose right side is the fifth column. */
+function solve(M: number[][], n: number): number[] {
+  const m = M.slice(0, n).map((r) => [...r.slice(0, n), r[4]!]);
+  for (let i = 0; i < n; i++) { let top = i; for (let j = i + 1; j < n; j++) if (Math.abs(m[j]![i]!) > Math.abs(m[top]![i]!)) top = j; [m[i], m[top]] = [m[top]!, m[i]!]; for (let j = 0; j < n; j++) if (j !== i) { const f = m[j]![i]! / m[i]![i]!; for (let q = i; q <= n; q++) m[j]![q]! -= f * m[i]![q]!; } }
+  return m.map((r, i) => r[n]! / r[i]!);
 }
 /** Mirrors, handles, plates, wipers, aerial. */
 export function trimmings(b: Body, g: Geo, k: Trimmings): void {
@@ -162,11 +181,11 @@ export function trimmings(b: Body, g: Geo, k: Trimmings): void {
   if (lod) return;
   if (FINE.on) { plateFine(g, [0, k.plateF, f.p[2] - 0.012], [0, 0, -1], false); if (sink < 0.5) plateFine(g, [0, k.plateR, r.p[2] - sink], v3.norm([0, r.n[1], r.n[2]]), true); }
   const w = k.wipers, glass = (x: number, z: number): { p: V3; n: V3 } => { const h = s.over(x, z), f = k.bent; if (!f) return h; const p = f(h.p); return { p, n: v3.norm([0, 1, 2].map((i) => { const e = [...h.p] as V3; e[i]! += 1e-3; return (h.n[i]! * 1e-3) / Math.max(1e-6, f(e)[i]! - p[i]!); }) as V3) }; };
-  if (w) for (const [x0, x1] of w.x) {
-    const z0 = w.z0 + w.bow * x0 * x0, z1 = w.z0 + w.bow * x1 * x1, on = straight((x, z) => s.over(x, z), x0, z0 - 0.03, z0 + 0.02, x1, z1 + 0.05);
-    g.beginPart(wipe(glass, [x0, z0 - 0.03], [x1, z1 + 0.05])); if (FINE.on) { wiperFine(g, on); g.endPart(); continue; } g.use(VM.gap); // (whatever has a sheen mirrors the sky in the rain: white blades before the driver's eyes)
-    sweep(g, [on(0, 0.2, 0.014), on(0.5, 0.2, 0.016), on(1, 0.2, 0.012)], [0, 1, 0.4], barProfile(0.012, 0.016), {});
-    sweep(g, [on(0.02, -1, 0.02), on(0.5, 0.15, 0.028)], [0, 1, 0.4], barProfile(0.018, 0.01), {}); g.endPart();
+  if (w) for (const [i, [x0, x1]] of w.x.entries()) {
+    const z0 = w.z0 + w.bow * x0 * x0, z1 = w.z0 + w.bow * x1 * x1, foot = z0 - 0.05, low = z0 + (i ? -0.018 : 0.012), high = z1 + (i ? 0.004 : 0.05), on = straight((x, z) => s.over(x, z), x0, foot, low, x1, high), from = Math.max(0.18, 1 - (w.blade ?? BLADE)[i]! / v3.len(v3.sub(on(1, 0.2, 0), on(0, 0.2, 0))));
+    g.beginPart(wipe(glass, [x0, foot], [x1, high])); if (FINE.on) { wiperFine(g, on, from); g.endPart(); continue; } g.use(VM.gap); // (whatever has a sheen mirrors the sky in the rain: white blades before the driver's eyes)
+    const mid = (1 + from) / 2; sweep(g, [on(from, 0.2, 0.007), on(mid, 0.2, 0.008), on(1, 0.2, 0.007)], [0, 1, 0.4], barProfile(0.0095, 0.011), {});
+    sweep(g, [on(0.01, -1, 0.0145), on(mid, 0.15, 0.0165)], [0, 1, 0.4], barProfile(0.013, 0.007), {}); g.endPart();
   }
   if (FINE.on) extras(b, g, FINE.id, w);
   if (k.fin !== undefined && FINE.on) finFine(g, b, k.fin, k.body); else if (k.fin !== undefined) {

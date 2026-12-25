@@ -9,3 +9,5 @@ const asked = KINDS.find((k) => k === new URLSearchParams(typeof location === 'u
 export const DEVICE: DeviceKind = asked ?? (typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet');
 /** Phones and tablets end a page that takes more than one to two gigabytes, the graphics chip's share included. */
 export const LEAN = DEVICE !== 'computer';
+/** The address of a worker with the kind of device; on other sheets of the map it has a question already (at.ts). */
+export const withDevice = (file: string, kind: DeviceKind = DEVICE): string => file.replace(/(#.*)?$/, (mark) => `${file.includes('?') ? '&' : '?'}device=${kind}${mark}`);

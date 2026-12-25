@@ -22,6 +22,8 @@ const BREEDS = [
 /** What is worth a sniff, and how thick it is (m). */
 const SCENT: Record<string, number> = { hydrant: 0.17, bin: 0.36, parking_meter: 0.07, bollard: 0.12, mailbox: 0.36, news_box: 0.32, bike_ring: 0.06, planter: 0.68, park_lamp: 0.1, stop_pole: 0.07, street_sign_pole: 0.06, traffic_post: 0.06, subway_pole: 0.08, signal_ped: 0.09, utility_box: 0.5 };
 const RANGE = 85, D = DOES, NEAR = 8, CELL = 8, /** longest lead, hand to collar */ LEAD = 1.75, /** legs of somebody who walks */ LEGS = 0.2;
+/** Half as wide as a dog, against walls (m). */
+export const FLANK = 0.14;
 const MODE = { Heel: 0, Go: 1, Sniff: 2, Rest: 3, /** it has to go: on the way to the place, and at it */ Need: 4, Squat: 5 } as const, /** ways past an obstacle, first on the side of its person */ AROUND = [0.7, 1.3, -0.7, -1.3];
 
 /** Trees, posts and hydrants, sorted into a grid. */
@@ -52,7 +54,8 @@ export class Dogs {
   constructor(city: StreetsFile, private readonly c: Ctx, private readonly s: WildState, private readonly at: number, private readonly walls: (x: number, z: number) => boolean, private readonly things: (x: number, z: number) => boolean, girth: ArrayLike<number>, seed: number) {
     this.rnd = new Rand(seed ^ 0xd06); const l: [number, number, number][] = []; city.trees.forEach(([x, z], i) => l.push([x, z, girth[i]!])); for (const [x, z] of city.lamps) l.push([x, z, 0.12]); for (const [x, z] of city.signals) l.push([x, z, 0.14]); for (const [x, z, r, foot] of city.pillars ?? []) if (foot < 1) l.push([x, z, r]); for (const [id, x, z] of city.furniture) { const r = SCENT[id]; if (r) l.push([x, z, r]); } this.posts = new Posts(l);
   }
-  private free(x: number, z: number): boolean { return !this.walls(x, z) && !this.things(x, z); }
+  /** Is a wall nearer than a dog's flank? Known once the walls are sorted. */ close: (x: number, z: number) => boolean = () => false;
+  private free(x: number, z: number): boolean { return !this.walls(x, z) && !this.things(x, z) && !this.close(x, z); }
 
   update(p: PedState, dt: number): void {
     const s = this.s, c = this.c; this.frame++;
@@ -116,12 +119,12 @@ export class Dogs {
      if (walks && now === MODE.Heel && w > 0.3 && Dx * fx + Dz * fz < 0.15 && gap < 1.4) want = 0; const cap = Math.min(B.top, 1.1 + v0 + away); if (want > cap) want = cap; let y = s.yaw[i]!, turn = 0; const go = want > 0.1;
     if (go || !Number.isNaN(facing)) { const e = wrap((go ? yawOf(Dx, Dz) : facing) - y), q = (size > 0.75 ? 4.2 : 5.5) * dt * (go ? 1 : 0.55); if (go || Math.abs(e) > 0.22 || this.moving[d]) { turn = clamp(e, -q, q); y = wrap(y + turn); } if (go) want *= Math.max(0.12, Math.cos(clamp(e, -1.45, 1.45))); }
     const v = (this.v[d] = this.v[d]! + ((go ? want : 0) - this.v[d]!) * Math.min(1, dt * 7)), step = v > 0.04 ? v * dt : 0; let went = 0; s.yaw[i] = y;
-    if (step) { const nx = x - Math.sin(y) * step, nz = z - Math.cos(y) * step; if (!this.walls(nx, nz) && (away > LEAD || !this.things(nx, nz) || this.things(x, z))) { x = nx; z = nz; went = step; } }
+    if (step) { const nx = x - Math.sin(y) * step, nz = z - Math.cos(y) * step; if (!this.walls(nx, nz) && (!this.close(nx, nz) || this.close(x, z)) && (away > LEAD || !this.things(nx, nz) || this.things(x, z))) { x = nx; z = nz; went = step; } }
     if (!go || went > 0.12 * dt) this.stuck[d] = Math.max(0, this.stuck[d]! - dt * 2); else if ((this.stuck[d] = this.stuck[d]! + dt) > 0.5 && this.mode[d] !== MODE.Heel) { this.stuck[d] = 0; this.mode[d] = MODE.Rest; this.tx[d] = x; this.tz[d] = z; this.px[d] = X; this.pz[d] = Z; this.moving[d] = 0; }
 
     // nobody is walked through, and nobody's lead is longer than it is
     const ax = x, az = z, fy = -Math.sin(y), gy = -Math.cos(y); this.out[0] = x; this.out[1] = z; for (let e = 1; e >= -1; e -= 2) { this.apart(X, Z, fx * v0 * 0.16, fz * v0 * 0.16, fy * half * e, gy * half * e, LEGS + wide); for (let k = 0; k < this.many[d]!; k++) { const q = this.folk[d * NEAR + k]!; if (q < p.count && q !== j) { const a = p.yaw[q]!, r = p.speed[q]! * 0.16; this.apart(p.x[q]!, p.z[q]!, -Math.sin(a) * r, -Math.cos(a) * r, fy * half * e, gy * half * e, LEGS + wide - 0.03); } } if (c.playerOn) this.apart(c.px, c.pz, 0, 0, fy * half * e, gy * half * e, LEGS + wide + 0.05); }
-    const kx = this.out[0]! - ax, kz = this.out[1]! - az, kl = Math.sqrt(kx * kx + kz * kz), kk = kl > 0 ? Math.min(1, (3.2 * dt) / kl) : 0; if (kk && !this.walls(ax + kx * kk, az + kz * kk)) { x = ax + kx * kk; z = az + kz * kk; }
+    const kx = this.out[0]! - ax, kz = this.out[1]! - az, kl = Math.sqrt(kx * kx + kz * kz), kk = kl > 0 ? Math.min(1, (3.2 * dt) / kl) : 0; if (kk && !this.walls(ax + kx * kk, az + kz * kk) && (!this.close(ax + kx * kk, az + kz * kk) || this.close(ax, az))) { x = ax + kx * kk; z = az + kz * kk; }
     const hx = x - X, hz = z - Z, hd = Math.sqrt(hx * hx + hz * hz); if (hd > LEAD) { const k = Math.min(1, ((v0 + 2.5) * dt) / (hd - LEAD)); x -= (hx / hd) * (hd - LEAD) * k; z -= (hz / hd) * (hd - LEAD) * k; }
     s.x[i] = x; s.z[i] = z; s.dist[i] = s.dist[i]! + Math.max(went, Math.abs(turn) * half * 0.9, Math.min(kl, 3.2 * dt) * 0.7); const G = c.road.at(x, z) ? 0 : CURB_H + landAt(x, z), rise = (0.3 + 0.7 * v) * dt; s.y[i] = s.y[i]! + clamp(G - s.y[i]!, -rise, rise);
 

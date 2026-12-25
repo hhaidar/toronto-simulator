@@ -4,6 +4,7 @@
  * whoever stands behind the cart is towards +X.
  */
 import type { TruckId } from './food-trucks.ts';
+import { DOWNTOWN } from './sheets.ts';
 type V3 = readonly [number, number, number];
 /** Half the length of a cart and half its depth, top of the deck, top of the shelf in front. */
 export const CART = { w: 0.75, d: 0.33, deck: 0.944, shelf: 0.889 } as const;
@@ -27,7 +28,7 @@ export const SAUCES: readonly V3[] = [[0.3, 0.889, -0.43], [0.4, 0.889, -0.45]];
 /** Where the hands of both sides meet over the counter. */ export const MEET: V3 = [-0.24, 1.2, -0.12];
 
 /** Places where carts do business until the bars close: the Entertainment District and Dundas Square. */
-const late = (x: number, z: number): boolean => (x > -1000 && x < -300 && z > -650 && z < 220) || (x > 240 && x < 470 && z > -1060 && z < -780);
+const late = (x: number, z: number): boolean => DOWNTOWN && ((x > -1000 && x < -300 && z > -650 && z < 220) || (x > 240 && x < 470 && z > -1060 && z < -780));
 export interface StandDay { day: number; hour: number; rain: number; snow: number; storm: number; temp: number }
 const toss = (i: number, k: number): number => { const s = Math.sin((i + 1) * 57.31 + k * 17.77) * 43758.5453; return s - Math.floor(s); };
 /** Is cart i out at the moment? From half past ten, longer where there are bars; in rain, snow and frost some stay at home, in a storm all of them. */

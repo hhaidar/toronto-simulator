@@ -2,7 +2,7 @@
 import { Geo } from '../core/geo.ts';
 import { defineMaterial } from '../core/materials.ts';
 import type { Deliveries } from '../sim/deliver.ts';
-import { PARCELS, type VehicleState } from '../sim/types.ts';
+import { PARCELS, TAKEN, type VehicleState } from '../sim/types.ts';
 import { BOXES } from '../world/arms.ts';
 import type { Crowd } from '../world/crowd.ts';
 import type { Objects } from '../world/objects.ts';
@@ -45,7 +45,7 @@ export class Parcels {
     const L = s?.loads, at = [0, 0, 0, 0, 0]; this.n = 0; if (!L) return;
     crowd.stood = (id, out) => { const k = L.by(id); if (k < 0 || !this.stands(s, k, L.now[k]!, at)) return false; out[0] = at[0]!; out[1] = at[1]!; out[2] = at[2]!; return true; };
     // which parcel it is: the same in the hold and in the arms
-    const B = crowd.parcels, name = (k: number, n: number) => ((L.car[k]! & 0xffff) * 8 + n) % 1048573; for (let m = 0; m < B.n; m++) { const b = m * 5, k = L.by(B.id[m]!), id = k < 0 ? 0 : name(k, L.now[k]!); B.tint[m] = CARD[id % CARD.length]!; this.put(id, B.kind[m]!, B.at[b]!, B.at[b + 1]!, B.at[b + 2]!, B.at[b + 3]!, B.at[b + 4]!); }
+    const B = crowd.parcels, name = (k: number, n: number) => ((L.car[k]! & 0xffff) * 8 + n) % 1048573; for (let m = 0; m < B.n; m++) { if (B.kind[m]! >= TAKEN) continue; const b = m * 5, k = L.by(B.id[m]!), id = k < 0 ? 0 : name(k, L.now[k]!); B.tint[m] = CARD[id % CARD.length]!; this.put(id, B.kind[m]!, B.at[b]!, B.at[b + 1]!, B.at[b + 2]!, B.at[b + 3]!, B.at[b + 4]!); }
     for (let k = 0; k < L.step.length; k++) for (let n = 1; n <= L.left[k]!; n++) if (this.stands(s, k, n, at)) this.put(name(k, n), this.q[0]!, at[0]!, at[1]!, at[2]!, at[3]!, at[4]!); this.obj.setDynamic(this.model, this.first, this.n);
   }
 }

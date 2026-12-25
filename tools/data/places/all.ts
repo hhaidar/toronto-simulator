@@ -5,5 +5,6 @@ import { OLD_TOWN } from './old-town.ts';
 import { QUEEN_WEST } from './queen-west.ts';
 import type { District } from './types.ts';
 import { YONGE } from './yonge.ts';
+import { downtown } from '../../../src/shared/sheets.ts';
 
-export const DISTRICTS: readonly District[] = [QUEEN_WEST, KING_WEST, FINANCIAL, YONGE, OLD_TOWN];
+export const DISTRICTS: readonly District[] = downtown<District>([QUEEN_WEST, KING_WEST, FINANCIAL, YONGE, OLD_TOWN]);

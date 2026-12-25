@@ -15,6 +15,7 @@ import { FacadeStyle } from '../../src/shared/city-types.ts';
 import type { Look } from './buildings-style.ts';
 import { SKYLINE } from './buildings-skyline.ts';
 import type { Skin } from '../../src/shared/skin.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 const T = TAG_GRID;
 type Log = (s: string) => void;
@@ -83,7 +84,7 @@ const FLOATS = new Set(['w14744491', 'w32023077', 'w7969701', 'w27616814', 'w113
 const RAISED: Record<string, number> = { w27616814: 26.4 };
 
 /** Parts of a building that the city model leaves open below, although there are walls: a wing in the court of the Jarvis-George co-op, the south wing of a brick office block at Lower Sherbourne Street. */
-const WALLED: [number, number][] = [[884, -1039], [1043, -24]];
+const WALLED: [number, number][] = downtown([[884, -1039], [1043, -24]]);
 
 /** Roofs with nothing under them: high ones are towers whose lower walls are missing in the model, low ones porches. */
 export function groundFloats(all: Block[], idx: OsmIndex, s25: Survey25, log: Log): Block[] {
@@ -222,7 +223,7 @@ export interface Fix { osm: string; at: [number, number]; top?: number; parts?: 
  * several lie on top of each other. The first part takes its place and keeps its number in buildings.json, the others go to the end of the list.
  * Nothing there in reality: `hide` = the middle of a solid building where a box of three metres is never seen.
  */
-export const FIXES: Fix[] = [
+export const FIXES: Fix[] = downtown([
   // the SkyWalk's covered bridge over York Street; only its east end stands on the ground
   { osm: 'w231284914', at: [-165, 352], parts: [{ ring: [-145.38, 356.59, -134.89, 356.66, -134.9, 359.31, -141.66, 359.27, -141.67, 360.12, -130.41, 360.17, -130.33, 346.99, -145.33, 347.19], y0: 0, y1: 9.11, look: skywalk(9.11) }, { ring: [-182.52, 349.6, -182.64, 355.2, -145.38, 355.2, -145.38, 349.6], y0: 5.2, y1: 9.1, look: skywalk(3.9) }] },
   // the SkyWalk over the tracks: a closed glass corridor, not only its roof. Trains (4.9 m) run on the deck (5.5 m) below. West of x -445 the hall under the roof belongs to the model of the aquarium
@@ -248,7 +249,7 @@ export const FIXES: Fix[] = [
   { osm: 'w990612883', at: [425, 455], top: 198.53, parts: [{ ring: [415.6, 472.4, 441.78, 471.89, 438.1, 474.56, 438.22, 477.47, 427.19, 477.99, 416.74, 478.37, 416.66, 476.42, 415.6, 476.28], y0: 0, y1: 26 }, { ring: [407.17, 474.01, 415.6, 473.3, 415.6, 476.28, 407.32, 475.08], y0: 0, y1: 16 }] },
   { osm: 'w990612883', at: [390, 472.5], top: 13.19, parts: [{ ring: [345.01, 479.54, 351.91, 471.08, 369.6, 471.6, 370.6, 473, 371.9, 481.35, 357.52, 479.45], y0: 0, y1: 13.19 }] },
   { osm: 'w990612883', at: [425, 460], top: 307.95, hide: [410, 520] }, { osm: 'w990612883', at: [390, 460], top: 36.8, hide: [416, 520] }, { osm: 'w990612883', at: [445, 462], top: 12.94, hide: [422, 520] },
-];
+]);
 
 /** Hand corrections, after everything automatic is done and before anybody looks for doors and shops. */
 export function correct(all: Block[], idx: OsmIndex, log: Log): Block[] {

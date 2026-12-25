@@ -1,7 +1,6 @@
 /** Listens to the simulated city on behalf of the soundscape: turns the world around you into an AudioFrame, without allocating. */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { smoothstep, type EnvState } from '../shared/env.ts';
-import { WORLD } from '../shared/geo-ref.ts';
 import { ELECTRIC, DIMS, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import { isMine, isOwn, looksOf } from '../sim/own.ts';
 import { SPARE } from '../sim/spare.ts';
@@ -38,8 +37,9 @@ export class Ears {
   /** `kindAt` is GroundData.kindAt. */
   constructor(streets: StreetsFile, private readonly kindAt: (x: number, z: number) => number, private readonly venues: readonly Venue[] = [], shape?: Shape, private readonly spots: readonly Spot[] = []) {
     this.space = shape ? new Space(shape.heightAt, streets.decks) : null;
+    // (all of them: with a gap in the shore half of the west end lay in the lake)
     for (const p of streets.lake) for (const r of [p.outer, ...(p.holes ?? [])]) for (let i = 0; i < r.length; i += 2) {
-      const j = (i + 2) % r.length, x0 = r[i]!, z0 = r[i + 1]!, x1 = r[j]!, z1 = r[j + 1]!; if (Math.min(x0, x1) < WORLD.maxX + 320 && Math.max(x0, x1) > WORLD.minX - 320 && Math.min(z0, z1) < WORLD.maxZ + 340 && Math.max(z0, z1) > WORLD.minZ - 300) this.shore.push(x0, z0, x1, z1);
+      const j = (i + 2) % r.length, x0 = r[i]!, z0 = r[i + 1]!, x1 = r[j]!, z1 = r[j + 1]!; this.shore.push(x0, z0, x1, z1);
     }
     for (const e of streets.walkEdges) { // about half of the signals speak
       if (e.kind !== 1 || e.node === undefined || e.node < 0 || e.edge === undefined || (e.node * 0.61803) % 1 > 0.55) continue;

@@ -13,7 +13,9 @@ import { materialTable } from '../../src/core/materials.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import { GATES } from '../../src/models/landmarks/square-landings.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { baked } from '../lib/where.ts';
 import { BITS, DEEP, FILE, GRAB, GROUND, HOLE, MAGIC, OPEN, SIDE as T, SKY, SLOPE, SQUARE as C, STEP, seen, type Head, type Seen } from '../../src/world/footholds.ts';
+import { DOWNTOWN } from '../../src/shared/sheets.ts';
 
 /** Metres along a tile and around the world; the first square; how many tiles. */
 const SPAN = C * T, RIM = 64, I0 = Math.floor((WORLD.minX - RIM) / SPAN) * T, J0 = Math.floor((WORLD.minZ - RIM) / SPAN) * T, W = Math.ceil((WORLD.maxX + RIM) / SPAN) - I0 / T, H = Math.ceil((WORLD.maxZ + RIM) / SPAN) - J0 / T;
@@ -227,7 +229,7 @@ export function bake(gates = GATES): { ground: Ground[]; now: Seen[]; file: Uint
 }
 
 if (import.meta.main) {
-  const t0 = performance.now(), i = process.argv.indexOf('--out'), path = join(i > 0 ? process.argv[i + 1]! : join(import.meta.dir, '../../public/data'), FILE.replace('/data/', '')), { ground, now, file } = bake(), secs = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  const t0 = performance.now(), i = process.argv.indexOf('--out'), path = i > 0 ? join(process.argv[i + 1]!, FILE.replace('/data/', '')) : baked(FILE.replace('/data/', '')), { ground, now, file } = bake(), secs = () => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
   if (process.argv.includes('--check')) {
     const old = Bun.file(path), has = (await old.exists()) ? Bun.gunzipSync(await old.arrayBuffer()).slice() : null; if (has?.length === file.length && has.every((v, k) => v === file[k])) console.log(`${path} fits the ${now.length} landmarks (${secs()})`);
     else {

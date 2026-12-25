@@ -7,6 +7,7 @@ import { defineMaterial } from '../core/materials.ts';
 import { toModel, type PropSpec } from '../models/props/kit.ts';
 import { P } from '../models/props/mats.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
+import { downtown } from '../shared/sheets.ts';
 
 /** Streets listed as cycle tracks in the City's cycling network (open data); Bay, Beverley, Yonge and the rest are listed as painted lanes. */
 const TRACK = /^((Adelaide|Richmond) Street (East|West)|University Avenue|Blue Jays Way|Gerrard Street East|(Lower )?(Sherbourne|Simcoe) Street|Peter Street|Shuter Street|The Esplanade|Wellington Street West|York Street)$/;
@@ -15,7 +16,7 @@ const NO_POSTS = 'Sherbourne Street';
 /** Metres: one kerb and one post, from the line into the lane, free at the start and at the end of a block, around crossings and stops. */
 const EVERY = 5, INSIDE = 0.17, FREE = [6, 7] as const, CROSSING = 3.4, STOP = 15;
 /** World boxes x0, z0, x1, z1 where fire engines drive out over the track: nothing stands there, neither kerb nor post. */
-const ENGINES: readonly (readonly [number, number, number, number])[] = [[-645, -320, -595, -300]]; // Fire Station 332, Adelaide Street West
+const ENGINES: readonly (readonly [number, number, number, number])[] = downtown([[-645, -320, -595, -300]]); // Fire Station 332, Adelaide Street West
 
 const band = defineMaterial('track.band', { color: [0.6, 0.63, 0.66], rough: 0.24, metal: 0.35, noSnow: true });
 const kerb: PropSpec = {

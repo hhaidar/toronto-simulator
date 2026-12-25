@@ -3,7 +3,7 @@
  * columns, ramps down to the ground. Lines and heights come from tools/data/ways.ts, the look from ways.wgsl.
  */
 import * as pc from 'playcanvas';
-import { WAYS_END } from '../../shared/geo-ref.ts';
+import { AROUND, edges, WAYS_RIM } from '../../shared/around.ts';
 import { cutToLand } from '../../shared/rise.ts';
 import { rawMesh, wgslMaterial } from '../material.ts';
 import src from './ways.wgsl' with { type: 'text' };
@@ -31,7 +31,7 @@ export class Ways {
     const rail = file.rail.map((l) => this.line(l, 0, file.unit)), road = file.road.map((l) => this.line(l.slice(1), l[0]!, file.unit));
     rail.forEach((l, i) => this.track(l, i)); road.forEach((l, i) => this.deck(l, i, road));
     const mat = wgslMaterial('Ways', src, { attributes: { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE }); for (const k in bind) mat.setParameter(k, bind[k] as any); mat.setParameter('gone', 0); this.mat = mat;
-    const cut = cutToLand(new Float32Array(this.v), 6, new Uint32Array(this.i)), mesh = rawMesh(device, cut.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 3 }], cut.v.length / 6, cut.idx, [-4600, -1, -4600], [4300, 14, 2100]);
+    const [x0, z0, x1, z1] = edges(AROUND.plan), cut = cutToLand(new Float32Array(this.v), 6, new Uint32Array(this.i)), mesh = rawMesh(device, cut.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 3 }], cut.v.length / 6, cut.idx, [x0 - 120, -1, z0 - 120], [x1 + 140, 14, z1 + 180]);
     this.triangles = this.i.length / 3; this.v = []; this.i = [];
     this.mesh = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Ways')); this.mesh.drawBucket = 248;
   }
@@ -57,7 +57,7 @@ export class Ways {
     const j = i - 1, [a0, a1] = spread?.(j) ?? [o0, o1], [b0, b1] = spread?.(i) ?? [o0, o1]; this.quad(kind, this.at(l, j, a0, y0(j)), this.at(l, i, b0, y0(i)), this.at(l, i, b1, y1(i)), this.at(l, j, a1, y1(j)));
   }
   /** Where a line starts at the end of the square's viaduct it reaches a little below it, so that no gap shows. */
-  private reach(l: Line, metres: number): void { for (const [i, j] of [[0, 1], [l.n - 1, l.n - 2]] as const) if (l.y[i]! > 5 && (Math.abs(l.x[i]! - WAYS_END.west) < 0.6 || Math.abs(l.x[i]! - WAYS_END.east) < 0.6)) { const dx = l.x[i]! - l.x[j]!, dz = l.z[i]! - l.z[j]!, q = metres / (Math.hypot(dx, dz) || 1); l.x[i]! += dx * q; l.z[i]! += dz * q; l.y[i]! -= 0.02; } }
+  private reach(l: Line, metres: number): void { for (const [i, j] of [[0, 1], [l.n - 1, l.n - 2]] as const) if (l.y[i]! > 5 && WAYS_RIM.some((v, k) => Math.abs((k & 1 ? l.z : l.x)[i]! - v) < 0.6)) { const dx = l.x[i]! - l.x[j]!, dz = l.z[i]! - l.z[j]!, q = metres / (Math.hypot(dx, dz) || 1); l.x[i]! += dx * q; l.z[i]! += dz * q; l.y[i]! -= 0.02; } }
 
   private track(l: Line, id: number): void {
     this.reach(l, 5); const G = this.ground, low = 0.03 + (id % 5) * 0.004, y = (i: number) => Math.max(l.y[i]!, G) + low, wide = (i: number) => 2.3 + 2.4 * Math.min(1, l.y[i]! / 0.8), foot = () => G - 0.05, tag = 64 * id;

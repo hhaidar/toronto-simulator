@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FlagKind } from '../../src/shared/flags.ts';
 import type { BuildingsFile, StreetsFile } from '../../src/shared/city-types.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 type Tags = Record<string, string | undefined>; type Node = { x: number; z: number; tags: Tags };
 const NAMES: [RegExp, FlagKind][] = [
@@ -19,7 +20,7 @@ const kindOf = (t: Tags): string | undefined => { const n = t['flag:name']; retu
 /** On a roof, not beside the street. */
 export const raised = (t: Tags): boolean => t.location === 'roof' || Number(t.level) > 0;
 /** Roofs of landmark models, which buildings.json does not know: the terrace on the podium of City Hall, both ends of the Canada Life building. */
-const ROOFS: [number, number, number][] = [[30.1, -692.9, 7.45], [-348.2, -625.7, 52.1], [-349, -676.2, 52.1]];
+const ROOFS: [number, number, number][] = downtown([[30.1, -692.9, 7.45], [-348.2, -625.7, 52.1], [-349, -676.2, 52.1]]);
 const r2 = (v: number): number => Math.round(v * 100) / 100, far = (a: Node, b: Node): number => Math.hypot(a.x - b.x, a.z - b.z);
 const inside = (p: number[], x: number, z: number): boolean => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1]! > z !== p[j + 1]! > z && x < ((p[j]! - p[i]!) * (z - p[i + 1]!)) / (p[j + 1]! - p[i + 1]!) + p[i]!) c = !c; return c; };
 

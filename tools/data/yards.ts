@@ -23,6 +23,7 @@ import { landAt } from '../../src/shared/land.ts';
 import { STATION_BEDS } from '../../src/models/landmarks/stations-plan.ts';
 import { RISING } from '../../src/models/props/rising-plan.ts';
 import { hash2 } from '../../src/sim/util.ts';
+import { BAKED } from '../lib/where.ts';
 import { BAY, groundFloor, openings } from '../../src/world/backs.ts';
 import type { PlacedShop } from '../../src/world/fronts.ts';
 import { glazedGround, planLobbies } from '../../src/world/lobbies.ts';
@@ -32,8 +33,9 @@ import { REACH, survey, type Survey } from './streets-graph.ts';
 import { isClosed, loadOsm, wayLine, type Osm, type Tags } from './streets-osm.ts';
 import { areas, walls } from './streets-ground.ts';
 import { landCover } from './region-cover.ts';
-import { PHOTO, onPhoto, photoBox, squares, utm, type Frame } from './region-frame.ts';
+import { PHOTO, nearPhoto, onPhoto, photoBox, squares, utm, type Frame } from './region-frame.ts';
 import { cityTrees } from './region-trees.ts';
+import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
 
 const RAW = join(import.meta.dir, '../../data/raw/region'), CELL = 0.5;
 
@@ -43,8 +45,8 @@ export interface Seen { /** land cover */ cover: Uint8Array; /** infrared, red, 
 
 export async function seen(f: Frame): Promise<Seen> {
   const n = f.w * f.h, out: Seen = { cover: landCover(RAW, f), ir: new Uint8Array(n), r: new Uint8Array(n), g: new Uint8Array(n), now: new Uint8Array(n) }, { side, x0, z0 } = PHOTO.square, tiles = squares('square', f).map(([a, b]) => ({ a, b, file: join(RAW, 'photo-square', `${a}_${b}.png`) }));
-  if (tiles.some((t) => !existsSync(t.file))) throw new Error('pictures from above are missing: run bun tools/data/region-fetch.ts first');
-  for (const { a, b, file } of tiles) {
+  const gone = tiles.some((t) => !existsSync(t.file)); if (gone && DOWNTOWN) throw new Error('pictures from above are missing: run bun tools/data/region-fetch.ts first'); if (gone) await coarsely(f, out);
+  for (const { a, b, file } of gone ? [] : tiles) {
     const i0 = Math.max(0, Math.ceil((x0 + a * side - f.x0) / f.cell - 0.5)), i1 = Math.min(f.w, Math.ceil((x0 + (a + 1) * side - f.x0) / f.cell - 0.5)), j0 = Math.max(0, Math.ceil((z0 + b * side - f.z0) / f.cell - 0.5)), j1 = Math.min(f.h, Math.ceil((z0 + (b + 1) * side - f.z0) / f.cell - 0.5)); if (i1 <= i0 || j1 <= j0) continue;
     const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { box } = photoBox('square', a, b), W = info.width, H = info.height, K = info.channels, at = (i: number, j: number) => { const [e, m] = onPhoto(f.x0 + (i + 0.5) * f.cell, f.z0 + (j + 0.5) * f.cell); return [((e - box[0]) / (box[2] - box[0])) * W - 0.5, ((box[3] - m) / (box[3] - box[1])) * H - 0.5] as const; };
     const [ax, ay] = at(i0, j0), [bx, by] = at(i1 - 1, j0), [cx, cy] = at(i0, j1 - 1), wi = Math.max(1, i1 - 1 - i0), hj = Math.max(1, j1 - 1 - j0); // over 340 m the grid of the photo is straight to a millimetre
@@ -54,6 +56,19 @@ export async function seen(f: Frame): Promise<Seen> {
   const S = 20, nx = Math.ceil(f.w / S) + 1, nz = Math.ceil(f.h / S) + 1, coarse = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const [e, m] = utm(f.x0 + i * S * f.cell, f.z0 + j * S * f.cell), o = Math.floor((red.n0 - m) / red.res) * red.w + Math.floor((e - red.e0) / red.res), a = ir.d[o]!, b = red.d[o]!; coarse[j * nx + i] = (a - b) / (a + b + 1); }
   for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) { const u = i / S, v = j / S, p = Math.floor(u), q = Math.floor(v), k = u - p, l = v - q, o = q * nx + p; out.now[j * f.w + i] = Math.max(0, Math.min(255, 128 + 127 * ((coarse[o]! * (1 - k) + coarse[o + 1]! * k) * (1 - l) + (coarse[o + nx]! * (1 - k) + coarse[o + nx + 1]! * k) * l))); }
   return out;
+}
+
+/** Another sheet, for which the sharp pictures were never fetched: the coarse ones of the same flight, 1.6 m a pixel. Lawns of a few metres are found in them, narrow strips are not. */
+async function coarsely(f: Frame, out: Seen): Promise<void> {
+  const S = 20, pics = new Map<string, Promise<{ rgb: Buffer; ir: Buffer; w: number; h: number; k: number }>>(), grey = async (n: string) => sharp(join(RAW, 'photo-near', n)).raw().toBuffer({ resolveWithObject: true });
+  const load = (i: number, j: number) => { const k = `${i}_${j}`; let p = pics.get(k); if (!p) pics.set(k, p = (async () => { const a = await grey(`${k}-rgb.jpg`), b = await sharp(join(RAW, 'photo-near', `${k}-nir.jpg`)).greyscale().raw().toBuffer({ resolveWithObject: true }); if (a.info.width !== b.info.width || a.info.height !== b.info.height) throw new Error(`two sizes: ${k}`); return { rgb: a.data, ir: b.data, w: a.info.width, h: a.info.height, k: a.info.channels }; })()); return p; };
+  for (let j0 = 0; j0 < f.h; j0 += S) for (let i0 = 0; i0 < f.w; i0 += S) { // over a few metres the grid of the photo is straight
+    const at = (i: number, j: number) => nearPhoto(...onPhoto(f.x0 + (i + 0.5) * f.cell, f.z0 + (j + 0.5) * f.cell)), o = at(i0, j0), a = at(i0 + 1, j0), b = at(i0, j0 + 1), p = await load(o.i, o.j), whole = a.i === o.i && a.j === o.j && b.i === o.i && b.j === o.j, ux = whole ? a.u - o.u : 0, uy = whole ? a.v - o.v : 0, vx = whole ? b.u - o.u : 0, vy = whole ? b.v - o.v : 0;
+    for (let j = j0; j < Math.min(f.h, j0 + S); j++) for (let i = i0; i < Math.min(f.w, i0 + S); i++) {
+      const u = o.u + (i - i0) * ux + (j - j0) * vx - 0.5, v = o.v + (i - i0) * uy + (j - j0) * vy - 0.5, x = Math.max(0, Math.min(p.w - 2, Math.floor(u))), y = Math.max(0, Math.min(p.h - 2, Math.floor(v))), s = Math.max(0, Math.min(1, u - x)), t = Math.max(0, Math.min(1, v - y)), q = y * p.w + x, z = j * f.w + i, mix = (d: Buffer, k: number, c: number) => (d[q * k + c]! * (1 - s) + d[(q + 1) * k + c]! * s) * (1 - t) + (d[(q + p.w) * k + c]! * (1 - s) + d[(q + p.w + 1) * k + c]! * s) * t;
+      out.ir[z] = mix(p.ir, 1, 0); out.r[z] = mix(p.rgb, p.k, 0); out.g[z] = mix(p.rgb, p.k, 1);
+    }
+  }
 }
 
 /** Calls `put` for every pixel whose middle lies in the set. */
@@ -107,6 +122,8 @@ interface Known {
 }
 /** What of the furniture stands on hard ground, with its radius. */
 const HARD: Record<string, number> = { patio_set: 1.7, patio_umbrella: 1.5, bike_dock: 1.1, bike_kiosk: 1.1, bike_map: 1.1, bike_ring: 0.8, transit_shelter: 2.6, hotdog_cart: 2, food_truck: 4.2, subway_entrance: 4.5, info_kiosk: 1.4, mailbox: 0.7, utility_box: 0.9 };
+/** Sports grounds of artificial turf that the map does not call so; an infrared picture takes them for paving. */
+const CARPETS = new Set(['Back Campus Fields']);
 /** Lines of the map that somebody walks or drives along at the level of the street. */
 const lines = (o: Osm, kinds: RegExp): Line[] => o.ways.filter((w) => kinds.test(w.tags.highway ?? '') && !isClosed(w) && !(Number(w.tags.layer ?? 0) || Number(w.tags.level?.split(';')[0] ?? 0)) && w.tags.tunnel !== 'yes' && w.tags.bridge !== 'yes' && w.tags.indoor !== 'yes' && w.tags.location !== 'underground').map((w) => wayLine(o, w)).filter((l) => l.length >= 4);
 
@@ -115,7 +132,7 @@ function mapped(o: Osm, built: Paths): Pick<Known, 'given' | 'courts'> {
   const flat = (t: Tags): boolean => !t.building && t.location !== 'roof' && !(Number(t.layer ?? 0) || Number(t.level?.split(';')[0] ?? 0)) && t.indoor !== 'yes', set = (want: (t: Tags) => boolean): Paths => union(...areas(o, (t) => flat(t) && want(t)).map((a) => a.set)), firm = /asphalt|concrete|paving|acrylic|tartan|synthetic|hard/, ball = /basketball|tennis|pickleball|hockey|multi|badminton|volleyball|skateboard/;
   const rising = polySet(RISING.filter((r) => r.foot.length).map((r) => [r.foot])), sites = areas(o, (t) => t.landuse === 'construction').filter((a) => setArea(inter(a.set, built)) < setArea(a.set) * 0.5 || setArea(inter(a.set, rising)) > 50).map((a) => a.set), hard = (t: Tags): boolean => t.leisure === 'pitch' && (firm.test(t.surface ?? '') || (!t.surface && ball.test(t.sport ?? '')));
   return {
-    given: { sand: set((t) => t.leisure === 'playground'), gravel: union(...sites, set((t) => (t.landuse === 'brownfield' && t.surface !== 'asphalt') || t.leisure === 'dog_park' || (/gravel|compacted|pebble/.test(t.surface ?? '') && !t.highway))), runs: set((t) => t.leisure === 'dog_park'), hard: set(hard), diamonds: set((t) => t.leisure === 'pitch' && !hard(t) && /baseball|softball/.test(t.sport ?? '')), turf: set((t) => t.leisure === 'pitch' && !hard(t) && t.sport !== 'baseball') },
+    given: { sand: set((t) => t.leisure === 'playground'), gravel: union(...sites, set((t) => (t.landuse === 'brownfield' && t.surface !== 'asphalt') || t.leisure === 'dog_park' || (/gravel|compacted|pebble/.test(t.surface ?? '') && !t.highway))), runs: set((t) => t.leisure === 'dog_park'), hard: set(hard), diamonds: set((t) => t.leisure === 'pitch' && !hard(t) && /baseball|softball/.test(t.sport ?? '')), turf: set((t) => (t.leisure === 'pitch' && !hard(t) && t.sport !== 'baseball') || (!DOWNTOWN && CARPETS.has(t.name ?? ''))) },
     courts: areas(o, (t) => flat(t) && hard(t)).map((a) => ({ ring: toPolys(a.set)[0]?.outer ?? [], sport: a.tags.sport ?? '' })).filter((c) => c.ring.length >= 8),
   };
 }
@@ -128,7 +145,7 @@ function known(o: Osm, sv: Survey, s: StreetsFile, b: BuildingsFile, parked: num
     firm: union(buffer(lines(o, /^(footway|path|cycleway|steps)$/), 1.35, 'round'), buffer(lines(o, /^(pedestrian|service|living_street)$/), 2.4, 'round'), ...[...wide].map(([k, l]) => buffer(l, k / 4, 'round')), ...things),
     cars: union(sv.lane, polysToSet(s.lot), buffer(drives, 1.5)), other: polysToSet([...s.plaza, ...s.grass, ...s.lot, ...s.boardwalk, ...s.pool, ...s.lake, ...(s.sand ?? [])]), park: polysToSet(s.grass), asphalt: polysToSet(s.lot), ...mapped(o, walls(b)),
     stalls: closing(polySet(parked.map(([x, z, yaw]) => { const c = Math.cos(yaw!), n = Math.sin(yaw!), at = (u: number, v: number) => [x! + c * u + n * v, z! - n * u + c * v]; return [[...at(-1.45, -3), ...at(1.45, -3), ...at(1.45, 3), ...at(-1.45, 3)]]; })), 3.2),
-    off: union(offset(polysToSet(s.decks.filter((d) => d.kind === 'rail' || d.kind === 'cut').map((d) => d.poly)), 0.6), polySet(LANDMARKS.flatMap((d) => d.build().solid).filter((r) => r.length >= 6).map((r) => [r])), polySet([...TAKEN, ...STATION_BEDS].map((r) => [r]))),
+    off: union(offset(polysToSet(s.decks.filter((d) => d.kind === 'rail' || d.kind === 'cut').map((d) => d.poly)), 0.6), polySet(LANDMARKS.flatMap((d) => d.build().solid).filter((r) => r.length >= 6).map((r) => [r])), polySet([...TAKEN, ...downtown(STATION_BEDS)].map((r) => [r]))),
     hall: offset(polySet(LANDMARKS.flatMap((d) => d.clear).filter((r) => r.length >= 6).map((r) => [r])), 0.4), deck: offset(polysToSet(s.decks.filter((d) => d.kind === 'expressway').map((d) => d.poly)), 1.5), rail: polysToSet(s.decks.filter((d) => d.kind === 'rail' || d.kind === 'cut').map((d) => d.poly)),
   };
 }
@@ -179,7 +196,7 @@ class Tiles {
 }
 
 /** Rubble that no map knows of yet: the old east wing of St. Michael's Hospital, pulled down. */
-const RUBBLE: [number, number][] = [[472, -690]];
+const RUBBLE: [number, number][] = downtown([[472, -690]]);
 interface Ground { grass: Paths; lot: Paths; paved: Paths; sand: Paths; gravel: Paths; /** how green the satellite sees a place in August 2026, 0 … 1 */ green: (x: number, z: number) => number }
 async function layOut(q: Square, k: Known, d: ReturnType<typeof doorsOf>, lap: (s: string) => void): Promise<Ground> {
   const M = 8, f: Frame = { x0: q.x0 - M, z0: q.z0 - M, cell: CELL, w: Math.round((q.x1 - q.x0 + 2 * M) / CELL), h: Math.round((q.z1 - q.z0 + 2 * M) / CELL) }, box = rect(q.x0 - M, q.z0 - M, q.x1 + M, q.z1 + M), here = (a: Paths) => inter(a, box), s = await seen(f); lap('pictures');
@@ -291,7 +308,7 @@ function furnish(g: Ground, k: Known, d: ReturnType<typeof doorsOf>, s: StreetsF
 }
 
 /** Playgrounds that a landmark furnishes itself: the beds in the yards of the Canoe Landing Campus. */
-const FURNISHED: readonly (readonly [number, number])[] = [[-1350.4, 507.5], [-1316, 478]];
+const FURNISHED: readonly (readonly [number, number])[] = downtown([[-1350.4, 507.5], [-1316, 478]]);
 /** The lists of polygons in as few bytes as unpackYards can read. */
 function pack(y: Ground, e: Furnished, q: Square): Uint8Array {
   const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, out = new DataView(new ArrayBuffer(1 << 24)); let o = 12; out.setUint32(0, YARD_MARK, true); out.setFloat32(4, cx, true); out.setFloat32(8, cz, true);
@@ -323,7 +340,7 @@ function check(y: Yards, s: StreetsFile, k: Known, q: Square): string[] {
 }
 
 if (import.meta.main) {
-  const t0 = performance.now(), lap = (s: string) => console.log(`[${((performance.now() - t0) / 1000).toFixed(1)} s] ${s}`), i = process.argv.indexOf('--out'), data = join(import.meta.dir, '../../public/data'), to = i > 0 ? process.argv[i + 1]! : data;
+  const t0 = performance.now(), lap = (s: string) => console.log(`[${((performance.now() - t0) / 1000).toFixed(1)} s] ${s}`), i = process.argv.indexOf('--out'), data = BAKED, to = i > 0 ? process.argv[i + 1]! : data;
   const [streets, built, osm, sv] = await Promise.all([Bun.file(join(data, 'streets.json')).json() as Promise<StreetsFile>, Bun.file(join(data, 'buildings.json')).json() as Promise<BuildingsFile>, loadOsm(), survey()]); lap('maps'); const extra = async (f: string) => { const q = Bun.file(join(data, f)); return (await q.exists()) ? q.json() : {}; }, k = known(osm, sv, streets, built, (await extra('parking.json')).stalls ?? [], await extra('patios.json')), d = doorsOf(built); lap(`${d.doors.length} doors`);
   const city = process.argv.includes('--no-trees') ? null : await cityTrees(join(import.meta.dir, '../../data/raw/region'));
   for (const [n, q] of MAP.entries()) {

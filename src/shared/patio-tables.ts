@@ -6,6 +6,7 @@ import { hash2 } from '../sim/util.ts';
 import type { StreetsFile } from './city-types.ts';
 import { CURB_H } from './geo-ref.ts';
 import { addLandmarkTables } from './landmark-tables.ts';
+import { clearTables } from './own-ground.ts';
 import type { PatiosFile } from './patios-types.ts';
 
 /** From the middle of a table to the middle of a chair, as in ../models/props/patio.ts. */ const CHAIR = 0.6;
@@ -13,7 +14,7 @@ import type { PatiosFile } from './patios-types.ts';
 const CLOTH = ['um_cream', 'um_red', 'um_navy', 'um_cream', 'um_yellow', 'um_navy', 'um_red', 'um_cream'];
 
 export function addTables(file: PatiosFile, furniture: StreetsFile['furniture']): void {
-  const sets = furniture.filter((f) => f[0] === 'patio_set'), shades = furniture.filter((f) => f[0] === 'patio_umbrella'), done = new Uint8Array(sets.length); let band = file.seats.reduce((a, s) => Math.max(a, s.band), 0) + 1;
+  clearTables(furniture); const sets = furniture.filter((f) => f[0] === 'patio_set'), shades = furniture.filter((f) => f[0] === 'patio_umbrella'), done = new Uint8Array(sets.length); let band = file.seats.reduce((a, s) => Math.max(a, s.band), 0) + 1;
   const put = (set: Record<string, number[][]>, id: string, x: number, z: number, yaw: number): void => { (set[id] ??= []).push([x, CURB_H, z, yaw]); };
   for (let i = 0; i < sets.length; i++) {
     if (done[i]) continue; const row = [i]; done[i] = 1; for (let k = 0; k < row.length; k++) for (let j = 0; j < sets.length; j++) if (!done[j] && Math.hypot(sets[j]![1] - sets[row[k]!]![1], sets[j]![2] - sets[row[k]!]![2]) < REACH) { done[j] = 1; row.push(j); }

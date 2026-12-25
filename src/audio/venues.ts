@@ -2,6 +2,8 @@
  * Music in the city: clubs, bars, restaurant patios and rooftops. From afar the bass through the wall, or dull over the edge of a roof; at the door and on the terrace all of it, loud. The place
  * that is loudest where you stand leads, a second one steps back behind it, a third is not played at all: two pieces of the same strength are not twice the fun, they are mud.
  */
+import { MUSIC } from '../models/landmarks/stackt-folk.ts';
+import { weekdayOf } from '../shared/calendar.ts';
 import type { BuildingsFile } from '../shared/city-types.ts';
 import { smoothstep, type EnvState } from '../shared/env.ts';
 import { fullness, nightOf, nightOut } from '../shared/nightlife.ts';
@@ -18,12 +20,14 @@ export interface Venue {
   /** The door, or the middle of a terrace. */ x: number; z: number; /** Floor of a terrace above the street; 0 at the street. */ y?: number; club: boolean; kind?: VenueKind;
   /** How full it is at each full hour, 0..1. */ busy: Float32Array | readonly number[]; /** Decides which nights are good ones. */ seed: number;
   /** What they play, how much faster than written, and how loud against others of the kind. */ music?: SoundName; pace?: number; loud?: number;
-  /** Opening and closing time, closing after midnight is above 24. */ hours?: readonly [number, number]; /** Radius of a terrace, metres; people it seats. */ size?: number; seats?: number; /** A bar that also serves outside. */ patio?: boolean; /** Knows who sits up there. */ roof?: RoofBar;
+  /** Opening and closing time, closing after midnight is above 24. */ hours?: readonly [number, number]; /** Weekday on which it stays shut, 0 = Sunday. */ rest?: number; /** Radius of a terrace, metres; people it seats. */ size?: number; seats?: number; /** A bar that also serves outside. */ patio?: boolean; /** Knows who sits up there. */ roof?: RoofBar;
   /** Place in Doors, and how far the door stands open for somebody just now, 0..1: from the city, see Ears. */ door?: number; ajar?: number; /** Metres of detour round a corner, see AudioVehicle. */ extra?: number;
 }
 
 /** What each kind of place plays; the seed decides, but no two within EARSHOT play the same: two copies of one piece, one a little late, are the worst mud of all. */
 const PLAYS = { club: ['club', 'club', 'clubSlow', 'clubIsland', 'hiphop'], pub: ['rock', 'rock', 'rock', 'disco', 'hiphop'], sportsbar: ['rock', 'hiphop', 'clubIsland'], cocktail: ['deep', 'jazz', 'disco', 'deep'], patio: ['jazz', 'disco', 'deep'] } as const satisfies Record<string, readonly SoundName[]>;
+/** The market of containers on Bathurst Street plays softly: one can talk at every table. */
+const MARKET: readonly Venue[] = ([['garden', 'patio', 'disco', 0.62], ['tap', 'bar', 'deep', 0.6], ['club', 'bar', 'jazz', 0.7]] as const).map(([k, kind, music, loud], i): Venue => ({ x: MUSIC[k][0], z: MUSIC[k][1], club: false, kind, music, loud, pace: 1, seed: 0x57ac + 613 * i, hours: [12, 23], rest: 1, seats: 50, busy: Array.from({ length: 24 }, (_, h) => (h < 12 || h > 22 ? 0 : h < 16 ? 0.25 : h < 18 ? 0.6 : h < 22 ? 0.9 : 0.6)) }));
 const EARSHOT = 70, /** Everything there is to choose from, when all of the own kind are taken. */ ALL: readonly SoundName[] = ['deep', 'disco', 'hiphop', 'rock', 'jazz', 'clubIsland'];
 /** All of them that have their door on the street, the terraces of restaurants, and the bars on the roofs. */
 export function findVenues(b: BuildingsFile, patios?: PatiosFile | null, roofs: readonly RoofBar[] = ROOF_BARS): Venue[] {
@@ -35,16 +39,18 @@ export function findVenues(b: BuildingsFile, patios?: PatiosFile | null, roofs: 
     const { door, nx, nz } = frontOf(q, s), ahead = 1.4, seed = shopSeed(s), club = t === 'club', x = door.x + nx * ahead, z = door.z + nz * ahead; out.push({ x, z, club, kind: club ? 'club' : 'bar', seed, busy: Float32Array.from({ length: 24 }, (_, h) => busyness(s, h)), music: pick(PLAYS[t], x, z, seed), pace: club ? 0.965 + 0.07 * shopRand(seed, 82) : 0.98 + 0.04 * shopRand(seed, 82), loud: club ? 1 : t === 'cocktail' ? 0.85 : 1, hours: shopHours(s), patio: near(tables, x, z, 14) });
   }
   tables.forEach((p, i) => { if (near(out, p.x, p.z, 16)) return; const seed = 0x2b11 + 1409 * i; out.push({ x: p.x, z: p.z, club: false, kind: 'patio', seed, busy: [], music: pick(PLAYS.patio, p.x, p.z, seed), pace: 0.98 + 0.04 * shopRand(seed, 82), loud: 0.7 + 0.3 * shopRand(seed, 83), hours: [16, 23], seats: p.seats }); });
-  return out;
+  return [...out, ...MARKET];
 }
 
 type When = Pick<EnvState, 'hour' | 'day' | 'season' | 'rain' | 'wet' | 'temperature'> & { date?: number };
 const fullAt = (v: Venue, { hour, date = -1 }: { hour: number; date?: number }): number => { const h = Math.floor(hour) % 24, a = v.busy[h]!, b = a + (v.busy[(h + 1) % 24]! - a) * (hour - Math.floor(hour)); return b > 0 && v.club ? b * fullness(v.seed, nightOf(date, hour)) : b; };
 const seatedOutside = (e: When): boolean => patioSeason(e.season, e.day) && patioOpen(e.hour, e.rain, e.wet, e.temperature);
+const shutToday = (v: Venue, e: When): boolean => v.rest !== undefined && (e.date ?? -1) >= 0 && weekdayOf(e.date!) === v.rest;
 /** Share of its guests that are there now, 0..1. */
-export const guestsOf = (v: Venue, e: When): number => (v.kind === 'roof' ? roofBusy(v.roof!, e) : v.kind === 'patio' ? (seatedOutside(e) ? patioBusy(e.hour, e.temperature) : 0) : fullAt(v, e));
+export const guestsOf = (v: Venue, e: When): number => (shutToday(v, e) ? 0 : v.kind === 'roof' ? roofBusy(v.roof!, e) : v.kind === 'patio' ? (seatedOutside(e) ? patioBusy(e.hour, e.temperature) : 0) : fullAt(v, e));
 /** How far they turn it up now, 0..1.2: clubs from ten at night, bars from the late afternoon, roofs softly from noon and loud when it gets dark; more on Fridays and Saturdays; nothing once it is closed. */
 export function playing(v: Venue, e: When): number {
+  if (shutToday(v, e)) return 0;
   const [open, close] = v.roof ? [v.roof.open, v.roof.close] : v.hours ?? [0, 24], h = e.hour < close - 24 ? e.hour + 24 : e.hour; if (h < open || h >= close) return 0; const last = 1 - smoothstep(close - 0.12, close, h), week = 0.78 + 0.26 * nightOut(nightOf(e.date ?? -1, e.hour));
   if (v.kind === 'roof') return roofBusy(v.roof!, e) > 0 ? smoothstep(11, 12, h) * (0.3 + 0.7 * smoothstep(16.5, 20.5, h)) * week * last * v.loud! : 0;
   if (v.kind === 'patio') return seatedOutside(e) ? smoothstep(16.5, 19, h) * week * last * v.loud! : 0;

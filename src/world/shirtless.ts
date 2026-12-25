@@ -3,6 +3,7 @@
  * in six there, by day and in the early evening, now and then two together; nowhere else. Their bodies (tag `bare`) come from tools/people/bare.ts, and suited() in wardrobe.ts gives them
  * to nobody; colours and who is not to stand beside his double are for looks.ts to decide, as for everybody.
  */
+import { DOWNTOWN } from '../shared/sheets.ts';
 import { WHO } from '../sim/types.ts';
 
 /** Queens Quay and, west of it, Lake Shore Boulevard: x, z from west to east. The lake begins south of it. */
@@ -14,4 +15,4 @@ export const mild = (celsius: number, rain: number, wet: number, hour: number): 
 /** Of those who run by the water, so many; and so many of those whose friend beside them does. */ const SHARE = 0.145, FRIEND = 0.55;
 const hash = (a: number): number => { let h = Math.imul(a ^ 0x3c6ef372, 0x85ebca6b); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 /** Follows from the id of the person and where they appear. `friend`: is the one beside him without a shirt? */
-export const strips = (id: number, x: number, z: number, out: number, friend: boolean): boolean => (out & 63) === WHO.Runner && hash(id) < (friend ? FRIEND : SHARE) && lakeside(x, z) > -16;
+export const strips = (id: number, x: number, z: number, out: number, friend: boolean): boolean => (out & 63) === WHO.Runner && hash(id) < (friend ? FRIEND : SHARE) && DOWNTOWN && lakeside(x, z) > -16;

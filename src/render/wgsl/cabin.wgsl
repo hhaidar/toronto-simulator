@@ -20,6 +20,8 @@ struct Cab {
   wall: vec4f, // partition behind the driver of a hall: z, height up to which it is solid, x at which it ends; then the first pillar between its windows
   gate: vec4f, // doors on the right, where nobody sits: from z to z; distance between the pillars; how much higher the floor is behind the doors
 }
+/** How many cabins there are. Behind them in `cabs` comes a second record for each, with what its wipers keep clear (`cleared` in kit/wiper-list.ts, read by wear.wgsl), then the people. */
+fn cbCount() -> u32 { return (arrayLength(&cabs) - 2u * CB_GROUPS * CB_WAYS * CB_PLACES) / 2u; }
 /** Somebody: whether they are there and stand; where and which way they face; how far back the elbow is; the hand; their colours: a place in the lists behind the cabins (kit/riders.ts). */
 struct Occ { here: bool, up: bool, at: vec3f, face: vec2f, elbow: f32, hand: vec3f, folk: u32, /** somebody shares the bench, on the other side of its middle; their colours */ pair: bool, folk2: u32 }
 /** Pictures of the people in the vehicles around, drawn before (occupants.wgsl): root of the colour and what it is, distance from the eye as bits and direction in the vehicle; metres up to which they are used in a car and in a hall, over the last eight simple shapes take over. */

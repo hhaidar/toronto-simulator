@@ -8,16 +8,18 @@ export interface Dash { name: string; bike: boolean; kmh: number; /** "3", "R", 
 export type QualityId = 'auto' | 'performance' | 'balanced' | 'ultra';
 export type RtFeature = 'reflections' | 'shadows' | 'gi' | 'volumetrics';
 
-export interface Place { id: string; name: string; blurb: string; /** What else people call it, for the search. */ also?: readonly string[]; /** Besides the very first place, one of the few that the start screen lists; the others are on the map and in the search. */ first?: true; /** Where you arrive, and what you look at. */ x: number; z: number; yaw: number; /** Where the map marks it, when that is not where you arrive. */ pin?: readonly [x: number, z: number] }
+export interface Place { id: string; name: string; blurb: string; /** What else people call it, for the search. */ also?: readonly string[]; /** Besides the very first place, one of the few that the start screen lists; the others are on the map and in the search. */ first?: true; /** Where you arrive, and what you look at. */ x: number; z: number; yaw: number; /** Where the map marks it, when that is not where you arrive. */ pin?: readonly [x: number, z: number]; /** On which part of the city (areas.ts), if it is not downtown. */ sheet?: string }
 
 /** Where somebody arrives, and which way they look. With `y` they arrive flying, that many metres up. */
-export interface Stand { x: number; z: number; yaw: number; pitch?: number; y?: number; /** On foot on the observation level of the CN Tower. */ deck?: boolean; /** The fair, which stands there in late August only: whoever arrives gets that day. Its ground is known to be open. */ fair?: boolean }
+/** What somebody drives, and how they sit in it: enough to give them the same one again on another page. */
+export interface Ridden { type: number; tint: number; name: string; bike?: 'share' | 'ebike'; seat: boolean }
+export interface Stand { x: number; z: number; yaw: number; pitch?: number; y?: number; /** At the wheel there. */ car?: Ridden; /** On foot on the observation level of the CN Tower. */ deck?: boolean; /** The fair, which stands there in late August only: whoever arrives gets that day. Its ground is known to be open. */ fair?: boolean }
 /** Not on the ground: then nothing down there has a say in where one stands. */ export const aloft = (s: Stand): boolean => s.y !== undefined || !!s.deck;
 
 /** The stick under the left thumb, in CSS pixels: where it stands, where the thumb is, how wide the rim is; `run` = pushed past the rim, and it counts. */
 export interface Thumb { on: boolean; x: number; y: number; tx: number; ty: number; r: number; run: boolean }
 /** What the jump button would do right now: jump, climb onto what is in front, leap off what one stands on, or work the elevator. */
-export type Leap = 'jump' | 'climb' | 'down' | 'lift' | /** gets into what stands there */ 'car' | 'bike';
+export type Leap = 'jump' | 'climb' | 'down' | 'lift' | /** gets into what stands there */ 'car' | 'bike' | /** on into the next part of the city */ 'way';
 /** Played with fingers on the glass. `on` changes live: a touch sets it, a mouse or a key takes it back. */
 export interface Fingers { on: boolean; readonly thumb: Readonly<Thumb>; leap: Leap; /** A finger has looked around. */ looked: boolean; /** The HUD says where the stick stands; a rim of 0 = there is none right now. */ home(x: number, y: number, r: number): void }
 /** The symbols on the buttons of a controller. */ export type PadKind = 'playstation' | 'xbox' | 'nintendo';
@@ -75,6 +77,7 @@ export interface SimApi {
   toggleMute(): void;
   goTo(placeId: string): void;
   /** Go anywhere. Before the city stands this is remembered and done then. */ travel(to: Stand): void;
+  /** To another part of the city, which has to be built first; the hour, the weather and the settings come along. Without a place its map asks where to begin. */ cross(area: string, place?: Place): void;
   /** Whether somebody can stand there: on foot, not in a wall, the water, a roadway or on rails. Before the city stands nobody knows, and it says yes. */ stands(x: number, z: number): boolean;
   /** Metres of free view from a spot before something solid stands in the way, up to 24. */ ahead(x: number, z: number, yaw: number): number;
   /** Hide all UI and freeze time for a clean picture. */ setPhoto(on: boolean): void;

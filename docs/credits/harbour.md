@@ -39,6 +39,14 @@ Both files contain a substantial part of the OpenStreetMap data and are therefor
 
 Changes: every outline is replaced by a few rectangles, terraces are divided into single houses, and roof shapes, materials, colours, doors, shopfronts, porches, chimneys, parked cars and garden trees are made up with a fixed seed. Buildings that the square, the skyline or the harbour already show are left out.
 
+## Midtown, Queen's Park and Mimico
+
+The land around the other maps comes from the same tools and the same sources; how far each layer reaches is written in `src/shared/around.ts`. Differences:
+
+- The shoreline is that of OpenStreetMap from Oakville to Ajax; only where Mimico itself stands at the lake it is the one of its own `streets.json`. Nothing but the ends beyond Oakville and Ajax is sketched by hand.
+- The city's survey of its buildings ends at the city limits. West of Etobicoke Creek, in Mississauga, the houses are building outlines of OpenStreetMap (ODbL). Many carry no height there; it is then estimated from the kind and size of the building.
+- The CN Tower, seen from these maps, is a simple shape in `src/render/water/works.ts`.
+
 ## Boats
 
 `src/render/water/courses.ts` holds the courses of everything that sails on the lake.

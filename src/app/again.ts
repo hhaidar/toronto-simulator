@@ -3,14 +3,16 @@
  * so the page starts anew and puts its visitor back where they were, at the same hour and under the same sky. If that happens a third time in a row, it stays down and says so.
  */
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
-import type { MoveMode } from '../ui/api.ts';
-import { PLACES } from './places.ts';
+import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
+import { addressOf } from '../ui/areas.ts';
+import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
 import type { HighSpot } from './tower.ts';
 
 const KEY = 'to.again', /** ms */ SPAN = 180_000, TRIES = 2;
-interface Visit { spot: HighSpot; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean }
-interface Kept { /** When it has happened, ms. */ at: number[]; visit?: Visit; /** The visitor had left the page by themselves. */ left?: true }
+type Seat = HighSpot & Pick<Stand, 'car'>;
+interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true }
+interface Kept { /** When it has happened, ms. */ at: number[]; visit?: Visit; /** The visitor had left the page by themselves. */ left?: true; /** For the page with this address only. */ url?: string }
 
 const read = (): Kept | null => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null; } catch { return null; /* private window */ } };
 const keep = (k: Kept): boolean => { try { sessionStorage.setItem(KEY, JSON.stringify(k)); return true; } catch { return false; } };
@@ -30,16 +32,22 @@ const wayBack = (): boolean => (performance.getEntriesByType('navigation')[0] as
 
 /** Where the page was when the chip went, or when somebody left it and now comes back to it. Tells it once. */
 export function comeBack(): Visit | null {
-  const k = read(), left = wayBack() ? lefts().find((l) => l.url === location.href)?.visit : undefined; keepLefts(others()); if (!k?.visit) return left ?? null;
+  const k = read(), left = wayBack() ? lefts().find((l) => l.url === location.href)?.visit : undefined; keepLefts(others()); if (!k?.visit || (k.url && k.url !== location.href)) return left ?? null;
   keep({ at: k.at }); return k.left || Date.now() - (k.at.at(-1) ?? 0) < SPAN ? k.visit : (left ?? null);
 }
 
 /** Heights only count for somebody who flies, or who is up in the CN Tower. */
 const upThere = (sim: Simulation, p: Simulation['player']): Pick<HighSpot, 'y' | 'deck'> => { const z = sim.world?.tower?.zone; return { y: p.mode === 'fly' || z === 'top' ? p.y : undefined, deck: p.mode === 'walk' && (z === 'top' || z === 'cab') }; };
 const seen = (sim: Simulation): Visit => {
-  const p = sim.player as Simulation['player'] | undefined, d = sim.director, spot: HighSpot = p ? { ...PLACES[0]!, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, ...upThere(sim, p), .../* a floor of the subway */ sim.deep?.() } : PLACES[0]!;
-  return { spot, mode: p && p.mode !== 'drive' ? p.mode : 'walk', hour: d.env.hour, day: d.env.day, date: d.env.date, mood: d.env.mood, draw: d.env.draw, season: d.env.season as SeasonId, weather: d.weather, auto: d.auto };
+  const p = sim.player as Simulation['player'] | undefined, d = sim.director, spot: Seat = p ? { ...PLACES[0]!, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, ...upThere(sim, p), .../* a floor of the subway */ sim.deep?.() } : PLACES[0]!;
+  const car = sim.drive?.ridden; if (car) spot.car = car;
+  return { spot, mode: p && p.mode !== 'drive' ? p.mode : 'walk', hour: d.env.hour, day: d.env.day, date: d.env.date, mood: d.env.mood, draw: d.env.draw, season: d.env.season as SeasonId, weather: d.weather, auto: d.auto, clock: d.clockRate, muted: sim.state.muted, rt: { ...sim.state.rt } };
 };
+
+/** To another part of the city: a new page, with the same hour, sky and settings. `spot`: where one arrives there; without it one is asked. `place`: the name of that spot, for the address. */
+export function goOver(sim: Simulation, area: string, spot?: Seat, place = ''): void {
+  const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true }, left: true, url }); location.assign(url);
+}
 
 /** Starts the page anew; false where that does not help. */
 export function startAnew(sim: Simulation): boolean {

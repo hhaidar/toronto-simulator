@@ -59,6 +59,8 @@ export const CROWD = {
   /** runners: before work and after it */
   run: [0.03, 0.01, 0.002, 0.002, 0.05, 0.45, 0.95, 1, 0.8, 0.55, 0.4, 0.34, 0.44, 0.36, 0.28, 0.34, 0.56, 0.9, 1, 0.82, 0.54, 0.3, 0.16, 0.08],
   leisure: [0.05, 0.03, 0.01, 0.01, 0.02, 0.12, 0.26, 0.34, 0.4, 0.5, 0.62, 0.78, 0.92, 1, 1, 0.98, 0.96, 0.95, 0.92, 0.82, 0.58, 0.32, 0.18, 0.09],
+  /** a university: lectures from eight until six, evening courses, the library until late */
+  campus: [0.06, 0.03, 0.02, 0.01, 0.01, 0.04, 0.12, 0.4, 0.8, 0.95, 0.92, 1, 1, 1, 0.95, 0.96, 0.94, 0.9, 0.72, 0.52, 0.42, 0.32, 0.2, 0.1],
 } as const;
 export type Pull = keyof typeof CROWD | /** offices by day, theatres and restaurants in the evening */ 'stage';
 /**
@@ -70,6 +72,7 @@ export function crowdOn(pull: Pull, c: Ctx): number {
   switch (pull) {
     case 'office': return off ? Math.min(much, 0.4 * at24(CROWD.retail, h)) : much * (w === 1 || w === 5 ? 0.88 : 1);
     case 'retail': return much * (w === 6 ? 1.15 : w === 0 ? 0.95 : 0.93); case 'home': return off ? much * 0.85 : much; case 'run': return off ? much * 1.15 : much; case 'leisure': return much * (off ? 1.25 : 0.9);
+    case 'campus': return much * (off ? 0.34 : w === 5 ? 0.85 : 1) * (c.day > 120 && c.day < 246 ? 0.6 : 1); // (lectures end in April and begin again in September)
     case 'night': case 'late': return w > 4 ? much : much * (1 - (w === 4 ? 0.1 : 0.25) * smooth(18, 21, h < 5 ? h + 24 : h));
   }
 }

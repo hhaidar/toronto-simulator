@@ -5,6 +5,7 @@
  * What is closed already are ordinary records of buildings.json (tools/data/buildings-skyline.ts); the bare floors on top, the hoist and the cranes are the
  * models of rising.ts, which tools/data/extras.ts puts there.
  */
+import { downtown } from '../../shared/sheets.ts';
 export type Paint = 'white' | 'yellow' | 'red' | 'orange' | 'blue';
 export interface Crane { at: [number, number]; /** where the jib points, 0 = north, a quarter turn = west */ yaw: number; /** height of the turntable above the street */ y: number; /** how steep the jib stands, in degrees */ up: number; /** how far it turns to either side, in radians: no wall and no other crane stands in that sector */ arc: number; mast: Paint; jib: Paint }
 export interface Rising {
@@ -17,7 +18,7 @@ export interface Rising {
   /** What stands behind painted boards on the street. */ foot: number[];
 }
 
-export const RISING: Rising[] = [
+export const RISING: Rising[] = downtown<Rising>([
   // 85 storeys one day. 30 in June 2026, 155 to 175 m high in five satellite pictures of the autumn
   { id: 'concord', ring: [337.44, -1292.11, 321.59, -1291.92, 322.01, -1257.42, 322.49, -1218.84, 344.35, -1217.61, 347.3, -1222.15, 346.77, -1265.7, 342.27, -1265.64, 341.97, -1290.16], y: 143.2, floors: 6, floorH: 3.15, core: [328.5, -1266, 339.5, -1244], coreTop: 166.6,
     cranes: [{ at: [326.8, -1281.5], yaw: 0.9, y: 184, up: 66, arc: 1.5, mast: 'white', jib: 'white' }, { at: [340.4, -1231], yaw: -2.2, y: 195, up: 60, arc: 1.5, mast: 'white', jib: 'red' }], hoist: { at: [347.05, -1240], out: [1, 0], y0: 41.6 },
@@ -35,6 +36,6 @@ export const RISING: Rising[] = [
   // crane since June 2025; the pictures only show that it is lower than about 45 m. The height is an estimate
   { id: 'church', ring: [613.25, -971.5, 613.62, -931.51, 645.99, -931.8, 645.63, -971.27], y: 21.6, floors: 3, floorH: 3.9, core: [623, -957, 635, -945], coreTop: 38,
     cranes: [{ at: [639.8, -949], yaw: -0.8, y: 66, up: 62, arc: 2.4, mast: 'orange', jib: 'orange' }], foot: [613.25, -971.5, 613.62, -931.51, 645.99, -931.8, 645.63, -971.27] },
-];
+]);
 /** Middle of the outline: origin of the model. */
 export const middleOf = (r: Rising): [number, number] => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < r.ring.length; i += 2) { a = Math.min(a, r.ring[i]!); b = Math.max(b, r.ring[i]!); c = Math.min(c, r.ring[i + 1]!); d = Math.max(d, r.ring[i + 1]!); } return [Math.round((a + b) * 50) / 100, Math.round((c + d) * 50) / 100]; };

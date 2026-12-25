@@ -1,13 +1,15 @@
 /** Twelve-metre low-floor city bus: white with a red band, black window band, folded bike rack on the nose. */
-import { Geo, type V2, type V3, v3 } from '../../core/geo.ts';
+import { Geo, type V2 } from '../../core/geo.ts';
 import { type Body, buildBody, flap, type Look, pair, shut, type Side } from './kit/body.ts';
 import { blink, circle, faceSign, sign, wheels } from './kit/features.ts';
 import { VM } from './kit/mats.ts';
 import { rounded } from './kit/math.ts';
-import { barProfile, plate, sweep, type WheelStyle } from './kit/parts.ts';
+import { plate, type WheelStyle } from './kit/parts.ts';
 import type { Patch } from './kit/patch.ts';
 import { slab } from './kit/slab.ts';
 import { box, clear, door, joint, signAfar } from './kit/transit.ts';
+import { WIPERS } from './kit/wiper-list.ts';
+import { wipers } from './kit/wipers.ts';
 
 const L = 12.2, H = L / 2;
 /** Livery lines: skirt, band, window band, roof. */
@@ -166,13 +168,7 @@ export function bus(lod: number): Geo {
     for (const s of [1, -1]) for (const z of [-3.1, -2.0, -0.9]) g.box(s * 0.882, y + 0.17, z, 0.008, 0.14, 0.7, s > 0 ? 'x' : 'X');
     g.use(VM.white); for (const z of [0.7, 1.7]) g.box(0, y + 0.06, z, 0.7, 0.1, 0.6, 'y');
     rack(g, b.s.face(0, 0.6).p[2] - 0.03);
-    // two blades parked upright towards the middle
-    const at = (x: number, h: number, up: number): V3 => { const q = b.s.face(Math.abs(x), h), n: V3 = [x < 0 ? -q.n[0] : q.n[0], q.n[1], q.n[2]]; return v3.add([x, q.p[1], q.p[2]], v3.scale(n, up)); };
-    g.use(VM.trim);
-    for (const s of [1, -1]) {
-      sweep(g, [at(s * 0.52, 1.1, 0.03), at(s * 0.34, 1.42, 0.045), at(s * 0.13, 1.76, 0.03)], [0, 0, -1], barProfile(0.022, 0.018), {});
-      sweep(g, [at(s * 0.13, 1.28, 0.016), at(s * 0.12, 1.76, 0.02), at(s * 0.11, 2.24, 0.016)], [0, 0, -1], barProfile(0.018, 0.03), {});
-    }
+    wipers(g, b, WIPERS.bus);
   }
   // mirrors on arms ahead of the corners
   pair(g, (q, side) => {

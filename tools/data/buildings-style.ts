@@ -2,6 +2,7 @@
  * Turns "a block of this height at this corner, tagged like this" into a facade: style, colours, module sizes, use.
  * Order of authority: hand-written table of known buildings → OSM tags → what that district is made of.
  */
+import { SHEET } from '../../src/shared/sheets.ts';
 import type { FacadeStyleId, RGB } from '../../src/shared/city-types.ts';
 import { FacadeStyle as F } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
@@ -21,7 +22,13 @@ export type Zone =
   | 'financial' | 'cityplace' | 'harbour' | 'southcore' | 'entertainment' | 'queenwest' | 'chinatown' | 'grange' | 'hospital'
   | 'civic' | 'yonge' | 'garden' | 'moss' | 'oldtown' | 'eastbay';
 
+/** North of downtown, along its streets: Yonge at x 616, Church at 920, Bay at 390, Spadina at -800, Bloor at z 5, College at 1040. Brick houses around the university, offices and shops along Yonge, Bay and Bloor. */
+function zoneNorth(x: number, z: number): Zone {
+  if (z > 1050) return x > 930 ? 'garden' : x > 560 ? 'yonge' : x > 250 ? 'civic' : x > -260 ? 'hospital' : 'grange'; if (Math.abs(x - 616) < 75 && z > -330) return 'yonge';
+  if (Math.abs(z - 5) < 75 && x > -330 && x < 960) return 'civic'; if (Math.abs(x - 390) < 90 && z > 0) return 'civic'; return z < -70 || x < 0 ? 'grange' : 'garden';
+}
 export function zoneOf(x: number, z: number): Zone {
+  if (SHEET.id === 'queenspark') return zoneNorth(x, z);
   if (z > 270) {
     if (x > 400) return 'eastbay';
     if (z > 655) return 'harbour';

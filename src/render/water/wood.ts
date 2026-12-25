@@ -5,6 +5,7 @@
  */
 import * as pc from 'playcanvas';
 import { rng } from '../../core/geo.ts';
+import { AROUND } from '../../shared/around.ts';
 import { storage, upload } from '../gpu.ts';
 import { wgslMaterial } from '../material.ts';
 import type { Grove, LandMaps } from './landmaps.ts';
@@ -60,7 +61,7 @@ this.near = one(quads(device, 1 + MASSES * (1 + SPRAYS)), nm, 'NearTrees');
     // nearest first, so that the trees behind them cost next to nothing
     let n = 0; const B = this.batches; for (const o of this.order) o.d = far(o.g); this.order.sort((a, b) => a.d - b.d);
     for (const { d, g } of this.order) {
-      if (d > (g.z0 > 1000 ? 5200 : 2600)) continue; const x = (g.x0 + g.x1) / 2, y = g.top / 2, z = (g.z0 + g.z1) / 2, r = Math.hypot(g.x1 - g.x0, g.z1 - g.z0) / 2 + g.top; let out = false;
+      if (d > (g.z0 > AROUND.strand ? 5200 : 2600)) continue; const x = (g.x0 + g.x1) / 2, y = g.top / 2, z = (g.z0 + g.z1) / 2, r = Math.hypot(g.x1 - g.x0, g.z1 - g.z0) / 2 + g.top; let out = false;
       for (let k = 0; k < 20; k += 4) if (planes[k]! * x + planes[k + 1]! * y + planes[k + 2]! * z + planes[k + 3]! < -r) { out = true; break; } if (out) continue;
       for (let i = 0; i < g.count; i += BATCH) { B[n * 2] = g.first + i; B[n++ * 2 + 1] = Math.min(BATCH, g.count - i); }
     }

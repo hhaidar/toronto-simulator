@@ -23,9 +23,14 @@ export const FIRST_ROOMS = 3;
 /** Halls in their true size are seen from across an avenue. */
 const HALL_REACH = 66, HALL_BLEND = 9;
 
+/** The screens of all rooms in one list, and for every room which of them are its own. */
+function showsOf(file: RoomsFile): string {
+  const all: string[] = [], own = file.order.map((q) => { const l = file.rooms[q]?.shows ?? [], from = all.length; for (const v of l) all.push(`vec4f(${v.map((n) => n.toFixed(3)).join(', ')})`); return `vec2u(${from}u, ${l.length}u)`; }); if (!all.length) all.push('vec4f(0.0)');
+  return `const ROOM_SHOWS = array<vec2u, ${own.length}>(${own.join(', ')}); const ROOM_SHOW = array<vec4f, ${all.length}>(${all.join(', ')});`;
+}
 /** Tells the shaders how large every room is. */
 function tellSizes(file: RoomsFile): void {
-  registerChunk('room_sizes', `const ROOM_SIZES = array<vec3f, ${file.order.length}>(${file.order.map((q) => `vec3f(${(file.rooms[q]?.room ?? [6, 3.3, 7]).map((v) => v.toFixed(3)).join(', ')})`).join(', ')}); const ROOM_OPEN = array<u32, ${file.order.length}>(${file.order.map((q) => (file.rooms[q]?.open ? '1u' : '0u')).join(', ')}); const ROOM_TOP = array<f32, ${file.order.length}>(${file.order.map((q) => (file.rooms[q]?.top ?? 0).toFixed(2)).join(', ')}); const HALL_PAST = ${HALL_PAST.toFixed(1)};`);
+  registerChunk('room_sizes', `const ROOM_SIZES = array<vec3f, ${file.order.length}>(${file.order.map((q) => `vec3f(${(file.rooms[q]?.room ?? [6, 3.3, 7]).map((v) => v.toFixed(3)).join(', ')})`).join(', ')}); const ROOM_OPEN = array<u32, ${file.order.length}>(${file.order.map((q) => (file.rooms[q]?.open ? '1u' : '0u')).join(', ')}); const ROOM_TOP = array<f32, ${file.order.length}>(${file.order.map((q) => (file.rooms[q]?.top ?? 0).toFixed(2)).join(', ')}); const HALL_PAST = ${HALL_PAST.toFixed(1)}; ${showsOf(file)}`);
 }
 /** The list of rooms. Whatever shows rooms can be compiled once this is here. */
 export async function listRooms(): Promise<RoomsFile | null> {

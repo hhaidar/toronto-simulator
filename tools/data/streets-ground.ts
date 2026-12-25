@@ -15,9 +15,12 @@ import { assemble, isClosed, wayLine, type Osm, type Tags } from './streets-osm.
 import type { Tracks } from './streets-rail.ts';
 import { AVENUE, AVENUE_LAWNS, MEDIAN_LAWNS, MEDIAN_POOLS } from '../../src/models/landmarks/beds.ts';
 import { Field, buffer, closing, diff, disc, dropSmall, inter, lineLen, offset, opening, pieces, pointAt, polySet, polysToSet, project, r2, rect, resample, reverse, setArea, shoelace, simplifyLine, tidy, toPolys, union, type Line, type Paths } from './streets-geom.ts';
+import { APRON as HALL_APRON } from '../../src/models/landmarks/uoft-circle-plan.ts';
+import { DOWNTOWN, downtown, onSheet } from '../../src/shared/sheets.ts';
+import { AROUND } from '../../src/shared/around.ts';
 
 /** Lawns that the map leaves out, as rings: the garden of Campbell House; the middle of University Avenue from Queen to Armoury Street, a building site until the Ontario Line runs. Paths and houses are cut out of them as everywhere. */
-const LAWNS: Line[] = [[-376.9, -551, -339.3, -551, -339.3, -595, -361.2, -595, -361.2, -580.2, -376.9, -580.2], ...MEDIAN_LAWNS, ...AVENUE_LAWNS];
+const LAWNS: Line[] = downtown([[-376.9, -551, -339.3, -551, -339.3, -595, -361.2, -595, -361.2, -580.2, -376.9, -580.2], ...MEDIAN_LAWNS, ...AVENUE_LAWNS]);
 
 export { RAIL_H };
 export const FLY_H = 6.2;
@@ -41,6 +44,8 @@ const lvl = (t: Tags): number => Number(t.layer ?? 0) || Number(t.level?.split('
 /** On a roof, a bridge or indoors. A bare `layer` says little: the towers' plazas carry it because of the shops below them. */
 const aboveGround = (t: Tags): boolean => Number(t.level?.split(';')[0] ?? 0) > 0 || t.bridge === 'yes' || t.location === 'roof' || t.location === 'rooftop' || t.location === 'indoor' || t.indoor === 'yes' || Number(t.min_height ?? 0) > 2.4;
 const below = (t: Tags): boolean => lvl(t) < 0 || t.location === 'underground' || t.tunnel === 'yes';
+/** King's College Circle and the squares around it lie on the ground; the map puts them one layer down because of the walks that cross them. */
+const campus = (t: Tags): boolean => !DOWNTOWN && t.highway === 'pedestrian' && t.layer === '-1' && !t.level && !t.tunnel && !t.location;
 
 /** Footprints of everything standing on the ground (canopies and bridges between buildings excluded). */
 export function footprints(o: Osm): Paths {
@@ -129,7 +134,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const sea = union(inter(sv.water, big), diff(rect(-HZ, 3600, HZ, 9000), inter(diff(big, sv.water), rect(-HZ, 3500, 6000, 6200))));
   const farLand = tidy(opening(diff(big, sea), 4), 3, 900), water = diff(big, farLand, near), farWater = inter(water, offset(opening(water, 2), 2.5, 'miter')); // (without slivers along the frame)
   const heads = polySet(HEADS.map(([x0, z0, x1, z1]) => [[x0, z0, x1, z0, x1, z1 + 1, x0, z1 + 1]])); // decks over the heads of the slips are no land (shared/slips.ts)
-  let lake = dropSmall(closing(union(slips, farWater, heads), 0.3, 'miter'), 30, 12);
+  let lake = dropSmall(closing(union(slips, AROUND.own ? farWater : [], heads), 0.3, 'miter'), 30, 12); // (a sheet inland gets all that lies around it from tools/data/harbour.ts)
   const land = union(diff(near, lake), road, cyclePaths(o, true)); // Queens Quay and the trail beside it bridge the heads of the slips
 
   // --- narrow land sticking out into the harbour is a pier or a dock, not pavement
@@ -156,7 +161,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const fixed = union(trail, ...sites);
 
   // --- squares
-  const plazaAreas = areas(o, (t) => !aboveGround(t) && !below(t) && t.surface !== 'grass' && t.surface !== 'wood' && !t.building && ((t.highway === 'pedestrian' && (t.area === 'yes' || t.type === 'multipolygon')) || t.place === 'square' || t.leisure === 'plaza'));
+  const plazaAreas = areas(o, (t) => !aboveGround(t) && (!below(t) || campus(t)) && t.surface !== 'grass' && t.surface !== 'wood' && !t.building && ((t.highway === 'pedestrian' && (t.area === 'yes' || t.type === 'multipolygon')) || t.place === 'square' || t.leisure === 'plaza'));
   const pool0 = areas(o, (t) => !aboveGround(t) && !below(t) && (t.natural === 'water' || t.amenity === 'fountain' || !!t.water) && t.water !== 'basin' && t.leisure !== 'swimming_pool' && !t.building);
   const pool = dropSmall(tidy(diff(inter(union(...pool0.map((a) => a.set), polySet(MEDIAN_POOLS.map((l) => [l]))), land), road, offset(lake, 1), buildings), 0.05), 6, 0.5);
   boardwalk = diff(boardwalk, pool);
@@ -177,7 +182,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
     const paved = /square|plaza|beach/i.test(name) && name !== 'Clarence Square';
     if (!paved && (mapped < a * 0.22 || /Wetland/.test(name)) && setArea(inter(p.set, isles)) < a * 0.5) lawns.push(p.set);
   }
-  const plaza0 = union(...plazaAreas.map((a) => a.set));
+  const plaza0 = union(...plazaAreas.map((a) => a.set), polySet(onSheet('queenspark', [[[...HALL_APRON]]])));
   const laid = union(greenSet, polySet(LAWNS.map((l) => [l]))), onIsle = diff(inter(laid, isles), offset(walled, 0.35, 'miter'), offset(road, 0.5), boardwalk, pool, buildings, fixed), deep = offset(onIsle, -0.6, 'miter');
   const through = deep.length ? paths.flat().filter((l) => setArea(inter(buffer([l], 0.05), deep)) > 0.15) : [];
   let grass = diff(union(laid, diff(union(...lawns), plaza0)), isles, pathSet, road, offset(road, 0.25), boardwalk, pool, buildings, fixed);
@@ -209,7 +214,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
 
   // --- the far shore: islands, the airport, Port Lands and the western beaches, as low green land
   const shore = union(offset(tidy(inter(sea, rect(-HZ, 0, HZ, 6400)), 6), 420), rect(-HZ, 1300, HZ, 6400));
-  const islands = diff(dropSmall(inter(inter(diff(farLand, near), shore), rect(-HZ + 200, 250, HZ - 200, 6400)), 900, 900), lake);
+  const islands = !AROUND.own ? [] : diff(dropSmall(inter(inter(diff(farLand, near), shore), rect(-HZ + 200, 250, HZ - 200, 6400)), 900, 900), lake);
   return { road, sidewalk, plaza, grass, lot, lake, pool, boardwalk, islands, land, row, buildings, parks, trail, sites };
 }
 

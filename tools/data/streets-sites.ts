@@ -14,6 +14,7 @@ import { areas, type Ground } from './streets-ground.ts';
 import type { Osm } from './streets-osm.ts';
 import { RISING } from '../../src/models/props/rising-plan.ts';
 import { Field, PointGrid, diff, offset, polySet, setArea, toPolys, union, yawOf, type Paths } from './streets-geom.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 /** Rectangle about a centre; (dx, dz) points along its length. */
 export const box = (x: number, z: number, dx: number, dz: number, halfLen: number, halfWide: number): Paths => {
@@ -70,7 +71,7 @@ type Put = [id: PropId, x: number, z: number, yaw: number];
 const PANEL = 2.4;
 
 /** Fenced, but nothing is going up: the store yard of the towers at One Yonge. */
-const STORES: [number, number][] = [[419, 454]];
+const STORES: [number, number][] = downtown([[419, 454]]);
 /** Painted hoarding around every empty site, a gate with barriers, and a crane where there is room for one. */
 export function buildSites(sites: Paths[], built: BuildingsFile | undefined, road: Field): Put[] {
   const out: Put[] = [], tall = built ? new Field(union(polySet(built.buildings.filter((b) => b.y1 > 44).map((b) => [b.outer])))) : null;

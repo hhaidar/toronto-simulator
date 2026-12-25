@@ -58,7 +58,7 @@ fn meetsCity(p: vec2f, rd: vec3f, shore: f32) -> bool {
     let a = u32((atan2(rd.z, rd.x) / TAU + 0.5) * 64.0) & 63u; return climb < textureLoad(skyline, vec2u(q) * 8u + vec2u(a & 7u, a >> 3u), 0).x;
   }
   // farther out: nothing north of the quays is taller than the CN Tower
-  if (p.y > 960.0) { return rd.z < 0.0 && climb * (p.y - 960.0) / max(-rd.z, 1e-3) * length(rd.xz) < 560.0; } return true;
+  if (p.y > QUAYS) { return rd.z < 0.0 && climb * (p.y - QUAYS) / max(-rd.z, 1e-3) * length(rd.xz) < 560.0; } return true;
 }
 /** Islands and port lands are not in the BVH either: walk to the shore this ray is heading for and take what the last picture shows there. */
 fn acrossTheWater(ro: vec3f, rd: vec3f, shore: f32) -> vec4f {

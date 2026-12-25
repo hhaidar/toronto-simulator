@@ -28,7 +28,7 @@ import { hanger, TRAFFIC_POST, type Hanging } from './hanger.ts';
 import { RuleMap, type RulesFile } from './rules.ts';
 import { hangTraffic } from './traffic.ts';
 import { hangTransit, linesOf, SUBWAY_POLE, type Called, type MapStop } from './transit.ts';
-import { BAKED } from '../lib/where.ts';
+import { BAKED, listFor } from '../lib/where.ts';
 
 const { f } = flags(), t0 = performance.now(), DATA = BAKED, POST = 'street_sign_pole';
 const site = await loadSite({ signs: false }), { streets, land, road, solid } = site, R = rng(41_520);
@@ -42,7 +42,7 @@ let arms0 = 0; for (const q of streets.signals) { const [x, z, yaw, , , arm = 2]
 
 // ---- house numbers ------------------------------------------------------------------------------------------------------------------------
 // the City's address points, the same list that gives the shops their numbers
-const homes = new Map(readFileSync(join(ROOT, 'tools/data/shops-doors.tsv'), 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => { const [street, rest] = l.split('\t') as [string, string]; return [street, [...rest.matchAll(/(\d+)[^: ]*:(-?\d+),(-?\d+)/g)].map((m) => ({ n: m[1]!, x: Number(m[2]), z: Number(m[3]) }))] as const; }));
+const homes = new Map(readFileSync(listFor(join(ROOT, 'tools/data/shops-doors')), 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => { const [street, rest] = l.split('\t') as [string, string]; return [street, [...rest.matchAll(/(\d+)[^: ]*:(-?\d+),(-?\d+)/g)].map((m) => ({ n: m[1]!, x: Number(m[2]), z: Number(m[3]) }))] as const; }));
 const osm = join(ROOT, 'data/raw/osm/Toronto.osm.pbf'), schools: V2[] = [], calls: MapStop[] = [], lines: Called[] = [];
 if (existsSync(osm)) {
   const o = readOsm(osm, [WORLD.minX - 320, WORLD.minZ - 350, WORLD.maxX + 320, WORLD.maxZ + 40], (t, k) => t.amenity === 'school' || t.highway === 'bus_stop' || t.railway === 'tram_stop' || (k === 'r' && t.type === 'route' && linesOf(t).length > 0)), put = (x: number, z: number, t: Record<string, string>): void => { if (t.amenity === 'school' && x > WORLD.minX && x < WORLD.maxX && z > WORLD.minZ && z < WORLD.maxZ) schools.push([x, z]); if (t.highway === 'bus_stop' || t.railway === 'tram_stop') calls.push({ x, z, t }); };

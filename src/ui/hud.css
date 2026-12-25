@@ -186,6 +186,8 @@
 .th-now:active:not(:disabled) { opacity: .7; }
 .th-now:disabled { visibility: hidden; }
 .th-areas { margin-top: var(--s3); }
+/* the name of another part of the city above its places */
+.th-part > span { display: block; padding: var(--s3) 0 var(--s1); font-size: var(--t1); font-weight: 600; color: var(--soft); }
 .th-here { display: grid; gap: 1px; min-width: 0; }
 .th-here span { font-size: var(--t2); color: var(--soft); }
 .th-here strong { font-size: var(--t4); font-weight: 700; line-height: 1.15; text-wrap: balance; }
@@ -356,9 +358,9 @@
 }
 /* low: a small laptop window, or a phone on its side */
 @media (min-aspect-ratio: 1/1) and (max-height: 760px) { .th-card { gap: var(--s3); padding: var(--s4); top: max(var(--s4), var(--st)); left: max(var(--s4), var(--sl)); max-height: calc(100% - var(--s4) * 2); } .is-start .th-card { height: calc(100% - var(--s4) * 2); } .is-finding .th-card { max-height: calc(100% - var(--s4) * 2 - var(--kb, 0px)); } }
-@media (min-aspect-ratio: 1/1) and (max-height: 820px) { .is-touch .is-start .th-sights li:nth-child(n + 7) { display: none; } } /* a tablet: rows for fingers are higher */
-@media (min-aspect-ratio: 1/1) and (max-height: 720px) { .is-start .th-sights li:nth-child(n + 7) { display: none; } .is-start .th-lens { min-height: calc(var(--u) * 5); } .th-best { padding-block: var(--s2); } }
-@media (min-aspect-ratio: 1/1) and (max-height: 620px) { .is-start .th-sights li:nth-child(n + 5), .is-start :is(.th-ask p, .th-go-about) { display: none; } .is-start .th-go { min-height: calc(var(--u) * 4.4); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 820px) { .is-touch .is-start .th-sights li:nth-child(n + 7):not(.th-far) { display: none; } } /* a tablet: rows for fingers are higher */
+@media (min-aspect-ratio: 1/1) and (max-height: 720px) { .is-start .th-sights li:nth-child(n + 7):not(.th-far) { display: none; } .is-start .th-lens { min-height: calc(var(--u) * 5); } .th-best { padding-block: var(--s2); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 620px) { .is-start .th-sights li:nth-child(n + 5):not(.th-far), .is-start :is(.th-ask p, .th-go-about) { display: none; } .is-start .th-go { min-height: calc(var(--u) * 4.4); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) { .is-start .th-lens, .is-start .th-go { min-height: calc(var(--u) * 3.4); } .th-best { padding: calc(var(--s1) * 1.4) var(--s3); column-gap: var(--s3); font-size: var(--t1); } .th-best strong { font-size: var(--t3); } .th-best > svg { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   .th-card { width: calc(var(--u) * 21); padding: var(--s3); gap: var(--s2); top: max(var(--s2), var(--st)); max-height: calc(100% - var(--s2) * 2); }

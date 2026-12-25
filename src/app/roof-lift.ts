@@ -12,6 +12,7 @@ import { STAGES } from '../models/props/roof-stages.ts';
 import type { Geo } from '../core/geo.ts';
 import type { MetroSound } from '../audio/under.ts';
 import type { BuildingRec } from '../shared/city-types.ts';
+import { downtown } from '../shared/sheets.ts';
 import type { EnvState } from '../shared/env.ts';
 import { patioSeason } from '../shared/patios-types.ts';
 import { ROOF_BARS, roofBusy, type RoofBar } from '../shared/roof-bars.ts';
@@ -32,7 +33,7 @@ interface Way {
 }
 const N = 0, S = Math.PI, W = Math.PI / 2, E = -Math.PI / 2;
 /** Doors and floors: docs/credits/rooftops.md. Where the lift arrives is ours, at a wall or in a corner that is free. */
-export const WAYS: readonly Way[] = [
+export const WAYS: readonly Way[] = downtown<Way>([
   { bar: 'Lavelle', shop: 'Lavelle', at: [-1676.81, -157.77, 0, -1], half: 0.95, street: 'King Street', floor: 'LEVEL 16', count: 16, top: [-28.0, -4.7, 0, E, 0] },
   { bar: 'KŌST', shop: 'KŌST', at: [-917.65, -90.49, 1, 0], half: 0.53, street: 'Blue Jays Way', floor: 'LEVEL 44', count: 44, top: [0.72, -3.68, 0.06, S, 0], out: 1.05 },
   { bar: "Harriet's Rooftop", shop: '1 Hotel', at: [-1745.04, -35.7, 0, 1], half: 0.95, street: 'Wellington Street', floor: 'LEVEL 16', count: 16, top: [-3.1, 2.82, 0, S, 0] },
@@ -43,7 +44,7 @@ export const WAYS: readonly Way[] = [
   { bar: 'Bar Caña', shop: 'Delta Hotels', at: [-363.23, 351.12, -1, 0], half: 0.95, street: 'Lower Simcoe Street', floor: 'LEVEL 4', count: 4, top: [-10, -18.39, 0, S - 0.237, 0] },
   { bar: 'The Chase', at: [283.1, -388.3, 0, 1], half: 0.95, street: 'Temperance Street', floor: 'LEVEL 5', count: 5, top: [16.2, -2.55, 0.1, S, 1.35], out: 1.2 },
   { bar: 'Gusto 101', at: [-1539.42, -251.34, 0, 1], half: 0.53, street: 'Portland Street', floor: 'ROOF', count: 2, roof: true, top: [5.4, 0, 0.06, W, 0], out: 0.9 },
-];
+]);
 
 /** Side of a square. How far the rail stands inside the edge of the roof. Between these heights over the floor something is in the way of a body. */
 const CELL = 0.1, RAIL = 0.32, SHIN = 0.15, HEAD = 1.9;

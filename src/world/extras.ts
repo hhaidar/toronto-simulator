@@ -21,6 +21,7 @@ import { ROOMY, type Bin } from '../sim/den.ts';
 import { MAX_LIGHTS } from './lights.ts';
 import { OWN_FRONTS } from '../shared/eateries.ts';
 import { hire } from '../shared/room.ts';
+import { DOWNTOWN } from '../shared/sheets.ts';
 import { inRing } from './rings.ts';
 import type { EarlyExtras, ExtrasPart, PackedModels, PackedThings } from '../workers/extras.ts';
 import { Beads, crownSpots, GAY, hang, limbSpots, snowflake, WARM, type Stand } from './beads.ts';
@@ -49,6 +50,7 @@ import { buildMatTable } from './mats.ts';
 interface Market { file: MuralsFile; art: ArtFile; page: pc.Texture }
 interface Rest { things: Promise<PackedThings | null>; gardens: Promise<PackedModels | null>; art: Promise<[ArtFile | null, pc.Texture | null] | null>; market: Promise<Market | null>; dirt: Promise<pc.Texture | null> }
 async function loadMarket(pack: Promise<Packer>, late: Late): Promise<Market | null> {
+  if (!DOWNTOWN) return null;
   const json = async <T>(p: string): Promise<T | null> => { const a = await ask(at(p)); return a.ok ? ((await a.json()) as T) : null; };
   const [file, art, page] = await Promise.all([json<MuralsFile>('/data/murals.json'), json<ArtFile>('/data/market-art.json'), late.texture(pack, { name: 'market', paths: ['/textures/market.webp'], wrap: true, aniso: 16 })]); return file && art && page ? { file, art, page } : null;
 }

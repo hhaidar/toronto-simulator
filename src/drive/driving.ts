@@ -12,6 +12,7 @@ import { CABINS, type Cabin, type CabinKind } from '../models/vehicles/kit/cabin
 import { VEHICLE_IDS } from '../models/vehicles/index.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
+import type { Ridden } from '../ui/api.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Own, Owned } from '../sim/own.ts';
 import { BACK } from '../sim/takeover.ts';
@@ -99,6 +100,15 @@ export class Driving {
     else { this.prepare(o.type); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width); this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
     const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
     this.stopping = false; this.offer(null); this.wasYaw = o.yaw; this.far = this.back(); this.glide(Math.max(IN, Math.min(1.7, from / 5.5))); this.me.board(o.yaw, this.seat ? this.gaze : this.tilt);
+  }
+  /** For `resume`, on another page. */
+  get ridden(): Ridden | null { const o = this.own, D = this.dash; return o && { type: o.type, tint: o.tint, name: D.name, seat: this.seat, ...(D.bike ? { bike: o.tint < 0.5 ? 'share' as const : 'ebike' as const } : {}) }; }
+  /** At the wheel again, standing, where the visitor is or a few metres along the same lane if somebody else is there already. */
+  resume(r: Ridden): void {
+    const s = this.city.sim, p = this.me, C = this.city.collider, d = DIMS[r.type], sn = Math.sin(p.yaw), c = Math.cos(p.yaw); if (!s || !d || this.own || (r.bike ? r.type !== VT.Cyclist : !CARS[r.type])) return;
+    const v = s.vehicles, taken = (x: number, z: number): boolean => { for (let i = 0; i < v.count; i++) { const e = DIMS[v.type[i]!]!, dx = Math.abs(v.x[i]! - x), dz = Math.abs(v.z[i]! - z), a = Math.abs(sn * dx) + Math.abs(c * dz), b = Math.abs(c * dx) + Math.abs(sn * dz); if (a < (d.length + e.length) / 2 + 1.5 && b < (d.width + e.width) / 2 + 0.4) return true; } for (let t = -d.length / 2; t <= d.length / 2; t += 0.8) if (C.blocked(x - sn * t, z - c * t, d.width / 2)) return true; return false; };
+    let x = p.x, z = p.z; for (const t of [0, -7, 7, -14, 14, -21, 21]) if (!taken(p.x - sn * t, p.z - c * t)) { x = p.x - sn * t; z = p.z - c * t; break; }
+    const yaw = p.yaw; this.seat = r.seat; this.enter({ name: r.name, bike: !!r.bike, kind: r.bike, type: r.type, take: () => s.own.add(r.type, x, C.level(x, z, p.feet), z, yaw, r.tint) }); this.left = 0; this.door = 0; if (this.own) (this.own as Own).flags = 0; this.knocks.length = 0; this.city.cut();
   }
   /** Circles all around the outline that stand for it when it meets something. */
   private frame(length: number, width: number): void {

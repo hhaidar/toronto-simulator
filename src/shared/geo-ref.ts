@@ -9,7 +9,7 @@
  * The street grid of Toronto is rotated ~16.7 degrees anticlockwise from true north. The world is
  * rotated by the same amount so streets run along X/Z, which keeps bounding boxes tight for ray tracing.
  */
-import { SHEET } from './sheets.ts';
+import { SHEET, type Sheet } from './sheets.ts';
 
 export const GEO = {
   lat0: SHEET.lat0,
@@ -71,4 +71,15 @@ export function worldBBox(margin = 60): [number, number, number, number] {
       s = Math.min(s, la); n = Math.max(n, la); w = Math.min(w, lo); e = Math.max(e, lo);
     }
   return [s, w, n, e];
+}
+
+/** The same spot in the metres of another sheet. The two scales differ by a few parts in ten thousand, so this is not a plain shift: half a metre over the width of a sheet. */
+export function onOther(x: number, z: number, to: Sheet): [number, number] { return framed(to, ...toLatLon(x, z)); }
+/** As `toWorld`, on any sheet. */
+export function framed(s: Sheet, lat: number, lon: number): [number, number] {
+  const a = s.lat0 * D2R, b = s.bearing * D2R, e = (lon - s.lon0) * (111412.84 * Math.cos(a) - 93.5 * Math.cos(3 * a)), n = (lat - s.lat0) * (111132.92 - 559.82 * Math.cos(2 * a) + 1.175 * Math.cos(4 * a)); return [e * Math.cos(b) - n * Math.sin(b), -(e * Math.sin(b) + n * Math.cos(b))];
+}
+/** As `toLatLon`, on any sheet. */
+export function unframed(s: Sheet, x: number, z: number): [number, number] {
+  const a = s.lat0 * D2R, b = s.bearing * D2R, e = x * Math.cos(b) - z * Math.sin(b), n = -x * Math.sin(b) - z * Math.cos(b); return [s.lat0 + n / (111132.92 - 559.82 * Math.cos(2 * a) + 1.175 * Math.cos(4 * a)), s.lon0 + e / (111412.84 * Math.cos(a) - 93.5 * Math.cos(3 * a))];
 }

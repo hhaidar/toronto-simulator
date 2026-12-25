@@ -9,6 +9,7 @@ import type { BuildingRec, BuildingsFile, RGB } from '../../src/shared/city-type
 import { FacadeStyle as F } from '../../src/shared/city-types.ts';
 import { AURA_E, AURA_W, CIBC2_LOW, CIBC2_TOP, CIBC_LOW, CIBC_TOP, flanked, PIER_E, PIER_W, SKY, SKY_CORNERS, swell, TEN_YORK, TERRACE, terraceSide, type Plan } from '../../src/shared/tower-plans.ts';
 import type { Clothes } from './buildings-towers.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 /** A corner of the plan and, where the wall over it leans or ends at a slope, the x, y, z where it ends. Order: north-west, south-west, south-east, north-east. */
 type Corner = readonly [number, number] | readonly [number, number, number, number, number];
@@ -63,7 +64,7 @@ const crossed = (rib: number, ...q: (readonly [number, number])[]): Corner[] => 
 const cut = (k: number): Corner[] => crossed(-1.5, [26, 1.5], [26, k], [21.9, k + 4.1], [21.9, 18.7], [k + 7.2, 18.7], [k + 3.2, 22.9], [1.5, 22.9]), star = (half: number, point: number, tip: number): Corner[] => crossed(tip - half, [half, point], [half, half], [point, half]);
 
 const LOUVRE = { style: F.Mechanical, wall: c(120, 126, 130), balcony: 0 } as const, DARK = { style: F.Mechanical, wall: c(74, 80, 86), balcony: 0 } as const, FOLD = { fold: true, mull: 'flush', gloss: 5 } as const;
-const SHAPES: readonly Shape[] = [
+const SHAPES: readonly Shape[] = downtown([
   { name: 'ICE', osm: 'w943908287', from: 13, pieces: [...ice(ICE_N, 212.6, 227.2), ...ice(ICE_S, 183, 196.2)] },
   { name: 'TD Terrace', osm: 'w686163960', at: [-335, 111, 26], from: 14, pieces: terrace() },
   // The south front leans out by four metres on the way up; the glass roof climbs from it to a slot full of plant, and behind that a thin blade stands higher than all
@@ -126,7 +127,7 @@ const SHAPES: readonly Shape[] = [
   // two storeys of glass laid across the tops of the houses like beams
   { name: 'Pier 27', osm: 'w943379292', from: 42.1, pieces: [{ ring: PIER_W, y0: 42.03, y1: 48.33, name: 'Pier 27', look: { style: F.GlassCondo, glass: c(120, 152, 154), wall: c(226, 230, 228), trim: c(196, 204, 204), floorH: 3.1, bayW: 2.6 }, skin: { bal: 'none', share: 0, band: 0.16, mull: 'thin', gloss: 4, grid: undefined, crown: 'none' } }] },
   { name: 'Pier 27', osm: 'w943379291', from: 42, pieces: [{ ring: PIER_E, y0: 41.93, y1: 49.93, name: 'Pier 27', look: { style: F.GlassCondo, glass: c(120, 152, 154), wall: c(226, 230, 228), trim: c(196, 204, 204), floorH: 3.7, bayW: 2.6 }, skin: { bal: 'none', share: 0, band: 0.16, mull: 'thin', gloss: 4, grid: undefined, crown: 'none' } }] },
-];
+]);
 
 const middle = (o: readonly number[]): [number, number] => { let x = 0, z = 0; const n = o.length / 2; for (let i = 0; i < n; i++) { x += o[i * 2]! / n; z += o[i * 2 + 1]! / n; } return [x, z]; };
 

@@ -62,8 +62,9 @@ export const SEATS = 40;
 /** And after them for those in the subway (sim/metro-folk.ts). */ export const BELOW = 90;
 /** What somebody is out for, which decides on their clothes: anybody, on the job, out for the night, late but not dressed up (no children), at the door of a club, on a bike, out for a run, a couple by day, a couple at night, with the dog, bringing parcels; the women of couples, by day and at night; to work or home from it, shopping, out for dinner or a play, at work by night, out for pleasure (purpose.ts); in a bar by day. */
 export const WHO = { Any: 0, Office: 1, Night: 2, Late: 3, Door: 4, Rider: 5, Runner: 6, Couple: 7, Date: 8, Dog: 9, Courier: 10, CoupleHer: 11, DateHer: 12, Commuter: 13, Shopper: 14, Dinner: 15, Shift: 16, Leisure: 17, Bar: 18, /** building something in the street (works.ts) */ Worker: 19, /** police on a bicycle; only app/riders.ts sets it */ Officer: 20, /** about twenty, out with friends or on the way to class (purpose.ts) */ Young: 21, /** behind a hot dog cart, and in a food truck */ Vendor: 41, Cook: 42, /** behind a counter in the station: no apron, plain dark clothes */ Clerk: 43 } as const;
-/** Parcels by kind, from 1: width, height and depth in metres. */
-export const PARCELS: readonly (readonly [number, number, number])[] = [[0, 0, 0], [0.32, 0.24, 0.25], [0.42, 0.32, 0.32], [0.5, 0.4, 0.38], [0.46, 0.17, 0.35]];
+/** Parcels by kind, from 1: width, height and depth in metres. From TAKEN on it is something else that is held like one, and app/parcels.ts draws none: a big stuffed toy, the bar of a stroller (world/fair.ts). */
+export const PARCELS: readonly (readonly [number, number, number])[] = [[0, 0, 0], [0.32, 0.24, 0.25], [0.42, 0.32, 0.32], [0.5, 0.4, 0.38], [0.46, 0.17, 0.35], [0.34, 0.5, 0.3], [0.4, 0.03, 0.34]];
+export const TAKEN = 5;
 /** PedState.flags. */
 export const PFLAG = { Umbrella: 1, Bag: 2, Dog: 4, /** had a few */ Tipsy: 8, /** gets into the taxi, or out of it, on its left side */ Left: 16, /** a cigarette or a vape in the right hand; grown-ups only */ Smoke: 32, /** a suitcase on wheels at their left side (app/luggage.ts) */ Case: 128, /** had a few, or smokes now or later: never somebody who abstains, see world/wardrobe.ts */ Drinks: 64 } as const;
 

@@ -8,6 +8,7 @@ import { WORLD } from '../shared/geo-ref.ts';
 import { belowDecks } from './overhead.ts';
 import { boundsOf, hash2 } from '../sim/util.ts';
 import { STATION_TREES } from '../models/landmarks/stations-plan.ts';
+import { downtown } from '../shared/sheets.ts';
 
 /** Lawns that are bare on purpose: x, z, radius. */
 const OPEN: [number, number, number][] = [[-48, -55, 34]];
@@ -17,7 +18,7 @@ const near = (r: readonly number[], x: number, z: number): number => { let b = 1
 
 /** Adds them to `s.trees`. Everybody who loads the map has to call this, or trees get mixed up. */
 export function moreTrees(s: StreetsFile, b: BuildingsFile): number {
-  if (s.yards) { s.trees.push(...STATION_TREES); return STATION_TREES.length; }
+  if (s.yards) { const own = downtown(STATION_TREES); s.trees.push(...own); return own.length; }
   const above = belowDecks(s);
   const old = s.trees.length, B = 16, grid = new Map<number, Tree[]>(), key = (x: number, z: number) => Math.floor(x / B) * 4096 + Math.floor(z / B), put = (t: Tree) => { const k = key(t[0], t[1]), l = grid.get(k); if (l) l.push(t); else grid.set(k, [t]); }, about = (x: number, z: number, r: number): Tree | null => { let best: Tree | null = null, d = r; const n = Math.ceil(r / B); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const t of grid.get(key(x + i * B, z + j * B)) ?? []) { const e = Math.hypot(t[0] - x, t[1] - z); if (e < d) { d = e; best = t; } } return best; };
   for (const t of s.trees) put(t); const houses = b.buildings.filter((q) => q.y0 < 4).map((q) => ({ r: q.outer, b: boundsOf(q.outer) }));
@@ -34,6 +35,6 @@ export function moreTrees(s: StreetsFile, b: BuildingsFile): number {
       } walked -= L; if (walked < 0) walked = 2;
     }
   }
-  s.trees.push(...STATION_TREES);
+  s.trees.push(...downtown(STATION_TREES));
   return s.trees.length - old;
 }

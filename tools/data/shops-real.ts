@@ -19,6 +19,7 @@ import type { District } from './places/types.ts';
 import { alike, sameHouse } from './shops-names.ts';
 import { streetKey } from './shops-source.ts';
 import { baked } from '../lib/where.ts';
+import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
 
 export interface Shop extends Biz { /** what the hand table says about the front */ hand?: Known }
 
@@ -47,13 +48,13 @@ const round = (v: number) => Math.round(v * 100) / 100;
 
 /** The lists after the corrections by hand: those of shops-known.ts and those of the districts (places/). */
 export function businesses(log: (s: string) => void = () => {}, more: readonly District[] = DISTRICTS): Shop[] {
-  const KN = [...KNOWN, ...more.flatMap((d) => d.known)], GN = [...GONE, ...more.flatMap((d) => d.gone)], NM: Record<string, string> = Object.assign({}, NAMES, ...more.map((d) => d.names));
+  const KN = [...downtown(KNOWN), ...more.flatMap((d) => d.known)], GN = [...GONE, ...more.flatMap((d) => d.gone)], NM: Record<string, string> = Object.assign({}, NAMES, ...more.map((d) => d.names));
   const list: Shop[] = read(readFileSync(LIST, 'utf8')), doors = readDoors(readFileSync(DOORS, 'utf8')), not = new Set([...NOT.split(' · '), ...more.flatMap((d) => d.not)]), trade = new Map([...TRADES, ...more.flatMap((d) => d.trades)].flatMap(([kind, type, names]) => names.split(' · ').map((n) => [n, [kind, type] as const]))); let gone = 0, met = 0;
-  const near = (where: string, s: Shop): boolean => { if (where[0] !== '@') return where === '*' || where === s.street || where === `${s.no}${s.suf} ${s.street}`; const [x, z] = where.slice(1).split(',').map(Number) as [number, number]; return Math.hypot(s.x - x, s.z - z) < 20; };
+  const near = (where: string, s: Shop): boolean => { if (!DOWNTOWN) return false; if (where[0] !== '@') return where === '*' || where === s.street || where === `${s.no}${s.suf} ${s.street}`; const [x, z] = where.slice(1).split(',').map(Number) as [number, number]; return Math.hypot(s.x - x, s.z - z) < 20; };
   const kept = list.filter((s) => { const out = not.has(s.name) || KITCHEN.has(s.type) && !/[fl]/.test(s.from) && s.trust < 2 || PATH.has(`${s.no}${s.suf} ${s.street}`) || GN.some(([who, where]) => near(where, s) && (typeof who === 'string' ? alike(who, s.name) >= 0.9 : who.test(s.name))); if (out) gone++; return !out; });
   for (const s of kept) { const t = trade.get(s.name); if (t) { s.kind = t[0]; s.type = t[1]; } s.name = NM[s.name] ?? s.name; if (s.type === 'hotel') { s.crowd = false; if (s.level) { s.level = null; s.house = true; } } } // a hotel has its door on the street, whatever floor the lists found its desk on
   const door = (at: string) => { const m = /^(\d+)(1\/2|[A-Z])?\s+(.+)$/.exec(at), no = m ? Number(m[1]) : 0, suf = m?.[2] ?? '', street = streetKey(m ? m[3]! : at), row = doors.get(street) ?? []; return { no, suf, street, a: row.find((q) => q.no === no && q.suf === suf) ?? row.find((q) => q.no === no) ?? row.filter((q) => (q.no & 1) === (no & 1)).sort((p, q) => Math.abs(p.no - no) - Math.abs(q.no - no))[0] }; };
-  for (const l of CHINESE.split('; ')) { const [name, at, zh] = l.split('|') as [string, string, string], a = door(at).a, s = a && kept.filter((q) => Math.hypot(q.x - a.x, q.z - a.z) < 45 && alike(q.name, name) >= 0.8).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; if (s) s.zh = zh; else log(`nobody at ${at} is called ${name}`); }
+  for (const l of DOWNTOWN ? CHINESE.split('; ') : []) { const [name, at, zh] = l.split('|') as [string, string, string], a = door(at).a, s = a && kept.filter((q) => Math.hypot(q.x - a.x, q.z - a.z) < 45 && alike(q.name, name) >= 0.8).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; if (s) s.zh = zh; else log(`nobody at ${at} is called ${name}`); }
   for (const k of KN) {
     const { no, suf, street, a } = door(k.at);
     if (k.x === undefined && !a) throw new Error(`shops-known: nobody knows where this is: ${k.name}, ${k.at}`);

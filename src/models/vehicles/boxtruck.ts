@@ -1,5 +1,5 @@
 /** Medium cab-over delivery truck with an insulated box: painted cab, white body, cooling unit over the cab, roll-up door with cartons behind it. */
-import { Geo, type V2, type V3, v3 } from '../../core/geo.ts';
+import { Geo, type V2, type V3 } from '../../core/geo.ts';
 import { M } from '../../core/materials.ts';
 import { type Body, buildBody, type Look, pair, shut, type Side } from './kit/body.ts';
 import { crate, type View } from './kit/crate.ts';
@@ -12,6 +12,8 @@ import { barProfile, handle, mount, plate, pod, sweep, type WheelStyle } from '.
 import type { Patch } from './kit/patch.ts';
 import { slab } from './kit/slab.ts';
 import { box } from './kit/transit.ts';
+import { WIPERS } from './kit/wiper-list.ts';
+import { wipers } from './kit/wipers.ts';
 
 const ZF = -2.6, ZR = 1.8, R = 0.39, BACK = -2.06;
 /** Load box. */
@@ -222,12 +224,7 @@ export function boxtruck(lod: number): Geo {
     } else q.box(x + 0.02, 1.68, z, 0.2, 0.55, 0.08).box(1.08, 2.04, z + 0.05, 0.24, 0.03, 0.03);
   });
   if (near) {
-    const at = (x: number, h: number, up: number): V3 => { const q = b.s.face(Math.abs(x), h), n: V3 = [x < 0 ? -q.n[0] : q.n[0], q.n[1], q.n[2]]; return v3.add([x, q.p[1], q.p[2]], v3.scale(n, up)); };
-    g.use(VM.trim);
-    for (const x of [-0.72, 0.02]) {
-      sweep(g, [at(x + 0.04, 1.36, 0.012), at(x + 0.3, 1.42, 0.03), at(x + 0.42, 1.47, 0.02)], [0, 0, -1], barProfile(0.018, 0.014), {});
-      sweep(g, [at(x + 0.1, 1.435, 0.014), at(x + 0.4, 1.465, 0.018), at(x + 0.68, 1.47, 0.014)], [0, 0, -1], barProfile(0.014, 0.022), {});
-    }
+    wipers(g, b, WIPERS.boxtruck);
     // clearance lamps on the roof edge
     g.use(VM.amber);
     for (const x of [-0.7, -0.17, 0, 0.17, 0.7]) { const y = b.s.over(Math.abs(x), -3.22); g.bevelBox(x, y.p[1] + 0.012, -3.22, 0.09, 0.035, 0.045, 0.008); }

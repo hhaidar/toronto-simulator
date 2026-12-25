@@ -1,4 +1,5 @@
 /** Decides what hangs on every shopfront: context (street, district, house number), design by trade and building, spacing. */
+import { DOWNTOWN, downtown, SHEET, type SheetId } from '../../src/shared/sheets.ts';
 import type { BuildingsFile, ShopKind, StreetsFile } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
@@ -15,11 +16,11 @@ export interface Planned { shop: number; /** house number for the glass over the
 
 // ---- where am I ------------------------------------------------------------------------------------------------------
 /** Main streets as straight lines, used until streets.json exists: [name, axis the street runs along, position across]. */
-const LINES: [string, 'x' | 'z', number, number, number][] = [
+const LINES: [string, 'x' | 'z', number, number, number][] = downtown([
   ['Yonge Street', 'z', 308, -1400, 640], ['Spadina Avenue', 'z', -1130, -1400, 640], ['Bay Street', 'z', 74, -1400, 640], ['Church Street', 'z', 603, -1400, 170], ['University Avenue', 'z', -297, -1400, 140], ['Jarvis Street', 'z', 817, -1400, -70], ['John Street', 'z', -688, -694, 134],
   ['Queen Street West', 'x', -539, -1380, 300], ['Queen Street East', 'x', -535, 300, 1180], ['King Street West', 'x', -160, -1380, 300], ['King Street East', 'x', -158, 300, 1180], ['Dundas Street West', 'x', -1020, -1380, 300], ['Dundas Street East', 'x', -956, 300, 1180],
   ['Richmond Street West', 'x', -451, -1380, 300], ['Adelaide Street West', 'x', -306, -1380, 300], ['Wellington Street West', 'x', -5, -1380, 300], ['Front Street West', 'x', 145, -1380, 300], ['Front Street East', 'x', -41, 300, 1180], ['Queens Quay West', 'x', 733, -1380, 231], ['Gerrard Street West', 'x', -1315, -328, 290], ['Gerrard Street East', 'x', -1312, 301, 1180],
-];
+]);
 type Locate = (x: number, z: number, nx: number, nz: number) => { name: string; along: number; axis: 'x' | 'z' };
 export function streetFinder(streets: StreetsFile | null): Locate {
   if (streets) {
@@ -47,7 +48,13 @@ export function streetFinder(streets: StreetsFile | null): Locate {
     return { name, along: axis === 'x' ? x : z, axis };
   };
 }
-export function districtAt(x: number, z: number): string {
+/** Shopping strips of the other sheets, by street: small old houses with a shop in each, as a rule. */
+const STRIPS: Partial<Record<SheetId, RegExp>> = {
+  midtown: /^(Yonge|Eglinton|Mount Pleasant|Bayview|Avenue Road|Spadina)\b/, mimico: /^(Lake Shore Boulevard|Royal York|The Queensway|Islington|Mimico)\b/,
+  queenspark: /^(Yonge|Bloor|Yorkville|Cumberland|Spadina|Harbord|College|Baldwin|Church|Dupont)\b/,
+};
+export function districtAt(x: number, z: number, street = ''): string {
+  if (!DOWNTOWN) return /^Yonge/.test(street) ? 'yonge' : STRIPS[SHEET.id as SheetId]?.test(street) ? 'queenwest' : 'downtown';
   if ((x > -1215 && x < -1045 && z < -800) || (Math.abs(z + 1027) < 45 && x < -780) || (x > -1130 && x < -960 && z < -960 && z > -1060)) return 'chinatown';
   if (x < -1180 && z < -1055) return 'kensington';
   if (Math.abs(z + 539) < 48 && x < -330) return 'queenwest';
@@ -63,10 +70,11 @@ export function districtAt(x: number, z: number): string {
 
 const BIG = /^(King|Queen|Dundas|Bay|Richmond|Adelaide|Wellington|Front|Church|Spadina|University|Jarvis|College|Gerrard|John|Augusta|Baldwin|Elm|Bremner|Queens Quay|Victoria|Peter|York|Simcoe|McCaul|Beverley|Sherbourne|Parliament|Mutual|The Esplanade|Market|Wood|Carlton)\b/;
 /** Corners people come to see: signs here get close-up detail even in the single-mesh build. */
-const SPOTS: [number, number, number][] = [[330, -950, 95], [-1130, -1025, 85], [-1215, -1120, 80], [-1130, -540, 60], [-688, -540, 70], [-688, -165, 75], [70, 140, 60], [640, -60, 80]];
+const SPOTS: [number, number, number][] = SHEET.id === 'midtown' ? [[0, 0, 110]] : SHEET.id === 'queenspark' ? [[622, -15, 110], [614, 1050, 80]] : downtown([[330, -950, 95], [-1130, -1025, 85], [-1215, -1120, 80], [-1130, -540, 60], [-688, -540, 70], [-688, -165, 75], [70, 140, 60], [640, -60, 80]]);
 /** 4 = famous corners, 3 = main shopping strips, 2 = big streets, 1 = side streets, 0 = lanes and backs. */
 export function rankAt(district: string, street: string, x: number, z: number): number {
   if (!street) return 0;
+  if (!DOWNTOWN) return SPOTS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) ? 4 : STRIPS[SHEET.id as SheetId]?.test(street) ? 3 : /\b(Avenue|Road|Boulevard|Drive)\b/.test(street) ? 2 : 1;
   if (SPOTS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 4;
   if (district === 'chinatown' || district === 'kensington' || district === 'queenwest' || district === 'village') return 3;
   if (/^Yonge/.test(street) && z < 120) return 3;
@@ -104,7 +112,7 @@ export function planCity(b: BuildingsFile, streets: StreetsFile | null, o: { onl
   const place = b.shops.map((s) => {
     const q = b.buildings[s.b]!, r = q.outer, m = r.length / 2, i = s.e, j = (s.e + 1) % m, x0 = r[i * 2]!, z0 = r[i * 2 + 1]!, dx = r[j * 2]! - x0, dz = r[j * 2 + 1]! - z0, L = Math.hypot(dx, dz) || 1, u = (s.u0 + s.u1) / 2, x = x0 + (dx / L) * u, z = z0 + (dz / L) * u, nx = -dz / L, nz = dx / L;
     const st = find(x + nx * 2, z + nz * 2, nx, nz), side = st.axis === 'x' ? (nz < 0 ? 1 : 0) : nx < 0 ? 1 : 0; // buildings facing north or west stand on the south / east side
-    const door = shopDoor(s).u; return { x, z, L, street: st.name, along: st.along, side, district: districtAt(x, z), door: { street: st.name, x: x0 + (dx / L) * door, z: z0 + (dz / L) * door, tx: dx / L, tz: dz / L, nx, nz, width: s.u1 - s.u0 } };
+    const door = shopDoor(s).u; return { x, z, L, street: st.name, along: st.along, side, district: districtAt(x, z, st.name), door: { street: st.name, x: x0 + (dx / L) * door, z: z0 + (dz / L) * door, tx: dx / L, tz: dz / L, nx, nz, width: s.u1 - s.u0 } };
   });
   const numbers = houseNumbers(o.doors ?? '', place.map((p, i) => (b.shops[i]!.type === 'vacant' ? null : p.door)));
   const names = resolveNames(b.shops, (i) => place[i]!.district === 'chinatown');

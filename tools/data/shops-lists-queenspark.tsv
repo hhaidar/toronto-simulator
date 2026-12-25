@@ -1,0 +1,2522 @@
+# Businesses of Queen's Park, December 2026. Made by tools/data/shops-merge.ts, not by hand; corrections: shops-known.ts. Sources and licences: docs/credits/businesses.md
+# street	number	name	in Chinese	kind	type	tier	level	x	z	flags (x = position of the shop itself, c = crowded address, h = whole house, v = empty)	trust	lists	last seen
+		Aaamazing Salad		restaurant	bistro	1		-889.7	1313.4		1.1	p	2026-12
+		Ab so lute ly		home	furniture	1		606.9	-1429.8	x	2.2	m	2024-07
+		Accolade Dental Centre		other	clinic	2		71	-169.8	x	1.4	m	2022-01
+		Aesop		beauty	cosmetics	1		605.7	-989.1	x	1.4	m	2023-11
+		Al Green Theatre		theatre	theatre	1		-838.5	24.1	x	2.2	m	2024-08
+		Alexander Wang		fashion	fashion	1		139.1	-11.5	x	3	m	2026-10
+		Alexia Von Beck		fashion	fashion	1		605.3	-1397.4	x	1.4	m	2024-01
+		All Days Hostel		hotel	hotel	1		1333.8	138.2	x	2.2	m	2025-03
+		All Eyes On Me		jewelry	jewelry	1		63.2	-108.4	x	3	m	2026-10
+		Altima Dental		other	clinic	2	1	-1315.1	7.2	x	2.2	m	2025-05
+		Antique Maps		fashion	streetwear	1		537.6	-1300.3	x	1.4	m	2024-03
+		Arcteryx		fashion	streetwear	1		447.6	-7.5	x	3	m	2025-09
+		Aveda		beauty	cosmetics	1		114.9	-76.3	x	1.4	m	2023-06
+		Avis		office	bureau	1		810.4	-14.3	x	3	m	2025-12
+		BMO		bank	bank	1		408.6	1139.9	x	1.4	m	2023-07
+		BMO		bank	bank	1		473.9	26.5	x	3	m	2025-09
+		BMO		bank	bank	1		600	1254.6	x	3	m	2026-07
+		BMO		bank	bank	1		900.2	-7.7	x	3	m	2026-11
+		BMO		bank	bank	1		905.4	852.3	x	3	m	2026-11
+		Balzac's Reference Library		cafe	cafe	1		628.2	-145.8	x	2.5	m	2026-12
+		Barbershop		beauty	barber	1		660.1	852.3	x	2.5	m	2025-12
+		Bay Bloor Radio		electronics	electronics	1		414.1	142.2	x	1.4	m	2023-11
+		Bazar		fashion	fashion	1		-966.9	1372.9	x	1.4	m	2023-09
+		Bell		electronics	electronics	1		597.4	1198.3	x	3	m	2025-12
+		Big Bee		convenience	convenience	1		580.1	-263	x	1.4	m	2024-01
+		Blaze District		cannabis	cannabis	1		-1169.5	4.2	x	3	m	2026-10
+		Body and Spirit Cannabis		cannabis	cannabis	1		635.2	1417.9	x	3	m	2025-10
+		Bonpoint		fashion	fashion	1		76.3	24.2	x	3	m	2025-09
+		Braem and Minetti		home	furniture	1		603.4	-1520.6	x	2.2	m	2024-07
+		Bvlgari		fashion	fashion	1		100.5	24.3	x	3	m	2026-10
+		CAA Theatre		theatre	theatre	1		648.3	271.5	x	2.2	m	2025-05
+		CIMT College		office	bureau	2	1	631.9	-221.3	x	3	m	2026-05
+		COS		fashion	fashion	1		321.3	24.5	x	3	m	2025-09
+		Cadogan		gallery	gallery	1		606.1	-1139.4	x	2.2	m	2024-07
+		Canadian Tire		convenience	convenience	1		651.2	-316.7	x	3	m	2026-05
+		Cardiovascular Clinicals Trials Unit		books	books	1		239.9	1173.5		2.5	p	2026-12
+		Carrie's		gym	gym	1	0	419	-103.1	x	1.4	m	2024-05
+		Cartier		jewelry	jewelry	1		147.7	44.5	x	1.4	m	2023-07
+		Cash 4 You		office	bureau	1		629.5	732.8	x	3	m	2025-09
+		Caven Library		books	books	1		-411.6	693.9	x	3	m	2026-04
+		Cedar Basket		home	gifts	1		-841.2	-187.3	x	3	m	2026-05
+		Cellphone 2Go		electronics	electronics	1		629	1086.2	x	3	m	2026-07
+		Central Tech Stadium		gym	gym	1		-1378.2	306.8	x	3	m	2025-08
+		Centre for Aesthetic Dentistry		other	clinic	2	0	-96.7	1057.3	x	3	m	2026-04
+		Chabad of Midtown Daycare & Preschool		office	bureau	2		-1429	-1669.9	x	2.2	m	2024-08
+		Clay Design		gallery	gallery	1		-1141.9	401.9	x	2.2	m	2025-05
+		Comrades		beauty	hair	1		-1405.6	420.6	x	1	m	2024-08
+		Crux Discount Theological Books		books	books	1		-232.2	457.9	xh	3	m	2026-07
+		Cumberland Cannabis		cannabis	cannabis	1		532.6	-100.1	x	1.4	m	2024-05
+		Da Vino		grocery	liquor	1		-1424.7	974.1	x	3	m	2026-07
+		Debonair Dogs		home	gifts	1		605.5	-1294.6	x	2.2	m	2024-07
+		Deluxe Cleaners		other	cleaners	1		604.6	-1749.6	x	3	m	2026-05
+		Dental Smiles		other	clinic	2		-1053.6	981.4	x	1.4	m	2023-01
+		Designer Consignment		fashion	fashion	1		606	-1053.5	x	2.2	m	2024-07
+		Dolce & Gabbana		fashion	fashion	1		206.5	21.1	x	1.4	m	2023-06
+		Duke		beauty	hair	1		-853.6	14.5	x	1	m	2025-05
+		Dynacare		other	clinic	2		355.5	1063.4	x	1.4	m	2024-01
+		Flaming Vintage		fashion	fashion	1		-1019.3	1343	x	1.4	m	2023-09
+		For Lease		office	bureau	2	0	-1438.3	-789	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	-1434	-896.1	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	-1425.1	-1709.6	xv	1.5	m	2024-08
+		For Lease		office	bureau	2	0	-1412.1	974.9	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	-1411.5	-889.9	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-1352.3	1012.8	xv	1.5	m	2026-11
+		For Lease		office	bureau	2	0	-1171.2	31.3	xv	1.5	m	2026-08
+		For Lease		office	bureau	2	0	-1089.7	-19.8	xv	1.5	m	2025-02
+		For Lease		office	bureau	2	0	-1084	5.7	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	-1010.8	398.4	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-897.9	406.3	xv	1.5	m	2026-07
+		For Lease		office	bureau	2	0	-833.4	15.6	xv	1.5	m	2024-02
+		For Lease		office	bureau	2	0	-822.9	155.9	xv	1.5	m	2025-10
+		For Lease		office	bureau	2	0	-789.2	-18.3	xv	1.5	m	2024-08
+		For Lease		office	bureau	2	0	-569.9	932.2	xv	1.5	m	2025-12
+		For Lease		office	bureau	2	0	-401.4	1047.7	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-398.6	1048.7	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-396.3	1049	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-393.5	1048.8	xv	1.5	m	2025-03
+		For Lease		office	bureau	2	0	-264.6	1382.7	xv	1.5	m	2026-08
+		For Lease		office	bureau	2	0	-211.9	823.3	xv	1.5	m	2026-09
+		For Lease		office	bureau	2	0	-113.8	46.9	xv	1.5	m	2026-05
+		For Lease		office	bureau	2	0	-79.3	1106.8	xv	1.5	m	2026-05
+		For Lease		office	bureau	2	0	-71.7	-707.6	xv	1.5	m	2024-04
+		For Lease		office	bureau	2	0	-53.4	-986.2	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	-27.8	-218.6	xv	1.5	m	2024-04
+		For Lease		office	bureau	2	0	-18.5	-593	xv	1.5	m	2026-09
+		For Lease		office	bureau	2	0	-18.2	-576.3	xv	1.5	m	2026-09
+		For Lease		office	bureau	2	0	18.1	-68.6	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	59.8	24.7	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	67.9	-108.1	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	73.3	-107.9	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	85.5	-12.7	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	178.4	-105.7	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	206.6	62.2	xv	1.5	m	2025-02
+		For Lease		office	bureau	2	0	220.2	21.2	xv	1.5	m	2026-02
+		For Lease		office	bureau	2	0	285.4	-10.1	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	286.4	22.1	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	312.6	-10.5	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	318.4	-83.9	xv	1.5	m	2026-02
+		For Lease		office	bureau	2	0	334.4	26.6	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	354.3	1143.1	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	361.9	-10.6	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	369	1195.1	xv	1.5	m	2024-04
+		For Lease		office	bureau	2	0	374.2	-10.1	xv	1.5	m	2026-05
+		For Lease		office	bureau	2	0	403.6	1018.7	xv	1.5	m	2026-06
+		For Lease		office	bureau	2	0	412	327.3	xv	1.5	m	2025-04
+		For Lease		office	bureau	2	0	483	-233	xv	1.5	m	2024-05
+		For Lease		office	bureau	2	0	537.5	965.9	xv	1.5	m	2025-04
+		For Lease		office	bureau	2	0	538.5	-100.1	xv	1.5	m	2024-05
+		For Lease		office	bureau	2	0	602.6	261	xv	1.5	m	2025-02
+		For Lease		office	bureau	2	0	603.9	-833.2	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	605.1	-929.2	xv	1.5	m	2024-07
+		For Lease		office	bureau	2	0	628.5	380.4	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	629.6	468.5	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	630.5	362.2	xv	1.5	m	2025-05
+		For Lease		office	bureau	2	0	632.9	1291.1	xv	1.5	m	2025-10
+		For Lease		office	bureau	2	0	644.8	-427	xv	1.5	m	2026-05
+		For Lease		office	bureau	2	0	656.3	619.3	xv	1.5	m	2025-01
+		For Lease		office	bureau	2	0	826.5	-168.7	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	894.7	619.4	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	935	717.1	xv	1.5	m	2026-10
+		For Lease		office	bureau	2	0	937.1	190.5	xv	1.5	m	2025-09
+		For Lease		office	bureau	2	0	938.5	-31.2	xv	1.5	m	2026-05
+		For Lease		office	bureau	2	0	1112.3	38.9	xv	1.5	m	2025-12
+		For Lease		office	bureau	2	0	1423.3	898.8	xv	1.5	m	2026-07
+		Freedom Mobile		electronics	electronics	1	0	597.6	1084.1	x	3	m	2026-07
+		Friends of Victoria University Book Shop		books	books	1	0	149	308.5	x	3	m	2026-05
+		Fuel Bar		gym	gym	1		229.6	-53.9	x	3	m	2026-10
+		Gallery 78		books	books	1		-1024.3	1343	x	1.4	m	2023-09
+		Garry's Shoe Repair		other	cleaners	1	0	-69.9	1061.7	x	3	m	2026-04
+		Gateway Newsstands		convenience	convenience	1		-455.9	-76.3	x	2.2	m	2025-04
+		George Brown College		office	bureau	2		-1070.9	-1157.5	x	3	m	2026-04
+		George Ignatieff Theatre		theatre	theatre	1		-322.9	240.6	xh	3	m	2026-01
+		George's Deli & B.B.Q.		fastfood	counter	1		-1423.2	17.5	x	2.5	m	2026-07
+		Gerry Weber		fashion	fashion	1		642.7	-1437.2	x	3	m	2026-05
+		GoodLife Fitness		gym	gym	1		816.7	-9.2	x	3	m	2025-10
+		Greenhouse		fastfood	counter	1		589	-173	x	2.5	m	2026-05
+		Greenwin Gift & Smoke		convenience	grocery	1		1309.4	78.5	x	3	m	2026-07
+		Greenwin Lotto		convenience	convenience	1		1306.7	59.4	x	3	m	2026-08
+		Gucci		fashion	fashion	1		119.9	-11.9	x	3	m	2026-10
+		Hasty Market		convenience	convenience	1		446	494.2	x	1.4	m	2023-11
+		Helen Gardiner Phelan Playhouse		theatre	theatre	1		-417.8	489.8	x	3	m	2026-11
+		Hermès		fashion	fashion	1		269.9	-10.9	x	3	m	2026-10
+		Holly		other	optician	1		189.7	-107.4	x	3	m	2026-10
+		HomeSense		home	furniture	1		591.5	1244.5	x	3	m	2026-07
+		IWC Schaffhausen		jewelry	jewelry	1		-16.7	-14.6	x	3	m	2026-10
+		Indigo		books	books	1		-55.3	1268.8	x	1.4	m	2023-01
+		Infinity Rehab Physiotherapy		other	clinic	2		1309	73.9	x	3	m	2026-08
+		Ingram Gallery		gallery	gallery	1		132.9	-297	x	1.4	m	2024-01
+		Innis College		office	bureau	2		-483.2	196.2	x	3	m	2026-10
+		Insulin: Toronto's Gift to the World		gallery	gallery	1		209	1077.6	x	3	m	2026-02
+		Intrepid Health		other	clinic	2		1309.3	83.3	x	3	m	2026-08
+		Istituto Italiano di Cultura di		office	bureau	2		-639.1	-176.1	x	1.4	m	2024-06
+		Itpinia Kitchens		home	gifts	1		21.2	-114.4	x	3	m	2026-10
+		Jack Astor's		restaurant	sportsbar	1		630	-59.9	x	2.5	m	2026-05
+		KMH		other	clinic	2		-22.1	-934.6	x	3	m	2025-10
+		Ka Chi		restaurant	noodles	1		-861.1	1408.7	x	2.5	m	2026-10
+		Kati Thai Gelato		fastfood	sweets	1		-353.6	1386	x	2.5	m	2026-06
+		Kensington Leather		fashion	fashion	1		-947.9	1395.2	x	1.4	m	2023-09
+		Knar Jewellery		jewelry	jewelry	1		-20.5	-149.2	x	3	m	2026-10
+		Koerner Hall		theatre	theatre	1		-190.5	71.4	x	2.2	m	2024-10
+		L'Occitane		beauty	cosmetics	1		199.4	-10.6	x	3	m	2026-10
+		L'Oro		jewelry	jewelry	1		-24.2	-15	x	3	m	2026-10
+		LCBO		grocery	liquor	1	1	491.2	27.6	x	3	m	2025-09
+		Lafayette 148 New York		fashion	fashion	1		99.7	-11.5	x	3	m	2026-10
+		Lee's Palace		theatre	theatre	1		-1291.8	12	x	2.2	m	2025-03
+		LensCrafters		other	optician	1		723.8	36	x	3	m	2026-05
+		Leonardo Galleries		gallery	gallery	1		21.7	-591.4	x	1.4	m	2024-01
+		Life Med		other	clinic	2		603.4	554.6	x	3	m	2025-10
+		Light café		fastfood	counter	1		-324.9	1384.9	x	2.5	m	2026-06
+		Lili		fastfood	counter	1		251.9	-55.5	x	2.5	m	2026-10
+		Lilliane's Fine Jewellery		jewelry	jewelry	1	1	300.5	23.9	x	3	m	2026-10
+		Lisa Gozlan		jewelry	jewelry	1		351.1	-82.5	x	3	m	2026-02
+		Lori Eisler		beauty	spa	1		-1298.4	423.8	x	1	m	2024-08
+		Louis Vuitton		fashion	fashion	1		53.3	-13.3	x	3	m	2026-10
+		Louro & Sons Jewellers		jewelry	jewelry	1		-21.3	-494.6	x	3	m	2025-10
+		Luca Faloni		fashion	fashion	1		108.9	-12	x	3	m	2026-10
+		Lululemon		fashion	streetwear	1		149.4	-47.2	x	1.4	m	2023-07
+		Mango		fashion	fashion	1		672.5	39.7	x	3	m	2026-05
+		Map & Data Library		books	books	1		-543.7	321.6	x	2.2	m	2025-03
+		Markie's Procare Compounding Pharmacy		pharmacy	pharmacy	1		599.5	-209.8	x	3	m	2026-05
+		Max Mara		fashion	fashion	1		82.8	24.6	x	3	m	2025-09
+		Mazzoleni Concert Hall		theatre	theatre	1		-177	71	x	2.2	m	2024-10
+		Medical Crafters		other	clinic	2		-133.3	1389.7	x	1.4	m	2024-02
+		Medical Pharmacy Clinic		pharmacy	pharmacy	1		-1427.9	772.1	x	3	m	2026-12
+		Mephisto		fashion	shoes	1		639.4	-1409	x	3	m	2026-05
+		Michael Lee-Chin Crystal		gallery	gallery	1		-89.5	39.8	x	1.4	m	2023-07
+		Midas		other	bureau	1		-1402.1	120	xh	3	m	2026-12
+		Milt Harris Library		books	books	1		-454.5	288.4	x	3	m	2026-04
+		Mirror by La Vita		beauty	spa	1		-551	-986.9	x	1	m	2025-06
+		Mobile Klinik		electronics	electronics	1		712.3	-15.4	x	3	m	2025-12
+		Mobile One		electronics	electronics	1		586.9	-26.2	x	3	m	2025-12
+		Mode Line		fashion	fashion	1	0	-85.7	1077.4	x	3	m	2026-04
+		Moneysworth & Best		home	gifts	1		623	-24.2	x	3	m	2025-12
+		Mont Blanc		jewelry	jewelry	1		68.8	25.2	x	3	m	2025-09
+		Mosaic World		home	furniture	1		-962.6	1351.2	x	1.4	m	2023-05
+		Music Library		books	books	1		-104.3	187.5	x	3	m	2026-01
+		Nancy & Ed Jackman Performance Centre		theatre	theatre	1		645	-440.3	x	3	m	2026-05
+		Narwhal		fashion	fashion	1		604.7	-1034.6	x	2.2	m	2024-07
+		Nice Cleaners		other	cleaners	1		-846.5	15.3	x	2.2	m	2024-08
+		Nike		fashion	shoes	1		684	37.6	x	3	m	2026-05
+		OPG building cafeteria		cafe	cafe	1	0	-82.9	1095.7	x	1.3	m	2026-04
+		Off The Top Hair Salon		beauty	hair	1		1379.6	-2.6	x	1.8	m	2025-10
+		Onirak Fashions		fashion	fashion	1		592.8	-23.7	x	3	m	2025-12
+		Orangetheory Fitness		gym	gym	1		959.1	-4.9	x	3	m	2026-05
+		Orchards Marketplace		grocery	grocery	1		596	-78.8	x	2.5	m	2026-08
+		Otto		fashion	fashion	1		410.5	-171.4	x	3	m	2025-09
+		Oxley Real Estate		office	bureau	2		634.1	-1393.3	x	3	m	2026-05
+		P.O.D. Provisions on Demand		convenience	convenience	1		-574.3	754.8	x	2.2	m	2025-01
+		Paintstore		home	gifts	1		-635.3	1381.2	x	2.2	m	2025-04
+		Panago		fastfood	pizza	1		-1422.8	37.4	x	2.5	m	2026-12
+		Panerai		jewelry	jewelry	1		-16.8	-23.2	x	3	m	2026-10
+		Parterre Flowers		home	florist	1		605.4	-983.2	x	2.2	m	2024-07
+		Party City		home	gifts	1		634.7	-325.3	x	3	m	2026-05
+		Passport Photo Spot		electronics	electronics	2		591.5	1251.6	x	3	m	2026-07
+		Paul B. Helliwell Patient & Family		books	books	1	0	-1414.4	1342.5	x	1.4	m	2022-07
+		Paul Hahn & Co.		books	books	1		603.4	-824.3	x	2.2	m	2024-07
+		Pearl Alteration		other	cleaners	1		633.2	-552.9	x	3	m	2026-05
+		Pet Valu		home	gifts	1		404.9	-135.1	x	2.2	m	2024-07
+		Physiotherapy		other	clinic	2		891.5	934.9	x	2.2	m	2025-01
+		Platis Cleaners		other	cleaners	1		478.7	615.8	x	2.2	m	2025-05
+		Pogue Mahone Irish Pub		bar	pub	1	0	503.7	1074.5	x	2.5	m	2026-07
+		Popeyes		fastfood	burger	1		1354.8	-4.9	x	2.5	m	2026-07
+		Prada		fashion	fashion	1		156.1	44.9	x	3	m	2025-09
+		Presse Internationale		convenience	convenience	1	1	-1242.5	8.3	x	2.2	m	2025-02
+		Print Pros		office	bureau	1		753.3	-24.7	x	3	m	2025-12
+		Putti Fine Furnishings		home	furniture	1		605.6	-953.5	x	2.2	m	2024-07
+		RBC Wealth Management		bank	bank	1		-45.4	-11.6	x	3	m	2026-10
+		RE/MAX		office	bureau	2		426.6	522.4	x	1.4	m	2022-01
+		ROM Boutique		home	gifts	1	0	-94.8	50.9	x	1.4	m	2023-07
+		ROM Tickets		office	bureau	1	0	-85.1	63.7	x	2.2	m	2025-01
+		Rabba		convenience	convenience	1		1122.8	1436.9	x	1.4	m	2023-01
+		Ragdoll Vintage		convenience	grocery	1		-1190.3	981.4	x	1.4	m	2022-09
+		Regis College		office	bureau	2		143.8	599	x	3	m	2026-04
+		Rimowa		fashion	fashion	1		248.4	41.8	x	1.4	m	2023-07
+		Rock 'N Karma		fashion	fashion	1		183.9	-107.6	x	3	m	2026-10
+		Rogers		electronics	electronics	1		603.8	-1029.1	x	2.2	m	2024-07
+		Rosedale Dental Centre		other	clinic	2		603.1	-354.4	x	2.2	m	2024-07
+		Royal LePage Real Estate Services		office	bureau	2		632.8	-1390.6	x	3	m	2026-05
+		Royal de Versailles		jewelry	jewelry	1		230.6	23	x	3	m	2026-02
+		Rumble boxing studio		gym	gym	1	0	424.8	-103.6	x	1.4	m	2024-05
+		Saint Laurent		fashion	fashion	1		188.6	-10.5	x	3	m	2026-10
+		Schwartz/Reisman Emergency Centre		other	clinic	2		-35	1330.9	x	1.4	m	2023-11
+		Scotiabank		bank	bank	1		636.1	651.7	x	3	m	2026-05
+		Shair Dental		other	clinic	2		637.5	1253.1	x	3	m	2026-07
+		Shoe Therapy Quality Shoe Repair		other	cleaners	1		368	243.7	x	1.4	m	2022-11
+		Shoppers Drug Mart		pharmacy	pharmacy	1		57.4	1361.2	x	3	m	2026-02
+		Silk & Snow		home	furniture	1		638.5	-1327.6	x	3	m	2026-05
+		Silver4U		jewelry	jewelry	1		633	-533.6	x	3	m	2026-05
+		Special Handcare Cleaners		other	cleaners	1		547.3	175.5	x	3	m	2025-09
+		Spring Nails & Spa		beauty	spa	1		-1436.6	-909.2	x	1	m	2024-07
+		Squint Eyewear		other	optician	1		603.5	-1133.3	x	2.2	m	2024-07
+		Stag Shop		home	gifts	1		934.4	836	x	2.2	m	2025-04
+		Starbucks		cafe	cafe	1	1	807.9	-3.7	x	1.3	m	2025-10
+		Stitch It		other	cleaners	1		432.8	155.1	x	2.2	m	2025-05
+		Stop 'N Go		convenience	convenience	1		-1423.9	421.8	x	3	m	2026-07
+		Subway		fastfood	counter	1		776.2	1091.9	x	2.5	m	2026-11
+		Sutherland-Chan Clinic		beauty	spa	1		-819.9	83.2	x	1	m	2024-08
+		TD		bank	bank	1	0	456.1	1059.2	x	1.4	m	2024-06
+		TD		bank	bank	1		604	-1120.9	x	2.2	m	2025-02
+		TD		bank	bank	1		1428.6	-3.8	xh	3	m	2025-10
+		TD Gallery		gallery	gallery	1		660.5	-133	x	2.2	m	2025-03
+		The Barber Shop		beauty	barber	1		-1423.4	28.5	x	2.5	m	2026-06
+		The Chocolate Tulip		home	florist	1		651.1	-1583.5	x	2.2	m	2024-07
+		The Eye Exam Place		other	optician	1		693.8	-6.1	x	3	m	2025-12
+		The Health Clinic		other	clinic	2		580.6	198.8	x	1.4	m	2022-04
+		The Latest Scoop		fashion	fashion	1		604.9	-970.4	x	2.2	m	2024-07
+		The Ordinary		beauty	cosmetics	1		310.3	-74.9	x	3	m	2026-10
+		The Owlery Café		cafe	cafe	1		-304.3	613.3	x	1.3	m	2026-04
+		The Printing House		office	bureau	1		969.5	-44.2	x	2.2	m	2025-04
+		The Toronto Apothecary		pharmacy	pharmacy	1		605.2	-1396.5	x	2.2	m	2024-07
+		The UPS Store		office	bureau	1		1309.3	66.4	x	3	m	2026-12
+		Thirty Bar and Lounge		bar	cocktail	1		793.8	1059.4	x	1.4	mp	2026-12
+		Three Star Variety		convenience	convenience	1		-1421.3	591.8	x	3	m	2026-12
+		Thursdays		home	furniture	1		605.6	-1049	x	2.2	m	2024-07
+		Tiffany & Company		jewelry	jewelry	1		66.8	-13.4	x	3	m	2026-10
+		Tim Hortons		cafe	cafe	1		112.5	1335.6	x	1.3	m	2025-11
+		Tim Hortons		cafe	cafe	1	0	594.3	1061.7	x	2.5	m	2026-07
+		Time Studio Photo Framing		gallery	gallery	1		935.4	241.4	x	3	m	2026-11
+		Tokyo Smoke		cannabis	cannabis	1		311.9	-103.3	x	3	m	2026-10
+		Tokyo Smoke		cannabis	cannabis	1		605.3	1022.4	x	3	m	2026-05
+		Toronto Chiropractic Services		other	clinic	2		-594.7	-978.1	x	2.2	m	2025-06
+		Toronto Smile Design Yorkville Dental		other	clinic	2		20.8	-115.7	x	3	m	2026-10
+		Toronto Tees		fashion	fashion	1		655.4	742.2	x	3	m	2025-12
+		Trebas Institute		office	bureau	2	2	630.7	702.6	x	2.2	m	2025-01
+		Tribal Eye		beauty	cosmetics	1		-946.3	1365.4	x	2.2	m	2025-04
+		Tucci		fashion	shoes	1		669.8	-23	x	3	m	2025-12
+		UGG		fashion	shoes	1		277.8	69.3	x	1.4	m	2024-01
+		Ultima Shoe Repair		other	cleaners	1		586.3	-1435.2	x	3	m	2026-05
+		Ultimate Athletics		gym	gym	1	1	592	-1334.2	x	2.2	m	2024-07
+		United Perfumes & Cellular		electronics	electronics	1		602.2	655.5	x	3	m	2025-12
+		University College		office	bureau	2		-360.9	523.3	x	3	m	2026-10
+		University of Toronto Art Centre		gallery	gallery	1		-290.6	547.3	x	3	m	2025-11
+		Urban Island		fashion	fashion	1		605.9	-1057.9	x	2.2	m	2024-07
+		Utopia		fashion	fashion	1		183.6	-104.8	x	3	m	2026-10
+		Van Cleef & Arpels		jewelry	jewelry	1		253.9	-11.8	x	3	m	2026-10
+		Vape World		convenience	convenience	1		-1413.7	4.5	x	3	m	2026-06
+		Vert		fashion	fashion	1		605.3	-1305.2	x	2.2	m	2024-07
+		Walking on a Cloud		fashion	shoes	1		603.4	-1188.9	x	2.2	m	2024-09
+		Woodsworth College		office	bureau	2		-441.5	86.8	x	3	m	2026-10
+		Wycliffe College		office	bureau	2		-180.8	440.8	x	3	m	2026-07
+		Zara Diamond		jewelry	jewelry	1		1302.7	54.9	x	3	m	2026-08
+	686	Liberty Tax		office	bureau	2		603.4	324.8	x	3	m	2025-12
+alexander st	2	Me-Va-Me		fastfood	counter	1		635.3	849	x	6	mfl	2026-11
+alexander st	4	Toronto Golden Barbers		beauty	barber	1	0	657.1	849.3		3	cl	2026-08
+alexander st	12	Buddies in Bad Times		theatre	theatre	1		683	848.8	x	3	m	2026-05
+asquith ave	40	Pizza Hut Express		fastfood	pizza	1		786.7	-138.7	x	6	mfl	2026-11
+asquith ave	40	Rabba		convenience	convenience	1		819.9	-130	x	6	mfl	2026-07
+asquith ave	40	Tim Hortons		cafe	cafe	1		790.8	-128.3		3	fl	2026-04
+augusta ave	188	Pizzeria Via Mercanti		restaurant	italian	1		-1073.9	1383	x	1.3	m	2026-03
+augusta ave	190	Carlos House of Spice		grocery	market	1		-1073.1	1373.7	x	6	mfl	2026-04
+augusta ave	192	King's Café		cafe	cafe	1		-1076.1	1360.8	x	5.2	mfl	2026-07
+augusta ave	196	French Toast		restaurant	bistro	1		-1087.7	1334		3	fl	2026-09
+augusta ave	198	Greelz in Kensington		restaurant	bistro	1		-1087.7	1334		3	fl	2026-10
+augusta ave	200	Pancho y Emiliano		restaurant	bistro	1		-1075.5	1341.9	x	5.2	mfl	2026-10
+augusta ave	202	Longboard Living		fashion	streetwear	1		-1075.8	1334.5	x	3.2	mp	2026-12
+augusta ave	204	Kensington Socials		restaurant	bistro	1	0	-1085.5	1330.9		5.5	flp	2026-12
+augusta ave	205	Kid Icarus		books	books	1		-1048	1405.4	x	3	m	2025-10
+augusta ave	210	Berry Mexican		bakery	bakery	1		-1088.7	1309.1	c	3.2	fp	2026-12
+augusta ave	210	Chicken Chipotle		restaurant	bistro	1		-1088.7	1309.1	c	3.6	fp	2026-11
+augusta ave	210	La Barbacha		fastfood	counter	1		-1088.7	1309.1	c	3.6	fp	2026-03
+augusta ave	210	Marry me mochi		fastfood	sweets	1	0	-1073.8	1326.6	xc	6.6	mflp	2026-11
+augusta ave	210	Momo Kensington Market		convenience	convenience	1		-1088.7	1309.1	c	3.6	fp	2026-10
+augusta ave	214	Arepa Town		fastfood	counter	1		-1082.5	1302.3		3	f	2026-06
+augusta ave	214	Ko'ox Hana		fastfood	counter	1	0	-1082.5	1302.3		4	fp	2026-10
+augusta ave	214	La Catrina Tacos		fastfood	counter	1		-1082.5	1302.3		3	fl	2026-10
+augusta ave	214	La Chilaca Taqueria		fastfood	counter	1	0	-1082.5	1302.3		4	fp	2026-12
+augusta ave	214	Taco Love		fastfood	counter	1	0	-1082.5	1302.3		3.6	flp	2026-11
+augusta ave	215	Lao Chinese Association of Ontario		restaurant	chinese	1		-1052.7	1380.4	x	2.5	m	2026-08
+augusta ave	218	Casa Luna Tacos		fastfood	counter	1		-1085	1295.2		3	l	2026-11
+augusta ave	219	The Embassy		bar	pub	1		-1048.2	1362.2	x	6	mfl	2026-10
+augusta ave	220	Harry David		fashion	streetwear	1		-1072.2	1293	x	1.8	mp	2026-12
+augusta ave	222	Shoneys Clothing		fashion	streetwear	1		-1081.2	1284.1		4	lp	2026-12
+augusta ave	225	Taco Gus		fastfood	counter	1		-1050.1	1356.7	x	4.3	mfl	2026-08
+augusta ave	226	Daniel Safety Workwear		fashion	streetwear	1		-1070.6	1280.8	x	1.8	mp	2026-12
+augusta ave	227	Augusta Coffee Bar		cafe	cafe	1		-1045.9	1326.2		3	fl	2026-09
+augusta ave	230	Eative Film Cafe		cafe	cafe	1		-1070.5	1262.9	x	5.4	mflp	2026-12
+augusta ave	234	Dolce Gelato		fastfood	sweets	1		-1072.8	1241.8	x	4.8	mflp	2026-12
+augusta ave	234	Ozzy's Burgers		fastfood	burger	1	0	-1084.1	1237.3	x	5.4	mflp	2026-12
+augusta ave	235	I Love Churro's/ El pastorcito		fastfood	sweets	1		-1045.9	1326.2		3	l	2026-01
+augusta ave	235	Okay Maguey		restaurant	bistro	1		-1045.9	1326.2		3.6	fp	2026-12
+augusta ave	235	Pancho's Bakery		bakery	bakery	1		-1045.9	1326.2		3	f	2026-09
+augusta ave	237	Phongondatvietdowntown		restaurant	bistro	1		-1041.2	1319.7		3.6	fp	2026-10
+augusta ave	237	Teow Tem Toh		restaurant	noodles	1		-1041.2	1319.7		4	flp	2026-12
+augusta ave	238	Nina's Brunch Restaurant		restaurant	breakfast	1		-1083.4	1225.9		3.6	flp	2026-12
+augusta ave	240	Little Pebbles Bagels And Cafe		cafe	cafe	1		-1082	1219.7		3.6	flp	2026-11
+augusta ave	241	One Plant		cannabis	cannabis	1		-1052.8	1309	x	1.4	m	2023-11
+augusta ave	241	Ton of Juice Plus		fastfood	sweets	1		-1040.2	1308.8		3.2	flp	2026-12
+augusta ave	244	Bunner's Bakeshop		bakery	bakery	1	0	-1088.4	1211.7		4	flp	2026-12
+augusta ave	245	Jumbo Empanadas		restaurant	bistro	1		-1053.2	1289.6	x	5.4	mflp	2026-12
+augusta ave	247	Perolas Supermarket		grocery	grocery	1		-1046	1290		4	fp	2026-12
+augusta ave	249	Dolyang love&Fire Momo		restaurant	noodles	1		-1045	1283.2		3.6	flp	2026-10
+augusta ave	250	Eloquence Tattoo		beauty	spa	1		-1088.1	1202		3.2	clp	2026-12
+augusta ave	250	Public Butter		fashion	fashion	1		-1077.5	1197.6	x	3.6	mp	2026-11
+augusta ave	253	Pizzaria Da Mario		fastfood	pizza	1		-1047.4	1269.7	x	7	mflp	2026-12
+augusta ave	254	For Lease		office	bureau	2	0	-1075.8	1183.6	xv	1.5	m	2026-11
+augusta ave	254	Photo Signature Kensington Market		electronics	electronics	1		-1074.5	1184.9	x	3	m	2026-10
+augusta ave	255	Augusta Fruit Market		convenience	convenience	1		-1047.2	1263		4	flp	2026-12
+augusta ave	255	Kensington Market Sourdough		bakery	bakery	1	1	-1047.2	1263		4	flp	2026-12
+augusta ave	256	Otto's Berlin Döner		restaurant	bistro	1		-1078.2	1116.4	x	4.8	mflp	2026-12
+augusta ave	257	The Organic Press		grocery	market	1		-1045.6	1237.8		4	flp	2026-12
+augusta ave	267	Birria Catrina		fastfood	counter	1		-1048.8	1211.8	x	6	mfl	2026-09
+augusta ave	268	Supermarket		bar	pub	1		-1076.2	1085.5	x	4.8	mflp	2026-12
+augusta ave	269	Burger Nator		fastfood	burger	1		-1049.5	1206.5		3	l	2026-12
+augusta ave	269	The Burgernator/Kensington Market		fastfood	burger	1		-1048.2	1204.2	x	5.4	mfp	2026-12
+augusta ave	273	Bungalow		home	furniture	1		-1050.1	1198.7	x	4	mp	2026-12
+augusta ave	274	Kensington Vegetables & Flowers		fastfood	counter	1		-1091.8	1071.2		3	l	2025-11
+augusta ave	275	Orbital Arts		gallery	gallery	1		-1050	1188.9	x	4	mp	2026-12
+augusta ave	276	T.O. Dickens Restaurant		restaurant	italian	1		-1086.9	1064.7		4	flp	2026-12
+augusta ave	277	El Trompo		restaurant	bistro	1		-1050.2	1184.7		4	flp	2026-12
+augusta ave	279	Model Citizen		fashion	fashion	1		-1052.3	1182.9	x	1.8	mp	2026-12
+augusta ave	280	College Backpackers Inn		hotel	hotel	1		-1091.7	1055.3	xh	2	mp	2025-07
+augusta ave	281	Koi JP Sushi		restaurant	sushi	1		-1049.9	1174.6		3	fl	2026-11
+augusta ave	283	Tony's		restaurant	breakfast	1		-1042.2	1169.1		3.2	fp	2026-12
+augusta ave	285	Taqueria el pastorcito		restaurant	bistro	1		-1043.2	1164.1		4	flp	2026-12
+augusta ave	287	Wanda's Pie in the Sky		bakery	bakery	1		-1049.2	1137.5	x	7	mflp	2026-12
+augusta ave	291	Hawker		restaurant	bistro	1		-1039	1131.1		4	flp	2026-12
+augusta ave	293	The Arch Café		cafe	cafe	1		-1049.7	1115.1	x	7	mflp	2026-12
+augusta ave	301	Bluebird Laser Hair Removal		beauty	spa	1	1	-1046.4	1063.1	x	4.6	mcp	2026-04
+augusta ave	303	Trinity Common		bar	cocktail	1		-1053.4	1107.2	x	7	mflp	2026-12
+augusta ave	305	Mamacita's		restaurant	bistro	1		-1039	1094.1		4	fp	2026-12
+augusta ave	307	Cafe Pamenar		cafe	cafe	1		-1049.9	1087.7	x	4.8	mfp	2026-12
+augusta ave	309	Bikes on Wheels		fashion	streetwear	1		-1049.1	1081.4	x	1.8	mp	2026-12
+augusta ave	311	Kensington Coin Laundry		other	cleaners	1		-1041.6	1078.2		3	l	2026-12
+augusta ave	319	TacoTaco		restaurant	bistro	1		-1037.3	1066		4	fp	2026-12
+austin ter	1	Blue Blood Steakhouse		restaurant	bistro	1		-890.5	-1352.1		3	f	2026-09
+austin ter	47	Hillcrest Reactivation Centre		other	clinic	2		-1376.1	-1435	xh	5.2	mf	2026-09
+avenue rd	4	Morton's Grille		restaurant	bistro	1		-24.4	-108.5	x	4.4	mfl	2026-11
+avenue rd	4	Park Hyatt		hotel	hotel	1	0	-23.8	-57.7	x	5.2	mfcl	2026-12
+avenue rd	38	Golden Trim Barber Shop		beauty	barber	1		-29.1	-176.8		3	cl	2026-10
+avenue rd	55	Freshii		fastfood	counter	1		56.9	-266.3	c	3	fl	2026-12
+avenue rd	55	Impact Kitchen King		fastfood	bistro	1		56.9	-266.3	c	3	l	2026-09
+avenue rd	55	Jerry's Coffee Roasters		cafe	cafe	1	1	56.9	-266.3	c	3	f	2026-10
+avenue rd	55	Kupfert & Kim		fastfood	counter	1		56.9	-266.3	c	3	f	2026-11
+avenue rd	55	Oreya House		beauty	hair	1	1	56.9	-266.3	c	3	c	2026-03
+avenue rd	55	iQx		restaurant	bistro	1		56.9	-266.3	c	3	f	2026-01
+avenue rd	66	Damara Day Spa and Medical Aesthetics		beauty	spa	1	-1	-31.8	-324.7		3	cl	2026-04
+avenue rd	66	SpaMedica		other	clinic	2		-28.4	-271.7	x	1.4	m	2022-01
+avenue rd	87	Kikka Sushi		fastfood	sushi	1	-1	22.5	-371		3	fl	2026-08
+avenue rd	87	Rexall		pharmacy	pharmacy	1	0	22.5	-371		3	l	2026-12
+avenue rd	87	Vintage Conservatory Yorkville		restaurant	bistro	1	1	22.5	-371		3	fl	2026-09
+avenue rd	87	Whole Foods Market		grocery	grocery	1	-1	24.8	-371.2	x	5.2	mfl	2026-10
+avenue rd	88	Sushi Masaki Saito		restaurant	sushi	1	0	-19.3	-413.8	x	6	mfl	2026-11
+avenue rd	92	Continental Hair		beauty	hair	1	0	-19.9	-436.3	x	6	ml	2026-09
+avenue rd	92	SPQR Espresso Bar		cafe	cafe	1		-19.8	-431.7	x	6	mfl	2026-11
+avenue rd	96	Posh & Polish Beauty Studio		beauty	spa	1		-18.9	-464.7	x	6	mfcl	2026-12
+avenue rd	98	Injex Beauty Clinics		beauty	spa	1		-19.3	-471.8	x	2.5	m	2026-09
+avenue rd	101	Ferrari Maserati of Toronto		other	bureau	1		28.3	-433.8	x	1.4	m	2023-09
+avenue rd	108	DLK On Avenue		beauty	spa	1		-17.4	-519.5	x	2.5	m	2026-09
+avenue rd	111	Hazelton Place Retirement Residence		beauty	hair	1	0	38.2	-504.2	xh	3.8	mfcl	2026-12
+avenue rd	111	Structube		home	furniture	1		20.3	-513.9	x	1.4	m	2022-12
+avenue rd	120	Sotto Sotto		restaurant	italian	1	0	-19	-583.2	x	6	mfl	2026-12
+avenue rd	131	5 Elements Espresso Bar		cafe	cafe	1		20.6	-576.2	x	6	mfl	2026-11
+avenue rd	134	Osteria Giulia		restaurant	italian	1		-16.5	-654.4	x	5.2	mfl	2026-11
+avenue rd	135	Yorkville Animal Hospital		other	clinic	2		22.4	-599.7	x	2.2	m	2025-01
+avenue rd	136	Mom's Recipes		restaurant	bistro	1		-22.4	-656.3		3	fl	2026-11
+avenue rd	138	Adrak Yorkville		restaurant	bistro	1		-22.9	-662		3	fl	2026-11
+avenue rd	142	INS Market		convenience	convenience	1	0	-26	-671.2		3	f	2025-06
+avenue rd	142	Vape Lab in Yorkville		convenience	convenience	1	0	-26	-671.2		3	l	2025-11
+avenue rd	165	TD		bank	bank	1		18.6	-671.9	x	2.2	m	2025-04
+avenue rd	175	CROSSFITYKV		gym	gym	1		24.1	-712.9	xh	3	m	2025-10
+avenue rd	178	Saysal Studio		beauty	hair	1		-19.9	-813.3		3	l	2026-04
+avenue rd	180	The Cat's Meow Vintage		fashion	streetwear	1		-20.7	-817.1		3	l	2026-05
+avenue rd	181	Artwork by Collins & Chandler Gallery		gallery	gallery	1		18	-736.7		3	l	2025-12
+avenue rd	182	Avenue Cigars and Vapes		convenience	convenience	1		-20.2	-823.2		3	l	2026-05
+avenue rd	207	PAWfect Spa		home	gifts	1		18.5	-831.8	x	1.4	m	2022-11
+avenue rd	212	Bright Hopes Market		convenience	convenience	1		-13.3	-896.3	x	3	m	2025-10
+avenue rd	212	Habitat - Barber + Hair Studio		beauty	barber	1	0	-23.6	-902.9		3	cl	2026-12
+avenue rd	221	Fusca Salon		beauty	hair	1		29.5	-869.5		3	l	2026-05
+avenue rd	236	Lashgod		beauty	spa	1	2	-26.6	-934.4		3	fc	2026-11
+avenue rd	243	Govinda's Vegetarian Cuisine		restaurant	bistro	1		34.5	-944.5		3	f	2026-11
+avenue rd	274	Barberia Uno		beauty	barber	1		-23.3	-1140.3		3	fcl	2026-01
+avenue rd	398	South Hill Market		convenience	convenience	1		-30.3	-1573.4		3	fl	2026-08
+baldwin st	1	St. Louis Bar & Grill		restaurant	sportsbar	1		-262.4	1386.1	x	2.5	m	2026-06
+baldwin st	3	Seoul Gamjatang		restaurant	noodles	1		-269.4	1386	x	2.5	m	2026-06
+baldwin st	5	Dakshin Flavours		restaurant	bistro	1		-277.3	1386	x	2.5	m	2026-06
+baldwin st	7	Butter & Blue		cafe	cafe	1		-285.1	1386.1	x	2.5	m	2026-06
+baldwin st	11	Cubeshops		books	books	1		-294.6	1384.3	x	3	m	2026-06
+baldwin st	13	Hattendo Cafe		bakery	bakery	1		-300	1386.5	x	2.5	m	2026-06
+baldwin st	16	Baldwin Naturals Health Food Store		grocery	market	1		-308.4	1358.4	x	6	mfl	2026-09
+baldwin st	17	Rooms Coffee		cafe	cafe	1		-306.6	1384.2	x	2.5	m	2026-06
+baldwin st	19	Valens		restaurant	italian	1		-311.9	1385.6	x	2.5	m	2026-06
+baldwin st	20	Street Grill Bar	酒街串巷	restaurant	chinese	1	0	-322	1358.5	x	6	mf	2026-10
+baldwin st	20	Street Grill DT		restaurant	bistro	1		-304.5	1330.7		3	l	2026-01
+baldwin st	21	Omai Restaurant		restaurant	bistro	1		-316.9	1385.4	x	2.5	m	2026-06
+baldwin st	23	Japanese Yakitori Izakaya		restaurant	sushi	1	1	-319.5	1385.1	x	2.5	m	2026-06
+baldwin st	24	J&G Fried Chicken		restaurant	burger	1		-336.6	1360.3	x	6	mf	2026-09
+baldwin st	25	Wndrlnd		fashion	fashion	1		-333.2	1385.3	x	3	m	2026-06
+baldwin st	26	Mexhico		restaurant	bistro	1		-345.5	1359.8	x	6	mfl	2026-12
+baldwin st	27	Charidise		restaurant	bistro	1	1	-340.4	1384.9	x	2.5	m	2026-06
+baldwin st	27	Taisho Japanese Grill		restaurant	bistro	1	0	-342.3	1384.7	x	2.5	m	2026-06
+baldwin st	30	Smoque N' Bones		restaurant	bistro	1		-370.1	1358.3	x	2.5	m	2026-09
+baldwin st	31	Petite Lune		restaurant	noodles	1		-345.9	1385	x	2.5	m	2026-08
+baldwin st	35	Koh Lipe		restaurant	noodles	1		-358.6	1386.1	x	2.5	m	2026-06
+baldwin st	36	Alfies		cafe	cafe	1		-392.1	1354.2	x	1.3	m	2026-05
+baldwin st	37	Carbonic Coffee		cafe	cafe	1		-363.1	1385.6	x	2.5	m	2026-06
+baldwin st	39	Khem Thai Pulled Yea		cafe	tea	1		-369.1	1387.3	x	2.5	m	2026-06
+baldwin st	41	Lychuu Baldwin		home	furniture	1	-1	-377.1	1390.3	x	3	m	2026-06
+baldwin st	41	The Sweet Spot		cafe	cafe	1	0	-374.6	1386.7	x	3.1	mp	2026-09
+baldwin st	43	Yunnan Noodle Shack		restaurant	noodles	1	0	-379.3	1387.2	x	2.5	m	2026-06
+baldwin st	45	Larb Muang		restaurant	bistro	1	0	-383.9	1387.1	x	2.5	m	2026-06
+baldwin st	45	Tiger Den		fastfood	counter	1	-1	-383.7	1388.8	x	2.5	m	2026-06
+baldwin st	47	For Lease		office	bureau	2	0	-389.2	1383.9	xv	1.5	m	2026-08
+baldwin st	49	Yuugi Izakaya		restaurant	sushi	1	0	-394.1	1384.3	x	2.5	m	2026-06
+baldwin st	51	Pho Le Vietnamese Noodle Soup		restaurant	noodles	1		-399	1384.6	x	2.5	m	2026-06
+baldwin st	149	The Jerk Spot		restaurant	bistro	1		-857.9	1332.7		3	f	2026-12
+baldwin st	160	Benie's		fastfood	counter	1	0	-889.7	1314.3	c	3.6	flp	2026-10
+baldwin st	160	JamICan		restaurant	bistro	1	0	-889.7	1314.3	c	3.2	flp	2026-12
+baldwin st	160	La Galeria Ink		beauty	spa	1	0	-862.6	1330.3	xc	6	mc	2026-12
+baldwin st	160	Little Pebbles		cafe	cafe	1	0	-902.6	1326.1	xc	4.8	mflp	2026-12
+baldwin st	160	Mr Tattoo Ink Studio		beauty	spa	1	0	-889.7	1314.3	c	3	l	2026-08
+baldwin st	160	Taco Loco		restaurant	bistro	1	0	-866.4	1327.7	xc	7	mflp	2026-12
+baldwin st	160	Tako Yaki 6ix		restaurant	sushi	1	0	-873.7	1330.7	xc	7	mflp	2026-12
+baldwin st	160	Veggie D'Light		restaurant	bistro	1	0	-869.8	1330.1	xc	7	mflp	2026-12
+baldwin st	160	Wilbe Bloomin		home	florist	1	0	-906	1325.6	xc	1.8	mp	2026-12
+baldwin st	161	Dipped Donuts		fastfood	sweets	1	0	-903.4	1345.1	x	6	mf	2026-08
+baldwin st	168	House of Moses		home	florist	1		-932.7	1323.2		4	flp	2026-12
+baldwin st	170	Heartbreak Chef		restaurant	burger	1		-938.4	1328.2	x	6.6	mfp	2026-09
+baldwin st	171	Caribbean Corner		restaurant	bistro	1		-917.8	1338.7		3	f	2026-08
+baldwin st	172	Blackbird Baking Co		bakery	bakery	1		-944.8	1326.9	x	5.4	mflp	2026-12
+baldwin st	174	Aion Amor		home	gifts	1		-951	1327.6	x	1.6	mp	2026-12
+baldwin st	176	Sanagan's Meat Locker		grocery	market	1		-958	1327.3	x	4.8	mflp	2026-12
+baldwin st	178	One Heart		jewelry	jewelry	1		-969.1	1325.2	x	2.4	mp	2026-12
+baldwin st	178	Tacos 101		restaurant	bistro	1		-966	1325.2	x	5.4	mfp	2026-12
+baldwin st	180	Coal And Curry		restaurant	bistro	1		-968	1321.4		3.6	fp	2026-09
+baldwin st	182	Cheese Magic		grocery	market	1		-975.7	1325.2	x	5.4	mflp	2026-12
+baldwin st	184	6x8 Market		convenience	convenience	1		-981.3	1323	x	5.4	mlp	2026-12
+baldwin st	185	Woofdawg Hot Dog		fastfood	burger	1		-974.2	1338.7		3	f	2026-10
+baldwin st	187	Golden Patty		bakery	bakery	1		-990.1	1343.7	x	4.4	mf	2026-08
+baldwin st	189	Coral Sea		grocery	market	1		-998.3	1329.1		4	flp	2026-12
+baldwin st	190	Tom's Place		other	cleaners	1		-998.1	1326.8	x	1.8	mp	2026-12
+baldwin st	191	Jimmy's Coffee		cafe	cafe	1		-1008.6	1343.7	x	4.4	mf	2026-08
+baldwin st	200	Latin Taste		grocery	market	1		-1026	1327.2	x	4.8	mflp	2026-12
+baldwin st	204	Inky Dinky		beauty	spa	1		-1036.3	1327.2	x	5	mclp	2026-12
+baldwin st	206	Nomnom Fruit		grocery	market	1		-1040.8	1326		3	fl	2026-10
+balmuto st	21	Iclouds Vape		convenience	convenience	1	0	536.8	112.9		3	l	2026-06
+balmuto st	21	Kareshmah Beauty		beauty	spa	1		524.9	111.9	x	1.4	mc	2024-05
+bancroft ave	4	G.S.U. Pub		bar	pub	1		-732.6	713.2	x	2.3	mp	2026-12
+bancroft ave	5	Earth Sciences Library		books	books	1	1	-692.5	754.2	x	5.5	mp	2026-12
+bathurst st		Shoppers Drug Mart		pharmacy	pharmacy	1	0	-1423.3	1368.3	x	3	m	2026-07
+bathurst st	399	Eye First Eyecare		other	optician	1	0	-1414.6	1347.2	x	1.4	m	2022-07
+bathurst st	399	Wing Machine		fastfood	burger	1	0	-1381.4	1372.9	x	1.3	m	2026-05
+bathurst st	771	CL Salon		beauty	hair	1		-1421.2	108.6	x	2.5	m	2026-07
+bathurst st	773	Massage Addict		beauty	spa	1		-1420.6	100.6	x	2.5	m	2026-07
+bathurst st	779	A Different Booklist		books	books	1		-1420.3	84.8	x	3	m	2026-12
+bathurst st	793	Aki Donburi		restaurant	sushi	1		-1423.3	22.7	x	1.3	m	2026-02
+bathurst st	807	Vive Fitness		gym	gym	1		-1419.1	-57.2	x	3	m	2026-06
+bathurst st	974	David Dunkley Fine Millinery		fashion	fashion	1		-1439.9	-551.8	x	2.2	m	2025-04
+bathurst st	976	Studio 976 Hair Salon		beauty	hair	1		-1439.9	-556.3	x	1	m	2024-07
+bathurst st	998	For Lease		office	bureau	2	0	-1438.2	-630.7	xv	1.5	m	2026-09
+bathurst st	1012	Bathurst-Dupont Animal Hospital		other	clinic	2		-1438.6	-669.4	x	1.4	m	2024-04
+bathurst st	1042	For Lease		office	bureau	2	0	-1436.8	-756.6	xv	1.5	m	2025-04
+bathurst st	1046	For Lease		office	bureau	2	0	-1438	-772.8	xv	1.5	m	2024-07
+bathurst st	1050	Minerva Cannabis		cannabis	cannabis	1		-1438.2	-782.7	x	2.2	m	2025-04
+bathurst st	1071	Tattoo People		beauty	spa	1		-1412.1	-844.1	x	1	m	2025-03
+bathurst st	1073	Mrs. Huizenga		fashion	streetwear	1		-1411.8	-850.6	x	2.2	m	2025-03
+bathurst st	1074	Bathurst Dupont Dental		other	clinic	2	0	-1435.7	-854.1	x	2.2	m	2025-04
+bathurst st	1075	Art Market		gallery	gallery	1		-1412.3	-856.6	x	2.2	m	2025-03
+bathurst st	1077	The Showroom		fashion	fashion	1		-1411.9	-861.7	x	2.2	m	2025-03
+bathurst st	1081	John's Shoe Repair		other	cleaners	1		-1411.9	-877.4	x	2.2	m	2025-03
+bathurst st	1083	Qalat		home	furniture	1		-1412	-882.1	x	2.2	m	2025-03
+bathurst st	1086	Annex Orthodontics and Periodontics		other	clinic	2		-1435.1	-877.8	x	2.2	m	2025-04
+bathurst st	1087	Flur		home	florist	1		-1411.4	-895.9	x	2.2	m	2025-03
+bathurst st	1090	Gussied Up		fashion	fashion	1		-1434.5	-890.5	x	2.2	m	2025-04
+bathurst st	1091	La Parete Gallery		gallery	gallery	1		-1411.3	-907.9	x	2.2	m	2025-03
+bathurst st	1095	Annex Dental Clinic		other	clinic	2		-1409.1	-920.4	x	2.2	m	2025-03
+bathurst st	1110	Circle K		convenience	convenience	1		-1445.8	-981.8	xh	2.2	m	2025-03
+bathurst st	1243	Starkmans Health Care Depot		pharmacy	pharmacy	1		-1393	-1289.2	xh	2.2	m	2025-03
+bathurst st	1357	Village Gate Animal Hospital		other	clinic	2		-1397.9	-1724.9	xh	2.2	m	2024-07
+bathurst st	1360	Craque de Creme Cafe		restaurant	sweets	1		-1425	-1714.8	x	2.5	m	2026-08
+bathurst st	1364	Green Farms		convenience	convenience	1		-1424.9	-1725.4	x	2.2	m	2024-08
+bay st	655	KAKA All You Can Eat		restaurant	sushi	1	0	414	1428.3	x	2.5	m	2026-06
+bay st	655	Mos Mos Coffee		cafe	cafe	1	0	403.7	1407.7	x	2.5	m	2026-06
+bay st	695	Cafe 85°		cafe	cafe	1	0	406.2	1341.7	x	6	mfl	2026-10
+bay st	695	Rabba		convenience	convenience	1	0	405.7	1322.7	x	5.2	mfl	2026-09
+bay st	700	Canada Post		office	bureau	1	0	325.9	1326.6	x	5.5	mp	2026-02
+bay st	700	Cotti Coffee	库迪咖啡	cafe	cafe	1	0	309.1	1327.3	x	6.6	mflp	2026-12
+bay st	700	Dongrami		fastfood	noodles	1	0	313.6	1327.6	x	6.6	mflp	2026-09
+bay st	700	Hollywood Cleaners		other	cleaners	1		305.1	1327.2	x	3.6	mp	2025-11
+bay st	700	MobiZone		electronics	electronics	1		301.4	1327.1	x	3	m	2025-10
+bay st	700	Shoppers Drug Mart		pharmacy	pharmacy	1		370.9	1323.7	x	7.7	mflp	2026-12
+bay st	700	Urbanview Dental		other	clinic	2		332.8	1326.2	x	4	mp	2026-12
+bay st	711	Fine Foods Market		convenience	convenience	1	0	409.1	1272.3		4	flp	2026-12
+bay st	717	Black Wolf Coffee		cafe	cafe	1	0	407.9	1251.5	x	6.2	mflp	2026-12
+bay st	717	For Lease		office	bureau	2	0	412.1	1290	xv	1.5	m	2025-10
+bay st	717	Park Lane Dental Care		other	clinic	2	0	413.4	1241.2	x	3.2	mp	2026-12
+bay st	717	Subway		fastfood	counter	1	0	408	1257.7	x	5.4	mflp	2026-12
+bay st	717	The Hand Roll Sushi Bar		restaurant	sushi	1	0	410.4	1247.5		4	flp	2026-12
+bay st	736	Drs. Asadi, Lewis & Associates		other	clinic	2		367.9	1206.1	x	2.4	mp	2026-12
+bay st	736	Happy Light Feet Spa		beauty	spa	1	0	354.7	1198.7		3.6	lp	2026-12
+bay st	736	Joy Convenience		convenience	convenience	1	0	368.9	1197	x	5	mflp	2026-12
+bay st	736	Karahi Point Express		restaurant	bistro	1	0	354.7	1198.7		4	flp	2026-12
+bay st	750	Gents Barbershop		beauty	barber	1	0	355.2	1137.9	x	5.2	mcl	2026-09
+bay st	761	La La Bakeshop		bakery	bakery	1	0	426.3	1202.8		3.6	flp	2026-11
+bay st	761	Pizza Pizza		fastfood	pizza	1	0	409.6	1206.5	x	4.4	mfl	2026-07
+bay st	763	Ruthy's Baked Goods		bakery	bakery	1		413.4	1126.8		3.2	fp	2026-12
+bay st	770	Deer Garden		restaurant	chinese	1	0	364.2	1098.9	x	5.4	mflp	2026-12
+bay st	770	NEO Coffee Bar		cafe	cafe	1	0	363.8	1112.1	x	7	mflp	2026-12
+bay st	770	Pizzaiolo		fastfood	pizza	1		362.8	1110.1		4	flp	2026-12
+bay st	777	Accord Travel		office	bureau	1		499.9	1095.7	xc	1.4	mp	2026-09
+bay st	777	Bay College Medical Centre		other	clinic	2		429.4	1132.2	xc	1.8	mp	2026-12
+bay st	777	Centre For Sport & Recreation Medicine		other	clinic	2		475.5	1092	xc	1.4	m	2023-11
+bay st	777	Corporate Cleaners		other	cleaners	1		458	1082.7	xc	2.2	m	2024-07
+bay st	777	Enterprise		office	bureau	1		416.6	1067.5	c	4	lp	2026-12
+bay st	777	Farm Boy		grocery	grocery	1	0	475.3	1122.2	xc	4.8	mflp	2026-12
+bay st	777	LCBO		grocery	liquor	1		425	1141	c	2.5	p	2026-12
+bay st	777	Rexall		pharmacy	pharmacy	1	0	414.3	1056.2	xc	8.5	mlp	2026-12
+bay st	790	CIBC		bank	bank	1		368.7	1057.4	x	3.9	mp	2026-12
+bay st	790	I.D.A.		pharmacy	pharmacy	1		368	1076.4	x	5.4	mlp	2026-12
+bay st	790	Pronto Cafe		cafe	cafe	1	0	330.6	1063.4	x	7	mflp	2026-12
+bay st	800	Alterna Savings		bank	bank	1		369.5	1018.1	x	3.2	mp	2024-11
+bay st	800	For Lease		office	bureau	2	0	370.7	998.7	xv	1.5	m	2024-08
+bay st	800	INS Market		convenience	convenience	1	0	372.8	966.3	x	5.2	mfl	2026-10
+bay st	800	Tosto		restaurant	italian	1	0	371.6	984.3	x	7.7	mflp	2026-12
+bay st	801	Gentle Touch Nails & Spa		beauty	spa	1	0	428.9	1024.1	x	7	mclp	2026-12
+bay st	801	Infinity Mart		convenience	convenience	1	0	415.1	1009.9		3	l	2026-07
+bay st	801	Need and Neat Cleaners		other	cleaners	1	0	403.4	1000.5	x	2	mp	2026-10
+bay st	801	Topcuts		beauty	hair	1	0	422.5	1023.8	x	7	mclp	2026-12
+bay st	828	D Spot		fastfood	sweets	1		379.5	901.9		3.6	fp	2026-10
+bay st	831	N15 Hair Salon		beauty	hair	1		417.8	916.6	x	4.8	mcp	2026-12
+bay st	832	Dopamina Restaurant		restaurant	bistro	1	0	374	896.2		3	fl	2026-10
+bay st	832	Nando's		restaurant	burger	1		374.5	934.6	x	7.7	mflp	2026-12
+bay st	835	Platis Cleaners		other	cleaners	1		417.9	909.2	x	1.8	mp	2026-12
+bay st	851	Sleep Country		home	furniture	1		418.4	900.2	x	3.2	mp	2026-12
+bay st	863	Hakim Optical		other	optician	1		417.9	891.6	x	4	mp	2026-12
+bay st	875	Au Pain Doré		bakery	bakery	1	0	426	830.9	x	7	mflp	2026-09
+bay st	879	Banh Mi Sala		restaurant	noodles	1		419	820.1		3	f	2026-11
+bay st	879	Fuumi Sushi		restaurant	sushi	1	0	419	820.1		6	fl	2026-07
+bay st	879	Gents Barbershop		beauty	barber	1	0	419	820.1		3	c	2026-02
+bay st	879	Nanyang Fusion		restaurant	bistro	1	0	419	820.1		3	fl	2026-10
+bay st	879	Sala Kitchen		fastfood	bistro	1		419	820.1		3	l	2026-11
+bay st	883	The Nail Artistry CO		beauty	spa	1	0	418.9	806.5		3	cl	2026-09
+bay st	913	Book Beautician		beauty	spa	1		429.3	719.1		3	cl	2026-02
+bay st	913	Casa Company Beauty		beauty	spa	1		429.3	719.1		3	c	2026-04
+bay st	915	Sunny Taiwanese Food		restaurant	bistro	1	0	429.2	714.1		3	fl	2026-11
+bay st	917	Subway		fastfood	counter	1		426.8	675.7	x	6	mfl	2026-10
+bay st	925	Coffee Island		cafe	cafe	1	0	430.3	666.8		3	fl	2026-07
+bay st	951	Shoppers Drug Mart		pharmacy	pharmacy	1	0	427.5	604.4	x	5.2	ml	2026-02
+bay st	955	The Oats Kafe		restaurant	bistro	1	0	426.8	588.2		3	f	2026-01
+bay st	987	Shawarma Q		fastfood	counter	1		419.3	539.7		3	f	2026-09
+bay st	991	Flowers on Bay		home	florist	1		424	524.8	x	3	m	2025-11
+bay st	991	Vape on Bay		convenience	convenience	1	0	419.4	532.3		3	l	2026-09
+bay st	995	Centre Street Deli Express		restaurant	bistro	1		420.1	523.5		3	fl	2026-05
+bay st	997	Pizza Nova		fastfood	pizza	1		430.9	508.7	x	6	mfl	2026-08
+bay st	1000	SanoMed Compounding Pharmacy and Medical		pharmacy	pharmacy	1	0	378.9	545.6	x	3	m	2026-04
+bay st	1000	Second Cup		cafe	cafe	1	0	377.4	494.8	x	6	mfl	2026-11
+bay st	1002	City Dental		other	clinic	2		378.9	521	x	3	m	2026-08
+bay st	1033	7-Eleven		convenience	convenience	1	0	416.4	455.3	xc	6	mfl	2026-09
+bay st	1033	Baro Coffee CO		cafe	cafe	1	0	436.1	433.5	c	3	l	2026-09
+bay st	1033	Bay Street Clinic of Electrolysis		beauty	spa	1	2	447.9	430.2	xc	3.8	mc	2026-03
+bay st	1033	Hair District		beauty	hair	1	0	416.4	447.6	xc	3.8	ml	2026-07
+bay st	1033	LELUXE Nail Spa		beauty	spa	1	0	436.1	433.5	c	3	cl	2026-09
+bay st	1033	Petit Potato		restaurant	italian	1	0	434.6	431.8	xc	6	mfl	2026-12
+bay st	1033	Sol Pizza		restaurant	italian	1		434.3	456.6	xc	6	mf	2026-05
+bay st	1033	The Color Hair Salon		beauty	hair	1	0	436.1	433.5	c	3	cl	2026-10
+bay st	1033	Tia Nail Studio		beauty	spa	1	1	436.1	433.5	c	3	cl	2026-04
+bay st	1055	Binns Kitchen + Bath Design		home	gifts	1		413.4	356.7	x	2.2	m	2025-04
+bay st	1075	Firkin on Bay Street		restaurant	pub	1		410.8	334.9	x	5.2	mf	2026-04
+bay st	1102	Subway		fastfood	counter	1		368.6	249.7	x	6	mfl	2026-10
+bay st	1105	Sushi on bay		fastfood	sushi	1		409.9	251.7	x	5.2	mfl	2026-11
+bay st	1107	Sunny Dental Clinic		other	clinic	2		411	235.3	x	2.2	m	2025-04
+bay st	1108	Ralph's Barber Shop		beauty	barber	1	0	369.1	236.3	x	5.2	mcl	2026-09
+bay st	1108	imPerfect Fresh Eats		fastfood	counter	1	0	369.8	211.8	x	5.2	mfl	2026-12
+bay st	1109	Reflex Copy & Digital Printing		office	bureau	1		408.8	244.8	x	2.2	m	2024-09
+bay st	1140	Bay Dry Cleaners		other	cleaners	1		369.4	118.9	x	5.2	ml	2026-11
+bay st	1140	INS Market		convenience	convenience	1	0	375.2	163	x	5.2	ml	2026-03
+bay st	1140	New Yorker Deli		fastfood	counter	1	0	371.2	132.4	x	5.2	mfl	2026-12
+bay st	1168	Duke Barber Shop and nail&spa		beauty	barber	1		369.2	106.2	x	3.8	mc	2025-04
+bay st	1168A	Cristall Opticians		other	optician	1		370.6	113	x	2.2	m	2025-04
+bay st	1170	Tim Hortons		cafe	cafe	1		374.4	82.8	x	6	mfl	2026-11
+bay st	1172	Bay Street Video		electronics	electronics	1		371.4	102.4	x	3	m	2026-05
+bay st	1200	PI Co.		restaurant	bistro	1	0	365.5	-31.7		3	fl	2026-11
+bay st	1221	For Lease		office	bureau	2	0	407.9	-49	xv	1.5	m	2026-05
+bay st	1221	Planta		restaurant	bistro	1		406.9	-54.7		3	fl	2026-02
+bay st	1235	Amadeus Patisserie		bakery	bakery	1	0	305.6	-100.4	x	6	mfl	2026-12
+bay st	1235	Miznon		restaurant	bistro	1	0	408.1	-132	x	5.2	mfl	2026-09
+bay st	1235	dentistry asleep		other	clinic	2		408.8	-119.8	x	1.4	m	2024-01
+bay st	1240	Antech Hair and Skin Clinics		other	clinic	2	1	350.7	-67.4	x	1.4	m	2024-03
+bay st	1240	Antique Coral		beauty	spa	1		370.3	-78.4		3	cl	2026-11
+bay st	1240	BBQ Express		fastfood	counter	1		306.5	-67.8	x	5.5	ml	2026-05
+bay st	1240	Bellair Coffee Plus Convenience		convenience	convenience	1	0	309.3	-81.6	x	6	mfl	2026-10
+bay st	1240	The Momo House		restaurant	bistro	1	0	370.3	-78.4		3	fl	2026-11
+bay st	1250	Freshii		fastfood	counter	1		371.1	-104.4	x	5.2	mf	2026-02
+bay st	1250	Hello Nori		restaurant	sushi	1	0	363.3	-107.9	x	6	mfl	2026-12
+bay st	1250	Las Muns		fastfood	counter	1	0	369.1	-109.1		3	fl	2026-10
+bay st	1250	Starbucks		cafe	cafe	1		370.8	-101.8	x	6	mfl	2026-10
+bay st	1255	Izzy Gallery		gallery	gallery	1	0	406.2	-148.2	x	2.2	m	2025-03
+bay st	1300	Bench Barbershop		beauty	barber	1	0	367.3	-294.5		3	cl	2026-11
+bay st	1300	Kim du Salon		beauty	hair	1		367.3	-294.5		3	cl	2026-03
+bay st	1300	Pavillon Nail and Head Spa		beauty	spa	1		367.3	-294.5		3	cl	2026-04
+bay st	1300	Rebel + Beauty		beauty	hair	1	-1	367.3	-294.5		3	l	2025-12
+bedford rd	1	Starbucks		cafe	cafe	1		-258.2	-65.9	x	6	mfl	2026-12
+bedford rd	166	Le Paradis		restaurant	bistro	1		-262.5	-808	x	6	mfl	2026-12
+bellair st	24	Aeset Coffee		cafe	cafe	1	0	277	-137.3	x	6	mfl	2026-12
+bellair st	24	Q Esthetics Laser Clinic		beauty	spa	1	2	278.3	-134.3		3	cl	2026-06
+bellair st	24	Taz Hair Co		beauty	hair	1	1	282.3	-141.6	x	3.8	mcl	2026-01
+bellair st	24	Yamato		restaurant	sushi	1	-1	283.8	-130.6	x	5.2	mfl	2026-10
+bellair st	25	Beauty Bar Clinics		beauty	hair	1	2	316	-137.2		3	l	2026-03
+bellair st	25	I.A.M.B. Salon		beauty	hair	1	2	316	-137.2		3	cl	2026-06
+bellair st	25	Laywine's		books	books	1		308	-131.3	x	2.2	m	2024-08
+bellair st	25	Mync Lash & Brow Bar		beauty	spa	1	0	316	-137.2		3	c	2026-03
+bellair st	25	Vaticano Ristorante		restaurant	italian	1	-1	307.8	-138.8	x	3.8	mfl	2026-11
+bellair st	26	Labelle Beauty Clinic		beauty	spa	1	0	275.3	-152.2		3	cl	2026-01
+bellair st	26	Lather & Steel Barbershop		beauty	barber	1	0	275.3	-152.2		3	cl	2026-10
+bellair st	26	Okeya Kyujiro		restaurant	bistro	1		275.3	-152.2		3	fl	2026-03
+bellair st	27	Mas'oud Salon		beauty	hair	1	1	316.9	-147.2		1.6	c	2024-07
+bellair st	29	Coco Espresso Bar		cafe	tea	1	0	308.5	-162.8	x	6	mfl	2026-12
+bellevue ave	61	KOS restaurant		restaurant	bistro	1		-1160.9	1260.2	x	5.2	mfl	2026-09
+belmont st	112	Skin Solutions		beauty	spa	1		308.5	-629.3		3	cl	2026-08
+benvenuto pl	1	Scaramouche		restaurant	bistro	1		-31.6	-1497.8		3	fl	2026-12
+beverley st	225	For Lease		office	bureau	2	0	-441.2	1071.2	xv	1.5	m	2025-09
+birch ave	85	Cottingham Child Care Centre		office	bureau	2		242.8	-1232.9	x	3.8	mf	2026-07
+bloor st	20	Canada Post		office	bureau	1		808.7	-36.4	x	3	m	2026-02
+bloor st e	1	Chick-fil-A		fastfood	burger	1	0	653.8	38		3	fl	2026-05
+bloor st e	1	Scotiabank		bank	bank	1		635.6	36.2	x	3	m	2026-05
+bloor st e	1	The Ballroom Bowl		bar	sportsbar	1	0	637.9	71	x	6	mfl	2026-10
+bloor st e	2	Gateway Newsstands		convenience	convenience	1		725.2	-9.7	c	3	l	2026-04
+bloor st e	2	INS Market		convenience	convenience	1	0	725.2	-9.7	c	3	l	2026-08
+bloor st e	2	Jack Astor's		restaurant	sportsbar	1	0	725.2	-9.7	c	3	fl	2026-11
+bloor st e	2	RBC		bank	bank	1		647.3	-6.3	xc	3	m	2026-07
+bloor st e	9B	Gold & Diamond Pawn Shop		jewelry	jewelry	1		1288	44.7	x	3	m	2026-12
+bloor st e	20	Hertz		office	bureau	1		735.1	-10.7		3	l	2026-11
+bloor st e	20	Manchu Wok		fastfood	chinese	1	0	735.1	-10.7		3	fl	2026-12
+bloor st e	20	Midtown Dental		other	clinic	2	-1	806	-10.2	x	3	m	2025-12
+bloor st e	20	Purdys Chocolatier		bakery	sweets	1		735.1	-10.7		3	f	2026-03
+bloor st e	20	Shoppers Drug Mart		pharmacy	pharmacy	1	-1	701.3	-25.6	x	6	ml	2026-09
+bloor st e	31	Cafe Landwer		cafe	cafe	1	0	716.4	34.8	x	6	mfl	2026-09
+bloor st e	33	Mos Mos Coffee		cafe	cafe	1	0	696.9	71.1	x	6	mfl	2026-12
+bloor st e	33	New York News		fastfood	counter	1		709.9	37		3	fl	2026-12
+bloor st e	53	Banh Mi Journey		restaurant	noodles	1		733.5	39.1	x	6	ml	2026-12
+bloor st e	53	Freshii		fastfood	counter	1		734.9	42.1	x	6	mfl	2026-10
+bloor st e	85	MN Nail Salon		beauty	spa	1		812.2	34.7	x	2.5	m	2026-11
+bloor st e	85	Mira's Nail Salon		beauty	spa	1	0	793.3	38.7		3	cl	2026-08
+bloor st e	85	Presse Café		cafe	cafe	1		793.1	34.7	x	1.3	m	2025-12
+bloor st e	85	The Roasted Nut		restaurant	bistro	1	0	793.3	38.7		3	fl	2026-12
+bloor st e	90	Living Room		restaurant	bistro	1		775.9	-9.7	x	6	mf	2026-12
+bloor st e	90	TOKI Listening Bar		bar	cocktail	1		773.2	-17.4	x	2.5	m	2026-12
+bloor st e	90	TONO by Akira Back		restaurant	noodles	1		765.8	-6.9	x	6	ml	2026-12
+bloor st e	90	W Hotels		hotel	hotel	1		764.3	-38.5	x	3	m	2025-12
+bloor st e	100	Bento Sushi		fastfood	noodles	1		807.2	-11.7		3	fl	2026-12
+bloor st e	100	Longo's		grocery	grocery	1	1	811.4	-4.4	x	6	mfl	2026-11
+bloor st e	101	Chipotle		fastfood	counter	1		839.4	30.6	x	6	mfl	2026-08
+bloor st e	120	Mad Radish		restaurant	bistro	1	0	862.5	-6.3	x	6	mfl	2026-12
+bloor st e	120	Rosedale Wellness Centre		other	clinic	2		884.8	-7.3	x	3	m	2025-09
+bloor st e	120	Sunset Grill		restaurant	breakfast	1		854.4	-9.3	x	6	mf	2026-10
+bloor st e	120	Yuzuki		restaurant	bistro	1	0	866.8	-5.8	x	6	mfl	2026-10
+bloor st e	121	Circle K		convenience	convenience	1		851.9	34.8	x	6	mf	2026-12
+bloor st e	160	Jersey Mike's Subs		fastfood	counter	1	0	947.7	-47.8		3	fl	2026-08
+bloor st e	160	Kids & Company		office	bureau	2	0	942.4	-80.8	x	6	mf	2026-10
+bloor st e	160	PI CO.		restaurant	italian	1	0	947.9	-5.2	x	6	mfl	2026-09
+bloor st e	175	Burgers n' Fries Forever		fastfood	burger	1	0	933.1	84.4	x	6	mfl	2026-11
+bloor st e	175	Hale Coffee		cafe	cafe	1	0	932.7	68.5	x	4.4	mfl	2026-12
+bloor st e	175	Sushi Shop		fastfood	sushi	1	0	975.7	33.1	x	6	mfl	2026-06
+bloor st e	175	Tahini's		fastfood	counter	1	0	933.8	76.2	x	6	mfl	2026-09
+bloor st e	175	The Bishop and the Belcher		bar	pub	1		938.8	100	x	6	mf	2026-11
+bloor st e	175	Tim Hortons		cafe	cafe	1		965.1	28.4	x	6	mfl	2026-11
+bloor st e	235	Starbucks		cafe	cafe	1		1124.3	36.9	x	6	mf	2026-06
+bloor st e	235	Subway		fastfood	counter	1	0	1124.4	44.2	x	6	mfl	2026-11
+bloor st e	345	Accel Variety & Services		convenience	convenience	1	0	1336.5	79.1	c	3	l	2026-02
+bloor st e	345	Kibo Sushi House		restaurant	sushi	1	0	1336.5	79.1	c	3	fl	2026-10
+bloor st e	345	Maja Indian Cuisine		restaurant	bistro	1	0	1293.3	36.1	xc	6	mfl	2026-10
+bloor st e	345	McDonald's		fastfood	burger	1	0	1305.3	38.7	xc	6	mfl	2026-12
+bloor st e	345	No Frills		grocery	grocery	1	0	1328.3	67.9	xc	6	mfl	2026-09
+bloor st e	345	Optical Center		other	optician	1		1309.3	61.5	xc	3	m	2026-08
+bloor st e	345	Pharma Plus		pharmacy	pharmacy	1	0	1336.5	79.1	c	3	f	2026-08
+bloor st e	345	Pho 128		restaurant	noodles	1	0	1274.5	46.7	xc	5.5	mfl	2026-10
+bloor st e	345	Rexall		pharmacy	pharmacy	1	0	1321.7	39.3	xc	6	ml	2026-12
+bloor st e	345	Toronto Beauty Spot & Academy		beauty	hair	1	0	1336.5	79.1	c	3	l	2026-05
+bloor st e	345	VIP1Nail Salon		beauty	spa	1	0	1304	58.2	xc	6	mcl	2026-08
+bloor st e	345	Vince's Hair Salon		beauty	hair	1	0	1309.8	69	xc	6	mcl	2026-11
+bloor st e	365	Eggstatic		restaurant	bistro	1		1358.6	35.9	x	2.5	m	2026-08
+bloor st e	366	Pizzaiolo		fastfood	pizza	1	0	1364.4	-3.4	x	5.5	ml	2025-12
+bloor st e	387	Canopy by Hilton		hotel	hotel	1		1395.8	36.5	x	3	m	2026-09
+bloor st e	419	Tim Hortons		cafe	cafe	1	0	1433.7	34.7	x	2.5	m	2026-08
+bloor st w	2	CIBC		bank	bank	1		597.5	-23.6	x	3	m	2026-05
+bloor st w	2	LK Nails		beauty	spa	1	0	585.4	-14.7		3	cl	2026-12
+bloor st w	2	Lululemon		fashion	streetwear	1		593.4	-11.9	x	3	m	2026-05
+bloor st w	15	Fabricland		fashion	fashion	1		561.9	41.3	xh	3	m	2025-09
+bloor st w	19	For Lease		office	bureau	2	0	547.1	40.1	xv	1.5	m	2026-07
+bloor st w	50	Aritzia		fashion	fashion	1	0	535.4	-10.4	xc	6	ml	2025-12
+bloor st w	50	Bell		electronics	electronics	1		494.9	-13	xc	2.2	m	2024-07
+bloor st w	50	Hattendo		fastfood	counter	1	0	500.9	-37.5	c	3	fl	2026-06
+bloor st w	50	Holt Renfrew		fashion	fashion	1	0	468.8	-9.5	xc	6	mcl	2026-12
+bloor st w	50	Holts Cafe		cafe	cafe	1	2	455.8	-26.8	xc	5.5	mfl	2026-12
+bloor st w	50	ME by Meliá		hotel	hotel	1		496.4	3.5	xc	3	m	2026-07
+bloor st w	50	Marry Me Mochi		fastfood	sweets	1		496.9	-34.9	xc	2.5	m	2026-07
+bloor st w	50	Purebeauty Salon&Spa		beauty	spa	1	0	500.9	-37.5	c	3	cl	2026-12
+bloor st w	55	Bay Convenience		convenience	convenience	1	0	448.5	33.3	c	3	l	2026-04
+bloor st w	55	Bento Sushi		fastfood	noodles	1	0	448.5	33.3	c	3	fl	2026-12
+bloor st w	55	Birroteca by Indie Alehouse		bar	pub	1		483.1	82.3	xc	2.5	m	2026-12
+bloor st w	55	Cineplex Cinemas Varsity and VIP		theatre	theatre	1	0	445.6	34.2	xc	6	mf	2026-09
+bloor st w	55	Dark Horse Espresso Bar		cafe	cafe	1		493.9	79.7	xc	6	mfl	2026-12
+bloor st w	55	Earls		restaurant	bistro	1	0	414.2	116.5	xc	5.2	mf	2026-07
+bloor st w	55	Eataly Toronto		grocery	grocery	1	0	444.5	27.6	xc	6	mfl	2026-08
+bloor st w	55	Haartek Salon		beauty	hair	1	0	448.5	33.3	c	3	cl	2026-08
+bloor st w	55	Indigo		books	books	1		425.5	102.9	xc	3	m	2025-11
+bloor st w	55	La Piazza		restaurant	bistro	1		504.8	77.2	xc	2.5	m	2026-12
+bloor st w	55	Loblaws City Market		grocery	grocery	1	0	448.5	33.3	c	3	fl	2026-11
+bloor st w	55	Maison Birks		jewelry	jewelry	1	0	420.6	38.7	xc	6	ml	2026-01
+bloor st w	55	Pilot Coffee Roasters		cafe	cafe	1	0	472.2	84.8	xc	6	mfl	2026-12
+bloor st w	55	Scaccia Restaurant		restaurant	bistro	1		448.5	33.3	c	3	f	2026-10
+bloor st w	55	Shoppers Drug Mart		pharmacy	pharmacy	1		448.5	33.3	c	3	fl	2026-07
+bloor st w	55	Trattoria Milano		restaurant	italian	1		461.3	87.4	xc	2.5	m	2026-12
+bloor st w	60	Alo		fashion	fashion	1	0	407.1	-10.5	x	3	m	2025-12
+bloor st w	60	Concepts Salon & Spa		beauty	hair	1	-1	425.8	-29.3	x	6	mcl	2026-11
+bloor st w	60	Tim Hortons		cafe	cafe	1	-1	414.9	-46.1	x	6	mfl	2026-12
+bloor st w	60	Tobacco Road		convenience	convenience	1		433.5	-19.1		3	fl	2026-01
+bloor st w	77	Benefit Cosmetics		beauty	spa	1	0	351.8	28.5		3	cl	2026-03
+bloor st w	77	Sephora		beauty	cosmetics	1		344	28.6	x	6	mcl	2026-04
+bloor st w	77	TD		bank	bank	1		374.9	26.9	x	3	m	2026-01
+bloor st w	80	For Lease		office	bureau	2	0	329.5	-11.6	xv	1.5	m	2025-09
+bloor st w	80	Roots		fashion	fashion	1		353.6	-12	x	3	m	2025-09
+bloor st w	89	Apm Monaco		fashion	fashion	1		308.6	25.3	x	3	m	2026-10
+bloor st w	89	Gloasis Wellness Clinic		beauty	hair	1	1	297.2	32		3	c	2026-09
+bloor st w	89	Natural Blossom Bloor		beauty	spa	1		300.7	22.4	x	1.8	m	2025-09
+bloor st w	100	Burberry		fashion	fashion	1		238.5	-16.9	x	3	m	2026-10
+bloor st w	100	GoodLife Fitness		gym	gym	1		341.3	-11.7	x	2.2	m	2025-04
+bloor st w	100	Kupfert & Kim		fastfood	counter	1	0	252.3	-54.3	x	5.2	mfl	2026-04
+bloor st w	101	Rolex		jewelry	jewelry	1		247.8	22.8	x	3	m	2025-09
+bloor st w	102	Eleventy		fashion	fashion	1		212.6	-10.7	x	3	m	2026-10
+bloor st w	102	Nut Bar		fastfood	sweets	1		214.5	-56.3	x	6	mfl	2026-12
+bloor st w	110	HomeSense		home	furniture	1	1	164.7	-13.4	x	3	m	2026-10
+bloor st w	110	Laderach Switzerland		fastfood	counter	1	0	180	-31.6		3	fl	2026-10
+bloor st w	110	Mandy's		fastfood	counter	1	0	179.4	-49.4	x	6	mfl	2026-11
+bloor st w	110	Othership Yorkville		beauty	spa	1	-1	177.9	-11.2	x	6	ml	2026-10
+bloor st w	110	Paris Baguette		bakery	bakery	1		178.8	-10.4	x	6	mf	2026-10
+bloor st w	110	Starbucks		cafe	cafe	1	0	187.1	-49.8	x	6	mfl	2026-10
+bloor st w	110	Winners		fashion	fashion	1	1	149.6	-12.5	x	3	m	2026-10
+bloor st w	131	Amal		restaurant	bistro	1	2	121.4	46.6	x	5.2	mfl	2026-08
+bloor st w	131	Teuscher Chocolates of Switzerland		fastfood	sweets	1		133.9	40.9		3	f	2026-10
+bloor st w	150	For Lease		office	bureau	2	0	50.1	-46.2	xv	1.5	m	2026-10
+bloor st w	150	Herzig Eye Institute		other	clinic	2		50	-53.5	x	3	m	2026-05
+bloor st w	150	The Coffee		cafe	cafe	1		32.8	-68.6	x	6	mf	2026-10
+bloor st w	170	Roger Debuis		jewelry	jewelry	1		-38	-16.6	x	3	m	2026-10
+bloor st w	180	Pico		fastfood	pizza	1	0	-52.6	-14.3	x	6	mfl	2026-11
+bloor st w	180	Print City		office	bureau	1		-64.7	-24.9	x	3	m	2026-10
+bloor st w	180	Young Drivers of Canada		office	bureau	2	0	-65	-32	x	1.4	m	2024-01
+bloor st w	192	For Lease		office	bureau	2	0	-80.4	-11.1	xv	1.5	m	2026-10
+bloor st w	196	McDonald's		fastfood	burger	1		-90.9	-13.2	x	6	mfl	2026-10
+bloor st w	202	Circle K		convenience	convenience	1		-106.6	-16.6	x	6	mfl	2026-10
+bloor st w	202A	Sweat Private Gym		gym	gym	1		-97.7	-14	x	3	m	2026-10
+bloor st w	206	Museum Dental		other	clinic	2		-128.5	-12.5	x	3	m	2026-10
+bloor st w	208	For Lease		office	bureau	2	0	-142.9	-17.1	xv	1.5	m	2024-10
+bloor st w	208	For Lease		office	bureau	2	0	-134.4	-16.4	xv	1.5	m	2024-10
+bloor st w	220	The Yorkville Royal Sonesta Hotel		hotel	hotel	1		-170.2	-35.5	x	5.2	mfl	2026-10
+bloor st w	220	tmpt		beauty	spa	1		-172	-14.4	x	5.2	ml	2026-10
+bloor st w	236	Shoppers Drug Mart		pharmacy	pharmacy	1		-223.6	-15.1	x	4.4	ml	2026-03
+bloor st w	242	BMO		bank	bank	1		-255.2	-16.6	x	2.2	m	2024-08
+bloor st w	246	Tim Hortons		cafe	cafe	1		-288.7	-14.3	x	6	mfl	2026-07
+bloor st w	252	Caffe'in		cafe	cafe	1		-361.2	-70.8		3	fl	2026-07
+bloor st w	252	OISE Library		books	books	1		-358	-54.8	x	1.4	m	2022-01
+bloor st w	262	Dentistry at St. George		other	clinic	2		-499.5	-18.5	x	2.2	m	2024-09
+bloor st w	268	Specs On Bloor		other	optician	1		-514.1	-17.7	x	1.4	m	2023-11
+bloor st w	270	Bar Mercurio		restaurant	italian	1		-520.7	-17.7	x	5.2	mfl	2026-12
+bloor st w	270	INS Market		convenience	convenience	1	0	-529.3	-20.7		3	l	2026-11
+bloor st w	273	b espresso bar		cafe	cafe	1		-165.1	71.2	x	4.4	mfl	2026-10
+bloor st w	280	Kimpton Saint George Hotel		hotel	hotel	1		-559.5	-40	xh	3	m	2026-10
+bloor st w	280	The Fortunate Fox		bar	pub	1		-571.2	-17.1	x	3.8	mf	2026-12
+bloor st w	310	MIkal		bar	pub	1		-686.7	-32	x	2.5	m	2026-12
+bloor st w	310	Master's Buffeteria Catering		restaurant	bistro	1	0	-683.2	-18.7	x	6	mfl	2026-12
+bloor st w	320	For Lease		office	bureau	2	0	-761.3	-15.8	xv	1.5	m	2026-06
+bloor st w	320	Wine Rack		grocery	liquor	1		-768.3	-24.7		3	l	2026-12
+bloor st w	321	L'Espresso Bar Mercurio		cafe	cafe	1	0	-436.3	28.5	x	5.2	mfl	2026-09
+bloor st w	3221/2	JJ Elite Spa		beauty	spa	1	1	-769.5	-15.7	x	6	ml	2026-01
+bloor st w	3241/2	For Lease		office	bureau	2	0	-773.2	-16.1	xv	1.5	m	2026-06
+bloor st w	3241/2	Republic of Hair		beauty	hair	1	0	-770.9	-16.4		3	cl	2026-01
+bloor st w	326	For Lease		office	bureau	2	0	-781.7	-30	xv	1.5	m	2025-09
+bloor st w	327	Bata Shoe Museum		gallery	gallery	1		-512.5	21.1	xh	3	m	2025-12
+bloor st w	332	Scotiabank		bank	bank	1		-799	-19.2	x	3	m	2025-07
+bloor st w	333	Alternity		cafe	cafe	1		-538	25.4	x	6	mf	2026-04
+bloor st w	334	7-Eleven		convenience	convenience	1		-842.4	-18.4		3	fl	2026-02
+bloor st w	334	For Lease		office	bureau	2	0	-834	-18.5	xv	1.5	m	2026-07
+bloor st w	334	Tim Hortons		cafe	cafe	1		-841.6	-15.4	x	6	mfl	2026-06
+bloor st w	335	Gyubee Japanese Grill		restaurant	sushi	1		-554.2	22.5	x	6	mfl	2026-10
+bloor st w	337	Chatime		cafe	tea	1		-559.9	22.4	x	6	mfl	2026-07
+bloor st w	344	Freedom Mobile		electronics	electronics	1		-859.9	-17.5	x	3	m	2025-07
+bloor st w	346	For Lease		office	bureau	2	0	-865.5	-16.5	xv	1.5	m	2026-06
+bloor st w	346A	La La Bakeshop		bakery	bakery	1		-869.1	-16.6	x	1.3	m	2025-11
+bloor st w	348	Zaad		fastfood	counter	1		-874.7	-16.8	x	6	mfl	2026-11
+bloor st w	351	Galleria The Kitchen Express		grocery	grocery	1	0	-594.1	36.5	x	6	mfl	2026-09
+bloor st w	360	Shoppers Drug Mart		pharmacy	pharmacy	1	0	-918.7	-23.2	x	6	ml	2025-08
+bloor st w	362	Annex Photo		electronics	electronics	1		-973.4	-17	x	2.2	m	2025-01
+bloor st w	362	Burrito Bandidos		fastfood	counter	1	0	-969.1	-38.9	x	6	mfl	2026-08
+bloor st w	362	Natural Beauty Nails		beauty	spa	1	0	-972	-31		3	cl	2026-09
+bloor st w	362	Sushi Maido		restaurant	sushi	1		-980	-17.4	x	5.2	mfl	2026-11
+bloor st w	362	Wild Wing		restaurant	burger	1	0	-962.9	-18.5	x	6	mfl	2026-10
+bloor st w	366	So Famous		restaurant	bistro	1		-986	-17.6	x	5.2	mfl	2026-11
+bloor st w	368	COBS Bread		bakery	bakery	1		-991.9	-17.7	x	5.2	mfl	2026-09
+bloor st w	374	Runners Shop		fashion	fashion	1		-1004.7	-17.2	x	5.2	ml	2026-05
+bloor st w	376	St. Louis Bar & Grill		restaurant	sportsbar	1		-1009.9	-17.1	x	5.2	mfl	2026-11
+bloor st w	378	Vietnam Lovely Noodle		restaurant	noodles	1		-1016.9	-17.3	x	3.8	mfl	2026-11
+bloor st w	380	Freshii		fastfood	counter	1	0	-1029.7	-19	x	5.2	mfl	2026-09
+bloor st w	380	Heal Wellness		restaurant	bistro	1		-1028.6	-26.3		3	fl	2026-11
+bloor st w	384	Blanco Cantina		restaurant	bistro	1		-1038	-19.2	x	5.2	mfl	2026-11
+bloor st w	386	Alex Cuts		beauty	barber	1	1	-1065.7	-22.8	x	3	mc	2024-11
+bloor st w	388	For Lease		office	bureau	2	0	-1074.8	-18.8	xv	1.5	m	2025-05
+bloor st w	388	Souper Hot Pot & Tea		restaurant	chinese	1		-1074.2	-32.6		3	fl	2026-11
+bloor st w	390	Triton		beauty	spa	1		-1082.1	-18.8	x	1	m	2025-02
+bloor st w	394	Celeb Thair Kitchen & Bar		bar	cocktail	1	0	-1093.6	-28.5		3	fl	2026-11
+bloor st w	394	The Chulo		restaurant	bistro	1	0	-1095.8	-21.2	x	6	mfl	2026-11
+bloor st w	398	For Lease		office	bureau	2	0	-1101.9	-24.3	xv	1.5	m	2025-11
+bloor st w	402	Scotty Bons		restaurant	bistro	1		-1140.6	-19.8	x	6	mfl	2026-06
+bloor st w	404	Ollie Quinn		other	optician	1		-1145.6	-18.6	x	1.4	m	2023-01
+bloor st w	406	Burger's Priest		fastfood	burger	1		-1148.4	-18.8	x	3.8	mfl	2026-06
+bloor st w	408	Fuwa Fuwa Japanese Pancakes		restaurant	breakfast	1		-1153.8	-18.7	x	3.8	mfl	2026-11
+bloor st w	410	El Furniture Warehouse		bar	pub	1		-1160.2	-19.9	x	6	mfl	2026-12
+bloor st w	412	Curbside Cycle		fashion	streetwear	1		-1167.8	-19.2	x	3	m	2026-12
+bloor st w	415	glossix		beauty	spa	1	0	-879.3	8	x	5.2	mcl	2026-12
+bloor st w	416	Pizzaiolo		fastfood	pizza	1		-1174.2	-20.1	x	6	mfl	2026-10
+bloor st w	417	WooJoo Bunsik		restaurant	noodles	1		-892.6	12.3	x	6	mfl	2026-11
+bloor st w	424	Cong Caphe		cafe	cafe	1		-1185.1	-19.4	x	6	mfl	2026-12
+bloor st w	425	Bento Sushi		fastfood	noodles	1		-914.7	22.2		3	fl	2026-07
+bloor st w	425	Metro		grocery	grocery	1	0	-913.8	24.7	xh	5.2	mfl	2026-09
+bloor st w	427	Annex Montessori School		office	bureau	2		-997.7	34	x	3.8	mf	2026-09
+bloor st w	427	Jeanne Lamon Hal		theatre	theatre	1		-979.4	23.5	x	3	m	2026-01
+bloor st w	432	Wiener's Home Hardware		home	gifts	1		-1198.1	-19.9	x	3	m	2026-12
+bloor st w	440	Victory Cafe		restaurant	italian	1		-1208.1	-20.3	x	6	mfl	2026-12
+bloor st w	440	mosaic		gym	gym	1	1	-1205.6	-29.7	x	2.2	m	2025-02
+bloor st w	442	Jardin Sucre Patisserie		bakery	bakery	1		-1234.2	-24.8		3	fl	2026-12
+bloor st w	442	Slanted Door		cafe	cafe	1		-1232.4	-20.5	x	5.2	mf	2026-04
+bloor st w	444	For Lease		office	bureau	2	0	-1240.8	-21.4	xv	1.5	m	2026-02
+bloor st w	450	Nang Saigon		restaurant	noodles	1		-1247	-21.2	x	4.4	mfl	2026-10
+bloor st w	454	Eva's Original Chimneys		fastfood	sweets	1		-1252.5	-21	x	5.2	mfl	2026-10
+bloor st w	454	Glo On Annex		beauty	spa	1	1	-1253.7	-26.2	x	1.8	m	2025-09
+bloor st w	456	Hong Dae Banjeom		restaurant	bistro	1		-1256.7	-24		3	fl	2026-09
+bloor st w	459	Sleep Country		home	furniture	1		-1032.8	5.7	x	3	m	2026-10
+bloor st w	459	Spirit of Math		office	bureau	2		-1040.9	5.5	x	3	m	2026-10
+bloor st w	460	For Lease		office	bureau	2	0	-1265.3	-20.4	xv	1.5	m	2026-11
+bloor st w	461	Chronic Collective Cannabis		cannabis	cannabis	1		-1046.3	5.5	x	3	m	2026-10
+bloor st w	463	Knob Hill Cleaners		other	cleaners	1		-1053.1	5.7	x	6	ml	2026-10
+bloor st w	464	Bloor Dental		other	clinic	2		-1268.7	-20.8	x	3	m	2025-10
+bloor st w	467	Myeongdong Gyoza Kalguksu		restaurant	noodles	1		-1059.5	5.7	x	6	mfl	2026-11
+bloor st w	468	XBow Barbers Lounge		beauty	barber	1		-1274.2	-21.9	x	6	mcl	2026-12
+bloor st w	469	Indian Desire		restaurant	bistro	1		-1064.1	5.6	x	6	mfl	2026-11
+bloor st w	471	BMV Books		books	books	1		-1074.9	5.7	x	3	m	2026-12
+bloor st w	474	Alternative Arts		bank	bank	1		-1279	-21.1	x	2.2	m	2025-05
+bloor st w	475	For Lease		office	bureau	2	0	-1087.1	5.6	xv	1.5	m	2026-10
+bloor st w	480	Repair and Run		fashion	streetwear	1		-1288.2	-21	x	1.4	m	2023-07
+bloor st w	481	Value Village Boutique		fashion	streetwear	1		-1093.9	5.5	x	3	m	2026-10
+bloor st w	482	Japan Sushi		restaurant	sushi	1		-1293.6	-21.4	x	3.8	mfl	2026-11
+bloor st w	483	Future Bistro		restaurant	bistro	1		-1138.4	7.6	x	6	mfl	2026-11
+bloor st w	486	Tenon Vegan Sushi		restaurant	sushi	1		-1298.8	-21.6	x	6	mfl	2026-11
+bloor st w	487	Brown Donkatsu		restaurant	noodles	1		-1146.5	6	x	6	mfl	2026-11
+bloor st w	488	Fuzz Wax Bar		beauty	spa	1		-1302.8	-29		3	cl	2026-12
+bloor st w	490	Top Gun Burger		restaurant	burger	1	0	-1308.8	-21	x	4.4	mfl	2026-07
+bloor st w	491	M Chá Bar		cafe	cafe	1		-1153.6	5.7	x	6	mfl	2026-10
+bloor st w	492	For Lease		office	bureau	2	0	-1313.9	-21.1	xv	1.5	m	2024-05
+bloor st w	493	Monkey Sushi		restaurant	sushi	1		-1159.5	5.2	x	6	mfl	2026-10
+bloor st w	494	Nadege		bakery	bakery	1		-1319	-21.1	x	4.4	mf	2026-05
+bloor st w	495	Souvlaki Place		restaurant	bistro	1		-1164.8	4.7	x	6	mfl	2026-10
+bloor st w	499	420 Zone		cannabis	cannabis	1		-1174.7	4	x	3	m	2026-10
+bloor st w	499	Relocation		fashion	fashion	1		-1177.7	3.9	x	6	ml	2026-10
+bloor st w	499	SG Vape		convenience	convenience	1		-1176.3	17.7		3	l	2026-10
+bloor st w	500	A&W		fastfood	burger	1		-1352.5	-21.2	x	5.2	mfl	2026-03
+bloor st w	500	Value Buds		cannabis	cannabis	1		-1344.3	-21.7	x	1.4	m	2023-01
+bloor st w	501	Ahmetzade		fastfood	sweets	1	0	-1183.1	4.2	x	6	mfl	2026-10
+bloor st w	503	Bulk Barn		grocery	grocery	1		-1194.5	3.9	x	6	mfl	2026-10
+bloor st w	504	For Lease		office	bureau	2	0	-1359.8	-22	xv	1.5	m	2025-04
+bloor st w	507	Annex Billiard Club		bar	pub	1	2	-1194.5	17.9	x	3.8	mfl	2026-11
+bloor st w	508	For Lease		office	bureau	2	0	-1370	-21	xv	1.5	m	2025-04
+bloor st w	509	Mezcalero		restaurant	bistro	1	0.5	-1208.7	8.5	x	6	mfl	2026-10
+bloor st w	509	Seekers Books		books	books	1	-1	-1206.4	11.9	x	3	m	2026-12
+bloor st w	509	Wildhearts Cafe		cafe	cafe	1		-1209.8	27.3	x	4.4	mfl	2026-10
+bloor st w	511	Crafty Coyote		restaurant	bistro	1		-1232.5	5.5	x	6	mfl	2026-09
+bloor st w	512	Dollarama		convenience	gifts	1		-1382.1	-23.1	x	3	m	2026-12
+bloor st w	513	EAT BKK		restaurant	noodles	1		-1238.8	5.8	x	4.4	mfl	2026-11
+bloor st w	515	Peaceful Restaurant		restaurant	bistro	1		-1245.4	17		3	f	2026-03
+bloor st w	515	Press International Magazine Store		fastfood	counter	1	1	-1245.4	17		3	l	2026-01
+bloor st w	515	Red Lantern		restaurant	chinese	1		-1244.4	6.2	x	6	mfl	2026-11
+bloor st w	519	Glass Monocle		other	optician	1		-1253.9	5.7	x	1.4	m	2023-01
+bloor st w	521	Gully		restaurant	bistro	1		-1258.9	5.1	x	4.4	mfl	2026-11
+bloor st w	521	Toronto Beauty Room		beauty	spa	1	1	-1259.1	8.3	x	5.2	ml	2026-11
+bloor st w	522	The Jerk King		fastfood	counter	1	0	-1399.2	-23	x	2.5	m	2026-07
+bloor st w	523	easy financials		bank	bank	1		-1265.2	5.7	x	1.4	m	2023-01
+bloor st w	524	The Fry		restaurant	noodles	1		-1404.2	-23	x	2.5	m	2026-07
+bloor st w	525	Sushi on Bloor		restaurant	sushi	1		-1269	6.2	x	3.8	mfl	2026-10
+bloor st w	526	Tim Hortons		cafe	cafe	1		-1409.2	-23.2	x	2.5	m	2026-12
+bloor st w	527	Dance Annex		gym	gym	1	1	-1282.1	7	x	1.4	m	2023-11
+bloor st w	527	For Lease		office	bureau	2	0	-1282.2	4.3	xv	1.5	m	2025-03
+bloor st w	529	Bombay Roti		fastfood	counter	1		-1292	2.1	x	3.8	mfl	2026-11
+bloor st w	529	Zabardast Biryanis		fastfood	counter	1		-1293.2	2.3	x	1.3	m	2025-11
+bloor st w	532	CIBC		bank	bank	1		-1420.1	-23.5	x	3	m	2026-12
+bloor st w	533	Barber Shisha		beauty	barber	1		-1303.7	6.7	x	1	m	2025-03
+bloor st w	533	Flymood Cafe and lounge		cafe	cafe	1		-1304.2	9.4		3	f	2026-05
+bloor st w	533	La Mixteca		restaurant	bistro	1		-1304.2	9.4		3	fl	2026-09
+bloor st w	535	Mr. Mart		convenience	convenience	1		-1309.6	6.8	x	5.2	mfl	2026-12
+bloor st w	537	Taisho Japanese BBQ		restaurant	bistro	1		-1317.9	5.2		3	fl	2026-11
+bloor st w	539	Paupers Pub		bar	pub	1		-1317.9	5.2		3	f	2026-12
+bloor st w	549	Kibo Sushi		restaurant	sushi	1		-1354.8	5.6	x	3.8	mfl	2026-10
+bloor st w	553	For Lease		office	bureau	2	0	-1367	6.4	xv	1.5	m	2026-02
+bloor st w	555	FORTE Massage Therapy		beauty	spa	1	1	-1375.3	8.5	x	2.5	m	2025-11
+bloor st w	555	Midoco Art & Office Supplies		books	books	1	0	-1375.8	6.6	x	2.2	m	2025-04
+bloor st w	559	Big Way Hot Pot		restaurant	noodles	1		-1390.5	4.9	x	2.5	m	2026-08
+bloor st w	559	Drop the Ink		beauty	spa	1	1	-1392	8.1	x	1.8	m	2025-09
+bloor st w	561	For Lease		office	bureau	2	0	-1399.6	6.1	xv	1.5	m	2025-11
+bloor st w	563	Insomnia		restaurant	bistro	1		-1405.3	6	x	2.5	m	2026-06
+bloor st w	565	Fresh Burger		fastfood	burger	1		-1420.1	4.2	x	2.5	m	2026-12
+borden st	196	For Lease		office	bureau	2	0	-1235.4	426.3	xv	1.5	m	2026-02
+borden st	196	The Nice Slice		restaurant	italian	1		-1238.4	425.1		3	fl	2026-11
+bpnichol lane	80	Coach House Books		other	gifts	2		-558	111	xh	2.2	m	2025-04
+bridgman ave	30	Tarragon Theatre		theatre	theatre	1	0	-1259.2	-1100	xh	3	m	2026-11
+brunswick ave	25	Second Mile Club Garden		fastfood	counter	1		-1098.7	908.2		3	f	2026-01
+brunswick ave	25	The Kensington Gardens		beauty	hair	1	0	-1080.5	872.4	x	6	mfc	2026-09
+brunswick ave	168	Pedaal		cafe	cafe	1		-1138	427	x	5.2	mfl	2026-12
+brunswick ave	292	Tranzac		theatre	theatre	1	0	-1148.4	65.9	xh	5.2	mf	2026-04
+brunswick ave	296	Raffaella		restaurant	italian	1		-1136	36.7	x	5.2	mfl	2026-12
+brunswick ave	296	The Annex Hotel		hotel	hotel	1		-1171.9	34.3	x	6	mfl	2026-12
+brunswick ave	298	Labyrinth		bar	cocktail	1		-1138.9	27.7		3	f	2026-11
+carlton st	1	For Lease		office	bureau	2	0	633.7	1065.1	xv	1.5	m	2026-07
+carlton st	2	Bulk Barn		grocery	grocery	1		660.8	1037.3	x	7	mflp	2026-12
+carlton st	2	Mary Wong		other	clinic	2		641.7	1025.4	x	2.8	mp	2026-10
+carlton st	3	INS Market College TTC Station		convenience	convenience	1		643.5	1069.4		3	f	2026-10
+carlton st	3	Rolltation		fastfood	counter	1		651.6	1069.3	x	6.2	mfp	2026-05
+carlton st	3	Sushi on the Run		restaurant	sushi	1	-1	580.7	1067	x	3.1	mp	2026-10
+carlton st	5	Boyd's barber shop		beauty	barber	1		654.2	1070.2	x	5.4	mcp	2026-12
+carlton st	20	Carlton Cinemas		theatre	theatre	1	0	735.7	1056.2	x	7	mlp	2026-12
+carlton st	20	Hinoya Curry		restaurant	sushi	1	0	727.7	1057.2	x	6	mfl	2026-11
+carlton st	20	Sanuki Udon		restaurant	noodles	1	0	751.5	1057	x	7	mflp	2026-12
+carlton st	21	52 Barber Studio		beauty	barber	1	0	698.1	1098.7		3	cl	2026-04
+carlton st	25	Goldstruck Coffee		cafe	cafe	1	0	731	1091.7	x	6.6	mflp	2026-11
+carlton st	25	Hitotoki Japanese Bakery		bakery	bakery	1	0	738.1	1093.2	x	7	mflp	2026-12
+carlton st	25	Perfrect Threading & Beauty Salon		beauty	spa	1	0	727	1092.5	x	7	mcp	2026-12
+carlton st	27	Bloom Med Aesthetics		beauty	spa	1	1	752.5	1105.2		3	l	2026-10
+carlton st	27	Le Lert		restaurant	noodles	1		747.6	1089.6	x	7	mlp	2026-12
+carlton st	27	Levity Studios		beauty	spa	1	1	754.2	1093.9	x	3.1	mp	2026-11
+carlton st	27	Plearn Cafe		cafe	cafe	1	0	747.5	1090.9	x	1.3	m	2026-02
+carlton st	27	SugaWax Zone		beauty	spa	1	0	752.5	1105.2		3.2	clp	2026-12
+carlton st	27	Super Vage		convenience	convenience	1	0	760.7	1089.1	x	6	ml	2026-04
+carlton st	30	Holiday Inn		hotel	hotel	1		784	1049.7	xh	7	mflp	2026-12
+carlton st	30	Signature Beauty Lounge		beauty	spa	1		768.3	1058	x	6	ml	2026-10
+carlton st	30	Sunny Gift Shop		home	florist	1		782.4	1052.5		4	lp	2026-12
+carlton st	45	B Boyz		fastfood	burger	1		811.8	1090.6	xc	6	mfl	2026-09
+carlton st	45	Beleaf		restaurant	noodles	1	0	781.7	1091	xc	7	mflp	2026-12
+carlton st	45	Gurume Sushi		restaurant	sushi	1	0	791.6	1090.1	xc	6.6	mflp	2026-11
+carlton st	45	INS Market		convenience	convenience	1		813.1	1089.6	xc	6	mfl	2026-11
+carlton st	45	Mick E. Fynns		bar	pub	1	0	851.8	1093.1	xc	7	mfp	2026-12
+carlton st	45	Pita Way		fastfood	counter	1	0	797.9	1090	xc	7	mflp	2026-12
+carlton st	45	Pot Time Hot Pot		restaurant	chinese	1	1	824.9	1090.8	xc	6.6	mflp	2026-11
+carlton st	50	Mattamy Athletic Centre		gym	gym	1	1	859.2	1019.3	x	4.8	mflp	2026-12
+carlton st	60	Globol		fastfood	noodles	1		875.1	1039.6		3.6	flp	2026-09
+carlton st	60	Joe Fresh		fashion	fashion	1		862.5	1021		2.5	p	2026-12
+carlton st	60	LCBO		grocery	liquor	1	2	897.5	1040.5	x	5.5	mp	2026-12
+carlton st	60	Loblaws		grocery	grocery	1	0	895.7	1050.9	x	8.5	mflp	2026-12
+carlton st	60	Starbucks		cafe	cafe	1		879	1053.6	x	7.7	mfp	2026-12
+carlton st	60	Sushi- T & T		fastfood	sushi	1		875.1	1039.6		3	fl	2026-11
+carlton st	70	Scotiabank		bank	bank	1		933.5	1037	x	5.5	mp	2026-12
+carlton st	97	Local Central Shop		convenience	convenience	1		1070.6	1091.2	x	6.6	mlp	2026-12
+carlton st	105	Golden Diner Family Restaurant		restaurant	breakfast	1	-1	1077.7	1089.9	x	7	mflp	2026-12
+carlton st	105	Spa Excess		beauty	spa	1		1080.8	1104.8		2.6	fp	2026-12
+carlton st	111	Parkside Student Residence		hotel	hotel	1		1108.8	1102.4	xh	7	mflp	2026-12
+carlton st	111	Tim Hortons		cafe	cafe	1		1126.3	1096	x	7	mflp	2026-09
+carlton st	120	Terme Skin Care Clinic		beauty	spa	1	1	1173.3	1051.3		3	l	2026-03
+carlton st	120	Vistas Psychotherapy & Wellness		gym	gym	1		1174.3	1050.3		2.5	p	2026-12
+carlton st	134	Photo 123		electronics	electronics	2		1261.8	1051	x	2.4	mp	2024-04
+carlton st	140	Boyd's Barbershop		beauty	barber	1		1283.8	1035.3		3	l	2026-08
+carlton st	140	Kata Sushi		restaurant	sushi	1	0	1310.3	1066.7	x	6	mfl	2026-10
+carlton st	140	Little Bee Supermarket		grocery	grocery	1	0	1295.2	1061.5	x	6	mfl	2026-10
+carlton st	140	Posh Medical Spa		beauty	spa	1	0	1283.8	1035.3		3	cl	2026-04
+carlton st	140	Sky Cleaners		other	cleaners	1		1277.3	1067.9	x	3.8	ml	2026-02
+carlton st	140	Zoom Car Rental		office	bureau	2	0	1314.3	1066.9	x	3	m	2025-09
+carlton st	166	Greendale Drugs		pharmacy	pharmacy	1		1397.7	1066.1	x	3	m	2026-07
+carlton st	200	For Lease		office	bureau	2	0	971.4	-112.8	xv	1.5	m	2025-10
+castle view ave	26	Violin with Ana		office	bureau	2		-916.5	-1514.1	x	1.4	m	2023-08
+cecil st	24	Wildseed Centre for Art & Activism		gallery	gallery	1		-531.6	1204.4	x	3	m	2025-10
+cecil st	25	Steelworkers Dental Office		other	clinic	2		-537.4	1253.6		3.6	fp	2026-12
+charles st e	3	Sang-Ji Fried Bao		restaurant	bistro	1		649.6	210.4	x	5.2	mfl	2026-11
+charles st e	6	Nani's Gelato		fastfood	sweets	1		652.4	186.7	x	6	mfl	2026-08
+charles st e	15	Constantine		restaurant	italian	1		670	225.8	x	5.2	mfl	2026-11
+charles st e	15	Crows NEST Barbershop		beauty	barber	1		668	220.8		3	cl	2026-10
+charles st e	15	The Anndore House		hotel	hotel	1		672.3	227.4	xh	2.2	m	2025-03
+charles st e	20	Tokyo Kitchen		restaurant	sushi	1	0	706.2	181.6	x	6	mfl	2026-02
+charles st e	75	Real Beauty Hair Salon		beauty	hair	1		958.9	222.3		3	cl	2026-11
+charles st w	7	7 West		restaurant	bistro	1	1	566.7	198.4	x	5.2	mfl	2026-10
+charles st w	9	8 Mile Pizza		fastfood	pizza	1		555.9	199.6		3	f	2026-11
+charles st w	11	JouMak		restaurant	noodles	1		553.5	206.7	x	6	mf	2026-12
+charles st w	23	Okonomi House		restaurant	sushi	1		514.8	227.2	x	6	mfl	2026-04
+charles st w	25	Viet Hut Express - Charles		restaurant	bistro	1		512.8	213		3	fl	2026-12
+charles st w	37	Rabba		convenience	convenience	1		483.4	211.2	x	5.2	mfl	2026-11
+charles st w	41	Sushi Umi		restaurant	sushi	1		474.6	216.6	x	6	mfl	2026-12
+charles st w	43	Suzanna's Clearners		other	cleaners	1		427.3	195.9	x	2.2	m	2025-04
+charles st w	47	Slab Burgers		fastfood	burger	1	0	428.9	195.7		3	fl	2026-11
+charles st w	47	Starbucks		cafe	cafe	1		406	195.4	x	6	mfl	2026-07
+charles st w	55	Aroma Espresso Bar		cafe	cafe	1		360.4	233.8		3	fl	2026-12
+charles st w	91	Caffiends		cafe	cafe	1	0	102.2	231.7	x	4.4	mf	2026-04
+charles st w	150	Ned's Cafe		cafe	cafe	1	-1	89.2	151.4	x	5.2	mf	2026-07
+church st	357	A&W		fastfood	burger	1	0	934.2	1241.8	x	6.2	mlp	2026-12
+church st	366	Mississaugas of the Credit Medicine		cannabis	cannabis	1		908.9	1281.5	x	3	m	2025-10
+church st	368	Church Street Barber Shop		beauty	barber	1		908.3	1277.3	x	7	mclp	2026-12
+church st	369	Certi Flame Grilled Chicken		fastfood	burger	1		936.7	1184.5		3	fl	2026-09
+church st	373	Lazeez Shawarma		fastfood	counter	1		935.2	1170.7		3	fl	2026-12
+church st	377	Sinjeon Topokki		restaurant	noodles	1	0	934.3	1158.9		3.6	flp	2026-09
+church st	396	Kinton Ramen		restaurant	noodles	1		898.7	1241.2	x	7	mflp	2026-12
+church st	398	Kinka Izakaya Japanese Pub		restaurant	sushi	1		891.9	1231.1	x	7	mflp	2026-12
+church st	399	Ajisen Ramens		restaurant	noodles	1	0	937.8	1092.1	x	7	mflp	2026-12
+church st	399	J-Mart		fastfood	sushi	1		953.5	1089.3	x	6.6	mflp	2026-09
+church st	399	Maple Leaf Medical Pharmacy		pharmacy	pharmacy	1		957.6	1089.5	x	3	m	2026-03
+church st	399	Taie International Institute		office	bureau	2		937.2	1098.5	x	1.8	mp	2020-08
+church st	407	Matcha Matcha		cafe	tea	1		941.2	1036.7		3	fl	2026-11
+church st	411	AFURI Ramen + Dumpling		restaurant	noodles	1	0	935.7	984.5	x	7	mflp	2026-12
+church st	411	Fuzz		beauty	spa	1	0	934.8	990.3	x	7	mclp	2026-12
+church st	418	For Lease		office	bureau	2	0	905.7	1161.4	xv	1.5	m	2025-10
+church st	425	Hair of the Dog		bar	pub	1		939.1	953.5	x	4.4	mf	2026-04
+church st	432	Guac Mexi Grill		fastfood	counter	1	0	901.4	1089.3	x	7	mflp	2026-12
+church st	432	Pi Co		restaurant	italian	1		906.6	1092.7	x	5.4	mflp	2026-12
+church st	432	Wingstop		fastfood	burger	1	0	891.3	1089.5	x	7	mflp	2026-11
+church st	445	Maple Leaf Convenience		convenience	convenience	1	-1	931.6	849.2	x	3.8	mfl	2026-08
+church st	445	Toronto Golden Beauty		beauty	hair	1		948.9	850.8		3	cl	2026-06
+church st	447	Express Pizza		fastfood	pizza	1		938.2	846.5	x	3.8	mfl	2026-08
+church st	449	Snowday Bingsu & Dessert Cafe		restaurant	sweets	1		948.7	840.4		3	fl	2026-07
+church st	451	Kawa Sushi		restaurant	sushi	1	0	931.7	842.3	x	3.8	mfl	2026-11
+church st	451	Super Vape		convenience	convenience	1	1	942.2	837.8		3	l	2026-12
+church st	453	Ottway Herbs & Vitamins		pharmacy	pharmacy	1		931.4	827.1	x	1.4	m	2023-11
+church st	453	You're Welcome Tattoos		beauty	spa	1		949.4	831		3	c	2026-08
+church st	457	Black Eagle		bar	pub	1		931.6	814	x	6	mfl	2026-12
+church st	459	Kintaro Izakaya		restaurant	sushi	1		931.4	810.7	x	5.2	mfl	2026-10
+church st	459	The Drink		restaurant	bistro	1	1	937	813.5		3	fl	2026-11
+church st	461	MedsEXPERT Pharmacy		pharmacy	pharmacy	1		932.8	804	x	2.2	m	2025-04
+church st	462	A&W		fastfood	burger	1		907.4	122.6	x	6	mfl	2026-08
+church st	463	Flash on Church		bar	pub	1		933	802.4	x	5.2	mf	2026-12
+church st	465	The Men's Room		fashion	fashion	1		933.1	793.6	x	2.2	m	2025-04
+church st	467	Woody's		bar	pub	1		941.7	802.8	x	6	ml	2026-11
+church st	469	North of Brooklyn Pizzeria		restaurant	italian	1		933	783.2	x	5.2	mfl	2026-07
+church st	471	Church Wellness Centre		beauty	spa	1		932.6	777.6	x	1	m	2025-04
+church st	471	Indian Roti House		restaurant	bistro	1	-1	932.8	773.6	x	5.2	mfl	2026-12
+church st	471	Soy Boys		fastfood	burger	1		935.5	771.8	x	4.4	mfl	2026-12
+church st	473	Mr Tobacconists		convenience	convenience	1	0	932.6	772	x	5.2	mfl	2025-12
+church st	473	The Village Pharmacy		pharmacy	pharmacy	1		932.7	770.7	x	2.2	m	2025-04
+church st	473A	Black Sheep Hair		beauty	hair	1		940.1	774.3		3	l	2026-04
+church st	475	The Churchmouse: A Firkin Pub		bar	pub	1		936.5	765.6	x	4.4	mf	2026-04
+church st	477	Garage		fashion	fashion	1		934.4	740.9	x	3.8	mfl	2026-09
+church st	483	Craig's Cookies		fastfood	sweets	1		938.8	721.9		3	fl	2026-11
+church st	485	Starbucks		cafe	cafe	1		938.7	717		3	fl	2026-07
+church st	489	Bunker		bar	club	1	-1	939.3	704.7		3	fl	2026-11
+church st	489	Sambucas On Church		restaurant	bistro	1	0	934	706.4	x	4.4	mfl	2026-12
+church st	489B	Pegasus Bar		bar	cocktail	1	1	935.3	708.1	x	6	mf	2026-11
+church st	491	Church Wellesley Health Centre		other	clinic	2	2	931.2	695.1	x	4.4	mf	2026-07
+church st	491	Juice Box		fastfood	sweets	1		939.7	695.3		3	fl	2026-12
+church st	491	Kanari Restaurant		restaurant	bistro	1	0	939.7	695.3		3	fl	2026-11
+church st	497	Pusateri Fruit		convenience	convenience	1		931.3	659	x	2.2	m	2024-07
+church st	497	SR-Express Composite Food Market		convenience	convenience	1	0	939.7	686.9		3	fl	2026-10
+church st	499	Glad Day Bookshop		books	books	1		933	690.7	x	2.2	m	2025-03
+church st	500	Ben's Den Barber		beauty	barber	1	0	899.2	824.1		3	cl	2026-07
+church st	500	INS Market		convenience	convenience	1	0	899.2	824.1		3	l	2026-12
+church st	500	Vape Studio		convenience	convenience	1		899.2	824.1		3	l	2026-07
+church st	501B	RBC		bank	bank	1		933.5	659.4	x	3	m	2026-07
+church st	504	Panda Bar		bar	cocktail	1		900.2	817.3		3	l	2026-12
+church st	505	Understory		cafe	cafe	1		933.9	603.6	x	6	mfl	2026-10
+church st	508	Crews & Tangos		bar	pub	1		906.5	798.1	x	5.2	ml	2026-06
+church st	5091/2	Ho's Place		beauty	hair	1		624	803.6	x	3.8	mcl	2026-07
+church st	511	Anvil		bar	club	1		949.1	581.1	x	1.3	m	2026-02
+church st	511	Dudley's Hardware		home	gifts	1		931.7	579.2	x	3	m	2026-11
+church st	518	O'Gradys		bar	pub	1		906.4	767.1	x	3.8	mfl	2026-10
+church st	526	Pizza Nova		fastfood	pizza	1		908.9	734.9	x	4.4	mf	2026-12
+church st	530	Eyes On Church		other	optician	1		909.2	722.9	x	3	m	2026-11
+church st	532	Stag Shop		home	gifts	1		909	716.7	x	3	m	2026-11
+church st	534	Si Lom Thai Bistro		restaurant	noodles	1		909.4	710.9	x	5.2	mfl	2026-11
+church st	536	Baskin-Robbins		fastfood	sweets	1	0	909.3	704.5	x	6	mfl	2026-12
+church st	538	The Cherie Bistro		restaurant	italian	1	0	909.6	697.1	x	5.2	mfl	2026-07
+church st	540	Steamworks Baths		beauty	spa	1		894.9	694.9	x	1	m	2025-03
+church st	542	Pocha 1989		restaurant	noodles	1		903.3	681.9	x	6	mfl	2026-10
+church st	546	Ginger		restaurant	noodles	1		911.2	666.5	x	6	mfl	2026-11
+church st	548	Nova Supreme Dry Cleaners		other	cleaners	1		911.3	657	x	4.4	ml	2026-10
+church st	553	Boutique Bar		bar	cocktail	1		944.4	489		3	fl	2026-11
+church st	555	Hakka & CO		restaurant	bistro	1		939.2	483.8		3	fl	2026-03
+church st	556	For Lease		office	bureau	2	0	911.6	613	xv	1.5	m	2026-11
+church st	557	Cafe Our Hours		cafe	cafe	1		945.8	462.1		3	f	2026-07
+church st	557	Elmwood Spa		beauty	spa	1	2	945.8	462.1		3	l	2026-04
+church st	557	Hasty Market		convenience	convenience	1		937	462.4	x	4.4	ml	2026-12
+church st	557	elmspa		beauty	spa	1	2	945.8	462.1		3	fc	2026-07
+church st	579	Downtown Animal Hospital		other	clinic	2		932.9	375.1	x	3	m	2026-11
+church st	580	Storm Crow Manor		restaurant	bistro	1		899.7	495.2	x	6	mfl	2026-08
+church st	584	For Lease		office	bureau	2	0	901.9	481.9	xv	1.5	m	2026-11
+church st	585	Church Street Espresso		cafe	cafe	1		935	338	x	6	mfl	2026-12
+church st	599	Town Star Convenience		convenience	convenience	1		935.1	257.7	x	3.8	mfl	2026-11
+church st	600	All Vapes		convenience	convenience	1	0	908.2	395.7	x	3	m	2025-10
+church st	612	Brush Dental Church		other	clinic	2		904.9	312.8	x	3	m	2026-11
+church st	616	Prayosha Threading and Wax Bar		beauty	spa	1		904.9	284.6		3	cl	2026-07
+church st	620	O Noir		restaurant	bistro	1	-1	905.7	216.1	x	6	mfl	2026-11
+church st	620	Town Inn Suites		hotel	hotel	1		891.5	242.6	xh	3.6	mf	2026-11
+church st	640	For Lease		office	bureau	2	0	907.9	134.8	xv	1.5	m	2026-11
+church st	820	El Gourmet		restaurant	bistro	1		746.5	-161.8	x	6	mfl	2026-09
+college st	2	Cosmic Nails		beauty	spa	1	0	588.1	1026.8		3	cl	2026-01
+college st	2	Nyrelli Skin + Laser		beauty	spa	1	1	588.1	1026.8		3	l	2026-12
+college st	4	Economy Optical		other	optician	1		579.6	1024.9	x	4	mp	2026-12
+college st	6	Yonge & College Optometry		other	optician	1	0	577.3	1025.3	x	4	mp	2026-12
+college st	10	W Burger Bar		restaurant	burger	1		572.5	1023.6	x	7	mflp	2026-12
+college st	14	Maple Leaf Pharmacy		pharmacy	pharmacy	1		559	1019.8	x	3	m	2025-11
+college st	20	Fran's Restaurant		restaurant	breakfast	1	0	543.2	1023.9	x	7	mflp	2026-12
+college st	20	Roof Top on College		restaurant	bistro	1	1	545.1	1011.9		3	f	2026-08
+college st	23	Freshii		fastfood	counter	1	0	533.5	1060.7	x	6.5	mfp	2026-07
+college st	40	Police Museum & Discovery Centre		gallery	gallery	1		449.8	1020.1	x	3.2	mp	2026-12
+college st	61	First Copy		office	bureau	1		334.6	1054.2	x	3	m	2025-11
+college st	101	Mercatto		restaurant	italian	1	0	126.7	1077.9	c	4	flp	2026-12
+college st	105	Gold24 Canada		jewelry	jewelry	1	0	591.3	1020.4	x	7	mlp	2026-12
+college st	108	Kibo Cafe		cafe	cafe	1	0	98.6	1010.7	x	6	mfl	2026-11
+college st	129	Gateway Newsstands		convenience	convenience	1		-35	1045.8		3	l	2026-03
+college st	144	18feet		cafe	cafe	1		-93	986.9	x	6	mfl	2026-11
+college st	144	Discovery Pharmacy		pharmacy	pharmacy	1		-91.9	999.7	x	3	m	2026-11
+college st	177	Meet You		fastfood	noodles	1		-310.7	1050.5	x	4.8	mflp	2026-12
+college st	179	Second Cup		cafe	cafe	1	0	-317.7	1050.8	x	6.2	mflp	2026-12
+college st	181	Lala Spicy Lab		restaurant	chinese	1		-324.7	1051.2	x	5.2	mfl	2026-09
+college st	183	St. George Dental		other	clinic	2		-330.7	1050.6	x	1.8	mp	2026-12
+college st	185	Dear Saigon		restaurant	noodles	1	0	-337	1051.1	x	5.4	mflp	2026-12
+college st	187	Fat Bastard Burrito		fastfood	counter	1		-344.6	1051.2	x	5.4	mfp	2026-07
+college st	191	For Lease		office	bureau	2	0	-370.7	1049.5	xv	1.5	m	2026-02
+college st	203	Bloom Desserts		restaurant	sweets	1	0	-413.3	1051.4		3	fl	2026-09
+college st	203	Starbucks		cafe	cafe	1		-439.8	1051.2	x	7	mflp	2026-12
+college st	205	INS Market		convenience	convenience	1	0	-412.9	1045.9	x	5.8	mflp	2026-09
+college st	214	University of Toronto Bookstore		books	books	1		-535.8	991.8	x	7	mflp	2026-12
+college st	230	Acacia Cafe		cafe	cafe	1		-618.2	986.7		3.6	flp	2026-11
+college st	230	Bikechain		fashion	streetwear	1		-634.3	970	x	2.4	mp	2026-12
+college st	230	RBC		bank	bank	1	0	-612.7	978.8		2.5	p	2026-12
+college st	233	Cosmic Pizza		fastfood	counter	1		-618.7	1044.7	x	7	mflp	2026-12
+college st	233	Self Ramen Bar		restaurant	noodles	1	0	-627.2	1044.9	x	7	mflp	2026-12
+college st	233	Tahini's		fastfood	counter	1	0	-632.2	1044.5	x	7	mflp	2026-10
+college st	233B	Cherie		cafe	cafe	1	0	-624	1043.4		3.6	flp	2026-12
+college st	239	Toronto Public Library		books	books	1		-672.5	1051	xh	4	mp	2026-12
+college st	250	Centre For Addiction and Mental Health		fastfood	counter	1		-718.4	918.3	x	6	mfl	2026-09
+college st	253	Panera Bread		fastfood	counter	1		-711.1	1041.3	x	7	mflp	2026-07
+college st	257	Taco Bell		fastfood	counter	1		-746.6	1038.2	x	7	mflp	2026-09
+college st	259	Shawarma Max		fastfood	counter	1		-752.7	1037.7	x	6	mfl	2026-08
+college st	260	7-Eleven		convenience	convenience	1		-772.1	995.9		4	fp	2026-03
+college st	260	For Lease		office	bureau	2	0	-777.3	1000.7	xv	1.5	m	2026-09
+college st	261	College Street Dental		other	clinic	2		-762.4	1038.8	x	4	mp	2026-12
+college st	267	Burger King		fastfood	burger	1		-779.6	1040.5	x	7	mflp	2026-12
+college st	267	Corner Crepe Co		fastfood	sweets	1	0	-775.2	1052.6		3.6	flp	2026-12
+college st	267	GoGrill		grocery	market	1		-770.1	1037.7	x	4.4	mfp	2026-09
+college st	267	Net Plaza		office	bureau	1	1	-773	1040.7	x	7	mlp	2026-12
+college st	267	Pizza Nova		fastfood	pizza	1		-779.9	1066	x	6.2	mflp	2026-12
+college st	267	Popeyes		fastfood	burger	1	0	-779.3	1055.9	x	7	mflp	2026-12
+college st	268	CIBC		bank	bank	1		-828.6	987.9	x	3.2	mp	2026-12
+college st	275	Jump+ Apple Premium Retailer		electronics	electronics	1		-858.2	1025	x	3.6	mp	2026-11
+college st	280	For Lease		office	bureau	2	0	-871.1	989.3	xv	1.5	m	2025-10
+college st	281	Mac		electronics	electronics	1		-868.3	1025.6	x	3	m	2026-11
+college st	283	Awesome		restaurant	noodles	1		-874.3	1024.9	x	5.8	mfp	2026-09
+college st	283	Green Drip		restaurant	bistro	1		-873.9	1035.8		3	fl	2026-11
+college st	284	For Lease		office	bureau	2	0	-893.8	986	xv	1.5	m	2026-03
+college st	285	Mi'hito Sushi Laboratory		restaurant	sushi	1		-878.6	1025.9	x	6.2	mfp	2026-12
+college st	287	Baroness		cafe	tea	1		-883.1	1024.9	x	6.2	mflp	2026-12
+college st	288	Easy Go Convenience Store		convenience	convenience	1		-893.5	971.5		3.6	flp	2026-10
+college st	289	Medicine Wheel		cannabis	cannabis	1		-888.4	1025.8	x	2.2	m	2025-05
+college st	290	Home Hardware		home	gifts	1		-905.8	987.2	x	4	mp	2026-12
+college st	294	For Lease		office	bureau	2	0	-916.6	986.9	xv	1.5	m	2026-06
+college st	295	Royal Care Medical Centre		other	clinic	2	0	-909.3	1026.9	x	4	mp	2026-12
+college st	296	iTech Mobile		electronics	electronics	1		-920.7	987	x	3.9	mp	2026-12
+college st	297	Cha Ha Lo		cafe	tea	1	0	-933.8	1036.6		3	fl	2026-08
+college st	297	TD		bank	bank	1	0	-942.9	1028.7	x	3.2	mp	2026-12
+college st	298	For Lease		office	bureau	2	0	-926	988.3	xv	1.5	m	2026-06
+college st	300	FreePlay		bar	pub	1		-930.8	987.6	x	6.2	mflp	2026-12
+college st	301	T&T Supermarket	大統華	grocery	grocery	1	1	-934.5	1030.2	x	7	mflp	2026-12
+college st	302	Fresca Pizza & Pasta		restaurant	italian	1		-936.6	987.5	x	7	mflp	2026-12
+college st	306	Bazaar Toronto		home	gifts	1		-963.9	988.5	x	4	mp	2026-12
+college st	308	Kim's Hair Fashion		beauty	hair	1		-972.8	988	x	4.4	mclp	2026-12
+college st	310	old.k		restaurant	burger	1		-976.9	987.7	x	5	mflp	2026-11
+college st	312	312 Optical Studio		other	optician	1		-981.6	987.7	x	1.8	mp	2026-12
+college st	314	Cups		cafe	cafe	1		-985.7	987.4	x	5	mflp	2026-10
+college st	316	Taste Bender		restaurant	bistro	1		-991.1	987.7	x	5	mflp	2026-11
+college st	317	S&K cleaners		other	cleaners	1		-966.9	1028.3	x	6	ml	2026-11
+college st	319	The Beguiling		books	books	1		-977.2	1025.8	x	4	mp	2026-12
+college st	320	Free Times Cafe		bar	pub	1		-998.2	987.6	x	7	mflp	2026-12
+college st	322	Ran's Closet		fashion	fashion	1		-1005.6	987	x	2.8	mp	2026-09
+college st	323	Little Island Comics		books	books	1		-982.8	1025.3	x	4	mp	2026-12
+college st	324	found		cafe	cafe	1		-1010.9	986.7	x	4.8	mflp	2026-12
+college st	326	Columbia Dental		other	clinic	2	0	-1012.6	982.6	x	2.4	mp	2026-12
+college st	326	For Lease		office	bureau	2	0	-1016.7	986.6	xv	1.5	m	2025-10
+college st	326	Machida Shoten		restaurant	sushi	1		-1017.1	980.9		4	flp	2026-12
+college st	333	For Lease		office	bureau	2	0	-1006.7	1026.7	xv	1.5	m	2025-10
+college st	335	House of Vapes		convenience	convenience	1		-1014.3	1028.1	x	4.4	ml	2026-02
+college st	337	mango mango		bakery	bakery	1		-1020.4	1022.6	x	6	mf	2026-09
+college st	339	Pet Valu		home	gifts	1		-1034.6	1035	x	4	mp	2026-12
+college st	339	Sam's Food Stores		convenience	convenience	1		-1049	1034.7	x	7	mflp	2026-08
+college st	339A	Nora		restaurant	bistro	1		-1023.5	1022.8	x	5.4	mflp	2026-12
+college st	340	College Street Optical		other	optician	1		-1063.8	982.4	x	1.6	mp	2026-12
+college st	340	Medical Pharmacy		pharmacy	pharmacy	1	0	-1089.2	981.7	x	4.4	ml	2026-02
+college st	340	Second Cup		cafe	cafe	1	0	-1058.7	981.9	x	5.4	mflp	2026-12
+college st	340	Starbank Convenience		convenience	convenience	1	0	-1046	983.4	x	4.4	mfl	2026-07
+college st	343	Raxlan Pharmacy		pharmacy	pharmacy	1		-1074.7	1019.9	x	4	mp	2026-12
+college st	347	iCue Billiard & Lounge		bar	pub	1		-1079.3	1022.7		3.6	flp	2026-12
+college st	349	Chao Nails		beauty	spa	1		-1083.8	1022.4		3	cl	2026-02
+college st	349	For Lease		office	bureau	2	0	-1083.9	1019.8	xv	1.5	m	2025-02
+college st	351	Osmow's		fastfood	counter	1		-1088.3	1019.8	x	4.4	mfl	2026-11
+college st	356	Som Tum Jinda		restaurant	bistro	1		-1148	969		3	fl	2026-09
+college st	356	Sue Fung's Dimsum Canteen		restaurant	chinese	1		-1146.6	982.9	x	6	mf	2026-02
+college st	357	The Planet Traveler		hotel	hotel	1		-1107.1	1031.9	xh	2.2	m	2025-03
+college st	360	Augusta Central Pharmacy		pharmacy	pharmacy	1	0	-1154.1	983.2	x	4.4	ml	2026-03
+college st	360	The UPS Store		office	bureau	1	0	-1165.1	983.3	x	2.2	m	2025-03
+college st	366	Lebanese Garden		restaurant	bistro	1	0	-1173	982.6	x	5.2	mfl	2026-09
+college st	370	03 Hair Salon		beauty	hair	1	0	-1183.7	982	x	6	mcl	2026-12
+college st	370	Ohiru		cafe	cafe	1		-1179.5	982.4	x	4.4	mfl	2026-11
+college st	374	Junjun Hotel		hotel	hotel	1		-1201.6	980.4	x	1.4	m	2022-09
+college st	374	Pho Ha Noi		restaurant	noodles	1		-1197.8	980.4	x	4.4	mfl	2026-09
+college st	376	Tagpuan		restaurant	noodles	1		-1206.1	980.8	x	6	mfl	2026-12
+college st	378	She Said Boom		books	books	1		-1210	981	x	2.2	m	2024-08
+college st	382	Burger Crew		fastfood	burger	1		-1241.3	979		3	l	2026-11
+college st	382	The Hogtown Vegan		restaurant	burger	1		-1240.5	980.9	x	6	mf	2026-09
+college st	384	Zafoon Middle Eastern Restaurant		restaurant	bistro	1		-1244	980.8	x	4.4	mfl	2026-12
+college st	386	Cozy Nails & Spa		beauty	spa	1		-1250.4	980.6	x	4.4	mcl	2026-11
+college st	388	Voodoo Child Cafe		cafe	cafe	1		-1256	980.4	x	6	mfl	2026-12
+college st	390	Sal's Tattoo		beauty	spa	1		-1260.8	974.1	xh	3.8	mcl	2026-07
+college st	392	les Studio		beauty	hair	1		-1264.4	979.3	x	6	mcl	2026-11
+college st	394	Cloak and Dagger		bar	pub	1		-1267.5	978.9	x	4.4	mfl	2026-09
+college st	396	Bola Braiding Hair Salon		beauty	hair	1	0	-1277.2	973.7		3	cl	2026-11
+college st	396	Elite Image		beauty	hair	1		-1272.7	979.4	x	2.5	m	2026-11
+college st	396	King's Landing Barber Shoppe		beauty	barber	1	0	-1277.5	979.1	x	6	mfcl	2026-11
+college st	398	Beyond Banh Mi		restaurant	noodles	1		-1289.9	978.7	x	4.4	mfl	2026-10
+college st	400	Thindi		cafe	cafe	1		-1295.4	978.3	x	4.4	mfl	2026-11
+college st	404	Domino's		fastfood	pizza	1		-1305.5	978.4	x	3.8	mfl	2026-08
+college st	409	C&D		office	bureau	1		-1352.7	1036.7	x	1.4	m	2024-04
+college st	409	Slice of Life		fastfood	pizza	1		-1290.9	1046.7		3	fl	2026-12
+college st	411	For Lease		office	bureau	2	0	-1361	1012.9	xv	1.5	m	2026-11
+college st	411	Toby's Pub & Eatery		bar	pub	1		-1290.9	1046.7		3	fl	2026-11
+college st	414	The Green Room		restaurant	bistro	1		-1359.3	976.8	x	4.4	mfl	2026-09
+college st	415	TTB Trading Co.		home	gifts	1		-1368.6	1012.6	x	3	m	2026-11
+college st	418	Little Jerry		restaurant	bistro	1		-1365.6	977.1	x	6	mfl	2026-09
+college st	419	Quetzal		restaurant	bistro	1		-1376.9	1012.5	x	2.5	m	2026-11
+college st	420	Pomegranate		restaurant	bistro	1		-1370.2	977.3	x	6	mfl	2026-09
+college st	421	Ramen Isshin		restaurant	noodles	1		-1384	1012.3	x	2.5	m	2026-11
+college st	422	Bistro 422		restaurant	bistro	1	-1	-1374.1	973.2	x	6	mfl	2026-09
+college st	422	The Bollywood Tacos		fastfood	counter	1	0	-1320.3	963		3	fl	2026-09
+college st	423	Barcode		bar	club	1		-1397.4	1018.6	x	2.5	m	2026-11
+college st	423	NEST		bar	club	1		-1397.9	1011	x	2.5	m	2026-11
+college st	423	hush hush		bar	club	1		-1395.3	1011.9	x	2.5	m	2026-11
+college st	429	RBC		bank	bank	1	1	-1413.7	1023.3	xh	3	m	2026-09
+college st	430	El Rancho		restaurant	bistro	1		-1388.9	977.2	x	1.3	m	2025-12
+college st	430	Istanbul Shawarma		restaurant	bistro	1		-1392.9	976.6	x	1.3	m	2025-12
+college st	431	Sneaky Dee's		bar	pub	1		-1427.1	1024.4	xh	2.5	m	2026-11
+college st	432	For Lease		office	bureau	2	0	-1397.4	976.4	xv	1.5	m	2025-02
+collier st	4	Kiro Sushi		restaurant	sushi	1		648.3	-217	x	3.8	mfl	2026-10
+collier st	20	Hair District		beauty	hair	1	0	680.4	-225.5		3	l	2026-08
+crescent rd	2	Paris Grocery		convenience	convenience	1		630.5	-779.2	x	6	ml	2026-09
+crescent rd	4	Black Camel		fastfood	counter	1		634.5	-779.1	x	5.2	mfl	2026-09
+cumberland st	12	Kova Social & Beauty		beauty	spa	1		552.2	-109.4		3	cl	2026-12
+cumberland st	12	We Salon		beauty	hair	1	0	552.2	-109.4		3	cl	2026-12
+cumberland st	18	Perfect X Hair - Yorkville		beauty	hair	1		534.9	-109.7		3	cl	2026-07
+cumberland st	22	The Pilot		bar	pub	1		519.3	-99.8	x	6	mf	2026-11
+cumberland st	62	The Hut Smoothie & Juice Bar		fastfood	sweets	1		420.4	-106.6		3	f	2026-08
+cumberland st	95	David Rocco-Bar Aperitivo		bar	cocktail	1		330	-72.7	x	5.5	mfl	2026-05
+cumberland st	100	sassafraz		restaurant	bistro	1		287.3	-103.3	x	6	mfl	2026-12
+cumberland st	106	Damasci Fine Jewellery Artisans		jewelry	jewelry	1	0	266.1	-106.3	x	3	m	2026-10
+cumberland st	106	Golden Beauty Dry Bar		beauty	spa	1	1	266.2	-109.4	x	6	mcl	2026-10
+cumberland st	106	QR Vape		convenience	convenience	1	-1	266.2	-103.4	x	6	ml	2026-10
+cumberland st	108	Blo Blow Dry Bar		beauty	hair	1	-1	257.2	-103.6	x	6	ml	2026-10
+cumberland st	108	For Lease		office	bureau	2	0	257.4	-106	xv	1.5	m	2026-10
+cumberland st	108	For Lease		office	bureau	2	0	261.8	-104.1	xv	1.5	m	2026-10
+cumberland st	112	European Beauty		beauty	spa	1	1	247.1	-105.9		3	cl	2026-09
+cumberland st	112	Kereshmah Beauty and Laser		beauty	spa	1	-1	247.1	-105.9		3	cl	2026-07
+cumberland st	112	Liss Gallery		gallery	gallery	1	0	245.3	-106	x	1.4	m	2023-10
+cumberland st	114	Kingsway Drugs		pharmacy	pharmacy	1		242.6	-106.1	x	1.4	m	2023-10
+cumberland st	116	Bellair Laser Clinic		other	clinic	2		234.2	-105.1	x	3.8	mc	2025-10
+cumberland st	118	Village Orthodontics		other	clinic	2	1	228.6	-105.9	x	1.4	m	2023-10
+cumberland st	120	Salon Daniel		bar	cocktail	1	0	218.3	-115.8		3	fl	2026-02
+cumberland st	120	Sushi Inn Japanese Restaurant		restaurant	sushi	1		220.6	-104.2	x	6	mfl	2026-11
+cumberland st	120	Yorkville Cafe		cafe	cafe	1		218.3	-115.8		3	f	2026-02
+cumberland st	122	Royal Cut Father and Son Barbershop		beauty	barber	1		215	-112.7		3	l	2026-11
+cumberland st	122	Salt Beauty Toronto's Best Hair Salon		beauty	hair	1	1	215	-112.7		3	l	2026-07
+cumberland st	122	Vision Care		other	optician	1		215.5	-105.6	x	1.4	m	2023-10
+cumberland st	124	K Nails & Spa		beauty	spa	1	0	211.6	-108.1	x	4.4	mcl	2026-10
+cumberland st	126	ERES		fashion	fashion	1	-1	202.4	-103.9	x	1.4	m	2023-10
+cumberland st	126	Francie Cafe		cafe	cafe	1		209.8	-115.7	x	6	mf	2026-12
+cumberland st	126	Tanghulu		fastfood	sweets	1	0	207.4	-112.8		3	fl	2026-06
+cumberland st	126	World Eyewear		other	optician	1	0	207.1	-105.1	x	1.4	m	2023-10
+cumberland st	126A	C Suite		bar	pub	1		204.1	-110.5	x	6	ml	2026-12
+cumberland st	126A	Metro Cigar		convenience	convenience	1		203	-112.8		3	l	2026-11
+cumberland st	126A	Wolford		fashion	fashion	1	0	202.4	-105.2	x	1.4	m	2023-10
+cumberland st	128	Manimuse Hair Studio		beauty	hair	1	0	195.4	-107.2	x	6	mcl	2026-10
+cumberland st	128	New Happy Feet Spa		beauty	spa	1	1	195.2	-108.9	x	6	ml	2026-10
+cumberland st	128	Office Pro Space		theatre	theatre	1	1	198.1	-116.8		3	fl	2026-07
+cumberland st	128	Yorkville Lounge		bar	cocktail	1		194.9	-124.8	x	6	mf	2026-12
+cumberland st	130	Goldstruck Freshly Roasted Coffee		cafe	cafe	1	-1	189.6	-104.8	x	6	mfl	2026-10
+cumberland st	130	Juniper Jasper Studio		beauty	hair	1	1	186.3	-120.6		3	l	2026-12
+cumberland st	130	Salon Bespoke		beauty	hair	1	1	189.6	-110	x	6	mcl	2026-10
+cumberland st	132	Raffaelo		beauty	hair	1	1	183.9	-110.3	x	6	mcl	2026-10
+cumberland st	136	Avec Plaisir		fashion	fashion	1		174.7	-102.9	x	3	m	2026-10
+cumberland st	136	New You Cosmetic Centres		beauty	hair	1		172.8	-115.3		3	l	2025-10
+cumberland st	138	Aionios Skin Lounge		beauty	spa	1	0	159.1	-118.8		3	cl	2026-09
+cumberland st	138	La Canadienne, Boutique Yorkville		fashion	fashion	1		166	-102.3	x	3	m	2026-10
+cumberland st	138	Swiss Gallery		jewelry	jewelry	1	0	160.2	-123.9	x	6	ml	2026-07
+cumberland st	138	ça va de soi		fashion	fashion	1	0	160.3	-128	x	3	m	2025-12
+cumberland st	140	Dimmi Bar & Trattoria		restaurant	italian	1		151.5	-102.6	x	6	mfl	2026-10
+cumberland st	142	Hemingway's Restaurant and Bar		bar	cocktail	1		144.7	-102.7	x	6	mf	2026-10
+cumberland st	146	Gemma Gelateria		fastfood	sweets	1		136.3	-100.5	x	6	mfl	2026-10
+cumberland st	148	Pala 148 Roman Style Pizza		restaurant	italian	1		123.9	-103.5	x	6	mfl	2026-12
+cumberland st	153	Harry Rosen		fashion	fashion	1		117	-64.6	x	6	mf	2026-10
+cumberland st	153	Nicolas		fashion	fashion	1		123.2	-76.2	x	1.4	m	2023-06
+cumberland st	154	Ramen Tabetai		restaurant	noodles	1		107	-118.2		3	f	2026-10
+cumberland st	154	Summerhill Spa		beauty	spa	1		107.6	-126.6	x	1	m	2025-01
+cumberland st	154	ms|sm		restaurant	sushi	1	1	107	-106.9	x	6	mfl	2026-11
+cumberland st	156	Yakitori Momiji		restaurant	sushi	1	1	103.1	-106.8	x	6	mfl	2026-11
+cumberland st	158	Bar Reyna		bar	cocktail	1		97.5	-118.3		3	fl	2026-10
+cumberland st	159	Nespresso		cafe	cafe	1		91.3	-79.5	x	3.8	mf	2026-10
+cumberland st	162	Alobar		restaurant	bistro	1		79.7	-115	x	3.8	mfl	2026-11
+cumberland st	162	Ecksand		jewelry	jewelry	1		59	-108.9	x	3	m	2026-10
+cumberland st	162	La Durée		bakery	bakery	1	0	78.8	-106.7	x	6	mfl	2026-10
+cumberland st	162	Salon		restaurant	bistro	1	0	85.6	-120.9		3	fl	2026-09
+cumberland st	162	ZAZA Espresso Bar		cafe	cafe	1		86.7	-117.8	x	6	mfl	2026-12
+davenport rd	21	Masala Story		restaurant	bistro	1		522.1	-306.2	x	6	mfl	2026-12
+davenport rd	88	B.A.R. Nails & Spa		beauty	spa	1		425.8	-386.1		3	c	2026-07
+davenport rd	113	Harvey Kalles Real Estate		office	bureau	2		313.2	-534.7	x	3	m	2025-06
+davenport rd	122	The Anti-Aging Shop		other	gifts	2		291.9	-625.3	x	3	m	2025-10
+davenport rd	128	Yorkville Convenience		convenience	convenience	1		284.9	-635.6		3	fl	2026-08
+davenport rd	162	Lac Beauty		beauty	spa	1		177.2	-711.4		3	cl	2026-11
+davenport rd	164	Jie Prive Salon		beauty	hair	1		170.8	-721.1		3	c	2025-09
+davenport rd	182	Vbeauty Spa		beauty	spa	1	0	112.9	-713.1		3	l	2026-04
+davenport rd	188	First House		beauty	hair	1	1	100	-708.4		3	l	2026-10
+davenport rd	188	Studio Nude Skin & Body		beauty	spa	1	1	97.1	-711.9	x	4.4	mc	2026-11
+davenport rd	198A	Studio Enu.		beauty	spa	1	-1	61.1	-714.7		3	cl	2026-11
+davenport rd	202	Joso's		restaurant	bistro	1		49.6	-721.4		3	fl	2026-11
+davenport rd	211	Nahid's Salon and Spa		beauty	spa	1		102.7	-675.4		3	cl	2026-10
+davenport rd	219	Davenport Pharmacy		pharmacy	pharmacy	1	0	77.3	-675	x	6	ml	2026-01
+davenport rd	222	Avenue Diner		restaurant	breakfast	1		-38	-706.1	x	6	mfl	2026-12
+davenport rd	265	MIMI Chinese		restaurant	chinese	1		-146.1	-679.1	x	5.2	mfl	2026-11
+davenport rd	265	Parc Ave		restaurant	bistro	1	1	-145.7	-675.2		3	f	2026-12
+davenport rd	301	Habibi Spa		beauty	spa	1		-318.1	-737.1		3	cl	2026-05
+davenport rd	354	Pups & Poses Yoga		gym	gym	1	1	-376.8	-895.1	x	3	m	2026-09
+davenport rd	360	The Practice		restaurant	bistro	1		-374.9	-904.2		3	fl	2026-10
+davenport rd	365	For Lease		office	bureau	2	0	-423.6	-912.9	xv	1.5	m	2025-06
+davenport rd	368	Davenport Garden Center		home	florist	1		-392.6	-935.3	x	2.2	m	2025-06
+davenport rd	369	Black & White Barber Shop		beauty	barber	1		-432.7	-928.8	x	5.2	mcl	2026-09
+davenport rd	369	Boston Eco Cleaner		other	cleaners	1		-429.2	-922.4	x	2.2	m	2025-06
+davenport rd	369A	Davenport Custom Tailors		other	cleaners	1		-426.5	-918.1	x	2.2	m	2025-06
+davenport rd	501	Louf Toronto		restaurant	bistro	1		-716.7	-1231.1	xh	5.2	mfl	2026-12
+davenport rd	603	For Lease		office	bureau	2	0	-1085	-1241.7	xv	1.5	m	2026-04
+davenport rd	603	Pizza Nova		fastfood	pizza	1	0	-1078.9	-1240.6	x	6	mfl	2026-12
+davenport rd	603	Tim Hortons		cafe	cafe	1	0	-1093.3	-1243.2	x	6	mfl	2026-12
+devonshire pl	4	Massey College		office	bureau	2		-384.3	340.3	x	6	mf	2026-10
+devonshire pl	15	The Buttery		restaurant	bistro	1		-327	261.1	x	6	mf	2026-07
+devonshire pl	25	Community Kitchen		restaurant	bistro	1		-324.2	221.9		3	f	2026-10
+dundas st e	10	Hard Rock Cafe		restaurant	bistro	1		810.8	1259.4		1.1	p	2026-12
+dupont st		Pet Valu		home	gifts	1		-1254	-950.8	x	2.2	m	2025-03
+dupont st	16	Blondies		fastfood	counter	1		-58.8	-1000.9		3	fl	2026-12
+dupont st	16	For Lease		office	bureau	2	0	-59.7	-993.2	xv	1.5	m	2025-01
+dupont st	109	Playa Cabana		restaurant	bistro	1		-315.3	-936.1	x	5.2	mfl	2026-11
+dupont st	139	Davenport Leaf		cannabis	cannabis	1		-398.2	-931.9	x	2.2	m	2025-06
+dupont st	146	6ix Iron		other	arcade	1	1	-406.9	-975.3		3	fl	2026-09
+dupont st	146	South Hill Home		home	furniture	1		-406.1	-973.4	x	1.4	m	2022-03
+dupont st	149	For Lease		office	bureau	2	0	-437.9	-933.1	xv	1.5	m	2025-08
+dupont st	150	Circle K		convenience	convenience	1		-498.6	-962.4	x	6	mf	2026-01
+dupont st	150	Tim Hortons		cafe	cafe	1		-502.9	-967.2	x	6	mfl	2026-07
+dupont st	153	Haute Coffee		cafe	cafe	1		-444.4	-933.1	x	5.2	mfl	2026-08
+dupont st	155	New Forest Market		grocery	grocery	1		-453.7	-926.8	x	6	mfl	2026-12
+dupont st	159	Unique Nails		beauty	spa	1		-465.4	-931.2	x	5.2	mcl	2026-07
+dupont st	161	For Lease		office	bureau	2	0	-471.1	-931.7	xv	1.5	m	2025-06
+dupont st	161	Patty Daddy's		fastfood	counter	1		-469.5	-926.3		3	fl	2026-12
+dupont st	163	High Clip Barbershop		beauty	barber	1		-477.7	-933	x	5.2	mcl	2026-02
+dupont st	165	Dear My Puppy		home	gifts	1		-482.5	-933.1	x	2.2	m	2025-06
+dupont st	173	Global Pet Foods		home	gifts	1		-500.5	-932.8	x	2.2	m	2024-09
+dupont st	176	Chilliy Pepper Tacos		restaurant	bistro	1		-511.8	-959.5	x	5.2	mfl	2026-06
+dupont st	182	Bumpers Lounge		bar	cocktail	1		-528	-963.1		3	fl	2026-12
+dupont st	186	Wise Nadel Design		home	furniture	1		-542.5	-962.4	x	2.2	m	2025-01
+dupont st	186	Wonder Lash		beauty	spa	1	-1	-540.8	-973.7		3	l	2026-12
+dupont st	188	Puedmag Inkpire		beauty	spa	1		-548	-962.7	x	5.2	mcl	2026-11
+dupont st	189	Lori Morris Design		home	furniture	1		-568.3	-929.6	x	2.2	m	2025-03
+dupont st	192	Casa Dental		other	clinic	2		-556.2	-959.1	x	2.2	m	2025-01
+dupont st	196	Ann's Coin Laundry		other	cleaners	1		-564.9	-973.3	x	2.2	m	2025-06
+dupont st	196	Dupont Dentistry		other	clinic	2		-565.1	-959.3	x	2.2	m	2025-01
+dupont st	200	Hopson Grace		home	gifts	1		-578.3	-962.1	x	2.2	m	2025-01
+dupont st	204	The Rose Emporium		home	florist	1		-588.9	-962.5	x	2.2	m	2025-06
+dupont st	206	Value Buds		cannabis	cannabis	1		-595.5	-961.6	x	2.2	m	2025-06
+dupont st	232	LCBO		grocery	liquor	1		-681.4	-977.7	xh	3	m	2026-01
+dupont st	238	Ezra's Pound		cafe	cafe	1		-701.3	-960.3	x	3.8	mfl	2026-04
+dupont st	252	Casa Mezcal		restaurant	bistro	1		-738.5	-962.6	x	5.2	mf	2026-09
+dupont st	256	Bete Suk		convenience	convenience	1	0	-751.2	-961.7	x	5.2	ml	2026-11
+dupont st	258	Euphoria Cake and Dessert		bakery	bakery	1		-756.2	-961.6	x	5.2	mfl	2026-05
+dupont st	260	Dulzura Mexican Dessert		fastfood	sweets	1		-761.8	-973		3	fl	2026-07
+dupont st	262	For Lease		office	bureau	2	0	-766.7	-962.2	xv	1.5	m	2025-06
+dupont st	264	The Backyard Smokehouse		restaurant	bistro	1	0	-772.5	-964.8	x	5.2	mfl	2026-08
+dupont st	266	Polish Me Nails and Beauty Bar		beauty	spa	1		-777.4	-964.6	x	5.2	mcl	2026-07
+dupont st	268	Subway		fastfood	counter	1		-783.4	-962.2	x	5.2	mfl	2026-12
+dupont st	270	XC Art Restoration		gallery	gallery	1		-787.5	-962.1	x	2.2	m	2025-04
+dupont st	272	Country Style		cafe	cafe	1		-793.4	-970.3		3	f	2025-12
+dupont st	272	D&D Express Mart		convenience	convenience	1		-792.5	-962.4	x	5.2	mfl	2026-06
+dupont st	272	Dupont Vape		convenience	convenience	1		-793.4	-970.3		3	l	2026-03
+dupont st	282	Modern Laundry & Dry Cleaning		other	cleaners	1		-837.8	-967.7	x	5.2	ml	2026-02
+dupont st	284	Krispy Kreme		fastfood	sweets	1		-847.5	-967.3	x	6	mfl	2026-12
+dupont st	292	Shoppers Drug Mart		pharmacy	pharmacy	1	0	-872.1	-980	xh	6	mfl	2026-04
+dupont st	308	Roti Cuisine of India		restaurant	bistro	1		-907.2	-970.9	x	5.2	mfl	2026-07
+dupont st	346	First and Last Coffee Shop		cafe	cafe	1	0	-1012.6	-950.7	x	6	mfl	2026-12
+dupont st	374	Dupont Auto Repair		other	bureau	1	0	-1107.3	-996.7	xh	3	m	2026-10
+dupont st	390	Typist Studios and Coffee		cafe	cafe	1	0	-1121.6	-961.4	x	6	mf	2026-12
+dupont st	408	Project Essence		beauty	spa	1		-1177.7	-952.8		3	fcl	2026-11
+dupont st	414	Fat Pasha		restaurant	bistro	1		-1197.7	-947.3	x	4.4	mfl	2026-10
+dupont st	414	Schmaltz Appetizing		bakery	bakery	1		-1198.7	-964.5	x	4.4	mfl	2026-12
+dupont st	420	Creeds Coffee Bar		grocery	grocery	1		-1244.1	-953.2		3	fl	2026-12
+dupont st	420	Scotiabank		bank	bank	1		-1240.9	-950.9	x	2.2	m	2025-03
+dupont st	436	Kos Dental Studio		other	clinic	2		-1268	-950.5	x	2.2	m	2025-03
+dupont st	436	Wai Kru Massage		beauty	spa	1		-1274.3	-953.7		3	l	2026-12
+dupont st	440	F45 Training		gym	gym	1		-1291.2	-951.5	x	2.2	m	2025-03
+dupont st	458	Superior Pressing & Cleaners		other	cleaners	1		-1354.7	-960.5	xh	5.2	ml	2026-02
+elizabeth st	175	Good Earch Coffeehouse Sick Kids		cafe	cafe	1	2	277.7	1332.4		3	fl	2026-03
+elizabeth st	200	BarBurrito		fastfood	counter	1	0	159.2	1174.1	c	5.5	fp	2026-12
+elizabeth st	200	Basil Box-TGH		fastfood	counter	1	0	159.2	1174.1	c	3	f	2026-01
+elizabeth st	200	Danish Pastry House		bakery	bakery	1	0	159.2	1174.1	c	3	fl	2026-12
+elizabeth st	200	Hero Certified Burgers		fastfood	burger	1	0	159.2	1174.1	c	5.5	flp	2026-12
+elizabeth st	200	Lettieri Espresso Bar + Cafe		cafe	cafe	1	0	159.2	1174.1	c	3.6	flp	2026-10
+elizabeth st	200	Salad Days		fastfood	counter	1		159.2	1174.1	c	3	fl	2026-11
+elizabeth st	200	The Bagel Stop		bakery	bakery	1		159.2	1174.1	c	3.6	flp	2026-11
+elm st	18	Bangkok Garden		restaurant	noodles	1		526.8	1430.9	x	1.3	m	2025-12
+elm st	18	Elmwood Spa		beauty	spa	1		534.8	1425.4	x	2.5	m	2026-08
+elm st	22	Chelsea Hotel		hotel	hotel	1		526.9	1362.4	xh	3	m	2026-09
+elm st	22	The Elm Tavern		bar	pub	1		539.4	1400.2	x	2.5	m	2026-09
+gerrard st e	26	Saint James Hotel		hotel	hotel	1		719.4	1292.5	x	1.8	mp	2026-12
+gerrard st e	43	Chrysalis Theatre		theatre	theatre	1		796.8	1338.4	x	2.2	m	2025-03
+gerrard st e	50	Tongdak Chicken		restaurant	burger	1	0	858.7	1294.2	x	6.6	mflp	2026-12
+gerrard st e	66	Alicos		office	bureau	1		901.2	1292.6	x	1.4	mp	2025-10
+gerrard st e	66	Hassle Free Clinic		other	clinic	2		907	1294.5	x	3	m	2026-04
+gerrard st e	66	Katsuya		restaurant	sushi	1		895.2	1297.1	x	7	mflp	2026-12
+gerrard st e	66	Skin Cell Clinic		beauty	spa	1		898.2	1290.8		5.5	lp	2026-12
+gerrard st e	66	Vertigo Toronto		bar	club	1	-1	898.2	1290.8		4	lp	2026-12
+gerrard st e	72	420 Sunshine		convenience	convenience	1		949.5	1295.3	x	3	m	2025-09
+gerrard st e	72	Crying Tiger		restaurant	noodles	1	1	951.7	1294.5	x	7	mfp	2026-12
+gerrard st e	72	Sunshine Imports		grocery	grocery	1		948.9	1289		3.6	lp	2026-10
+gerrard st e	76	Som Tum Jinda		restaurant	noodles	1	-1	955.3	1295.7	x	7	mflp	2026-12
+gerrard st e	80	Gallery Arcturus		gallery	gallery	1		969.7	1296	x	4	mp	2026-12
+gerrard st e	86	18 Feet		cafe	cafe	1	0	989.2	1292.8	x	6	mfl	2026-11
+gerrard st e	96	Bocconcini Pizza and Wings		restaurant	italian	1		1000.4	1292.4	x	7	mflp	2026-12
+gerrard st e	96	Fat Bastard Burrito		fastfood	counter	1	0	1037.6	1292.7	x	7	mflp	2026-08
+gerrard st e	96	K.P Convenience Store		convenience	convenience	1		1013	1285.1		3	l	2026-09
+gerrard st e	96	Neill-Wycik Hotel		hotel	hotel	1		1029.8	1284.9	x	2.2	m	2025-05
+gerrard st e	102	Pita Land		fastfood	counter	1		1055.9	1294.8	x	7	mflp	2026-12
+gerrard st e	110	Active Green + Ross		other	bureau	1		1075.2	1286.5	xh	3	m	2025-09
+gerrard st e	117	Jarvis Market		grocery	grocery	1	0	1129.7	1331.1	x	6.6	mlp	2026-12
+gerrard st e	161	Take A Walk On The Wildside		fashion	fashion	1		1279.2	1326.1	x	4	mp	2026-12
+gerrard st e	163	Gerrard Early Learning Centre		office	bureau	2		1287.8	1327.9	x	6	mf	2026-10
+gerrard st w	44	Abra Cleaners		other	cleaners	1		463.3	1290.3	x	3.6	mp	2026-09
+gerrard st w	44	Dixie Uniforms		fashion	fashion	1	0	474.9	1288.7	x	4	mp	2026-12
+gerrard st w	44	Hailed Coffee		cafe	cafe	1	0	482.3	1284	x	5.4	mflp	2026-12
+gerrard st w	44	Martina's Nail Place		beauty	spa	1	0	446.4	1289.9	x	6.6	mclp	2026-06
+gerrard st w	44	Panago		fastfood	pizza	1	0	435.3	1292.7	x	7	mflp	2026-12
+gerrard st w	70	Tim Hortons		cafe	cafe	1		372.4	1294.7	x	7	mflp	2026-12
+gerrard st w	72	Bom Bibimbap		restaurant	noodles	1	0	362.6	1295.8	x	7	mflp	2026-11
+gerrard st w	72	Downtown Toronto Honey Massage		beauty	spa	1		366.5	1295.9	x	2.5	m	2026-05
+gerrard st w	72	Spring Green		beauty	spa	1	1	366.2	1293.4	x	6	ml	2026-09
+gerrard st w	76	Native Medicine Garden		cannabis	cannabis	1		354.5	1295.9	x	3	m	2025-10
+gerrard st w	76	Wow! Shushi Bar		bar	cocktail	1	0	346.8	1294.9	x	6.6	mflp	2026-12
+gerrard st w	78	For Lease		office	bureau	2	0	345.1	1287.2	xv	1.5	m	2024-07
+gerrard st w	84	Jimmy's Coffee		cafe	cafe	1		333.7	1292.9	x	7	mflp	2026-12
+gerrard st w	91	For Lease		office	bureau	2	0	282	1327.4	xv	1.5	m	2025-04
+gibson ave	2	Angora Studio		beauty	hair	1	1	569.7	-833.2		3	cl	2026-10
+glen morris st	7	Early Learning Centre		office	bureau	2		-696.9	351.8	xh	3	m	2026-04
+gloucester st	12	NEO Coffee Bar		cafe	cafe	1		664.1	431.1	x	6	mfl	2026-09
+gloucester st	21	Bumpkin's		restaurant	bistro	1		706.2	464.2	xh	4.4	mfl	2026-09
+gloucester st	29	Kiiara K Beauty		beauty	spa	1	0	726.7	456		3	c	2026-08
+gloucester st	68	Victoria's Mansion		hotel	hotel	1		879.5	413.8	x	3	m	2025-12
+granby st	89	Bulldog Coffee		cafe	cafe	1		954.9	1176.4	x	4.8	mflp	2026-12
+granby st	100	Curo		other	clinic	2		982.4	1127.5	x	3	m	2026-05
+grenville st	5	T Dot Dental		other	clinic	2	0	583.3	966.2	x	4	mp	2026-12
+grenville st	18	Rapport Credit Union		bank	bank	1	0	525	938	x	2.2	m	2025-04
+grenville st	23	MIA Brunch Bar		restaurant	breakfast	1		523.1	966.1		3.6	flp	2026-10
+grenville st	38	Running Room		fashion	streetwear	1		415.3	934	x	3.3	mp	2026-12
+grenville st	57	Hair 'n Mirror Studio		beauty	hair	1		350.7	966.5	x	6.2	mclp	2026-12
+grenville st	76	Extreme Pita		fastfood	counter	1	0	290.3	928.2		5.5	flp	2026-12
+grenville st	76	Rexall		pharmacy	pharmacy	1		290.3	928.2		5.5	flp	2026-12
+grenville st	76	Sushi 9		fastfood	sushi	1	0	290.3	928.2		4	flp	2026-12
+grenville st	76	Sutherland-Chan Massage Therapy Clinic		beauty	spa	1	0	329.2	927.9	x	3.5	mp	2026-12
+grenville st	93	The Soundpost		books	books	1		216.8	974.2	xh	4	mp	2026-12
+grosvenor st	20	Metro Central YMCA		gym	gym	1		517	797.1	xh	3	m	2025-10
+harbord st	55	Athletic Centre		gym	gym	1		-748.2	460.8	x	4	mp	2026-12
+harbord st	55	Second Cup		cafe	cafe	1		-716.6	466.6		3	fl	2026-12
+harbord st	73	Kokoro Japanese Sushi House		restaurant	sushi	1		-858.9	434.1	x	6.6	mflp	2026-11
+harbord st	77	Sivananda Yoga Vedanta Centre		gym	gym	1		-872.7	434.6	x	4	mp	2026-12
+harbord st	81	Yasu Toronto		restaurant	sushi	1		-893.1	435.9		4	flp	2026-12
+harbord st	84	Bakka-Phoenix Books		books	books	1		-855.2	408	x	2.2	m	2025-02
+harbord st	87A	Topcuts		beauty	hair	1	0	-900.8	432.9	x	6	mcl	2026-12
+harbord st	87B	Little Mind Body Clinic		beauty	spa	1		-905.7	432.6	x	2.5	m	2026-07
+harbord st	88	piano piano		restaurant	bistro	1		-860.9	407.8	x	5.2	mfl	2026-11
+harbord st	89	Bar Eugenie		bar	cocktail	1		-911.9	432.4	x	6	mfl	2026-10
+harbord st	90	For Lease		office	bureau	2	0	-869.2	407.9	xv	1.5	m	2024-08
+harbord st	92	For Lease		office	bureau	2	0	-873.2	407.5	xv	1.5	m	2024-08
+harbord st	93	Magic Noodle		restaurant	noodles	1		-923.6	433.7	x	5.2	mfl	2026-11
+harbord st	95	Parquet		restaurant	bistro	1		-932.5	438.4	x	6	mfl	2026-10
+harbord st	96	Dreyfus		restaurant	bistro	1	0	-891	405.4	x	5.2	mfl	2026-11
+harbord st	100	Almond Butterfly		cafe	cafe	1		-909.7	406.1	x	5.2	mfl	2026-12
+harbord st	100	Salon Solis		beauty	hair	1	1	-903.1	403.1		3	cl	2026-05
+harbord st	100B	Exotic Vapes		convenience	convenience	1		-907.7	403		3	l	2026-05
+harbord st	102	Aifam Sandwich Shop		restaurant	italian	1	-1	-906.2	406.1	x	6	mfl	2026-09
+harbord st	106	Lumos Cafe		cafe	cafe	1		-920.6	403.6		3	fl	2026-10
+harbord st	106	Spence		gallery	gallery	1		-920.1	405.8	x	2.2	m	2025-03
+harbord st	112	Maven Toronto		restaurant	bistro	1		-931.4	405.5	x	5.2	mfl	2026-10
+harbord st	115	Harbord Bakery & Calandria		bakery	bakery	1	0	-999.5	429.5	xh	5.2	mfl	2026-11
+harbord st	121	For Lease		office	bureau	2	0	-1043.7	430.6	xv	1.5	m	2025-04
+harbord st	128	Things Japanese		home	gifts	1		-998.3	407	x	3	m	2025-10
+harbord st	132	Harbord Esso Convenience		convenience	convenience	1		-1011.3	386.9		3	f	2026-12
+harbord st	141	Matha Roti		restaurant	bistro	1		-1155.5	426.8	x	5.2	mfl	2026-10
+harbord st	147	Blondie's Pizza		fastfood	pizza	1		-1167	426.6	x	6	mfl	2026-11
+harbord st	147	Harbord Fish and Chips		fastfood	counter	1		-1169.2	426.9		3	f	2026-02
+harbord st	150	For Lease		office	bureau	2	0	-1076	399.8	xv	1.5	m	2024-08
+harbord st	154	The Rock Store		convenience	grocery	1		-1103.2	403.4	x	2.2	m	2024-08
+harbord st	159	The Curl Ambassador		beauty	hair	1	0	-1204.8	427	x	5.2	mcl	2026-04
+harbord st	161	Emmer		bakery	bakery	1		-1211.1	426.2	x	6	mfl	2026-07
+harbord st	171	Brow Artisto		beauty	spa	1		-1263.5	424.3	x	5.2	mcl	2026-03
+harbord st	172	COIN O RAMA Laundromat		other	cleaners	1		-1163.5	400.6	x	1.4	m	2023-10
+harbord st	175	Willy Wacky Candy Shop		fastfood	sweets	1		-1275.7	428.9		3	fl	2026-08
+harbord st	195	Fantasy Kitchen CO		restaurant	bistro	1		-1321.3	422.6		3	fl	2026-11
+harbord st	201	Bampot		restaurant	bistro	1		-1383.5	422.6	x	5.2	mfl	2026-11
+harbord st	215	Krispy Kreme		fastfood	sweets	1		-1413.6	422.8	x	2.5	m	2026-08
+hart house cir	7	Hart House Library		books	books	1	1	-215.1	532.6	x	3	m	2025-10
+hart house cir	7	Hart House Theatre		theatre	theatre	1		-177.7	532.5	x	3	m	2026-05
+hart house cir	7	Justina M. Barnicke Gallery		gallery	gallery	1	0	-229.3	523.8	x	3	m	2025-11
+hart house crcl	7	The Arbor Room		restaurant	bistro	1		-192.9	532.4	x	4.4	mf	2026-11
+hayden st	7	Lu Dream Spa		beauty	spa	1		635.9	123.8		3	c	2026-11
+hayden st	15	Suski Biryani House		restaurant	bistro	1		661.9	122.1	x	6	mfl	2026-03
+hayden st	25	Hayden Charles Dental Care		other	clinic	2	0	752	127.4	x	3	m	2026-12
+hazelton ave	5	Kiton Toronto		fashion	fashion	1		158.3	-200.3	x	2.2	m	2025-04
+hazelton ave	5	V Hazelton		fashion	fashion	1		157.8	-205.4	x	2.2	m	2025-04
+hazelton ave	9	Sheacoco Beauty Lounge		beauty	hair	1	-1	167.4	-230.2		3	l	2026-12
+hazelton ave	12	Gallery Gevik		gallery	gallery	1		134.4	-243.9	x	2.2	m	2025-04
+hazelton ave	12	Gallery Phillip		gallery	gallery	1		107.8	-260.9	x	1.4	m	2023-11
+hazelton ave	13	Heffel Fine Art Auction House		gallery	gallery	1		161.6	-232.8	x	2.2	m	2025-04
+hazelton ave	14	Derek Rose		fashion	fashion	1		135	-248.5	x	2.2	m	2025-04
+hazelton ave	16	Loch Gallery		gallery	gallery	1		135.3	-258	x	2.2	m	2025-04
+hazelton ave	18	JAMES PERSE		gallery	gallery	1		135.1	-265.9	x	2.2	m	2025-04
+hazelton ave	33	Is Beauty Clinic		beauty	hair	1		170	-290.2		3	l	2026-05
+homewood ave	2	Adina Photo		gallery	gallery	1		1330.8	1050.6	x	3	m	2026-07
+hoskin ave	5	Acacia Cafe		cafe	cafe	1		-224.7	426.6	x	5.2	mfl	2026-12
+howland ave	268	Chadwick's Craft Kitchen & Bar		restaurant	noodles	1		-1220.8	-921.5	x	4.4	ml	2026-10
+howland ave	268	Fanny Chadwick's		restaurant	bistro	1		-1226.6	-920.8		3	f	2026-03
+huron st	364	Bibimbap		fastfood	noodles	1		-639.7	318.4	x	5.2	mf	2026-01
+huron st	364	Cookee cookie		fastfood	sweets	1		-644.5	315.9		3	fl	2026-09
+huron st	364	Dada Gimbap		restaurant	bistro	1		-644.5	315.9		3	fl	2026-06
+huron st	364	Toroast		fastfood	counter	1		-638.6	318.6	x	5.2	mfl	2026-10
+huron st	370	Campus Coop		office	bureau	2		-648.3	292.1	xh	4.4	mf	2026-09
+irwin ave	2	Caphelia Cafe		cafe	cafe	1		590.6	413.2	x	6	mfl	2026-12
+irwin ave	3	Cream Cheese Nail		beauty	spa	1	1	594.2	437.1		3	c	2026-01
+irwin ave	3	Nui Vision		other	optician	1	1	596.4	437.2	x	3	m	2025-10
+irwin ave	4	Ethiopian House Restaurant		restaurant	bistro	1		580.1	413.2	x	6	mfl	2026-09
+irwin ave	5	Kojin's grooming Studio for Men		beauty	hair	1		588.9	436.4		3	cl	2026-08
+irwin ave	11	Eleven		beauty	hair	1		566.8	437.6	x	2.8	mc	2025-04
+irwin ave	12	Coaté nails		beauty	spa	1	1	549.7	404.2	x	6	mcl	2026-07
+irwin ave	12	Tailspin Dog Spa		home	gifts	1	-1	553.3	413.4	x	3	m	2025-10
+irwin ave	13	Extreme Wellness		beauty	spa	1		561	440.2		3	cl	2026-10
+irwin ave	14	Leena's Cookies		fastfood	sweets	1	-1	547.5	399.2		3	fl	2026-07
+irwin ave	14	Rapunzel Hair		beauty	hair	1	1	547.6	402.5	x	6	mcl	2026-12
+irwin ave	14	The Cutting Room		beauty	hair	1	-1	547.5	413.4	x	6	mcl	2026-09
+irwin ave	19	Maison Akari		beauty	spa	1		550.5	438.2	x	6	mcl	2026-06
+isabella st	3	Zagmachi		cafe	cafe	1		642.6	336.8	x	6	mfl	2026-11
+isabella st	5	The Nutition Bar		fastfood	counter	1		648.2	335.6	x	6	mfl	2026-11
+isabella st	7	Hone Fitness		gym	gym	1		650.8	337.2	x	1.4	m	2023-11
+isabella st	9	Rabba		convenience	convenience	1		663.6	338.8	x	4.4	mfl	2026-11
+isabella st	9	Solexotica		beauty	spa	1	1	664.4	343.3	x	1.8	m	2025-10
+isabella st	10	The Artful Dodger		bar	pub	1		664.8	311.7	x	6	mf	2026-06
+isabella st	14	Pace Pharmacy		pharmacy	pharmacy	1		675.1	311.7	x	3	m	2026-05
+isabella st	16	Ehwa Restaurant		restaurant	noodles	1		680.9	311.3	x	6	mfl	2026-11
+isabella st	30	Marathon Cafe		cafe	cafe	1		735.2	298		3	fl	2026-10
+isabella st	34	The ArQuives		books	books	1		764.5	301.5	x	3	m	2026-04
+isabella st	66	Say Coffee		cafe	cafe	1	0	881.6	312.7	x	6	mfl	2026-11
+jackes ave	7	Jackes Convenience		convenience	convenience	1		699.5	-1636		3	fl	2026-11
+jarvis st	278	Harvey's		fastfood	burger	1		1115.5	1293.2	xh	7	mflp	2026-12
+jarvis st	296	KC's Convenience		convenience	convenience	1	0	1121.3	1240.1	x	1.4	mp	2025-10
+jarvis st	300	Ramada Plaza		hotel	hotel	1		1109.7	1188.9	x	3.2	mp	2026-12
+jarvis st	406	The Shoe Room		fashion	fashion	1		1120.2	840.9	x	1.4	m	2023-02
+jarvis st	449	The Blake House		restaurant	bistro	1		1177	842.7	xh	4.4	mfl	2026-11
+jarvis st	505	A&W		fastfood	burger	1		1157	614.1	x	6	mfl	2026-07
+jarvis st	505	Petro Canada		convenience	convenience	1		1176.1	600		3	f	2026-07
+jarvis st	515	The Keg		restaurant	bistro	1	0	1193	582.5	xh	6	mf	2026-12
+jarvis st	568	Rooster Coffee House		cafe	cafe	1		1118.6	239.8	x	6	mfl	2026-07
+jarvis st	570	Papa John's		fastfood	pizza	1	0	1119.4	226	x	6	mfl	2026-10
+jarvis st	580	Rabba Marché		convenience	convenience	1		1120	217.2	x	6	mfl	2026-12
+kendal ave	142	La Dolce Vita		fastfood	counter	1		-1040.3	-1097.1	x	3.8	mfl	2026-04
+kendal ave	142	Subway		fastfood	counter	1	0	-1042.1	-1109.9	x	3.8	mfl	2026-10
+kendal ave	146	INS Market		convenience	convenience	1		-1024	-1130.5		1.6	f	2024-11
+kensington ave	72	Tres Piggies		restaurant	bistro	1		-968.1	1359	x	2.5	m	2026-09
+kensington ave	75	Kensary		cannabis	cannabis	1		-966.7	1344.1	x	3	m	2026-05
+kensington ave	79	For Lease		office	bureau	2	0	-945.2	1353.7	xv	1.5	m	2026-08
+kings college cir	1	MedStore		pharmacy	pharmacy	1	-1	-164.4	892.7	x	3	m	2026-09
+kings college cir	15	University College Library		books	books	1	1	-265.9	620.8	x	5.5	mp	2026-12
+kings college crcl	1	Chicha San Chen		cafe	tea	1		-267.8	821.1		3	f	2026-10
+kings college crcl	1	Starbucks		cafe	cafe	1		-267.8	821.1		3	f	2026-02
+kings college crcl	1	U of T Medical Science		restaurant	bistro	1		-267.8	821.1		3	f	2026-10
+kings college crcl	9	Kibo Cafe - Gerstein Libray		cafe	cafe	1		-201.4	704		3	f	2026-08
+kings college crcl	15	Diabolo's Coffee Bar		cafe	cafe	1		-292.4	618.9		3	f	2026-02
+kings college rd	10	Engineering & Computer Science Library		books	books	1	1	-340	894.6	x	5.5	mp	2026-12
+kings college rd	10	Hard Hat Cafe		cafe	cafe	1	-1	-367.7	905.8	x	5.4	mflp	2026-12
+kings college rd	10	Veda		fastfood	counter	1	-1	-370.3	905.8	x	4.4	mfl	2026-12
+lippincott st	74	SUSHI HUB/ Dumpling Drip		restaurant	sushi	1		-1338.6	978.8		3	f	2026-09
+lippincott st	76	Happy Burger		fastfood	burger	1		-1351.7	955.1	x	6	mf	2026-09
+lippincott st	249	Pizza Gigi		fastfood	pizza	1	0	-1321.5	423.6	x	5.2	mfl	2026-06
+macpherson ave	5	Greenhouse Juice Co.		fastfood	sweets	1		580.9	-1005.1	x	3.8	mfl	2026-11
+madison ave	14	Madison Pub		bar	pub	1	0	-750.3	-119.5	xh	6	mf	2026-12
+madison ave	39	Ontario DBT Centre		other	clinic	2		-691.4	-216.2	x	3	m	2025-11
+madison ave	54	Renascent Madison Avenue Centre		other	clinic	2		-738.2	-311.9	xh	5.2	mf	2026-11
+madison ave	215	Gleam & Sip		fastfood	counter	1		-686.2	-935.2		3	fl	2026-08
+maitland pl	77	C P Convenience		convenience	convenience	1		1211.7	808.7		3	l	2026-11
+maitland st	95	Unholy Donuts		fastfood	sweets	1		961.4	769.8	x	6	mfl	2026-08
+major st	168	Haku Izakaya		restaurant	sushi	1		-1043.6	402.2		3	fl	2026-11
+mccaul st	164	Krispy Kreme		fastfood	sweets	1		-265.6	1436.7	x	2.5	m	2026-06
+mccaul st	166	Jimmy's Coffee		cafe	cafe	1		-265.2	1428.6	x	2.5	m	2026-06
+mccaul st	168	The McCaul		hotel	hotel	1		-266.5	1417.4	x	3	m	2026-06
+mount pleasant rd	1	Tim Hortons		cafe	cafe	1		1185.2	165.6		3	l	2026-03
+murray st	2	Bread & Bowl		bakery	bakery	1		-134.7	1412.2	x	2.5	m	2026-06
+nassau st	69	Paul's Boutique		books	books	1		-1102.3	1263.2	x	5.4	mlp	2026-12
+nassau st	69	Ronnie's Local 069		bar	pub	1		-1085	1264.5	x	4.8	mflp	2026-12
+nassau st	75	Harmony Cafe		cafe	cafe	1	1	-1117.4	1262.5	x	6.2	mflp	2026-12
+nassau st	77	Wheels 4 Rent		office	bureau	2		-1121.2	1266.6		4	lp	2026-12
+nassau st	90	Nassau Variety		convenience	convenience	1		-1194.9	1235.4		3	l	2026-10
+nassau st	90	Yarns Untangled		fashion	fashion	1		-1188.7	1233.9	x	3	m	2025-09
+oxford st	64	The Cottage Cheese		restaurant	bistro	1		-1075	1136.4	x	7	mflp	2026-12
+pears ave	160	Cafe X Bica		cafe	cafe	1	0	-219.5	-816.9		3	fl	2026-11
+poplar plains rd	1	Summerhill Nursery & Floral		home	florist	1		-386	-1041.8	xh	2.2	m	2024-12
+price st	8	Gee Beauty		beauty	spa	1	0	673	-1125.9		3	cl	2026-12
+price st	44	Toronto Lawn Tennis Club		gym	gym	1		795.3	-1119.2	x	3	m	2026-07
+prince arthur ave	8	Dina Alonzo Bridal & Evening Wear		fashion	fashion	1		-64.7	-169.9	xh	2.2	m	2025-02
+prince arthur ave	36A	Trattoria Fieramosca		restaurant	italian	1		-222	-155.1	x	5.2	mfl	2026-08
+prince arthur ave	37	Opus Restaurant		restaurant	bistro	1	0	-223.2	-120.6	x	5.2	mfl	2026-11
+prince arthur ave	39	Duke of York		restaurant	pub	1	0	-238.4	-120.8	x	6	mfl	2026-12
+prince arthur ave	40	Bochner Eye Institute		other	clinic	2		-257.5	-165.6	xh	2.2	m	2025-04
+queens park	78	Bora Laskin Law Library		books	books	1		-104.8	315.1	xh	3	m	2026-02
+queens park	78	Terima Coffee + Pantry Bar		cafe	cafe	1		-64.3	318.6	x	6	mf	2026-09
+queens park	78	University of Toronto Bookstore		books	books	1		-74.6	307.9	x	3	m	2026-11
+queens park	80	Edward Johnson Building Music Cafe		cafe	cafe	1		-103.8	231.6		3	f	2026-09
+queens park	80	MacMillan Theatre		theatre	theatre	1		-103.5	205.4	x	3	m	2026-01
+queens park	80	Walter Hall		theatre	theatre	1		-102.3	231	x	3	m	2026-01
+queens park	100	Royal Ontario Museum		gallery	gallery	1		-76.4	93.3	xh	3	m	2026-06
+queens park	111	Clay		restaurant	bistro	1	2	42.2	97.4	x	4.4	mf	2026-12
+queens park	111	Gardiner Museum		gallery	gallery	1		54.4	86.5	xh	3	m	2026-12
+queens park cres e	71	E. J. Pratt Library		books	books	1		141.4	325.3	xh	3	m	2026-07
+queens park cres e	75	Emmanuel College Library		books	books	1		40.9	265.4	x	2.2	m	2025-04
+robert st	16	Robert Street Cookies		restaurant	sweets	1		-971.9	938.2		3	f	2026-05
+robert st	196	rasa		restaurant	bistro	1		-957.4	406.7	x	6	mfl	2026-10
+roden pl	20	My's Hair		beauty	hair	1		530.7	-580.5		3	cl	2026-12
+roxborough st e	2	Totem Life Science		other	clinic	2	0	643.6	-888.2	x	4.4	ml	2025-12
+roxborough st w	2	Gee Beauty		beauty	spa	1		595	-922.7		3	cl	2025-10
+scollard st	6	Caffe Di Portici		restaurant	italian	1	0	550.8	-289.9	x	3.8	mfl	2026-10
+scollard st	28	Old English grooming Club		beauty	hair	1		511.4	-295.3		3	cl	2026-03
+scollard st	30	Allana Davis Studio		beauty	spa	1		508.2	-287.8		3	c	2026-07
+scollard st	30	The Noble Society		beauty	hair	1		506.7	-285.9	x	4.4	ml	2025-12
+scollard st	55	Buca Osteria & Bar		restaurant	italian	1		468	-249.3	x	6	mfl	2026-12
+scollard st	68	Lucid Salon		beauty	hair	1	-1	355.1	-296.9		3	cl	2025-12
+scollard st	68	Salon Dew		beauty	hair	1	0	355.1	-296.9		3	cl	2026-09
+scollard st	68	Slick Wax Bar		beauty	spa	1		355.1	-296.9		1.6	c	2024-06
+scollard st	76	Caja Studio		beauty	hair	1		334.8	-289.8		3	cl	2026-01
+scollard st	76	Gilla's Salon & Spa		beauty	spa	1	1	334.8	-289.8		3	cl	2026-02
+scollard st	80	Sugar Bloom Beauty		beauty	spa	1	-1	320.4	-289.2		3	cl	2026-11
+scollard st	80	The Brow House		beauty	spa	1		320.4	-289.2		3	c	2025-06
+scollard st	84	Fake Beauty		beauty	hair	1	0	309.3	-295.6		3	cl	2026-02
+scollard st	85	5Fa grooming Club		beauty	hair	1		318.4	-258.1		3	cl	2026-07
+scollard st	105	Agora Yorkville		restaurant	bistro	1		254.8	-254.2	x	6	mfl	2026-12
+scollard st	122	Sassoon Salon		beauty	hair	1		192.1	-300.8		3	cl	2026-07
+scrivener sq	5	Dark Horse Espresso Bar		cafe	cafe	1		649.3	-1163.1		3	l	2026-10
+scrivener sq	10	LCBO		grocery	liquor	1		658.5	-1240.4	xh	2.2	m	2024-07
+sherbourne st	410	For Lease		office	bureau	2	0	1413.9	893.4	xv	1.5	m	2026-07
+sherbourne st	410	Phoenix Concert Theatre		theatre	theatre	1		1427.2	910	x	3	m	2026-07
+sherbourne st	462	Sweet Addictions		bakery	bakery	1		1436.3	698.8	x	2.5	m	2026-07
+sherbourne st	464	Sarvi Indian Cuisine		restaurant	bistro	1		1435.9	692.4	x	2.5	m	2026-07
+sherbourne st	466	Lemay Beauty Salon & Spa		beauty	hair	1		1436.4	687.4	x	2.5	m	2026-07
+sherbourne st	556	Gabby's		bar	pub	1		1434.7	315	x	2.5	m	2026-08
+sherbourne st	556	Isabella Hotel and Suites		hotel	hotel	1		1431.1	282.9	x	3	m	2026-08
+sherbourne st	592	Maison Selby		restaurant	bistro	1		1435	138.1	x	2.5	m	2026-08
+sherbourne st	600	Eesha Health Centre		other	clinic	2	2	1435.5	75	x	3	m	2026-08
+sherbourne st	600	Hear Right Canada		other	optician	1	0	1435.3	72.7	x	3	m	2026-08
+sherbourne st	600	LifeLabs Medical Laboratory Services		other	clinic	2	1	1435.3	89.7	x	3	m	2026-08
+sherbourne st	600	Rosedale Pharmacy		pharmacy	pharmacy	1		1436	103.3	xh	3	m	2026-08
+sherbourne st	600	Sherbourne Dental Associates		other	clinic	2	0	1436.3	106.6	x	3	m	2026-10
+sherbourne st	600	Sushi Cafe		restaurant	sushi	1		1436.2	109.2	x	2.5	m	2026-08
+sherbourne st	600	TravelMed Vaccine Centre		other	clinic	2	1	1435.7	95.6	x	3	m	2026-08
+sherbourne st	606	Seoul Food		restaurant	noodles	1		1435.7	52.5	x	2.5	m	2026-08
+sherbourne st	608	Bloor-Sherbourne Pharmacy		pharmacy	pharmacy	1		1433.8	47.9	x	3	m	2026-08
+simcoe st	300	Hasty Market		convenience	convenience	1		-83.6	1438.4	x	3	m	2026-06
+spadina ave	117	Tim Hortons		cafe	cafe	1		-809.9	-499.9		3	f	2026-09
+spadina ave	327	AnimeXtreme		books	books	1		-783.3	1413.3	x	3	m	2026-10
+spadina ave	327	Isaan Der		restaurant	noodles	1		-782.7	1418.2	x	2.5	m	2026-10
+spadina ave	327	Shivaga Health and Wellness		beauty	spa	1	1	-783	1410.7	x	2.5	m	2026-10
+spadina ave	327	Tin Drum Tattoo Studio		beauty	spa	1	1	-781.1	1411	x	2.5	m	2026-10
+spadina ave	329	Uncle Otis		fashion	fashion	1		-782.9	1404.7	x	3	m	2026-05
+spadina ave	331	August 8 Dim Sum + Sushi		restaurant	sushi	1		-780.8	1399.9	x	2.5	m	2026-10
+spadina ave	333	Mr. Fish		restaurant	chinese	1	0	-782.2	1395.6	x	6	mfl	2026-10
+spadina ave	333	Yume		other	arcade	1	1	-782.4	1392.5	x	3	m	2026-08
+spadina ave	337	LCBO		grocery	liquor	1		-767.2	1383.5	x	3	m	2026-10
+spadina ave	339	Hao's Bistro		restaurant	bistro	1		-779.7	1354.2	x	6	mfl	2026-12
+spadina ave	341	Cha Tra Mue		cafe	tea	1		-782.2	1349.5	x	6	mfl	2026-07
+spadina ave	343	Sangs Great Food		restaurant	bistro	1		-774	1337.5		3	fl	2026-10
+spadina ave	345	Mashion Bakery		bakery	bakery	1		-781.4	1336.7	x	7	mflp	2026-12
+spadina ave	347	Spadina Clinic		other	clinic	2		-781.9	1331.9	x	1.4	m	2024-04
+spadina ave	350	Phở Hưng		restaurant	noodles	1		-829.1	1409.8	x	2.5	m	2026-07
+spadina ave	352	Minh Châu Jewellery and Watches		jewelry	jewelry	1		-828.8	1406.8	x	3	m	2026-08
+spadina ave	353	For Lease		office	bureau	2	0	-782.3	1313.9	xv	1.5	m	2026-07
+spadina ave	353	New Sky Garden		restaurant	chinese	1		-766.6	1312.5		4	fp	2026-12
+spadina ave	354	Chaoshan Beef Hotpot		restaurant	chinese	1		-827.2	1401.3	x	2.5	m	2026-10
+spadina ave	355	Daldongnae		restaurant	noodles	1	0	-781.7	1306.1	x	6.6	mflp	2026-10
+spadina ave	355A	Project Seoul		cafe	cafe	1	1	-778.6	1308.7	x	6.6	mflp	2026-12
+spadina ave	356	Canada Gifts		convenience	grocery	1		-827.4	1397	x	3	m	2026-08
+spadina ave	357	Super Vape		convenience	convenience	1	-1	-769.7	1298.9		3	l	2026-12
+spadina ave	357	Tastys Chicken & Donuts		restaurant	burger	1	0	-781.8	1300.3	x	7	mflp	2026-10
+spadina ave	358	Fudao Noodle House		restaurant	noodles	1		-826.9	1391.1	x	2.5	m	2026-10
+spadina ave	359	Fortune-King Hotpot		restaurant	chinese	1		-781.7	1295.6	x	6.6	mfp	2026-11
+spadina ave	359	Ten Miles B.B.Q 春风十里		restaurant	chinese	1		-769	1294.2		3.6	lp	2026-09
+spadina ave	360	Tap Phong Trading Company		home	gifts	1		-826.4	1378.7	x	3	m	2026-10
+spadina ave	361	California Beef Noodle King		restaurant	noodles	1		-781.9	1290.6	x	6.6	mflp	2026-12
+spadina ave	363	Creeps		fashion	fashion	1		-782	1284.3	x	4	mp	2026-12
+spadina ave	366	B&J Trading		convenience	grocery	1		-827.9	1327.7	x	4	mp	2026-12
+spadina ave	369	Yin Ji Chang Fen		restaurant	chinese	1		-781.6	1270.4	x	7	mflp	2026-12
+spadina ave	371	CoCo		cafe	tea	1		-781.3	1266.4	x	6.6	mflp	2026-11
+spadina ave	373	Flaming Noodles		restaurant	noodles	1		-781.6	1263.1	x	5.8	mflp	2026-11
+spadina ave	374	Kensington Corner		fastfood	counter	1		-835	1325.9		3	fl	2026-07
+spadina ave	375	Bank Bao		restaurant	noodles	1		-781.8	1259	x	5.4	mflp	2026-12
+spadina ave	377	HomeLife First Realty		office	bureau	2		-782.2	1248.4	x	2.2	m	2025-04
+spadina ave	379	Grossman's Tavern		bar	pub	1	0	-778.5	1243	x	7	mfp	2026-12
+spadina ave	380	Uncle Jacobs Cycles		fashion	streetwear	1		-828.1	1321.2	x	1.4	m	2024-04
+spadina ave	381	Sizzler Kabab		restaurant	bistro	1		-779.8	1216.6	x	6.2	mflp	2026-12
+spadina ave	382	Lan Cheng Xiang		restaurant	bistro	1		-834.7	1312.4		3	fl	2026-10
+spadina ave	382	Yeah Yeah Thai		restaurant	noodles	1		-828.4	1310.2	x	5	mfp	2026-10
+spadina ave	383	Anh Dao		restaurant	noodles	1		-780.9	1211.2	x	6.2	mflp	2026-12
+spadina ave	384	Plaiter Place		home	gifts	1		-827.7	1306.4	x	2	mp	2026-09
+spadina ave	385	Soul Made		fastfood	counter	1	0	-771.2	1204.3		3	f	2026-12
+spadina ave	385	Yogo Yugurt		cafe	cafe	1		-781.2	1206.3	x	5	mlp	2026-06
+spadina ave	386	Dental Office		other	clinic	2	1	-829	1300.7	x	3.6	mp	2026-09
+spadina ave	387	Jo's Cha		cafe	tea	1		-770.7	1199.7		3	fl	2026-10
+spadina ave	388	Rol San		restaurant	chinese	1		-827.9	1296.6	x	7	mflp	2026-12
+spadina ave	389	Collective		home	gifts	1		-780.1	1192.8	x	2.4	mp	2026-12
+spadina ave	392	Bad Dog Theatre Co.		theatre	theatre	1	0	-831.4	1290.2	x	3.6	mp	2026-09
+spadina ave	392	Canadian Watch		jewelry	jewelry	1	0	-830.2	1285.5	x	2.4	mp	2026-12
+spadina ave	393	Heval cafe		cafe	cafe	1		-779.5	1187.2		4	fp	2026-12
+spadina ave	394	Shuyi Tealicious	書亦燒仙草	cafe	tea	1		-829.4	1282.4	x	6.2	mflp	2026-12
+spadina ave	395	In Fashion		fashion	fashion	1		-781.8	1182.6	x	2.2	m	2025-05
+spadina ave	396	Printorium		office	bureau	1	0	-830.5	1277.9	x	1.6	mp	2026-12
+spadina ave	397	Han Bingo		cafe	cafe	1		-780.7	1177.2	x	5	mflp	2026-11
+spadina ave	398	Chungneon Cupbap 청년컵밥		restaurant	noodles	1	0	-833.9	1268.4		3.6	flp	2026-12
+spadina ave	398	Cosmo Cafe Bar		cafe	cafe	1	0	-833.9	1268.4		3.6	flp	2026-11
+spadina ave	399	Reiwatakiya		beauty	spa	1		-780.9	1170.9	x	6.2	mlp	2026-10
+spadina ave	400	Krispy Kreme		fastfood	sweets	1		-825.3	1240	x	7	mflp	2026-12
+spadina ave	401	For Lease		office	bureau	2	0	-780.6	1167.9	xv	1.5	m	2025-05
+spadina ave	402	Puzzle Mart		home	gifts	1		-824.5	1235.1	x	3.6	mp	2026-12
+spadina ave	403	J Hair		beauty	hair	1	0	-780.2	1161.6	x	7	mclp	2026-12
+spadina ave	403	Nail Diary Studio		beauty	spa	1	-1	-780.6	1161.9	x	6.6	mclp	2026-11
+spadina ave	404	House of Mush!		cannabis	cannabis	1		-824	1229.8	x	1.4	m	2024-04
+spadina ave	405	Tasty's Restaurant & Catering		restaurant	bistro	1		-780.9	1156.7	x	7	mflp	2026-12
+spadina ave	406	Spadina Convenience		convenience	convenience	1		-835.1	1222		3	fl	2026-08
+spadina ave	407	茶宴 Chayan		cafe	tea	1		-777.7	1150		3.6	flp	2026-12
+spadina ave	408	Elsa Fashions		fashion	fashion	1		-827.1	1221.9	x	1.4	m	2024-04
+spadina ave	409	A1 Stone Pot		restaurant	bistro	1		-780.2	1145.7	x	5.2	ml	2026-08
+spadina ave	410	New Ho King		restaurant	chinese	1		-825.3	1216.8	x	6.2	mflp	2026-12
+spadina ave	411	Play De Record		books	books	1		-780.4	1140.9	x	2.4	mp	2026-12
+spadina ave	412	Thai Country Kitchen		restaurant	noodles	1		-825	1213.4	x	6.2	mflp	2026-12
+spadina ave	413	Chinese Street Food		restaurant	chinese	1		-776.6	1135.3		3	l	2026-12
+spadina ave	413	Jian Bing Club		restaurant	chinese	1		-780.9	1138.3	x	7	mfp	2026-12
+spadina ave	414	Super Vape		convenience	convenience	1		-825.3	1205.7	x	4.4	ml	2026-06
+spadina ave	414B	Daniel's Art Supplies		gallery	gallery	1		-825	1208.1	x	1.6	mp	2026-11
+spadina ave	415	Crimson Teas		cafe	tea	1		-780.1	1134.6	x	5.4	mflp	2026-12
+spadina ave	416	Grandma's Kitchen	阿婆私房菜	restaurant	bistro	1		-825.3	1201.8	x	6.6	mflp	2026-11
+spadina ave	417	Gao Jun Chinese Arts & Crafts Center		gallery	gallery	1		-780.1	1129.9	x	1.4	m	2024-04
+spadina ave	417	Mexi-Pak FusionTaco´S		restaurant	bistro	1		-777.8	1126.3		3.2	flp	2026-12
+spadina ave	418	Canton Chili	喜悅軒	restaurant	chinese	1		-825	1197.5	x	7	mflp	2026-12
+spadina ave	419	Aunt Kui Rice Noodle		restaurant	noodles	1	0	-778.6	1122.8		3	fl	2026-09
+spadina ave	419	Kung Fu Duck		fastfood	chinese	1		-781.6	1122.2	x	5	mfp	2026-09
+spadina ave	421	Mother's Dumplings		restaurant	chinese	1	0	-781.4	1115.7	x	5.4	mflp	2026-12
+spadina ave	422	Duo Duo Fruit		grocery	market	1		-833.7	1188		3	fl	2026-09
+spadina ave	425	Lucky's Trading Co.		home	gifts	1		-781.6	1107.3	x	2.2	m	2025-04
+spadina ave	426	Cotton Best		convenience	grocery	1		-825.6	1177.6	x	2.4	mp	2026-12
+spadina ave	428	Furonto Impex		convenience	grocery	1		-825.7	1171.5	x	1.4	m	2024-04
+spadina ave	429	180° Smoke Vape Store		convenience	convenience	1	1	-775.2	1100.7	x	5.8	mlp	2026-10
+spadina ave	429	Tankx E-bike		fashion	streetwear	1		-781.3	1100.9	x	1.4	m	2024-04
+spadina ave	431	Korean Grillhouse		restaurant	noodles	1		-781.7	1094.9	x	5.8	mflp	2026-11
+spadina ave	435	Qin's Garden		restaurant	noodles	1		-781.5	1086	x	6.2	mflp	2026-12
+spadina ave	437	Cozy Grotto		home	gifts	1		-780.5	1081.1	x	3.2	mp	2026-12
+spadina ave	438	Emmo		fashion	streetwear	1	0	-826.6	1129.8	x	2.4	mp	2026-12
+spadina ave	438	Sahar		convenience	grocery	1		-827.1	1142.2	x	1.4	m	2024-04
+spadina ave	438	Toronto Hair Care		beauty	hair	1	0	-825.9	1123	x	5	mlp	2026-12
+spadina ave	439	Puuffy Bakery & Ice Cream		fastfood	sweets	1		-770.7	1079		3.6	flp	2026-12
+spadina ave	440	A Sezchuan Restaurant		restaurant	bistro	1		-825.8	1116.3	x	4.4	mfl	2026-10
+spadina ave	444	New Sky Restaurant		restaurant	bistro	1		-827.7	1105.4		3	fl	2026-10
+spadina ave	446	Tech Source		electronics	electronics	1		-825.6	1101.6	x	1.4	m	2024-04
+spadina ave	448	Gwartzman		gallery	gallery	1		-825.7	1095.6	x	2.4	mp	2026-12
+spadina ave	452	A&C Games		electronics	electronics	1		-829.7	1090.3	x	7	mlp	2026-12
+spadina ave	455	Smoke's Poutinerie		fastfood	burger	1	0	-778.3	974	x	6.6	mflp	2026-12
+spadina ave	455	Tim Hortons		cafe	cafe	1		-761.9	1000.2	x	7	mflp	2026-12
+spadina ave	455A	Jerk King		restaurant	bistro	1	0	-778.3	979.6	x	6	mfl	2026-10
+spadina ave	456	Little Town Story		restaurant	bistro	1		-843.1	1074.6		3	fl	2026-10
+spadina ave	456	Mr Yes Noodle House		restaurant	noodles	1		-843.1	1074.6		3	f	2026-04
+spadina ave	458	Subway		fastfood	counter	1		-824.8	1074.5	x	7	mflp	2026-12
+spadina ave	460	Honeymoon Dessert		cafe	cafe	1	0	-824.7	1069	x	5.4	mflp	2026-12
+spadina ave	464	El Mocambo Tavern		bar	pub	1		-824.9	1055	x	7	mfp	2026-12
+spadina ave	466	Smoke & Variety		convenience	convenience	1	0	-830.5	1047.6	x	6.6	mflp	2026-11
+spadina ave	474	Rexall		pharmacy	pharmacy	1		-833	1029.5	xh	8.5	mflp	2026-12
+spadina ave	484	10 Dean		cafe	cafe	1		-825.5	948.4	x	6	mfl	2026-09
+spadina ave	484	Waverley Bar		bar	cocktail	1		-845.8	961.3		3	l	2026-02
+spadina ave	486	Dina's Tavern		bar	pub	1		-840.1	953.3		3	f	2026-04
+spadina ave	620	Ukrainian Museum of Canada		gallery	gallery	1		-842	547.9	x	3.2	mp	2026-12
+spadina ave	648	Brothway		fastfood	counter	1		-833.6	406.2		3	fl	2026-11
+spadina ave	648	Mian & More		fastfood	counter	1	0	-833.6	406.2		3	fl	2026-11
+spadina ave	648	Myungrang Hotdog		fastfood	burger	1	0	-833.6	406.2		3	fl	2026-11
+spadina ave	648	Osaka Katsu Street		restaurant	sushi	1		-833.6	406.2		3	fl	2026-11
+spadina ave	650	Pig Out BBQ		restaurant	bistro	1		-819.7	399.8	x	5.2	mfl	2026-10
+spadina ave	651	Booster Juice		fastfood	sweets	1	0	-771.2	348.3	x	5.2	mfl	2026-12
+spadina ave	652	bb.q Chicken		fastfood	burger	1		-820	394.3	x	5.2	mfl	2026-10
+spadina ave	654	Cafe Value Cannabis Dispensary		cannabis	cannabis	1		-820.9	389	x	3	m	2026-05
+spadina ave	656	Cora Pizza		restaurant	breakfast	1		-820.4	381.8	x	6	mf	2026-10
+spadina ave	656	Shakes N Shawarma		restaurant	bistro	1		-828.8	382.6		3	fl	2026-11
+spadina ave	660	Casa Donato		restaurant	bistro	1		-822.5	365.4		3	fl	2026-10
+spadina ave	673	Bhoj Indian Cuisine		restaurant	bistro	1		-773.4	251.3	x	6	mfl	2026-10
+spadina ave	720	For Lease		office	bureau	2	0	-824.2	123.4	xv	1.5	m	2026-05
+spadina ave	720	Pharmasave		pharmacy	pharmacy	1	0	-822.4	151.6	x	3	m	2026-05
+spadina ave	720	Pita Land		fastfood	counter	1	0	-825.3	139.2	x	6	mfl	2026-09
+spadina ave	732	Three Cent Copy Centre		office	bureau	1		-816.6	102.6	x	2.2	m	2024-08
+spadina ave	740	A Little Day Spa		beauty	spa	1		-828	83.2		3	l	2026-04
+spadina ave	750	Daily Dumpling		fastfood	chinese	1	0	-866.2	13.4	x	6	mfl	2026-07
+spadina ave	750	Infinite Bean Cofee		restaurant	bistro	1	0	-848.8	41.5		3	fl	2026-09
+spadina ave	750	Majestic Shawarma		fastfood	counter	1	0	-859.2	14.7	x	5.2	mf	2026-10
+spadina cres	1	Cafe 059		cafe	cafe	1	0	-792.2	804	x	5.4	mflp	2026-12
+spadina rd	10	Toronto Public Library		books	books	1		-847.3	-127.1	xh	3	m	2026-11
+spadina rd	20	The Social Brew Cafe & Marketplace		cafe	cafe	1		-859.1	-226.4	x	2.5	m	2026-12
+spadina rd	24	Spadina Theatre		theatre	theatre	1		-850.2	-250.4	x	3	m	2026-12
+spadina rd	39	Taddle Creek Montessori		office	bureau	2		-795.3	-211.8	x	5.2	mf	2026-01
+spadina rd	237A	Bruno Men's Hair Stylists		beauty	hair	1		-794	-991.3	x	5.2	mcl	2026-04
+spadina rd	255	Toronto Archives		gallery	gallery	1		-749	-1163	xh	2.2	m	2024-12
+spadina rd	285	Spadina Museum		gallery	gallery	1		-755.5	-1406.5	x	3	m	2026-06
+st andrew st	6	Saigon Lotus		restaurant	noodles	1		-856.6	1409	x	2.5	m	2026-10
+st andrew st	28	Sunday Cyclery		fashion	streetwear	1		-926.4	1409.2	x	3	m	2025-07
+st george st		Ideal Catering		fastfood	burger	1		-488.7	534.1	x	1.3	m	2026-05
+st george st	55	Second Cup		cafe	cafe	1	1	-434.5	802.5	x	6	mfl	2026-12
+st george st	59	Knox College		office	bureau	2		-433.9	719.7	x	5.5	mp	2026-12
+st george st	75	Café Reznikoff		cafe	cafe	1		-462.3	516.5	x	5.2	mf	2026-09
+st george st	100	Caffe'in		cafe	cafe	1		-560.6	560.3	c	3	f	2026-03
+st george st	100	Kung Fu Tea		cafe	tea	1		-560.6	560.3	c	3	fl	2026-09
+st george st	100	Second Cup		cafe	cafe	1		-559	551.9	xc	6.2	mflp	2026-12
+st george st	100	Sid's Cafe		cafe	cafe	1		-560.6	560.3	c	3	f	2026-09
+st george st	100	Spring Rolls		fastfood	noodles	1		-539.7	608.2	xc	2.5	m	2026-09
+st george st	105	Second Cup		cafe	cafe	1		-428.3	282.8	x	5.2	mfl	2026-12
+st george st	105	The Exchange		fastfood	counter	1		-451	278.9		3	fl	2026-09
+st george st	111	Pizza Italia		fastfood	pizza	1		-457.9	221.9		3	f	2026-04
+st george st	120	Thomas Fisher Rare Book Library		books	books	1		-524	386.2	xh	3	m	2026-04
+st george st	130	Pauls Coffee		cafe	cafe	1		-524.4	333.5		3	f	2026-04
+st george st	130	Robarts Library		books	books	1		-555.2	332.5	xh	6	mf	2026-09
+st george st	150	Anyway Fruits		grocery	market	1		-526.3	154.5		3	f	2025-09
+st george st	206	Caring for Couples Counselling Center		other	clinic	2		-515.4	-382.2	x	3	m	2026-02
+st george st	206	Sherwood Tuck Shop		fastfood	counter	1		-518.2	-383.7		3	l	2026-05
+st george st	325	Gaby's Groceries		convenience	convenience	1		-497.4	-907.9	x	5.2	ml	2025-12
+st joseph st	5	Bar Volo		bar	cocktail	1		548.5	539.4	x	4.4	mfl	2026-11
+st joseph st	5	Lao Lao Bar		restaurant	noodles	1	0	557	516.1	x	6	mfl	2026-12
+st joseph st	5	The Alley		cafe	tea	1		561.1	514.5		3	f	2026-11
+st joseph st	6	Nabulu Coffee		cafe	cafe	1		572.3	480	x	5.2	mfl	2026-11
+st joseph st	8	Fuji Beauty Spa		beauty	spa	1		564.2	480.5		3	cl	2026-11
+st joseph st	29	Uncle Potato Noodle		restaurant	noodles	1	0	465.5	503.6		3	fl	2026-11
+st joseph st	29C	Togo cafe		cafe	cafe	1		535	510	x	6	mfl	2026-10
+st joseph st	31	8Diamondz		other	arcade	1		459	502.4		3	fl	2026-10
+st joseph st	33	Tokyo Sushi		restaurant	sushi	1		437.2	496.5	x	5.2	mfl	2026-10
+st joseph st	35	Choco Choo		restaurant	bistro	1		444	496.3		3	fl	2026-10
+st joseph st	113	John M. Kelly Library		books	books	1		232.2	523	xh	5.2	mf	2026-06
+st nicholas st	9	Tingles Bar		beauty	hair	1	1	560.9	576.4		1.6	c	2025-03
+st nicholas st	51	Avelo		restaurant	bistro	1		552.2	366.5	x	4.4	mf	2026-10
+st nicholas st	51	Awai Restaurant		restaurant	bistro	1		560.8	366		3	l	2026-09
+st nicholas st	63	Bruno Malfara Hair Studio		beauty	hair	1		552.7	335.4	x	1	m	2025-04
+st nicholas st	75	Alice Beauty Studio		beauty	spa	1		560.7	295.6		3	cl	2026-03
+st nicholas st	75	Cabano's Cheeseburgers		fastfood	burger	1	0	551.1	291.4	x	6	mfl	2026-11
+st thomas st	7	A Medical Spa		beauty	spa	1	0	275.4	122.3		3	c	2026-08
+st thomas st	7	Studio A		beauty	spa	1		275.4	122.3		3	cl	2026-08
+st thomas st	7	WDLT 117 Cafe		cafe	cafe	1	0	275.4	122.3		3	fl	2026-10
+st thomas st	18	Windsor Arms Hotel		hotel	hotel	1		231.3	66.7	x	4.4	mfc	2026-10
+st thomas st	23	Enigma Yorkville		restaurant	bistro	1	0	276.7	71.4	x	6	mfl	2026-12
+sultan st	1	Dessert Lady Cafe & Bakery		restaurant	sweets	1	0	311.2	110.8	x	5.5	mfl	2026-12
+sultan st	9	Tokyo Nails & Spa		beauty	spa	1		282.5	109.6		3	cl	2026-01
+university ave	585	Jimmy's Coffee		cafe	cafe	1		46.8	1243.2		3	fl	2026-10
+university ave	600	Bagels on Fire Cafe		bakery	bakery	1	0	-73.7	1280.8	c	3	l	2026-11
+university ave	600	Fruit Burst Juice & Nutrition Bar		fastfood	sweets	1		-73.7	1280.8	c	3.6	fp	2026-05
+university ave	600	Mount Sinai Hospital		books	books	1		-67.1	1291.8	xc	7	mfp	2026-12
+university ave	600	Rexall		pharmacy	pharmacy	1		-37.8	1267.7	xc	8.5	mflp	2026-12
+university ave	600	Second Cup		cafe	cafe	1	1	-39.2	1296.6	xc	4.8	mflp	2026-12
+university ave	610	Pinto		fastfood	counter	1		-51.9	1218.5		3	fl	2026-09
+university ave	610	Real Fruit Bubble Tea		cafe	tea	1		-51.9	1218.5		3	fl	2026-11
+university ave	610	Starbucks		cafe	cafe	1		-51.9	1218.5		3	fl	2026-11
+university ave	610	Tim Hortons		cafe	cafe	1	2	-60.8	1265.9	x	7	mflp	2026-12
+university ave	657	Tim Hortons		cafe	cafe	1	0	46.3	1129		3	fl	2026-12
+university ave	661	Aroma Espresso Bar		cafe	cafe	1		38.6	1127.2	x	4.8	mflp	2026-12
+university ave	661	FLOCK rotisserie + greens		fastfood	burger	1	0	38.7	1120.1	x	7	mflp	2026-12
+university ave	661	RBC		bank	bank	1		39.1	1113.3	x	4	mp	2025-10
+university ave	661	Starbucks		cafe	cafe	1		39.3	1100.3	x	4.8	mflp	2026-12
+university ave	700	BMO		bank	bank	1		-40.2	1137.2	xc	5.5	mp	2026-12
+university ave	700	Downtown Dental Centre		other	clinic	2	0	-97.4	1065.5	xc	4	mp	2026-12
+university ave	700	Ginkgo Floral Design		home	florist	1		-83.4	1077.5	xc	1.4	mp	2025-10
+university ave	700	INS Market		convenience	convenience	1	0	-84.3	1082.7	xc	6	mfl	2026-11
+university ave	700	Manchu Wok		fastfood	chinese	1	0	-91	1104.1	xc	8.5	mflp	2026-12
+university ave	700	Medical Canada		fashion	fashion	1	0	-87.2	1075	xc	1.4	mp	2026-09
+university ave	700	Mr. Souvlaki		restaurant	breakfast	1	0	-79.3	1111.7	c	4	fp	2026-03
+university ave	700	Shoppers Drug Mart		pharmacy	pharmacy	1		-37.1	1130.3	xc	8.5	mflp	2026-12
+university ave	700	Subway		fastfood	counter	1	0	-93.4	1098.7	xc	7	mflp	2026-12
+university ave	700	Sultan's Mediterranean Grill		fastfood	counter	1		-79.3	1111.7	c	3	fl	2026-10
+university ave	700	The Poke Box		fastfood	sushi	1		-85.3	1107.5	xc	7	mflp	2026-12
+university ave	700	Tim Hortons		cafe	cafe	1	0	-49.7	1059.4	xc	7	mflp	2026-12
+university ave	700	U&C Pharmacy		pharmacy	pharmacy	1		-59.1	1106.6	xc	1.4	mp	2026-09
+university ave	700	University Eye Clinic		other	clinic	2	0	-88	1071.1	xc	4	mp	2026-12
+walker ave	7	Kibo Sushi		restaurant	sushi	1		579.7	-1434	x	3.8	mfl	2026-04
+walton st	5	Pretty Yonge Thing		beauty	spa	1		592.2	1364.1	x	2.5	m	2025-11
+webster ave	1	Atmosphere Nails		beauty	spa	1	0	129.6	-552.8		3	c	2025-11
+wellesley st e	8	Canna Cabana		cannabis	cannabis	1	0	628.6	606	x	3	m	2025-09
+wellesley st e	8	Good Earth Coffeehouse		cafe	cafe	1	0	629.9	617.9	x	6	mfl	2026-10
+wellesley st e	8	The Halal Guys		fastfood	counter	1	0	628.7	600.9	x	6	mfl	2026-11
+wellesley st e	10	Meet U Nail Salon		beauty	spa	1	0	656	616.7		3	cl	2026-12
+wellesley st e	25	Dakgogi		restaurant	bistro	1	0	722.2	665.5		3	fl	2026-11
+wellesley st e	43	Sunnybrook Holland Centre		convenience	convenience	1		797.5	664.4	x	4.4	mf	2026-09
+wellesley st e	63	Rexall		pharmacy	pharmacy	1		898.8	639.8	x	3.8	ml	2026-12
+wellesley st e	64	For Lease		office	bureau	2	0	870.6	614.5	xv	1.5	m	2025-09
+wellesley st e	65	Loaded Pierogi		restaurant	bistro	1		898.4	650.5		3	fl	2026-09
+wellesley st e	65	Optimal Function Physiotherapy		other	clinic	2		904.5	655.2	x	1.4	m	2023-11
+wellesley st e	65	Second Cup		cafe	cafe	1		901.4	675.9	x	5.2	mfl	2026-11
+wellesley st e	65	TD		bank	bank	1		906.7	641.7	x	1.4	m	2024-06
+wellesley st e	66	Ho Team Nails Hair Beauty Salon		beauty	hair	1		889.6	618.2	x	6	mcl	2026-10
+wellesley st e	68	Pizza Pizza		fastfood	pizza	1		936.5	619.9	x	3.8	mfl	2026-11
+wellesley st e	72	Whiskful Thinking		bakery	bakery	1		948.2	619.9	x	6	mfl	2026-07
+wellesley st e	74	24/7 Vapes II		convenience	convenience	1	0	960.9	614.4		3	l	2025-09
+wellesley st e	74	Wellesley Convenience		convenience	convenience	1		953.3	619.9	x	4.4	mfl	2026-10
+wellesley st e	77	Freshii		fastfood	counter	1	0	947.8	658.5		3	fl	2026-12
+wellesley st e	77	Hero Certified Burgers		fastfood	burger	1		934.5	648.1	x	3.8	mfl	2026-07
+wellesley st e	77	Wine Rack		grocery	liquor	1	0	955	646.1	x	3.8	ml	2026-09
+wellesley st e	78	Rainbow Station		home	gifts	1		963.5	619.9	x	3	m	2026-02
+wellesley st e	79	Cho-kwok-lat		bakery	bakery	1	0	973	655.1	x	6	mfl	2026-07
+wellesley st e	100	Plaza 100 Tuck Shop		fastfood	counter	1	0	1082.7	581.7		3	l	2026-07
+wellesley st e	148	Rabba		convenience	convenience	1		1313.8	644	x	4.4	mfl	2026-10
+wellesley st e	148	Subway		fastfood	counter	1		1303.1	645.3	x	3.8	mfl	2026-10
+wellesley st e	154	Red Rocket Coffee		cafe	cafe	1	0	1329	644.7	x	3.8	mfl	2026-05
+wellesley st e	159	Domino's		fastfood	pizza	1		1434.9	649.6	x	2.5	m	2026-07
+wellesley st w	2	Henri's Optical		other	optician	1		598.1	617.2	x	3	m	2025-10
+wellesley st w	2	Slay Fruits		fastfood	sweets	1	0	592.8	620	x	6	mfl	2026-10
+wellesley st w	2	Super Vape		convenience	convenience	1		595.4	619.6	x	6	ml	2026-10
+wellesley st w	3	Gyoza & Go		restaurant	bistro	1	0	582.7	641.1		3	fl	2026-10
+wellesley st w	4	Exposures Photography		electronics	electronics	1	0	584.5	619.4	x	3	m	2025-10
+wellesley st w	4	Van-Thi Barber & Hair Stylist		beauty	barber	1	0	588.5	619.9	x	6	mcl	2026-08
+wellesley st w	7	Uming		electronics	electronics	2		577.8	641	x	3	m	2025-10
+wellesley st w	15	Hair Salon Headspa by Canadastyles		beauty	hair	1	1	536.1	643.1		3	l	2026-04
+wellesley st w	21	Cha Payom		cafe	tea	1	0	522.2	695.6	x	6	mf	2026-08
+wellesley st w	24	AH-So Sushi		fastfood	sushi	1		516.1	612.8		3	fl	2026-12
+wellesley st w	24	Lin Xiang Ning		fastfood	counter	1	0	516.1	612.8		3	fl	2026-06
+wellesley st w	24	Lu Dream Spa		beauty	spa	1		520	580.1	x	6	mc	2026-04
+wellesley st w	24	My Touch Beauty Spa & Salon		beauty	hair	1	0	498.8	617.8	x	4.4	mcl	2026-10
+wellesley st w	24	Rabba		convenience	convenience	1	0	518.3	616.9	x	6	mfl	2026-09
+wellesley st w	24	Yee's Hand Pulled Noodle		restaurant	noodles	1	0	516.1	612.8		3	fl	2026-09
+wellesley st w	24	ramen RAIJIN		restaurant	noodles	1	0	505	567.9	x	5.2	mfl	2026-09
+wellesley st w	56	Cha Cheng Tealato		cafe	tea	1		369.8	589.1		3	f	2026-04
+wellesley st w	56	Evviva Breakfast and Lunch		restaurant	breakfast	1		369.8	589.1		3	fl	2026-11
+wellesley st w	56	Rolltation		fastfood	counter	1	0	378.3	579.8	x	5.2	mfl	2026-11
+wellesley st w	56	Tim Hortons		cafe	cafe	1		380.3	594.2	x	6	mfl	2026-10
+willcocks st	20	New College		office	bureau	2		-705.5	613.2	x	4	mp	2026-12
+willcocks st	40	The Coffee Shed		cafe	cafe	1		-760.5	606.8		3	f	2026-12
+willcocks st	41	The Faculty Club Pub		bar	pub	1		-735.7	662.3		3	f	2026-07
+willcocks st	45	Second Cup		cafe	cafe	1		-758.7	692.6	x	6.2	mlp	2026-01
+world city	123	world cafe		cafe	cafe	1		547.2	1269.7	x	1.3	m	2025-12
+yonge st		Rainy Days		fashion	fashion	1		634.1	-990.5	x	3	m	2026-05
+yonge st	356	McDonald's		fastfood	burger	1		605.8	1405.4	x	1.3	m	2025-12
+yonge st	359	For Lease		office	bureau	2	0	635.9	1423.4	xv	1.5	m	2026-08
+yonge st	360	Bar+ Karaoke Lounge		bar	cocktail	1	1	604.9	1395.4	x	2.5	m	2026-07
+yonge st	360	Congee Queen		restaurant	noodles	1	0	609.1	1392.1	x	6	mfl	2026-12
+yonge st	364	Kodak Lens Toronto Eyecare		other	optician	1		608.8	1379.6	x	3	m	2025-12
+yonge st	366	Pinocho		fastfood	sweets	1	1	608.9	1374.4	x	6	mf	2026-02
+yonge st	366	Shawarma Royal		fastfood	counter	1	0	609.1	1372.6	x	6	mfl	2026-11
+yonge st	368	Crazy Grotto		home	gifts	1		608.8	1369.2	x	3	m	2025-12
+yonge st	370	Canada Gifts		home	gifts	1		608.3	1366.7	x	3	m	2025-12
+yonge st	370	High Altitude Barbershop		beauty	barber	1	2	601.9	1363.4	x	2.5	m	2025-11
+yonge st	370	Thai on Yonge		restaurant	noodles	1	1	606.2	1364.2	x	6	mfl	2026-12
+yonge st	372	Chun Chung Rice Hotdog		fastfood	burger	1	0	601.9	1345	x	6	mfl	2026-09
+yonge st	372	CoCo		cafe	tea	1		598.6	1345.1	x	6	mfl	2026-09
+yonge st	372	Osmow's		fastfood	counter	1		605.9	1344.8	x	6	mfl	2026-09
+yonge st	372	Pastable		fastfood	counter	1	0	608.7	1345.2	x	6	mfl	2026-09
+yonge st	374	Cotti Coffee	库迪咖啡	cafe	cafe	1	0	608.8	1336.5	x	7	mflp	2026-12
+yonge st	374A	Ikkousha Ramen		restaurant	noodles	1	0	609	1332.1	x	6	mfl	2026-09
+yonge st	376	JP Food Mart		convenience	convenience	1		602.1	1328.1		3	fl	2026-09
+yonge st	376	Super Eater		convenience	convenience	1	0	609.1	1327.5	x	6	mf	2025-12
+yonge st	378	For Lease		office	bureau	2	0	592.2	1319.1	xv	1.5	m	2025-10
+yonge st	378	For Lease		office	bureau	2	0	609.5	1320	xv	1.5	m	2026-05
+yonge st	380	Cafe Mezzanine		cafe	cafe	1		609.5	1314.1	x	6	mfl	2026-12
+yonge st	382	Aden Camera		electronics	electronics	1	0	561.9	1236.4	x	1.8	mp	2026-12
+yonge st	382	Globe Car & Truck Rentals		office	bureau	2		596.1	1239.2	x	1.4	m	2023-11
+yonge st	382	IKEA		home	furniture	1		575.7	1242.7	x	5.5	mp	2026-12
+yonge st	382	Le Génie		bakery	bakery	1	0	586.2	1241.5	x	7	mflp	2026-12
+yonge st	382	Marshalls		fashion	fashion	1		593.5	1245.5	x	4	mp	2026-12
+yonge st	382	RBC		bank	bank	1		599.3	1280.5	x	4	mp	2026-12
+yonge st	382	The Alley	鹿角巷 The Alley	cafe	tea	1	0	556.2	1235.1	x	6.2	mfp	2026-12
+yonge st	384	1997 Nail Bar		beauty	spa	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	Ahma's Taiwanese Bistro		restaurant	bistro	1		598.9	1246.8	c	3	f	2026-10
+yonge st	384	Amee de Nails & Beauty		beauty	spa	1	0	598.9	1246.8	c	3	c	2026-12
+yonge st	384	Aveena Cosmetic & Clinic		beauty	spa	1	0	598.9	1246.8	c	3	cl	2026-09
+yonge st	384	Beauty Beyond		beauty	spa	1	0	598.9	1246.8	c	4	lp	2026-12
+yonge st	384	CH7 Nails Spa		beauty	spa	1	0	598.9	1246.8	c	3.2	clp	2026-12
+yonge st	384	Canvas 21 Beauty Studio		beauty	spa	1	0	598.9	1246.8	c	3.6	cp	2026-12
+yonge st	384	Cheezaatar		fastfood	counter	1	0	598.9	1246.8	c	3	fl	2026-11
+yonge st	384	Clara Tea		cafe	tea	1	0	598.9	1246.8	c	3.6	lp	2026-12
+yonge st	384	Dear Me Beauty Studio		beauty	spa	1	0	598.9	1246.8	c	3	cl	2026-06
+yonge st	384	Dolphin Beauty Bar		beauty	spa	1	0	598.9	1246.8	c	3.6	cp	2026-08
+yonge st	384	Eva's Fruit		grocery	market	1	0	598.9	1246.8	c	3	fl	2026-08
+yonge st	384	Fade Master JJ		beauty	barber	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	Kenshi Toronto		fashion	fashion	1	0	591	1286.3	xc	1.4	m	2023-08
+yonge st	384	Lash boulevard		beauty	spa	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	M & Q Convenience		convenience	convenience	1	0	598.9	1246.8	c	3	l	2026-10
+yonge st	384	Mi Bowl		restaurant	bistro	1		598.9	1246.8	c	3	f	2026-05
+yonge st	384	Nail Cloud		beauty	spa	1	0	598.9	1246.8	c	3	cl	2026-12
+yonge st	384	Prince Barber Shop		beauty	barber	1	0	598.9	1246.8	c	3	l	2026-02
+yonge st	384	Qingzhen's Bao		fastfood	counter	1	0	598.9	1246.8	c	3	fl	2026-10
+yonge st	384	Sislash & Brow		beauty	spa	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	Skin Halo | Aesthetic Laser Clinic		beauty	spa	1	0	598.9	1246.8	c	3.2	clp	2026-12
+yonge st	384	Sourii Nails Spa		beauty	spa	1	0	598.9	1246.8	c	3	cl	2026-09
+yonge st	384	Sumcoco Hair Salon		beauty	hair	1	0	598.9	1246.8	c	3	cl	2026-08
+yonge st	384	Sun Nails		beauty	spa	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	Sushi & Bbbop		fastfood	sushi	1	0	598.9	1246.8	c	4	flp	2026-12
+yonge st	384	Tasty		fastfood	chinese	1	0	598.9	1246.8	c	3.2	flp	2026-12
+yonge st	384	Terry's Hair Studio		beauty	hair	1	0	598.9	1246.8	c	4	clp	2026-12
+yonge st	384	The Orchid Spa		beauty	spa	1	0	598.9	1246.8	c	3	l	2026-02
+yonge st	384	Toronto Beauty Clinic		beauty	hair	1	0	598.9	1246.8	c	3	l	2026-09
+yonge st	384	Wei Organic Dry Cleaners		other	cleaners	1	0	598.9	1246.8	c	4	lp	2026-12
+yonge st	384	Winner BBQ Chinese Cuisine DT 贼好吃的烤肉饭		fastfood	chinese	1	0	598.9	1246.8	c	3.6	flp	2026-10
+yonge st	384	With Nail Studio		beauty	spa	1	0	598.9	1246.8	c	3	cl	2026-03
+yonge st	384	Young Latte		fastfood	counter	1	0	598.9	1246.8	c	3	fl	2026-10
+yonge st	388	Crunch Fitness		gym	gym	1		591	1275.2	x	1.8	mp	2026-12
+yonge st	407	La Fuzion Hair Salon		beauty	hair	1	1	635.3	1265.7	x	6.6	mclp	2026-12
+yonge st	407A	Fusettes		beauty	hair	1		634.4	1263.9	x	6.6	mflp	2026-11
+yonge st	415	Lucky Donkatsu		fastfood	noodles	1		637.5	1230	x	6	mf	2026-10
+yonge st	415	Nails on Yonge		beauty	spa	1	0	637.3	1237.8	x	7	mcp	2026-12
+yonge st	415	Sweet & Natural		grocery	market	1	0	637	1248.6	x	3.1	mp	2026-09
+yonge st	419	BarBurrito		fastfood	counter	1	0	638.3	1203.5	x	7	mflp	2026-12
+yonge st	421	Baroness Bubble Tea		cafe	tea	1		638.6	1197	x	7	mflp	2026-12
+yonge st	425	Global Gifts		home	gifts	1		639.4	1177.8	x	4	mp	2026-12
+yonge st	427	Radiant Pharmacy		pharmacy	pharmacy	1		639.1	1169.3	x	3	m	2026-07
+yonge st	429	ARJU - Taste of Canada		restaurant	italian	1	0	637.8	1161.3		3.2	lp	2026-12
+yonge st	429	Indian Studio Kitchen		fastfood	counter	1		639.2	1163.5	x	3.1	mp	2026-12
+yonge st	429A	Amato Gyro		fastfood	counter	1	0	639.2	1162.4	x	7	mflp	2026-07
+yonge st	431	401 Games		home	gifts	1		632.7	1129	x	6.6	mlp	2026-12
+yonge st	435	Popeyes		fastfood	burger	1		629.6	1108.8	x	7	mflp	2026-12
+yonge st	435B	Canna Cabana		cannabis	cannabis	1		629.7	1100.3	x	4	mp	2026-07
+yonge st	437	Hero Dumpling		fastfood	chinese	1		629.4	1094	x	6.2	mflp	2026-12
+yonge st	437A	College Currency Investments		bank	bureau	1		629.4	1088	x	4	mp	2026-12
+yonge st	439	Lebanon Express		restaurant	bistro	1		629.3	1083.1	x	7	mflp	2026-12
+yonge st	439A	Tiger Sugar		cafe	tea	1	0	629.2	1076.7	x	7	mflp	2026-12
+yonge st	444	Alleen's Window & Wall Decor		home	furniture	1	0	597.8	1127.8	xc	3	m	2026-07
+yonge st	444	Bento Sushi		fastfood	noodles	1		581.8	1121	c	5.5	flp	2026-12
+yonge st	444	College Dry Cleaners		other	cleaners	1		590.8	1073.5	xc	2.2	m	2024-07
+yonge st	444	Gateway Newsstands		convenience	convenience	1		581.8	1121	c	3	l	2026-08
+yonge st	444	IKEA		home	furniture	1		581.8	1121	c	3	fl	2026-12
+yonge st	444	Jollof King		restaurant	bistro	1	0	581.8	1121	c	3	fl	2026-06
+yonge st	444	La Main D'Or Hair Salon		beauty	hair	1	0	581.8	1121	c	4	clp	2026-12
+yonge st	444	Planet Fitness		gym	gym	1	0	599	1176	xc	4	mp	2026-12
+yonge st	444	Real Fruit Bubble Tea		cafe	tea	1	0	598.1	1093.5	xc	7	mflp	2026-12
+yonge st	444	The Brick		home	furniture	1	0	598.8	1150.7	xc	4	mp	2026-12
+yonge st	444	Winners		fashion	fashion	1	0	570.7	1057.8	xc	4	mp	2026-12
+yonge st	450	Edo Japan		fastfood	noodles	1	0	600.8	1012.5	x	7	mflp	2026-09
+yonge st	456	Hoops Sports Bar & Grill		bar	sportsbar	1		599.2	992.9	x	7	mflp	2026-12
+yonge st	458	Meridian Credit Union		bank	bank	1	0	601.7	979.5	x	4	mp	2025-12
+yonge st	465	Shoppers Drug Mart		pharmacy	pharmacy	1		635.9	1024.4	x	8.5	mlp	2026-12
+yonge st	470	McCafé		cafe	cafe	1		602	938.8		1.1	p	2026-12
+yonge st	470	McDonald's		fastfood	burger	1		605.1	942.3	x	7	mflp	2026-12
+yonge st	471	Pizza Pizza		fastfood	pizza	1		634.8	986.1	x	8.5	mflp	2026-12
+yonge st	472	Flaming Kitchen		restaurant	chinese	1		602.8	934.7	x	6.6	mflp	2026-10
+yonge st	474	Four Four South Village		restaurant	chinese	1		602.8	929.2	x	7	mflp	2026-12
+yonge st	475	Courtyard Marriott		hotel	hotel	1		649.3	930.6	x	4	mp	2026-12
+yonge st	475	Daon Cafe		cafe	cafe	1		634.1	951.3	x	6.6	mfp	2026-09
+yonge st	475	For Lease		office	bureau	2	0	632.7	886	xv	1.5	m	2025-03
+yonge st	475	Seoul Gamjatang		restaurant	noodles	1		632.7	885.3	x	5.8	mflp	2026-11
+yonge st	475	The Bistro Eat Drink Connect		restaurant	bistro	1		661.9	919.8		3	fl	2026-09
+yonge st	476	Souper Hot Pot & Tea		restaurant	chinese	1	0	602.2	922	x	6	mfl	2026-09
+yonge st	478	Domino's		fastfood	pizza	1		601.9	916.4	x	8.5	mflp	2026-12
+yonge st	480	For Lease		office	bureau	2	0	604.2	902.4	xv	1.5	m	2025-10
+yonge st	494	Marugame Udon		restaurant	noodles	1	0	599.4	868.9		3	f	2026-09
+yonge st	496	555 Boat Noodles		restaurant	noodles	1	0	590.4	838.5	x	6	mfl	2026-10
+yonge st	496	Hi Hoi Tod		restaurant	noodles	1		602.3	831.7	x	6	mf	2026-11
+yonge st	496	Kati		cafe	cafe	1		601.8	834.9	x	6	mf	2026-06
+yonge st	496	Khem Thai Tea		restaurant	noodles	1		599	837.8		3	f	2026-09
+yonge st	496	Thai Mart		convenience	convenience	1		602.4	834.6	x	6	mfl	2026-10
+yonge st	500	EnerHealth Medical & Wellness Centre		other	clinic	2	2	600.9	824.8	x	3	m	2025-12
+yonge st	500	Intrepid Health		other	clinic	2		603.3	824.7	x	3	m	2025-10
+yonge st	500	Love Shop		home	gifts	1		605.1	822.5	x	3	m	2025-12
+yonge st	500	White Cross Drugs		pharmacy	pharmacy	1		602.1	822.8	x	3	m	2025-10
+yonge st	502	For Lease		office	bureau	2	0	604.2	818.2	xv	1.5	m	2025-10
+yonge st	503	INS Market		convenience	convenience	1	0	634.7	831.6	x	6	mfl	2026-07
+yonge st	504	Milano Nails & Spa		beauty	spa	1		604.2	813.2	x	6	mcl	2026-10
+yonge st	505	Heytea	喜茶	cafe	tea	1	0	637.6	813.9	x	6	mfl	2026-12
+yonge st	506	For Lease		office	bureau	2	0	603.4	808.4	xv	1.5	m	2025-10
+yonge st	508	Darvish Persian Cuisine		restaurant	bistro	1	0	604.1	804.5	x	6	mfl	2026-08
+yonge st	508	Shirin Jaan Pastry		bakery	bakery	1	0	597.9	804.4		3	fl	2026-11
+yonge st	509	Japadog		fastfood	burger	1	0	636.8	806.1	x	6	mfl	2026-10
+yonge st	510	Mars Village Eatery		fastfood	noodles	1	0	603.8	798.9	x	6	mf	2026-06
+yonge st	510	Xi Noodle House		restaurant	noodles	1		598.1	798.9		3	fl	2026-09
+yonge st	511	Clutch Vape		convenience	convenience	1	0	636	797.8	x	6	ml	2026-08
+yonge st	512	Diyijia		restaurant	chinese	1		604.2	794.9	x	6	mf	2026-10
+yonge st	512	Perfect Meat Bowl		restaurant	bistro	1		597.9	795.1		3	l	2026-12
+yonge st	513	Firehouse Subs		fastfood	counter	1	0	636.6	787	x	6	mf	2026-10
+yonge st	515	Fit4Less		gym	gym	1		636.5	782.5	x	3	m	2026-05
+yonge st	517	HI Bowl		fastfood	counter	1	0	636.2	774.3	x	6	mfl	2026-12
+yonge st	518	Effi Bike		fashion	streetwear	1	0	603.7	780.8	x	3	m	2025-12
+yonge st	518	Telomere Fitness		gym	gym	1	1	601.4	778.6	x	3	m	2025-10
+yonge st	522	Bone Soup Malatang		restaurant	chinese	1		603.3	771.1	x	6	mfl	2026-11
+yonge st	524	For Lease		office	bureau	2	0	603.9	766.8	xv	1.5	m	2025-10
+yonge st	526	Kream		bakery	bakery	1	0	604	763	x	6	mfl	2026-09
+yonge st	527	BZB Convenicne		convenience	convenience	1		645.8	741.8	x	6	ml	2026-03
+yonge st	527	For Lease		office	bureau	2	0	631.6	741.6	xv	1.5	m	2025-12
+yonge st	528	The Fry		restaurant	noodles	1		600.3	758.7	x	4.4	mfl	2026-07
+yonge st	530	BOKU		restaurant	sushi	1		598.4	733	x	1.3	m	2025-12
+yonge st	530	Banana games		home	gifts	1		605.3	733.6	x	3	m	2026-12
+yonge st	530	E-Blue Esport Stadium		electronics	electronics	1		574.3	707.3	x	1.4	m	2023-08
+yonge st	530	For Lease		office	bureau	2	0	604.3	725.6	xv	1.5	m	2025-10
+yonge st	530	Offset Bar		bar	cocktail	1		596	727.6		3	fl	2026-11
+yonge st	531	Attic Tattoo		beauty	spa	1	0	645.5	723.5		1.6	c	2025-04
+yonge st	531	Church's Chicken		fastfood	burger	1	0	629.4	727.7	x	6	mfl	2026-11
+yonge st	531	Egg Club		fastfood	counter	1	0	630	724.6	x	6	mfl	2026-11
+yonge st	533	PP Pet		home	gifts	1		628.7	720.7	x	3	m	2025-09
+yonge st	534	Dollarama		convenience	gifts	1		595.9	725.5		3	fl	2026-12
+yonge st	535	The Village Pharmacy		pharmacy	pharmacy	1		628.5	712.5	x	3	m	2025-09
+yonge st	535	Wellesley Animal Hospital		other	clinic	2		661.8	711.7	x	2.2	m	2025-05
+yonge st	536	For Lease		office	bureau	2	0	603.7	718.3	xv	1.5	m	2025-10
+yonge st	538	Adult Mart		home	gifts	1		604.4	713.6	x	3	m	2025-10
+yonge st	544	La Para		beauty	spa	1	1	601.6	705.5	x	1.8	m	2025-10
+yonge st	544	Lapara Nail Salon		beauty	spa	1	1	598.6	702.6		3	c	2025-10
+yonge st	544	Taqueria El Pastorictio		fastfood	counter	1	0	604	704.7	x	6	mfl	2026-11
+yonge st	546	Charlies Tea	茶理宜世	cafe	tea	1		604.3	699.1	x	6	mfl	2026-12
+yonge st	546	Koko's House		other	arcade	1		596.4	697		3	l	2026-09
+yonge st	547	LCBO		grocery	liquor	1		630.6	689	x	3	m	2026-05
+yonge st	548	Mr Tonkasu		fastfood	sushi	1		604.3	693.7	x	6	mfl	2026-11
+yonge st	549	Dollarama		convenience	gifts	1		628.5	680.3	x	6	mf	2026-12
+yonge st	550	Woojoo Bunsik		fastfood	noodles	1		604	688.3	x	6	mfl	2026-12
+yonge st	552	McDonald's		fastfood	burger	1		604.6	681	x	6	mfl	2026-12
+yonge st	555	Tim Hortons		cafe	cafe	1		638.1	668.2	x	6	mfl	2026-12
+yonge st	556	Lamoure		beauty	cosmetics	1		604.3	672.2	x	3	m	2026-08
+yonge st	558	Invictus Game Station 网娱网家		other	arcade	1	1	603.8	658.5	x	6	mfl	2026-08
+yonge st	563	Hoki Poke		restaurant	bistro	1	0	629.5	596.8		3	fl	2026-08
+yonge st	564	Elysia Lash CO		beauty	spa	1	2	597.3	650.4		3	cl	2025-10
+yonge st	564	For Lease		office	bureau	2	0	604.2	649.9	xv	1.5	m	2025-10
+yonge st	565	Gong Cha	貢茶	cafe	tea	1		629.1	582.5	x	6	mfl	2026-12
+yonge st	565	GunGun Rice Noodle		fastfood	noodles	1		629	586.7	x	6	mfl	2026-07
+yonge st	566	For Lease		office	bureau	2	0	603.9	645.8	xv	1.5	m	2025-10
+yonge st	568	Ultra Convenience		convenience	convenience	1		605.5	640.7	x	6	mfl	2026-12
+yonge st	569	Puffs Haven		cannabis	cannabis	1		628.9	577.6	x	3	m	2025-12
+yonge st	569	The Blue Spa		beauty	spa	1	1	631.2	579.9		3	l	2026-01
+yonge st	570	Chef Reza Persian Grill		restaurant	bistro	1		601.2	614.2		3	f	2026-12
+yonge st	570	For Lease		office	bureau	2	0	605.4	617.4	xv	1.5	m	2025-10
+yonge st	571	Dream Beauty		beauty	spa	1		629.2	574.3	x	6	mcl	2026-12
+yonge st	573	Mix40		convenience	convenience	1		629.3	567.9	x	6	mf	2026-04
+yonge st	574	For Lease		office	bureau	2	0	603.9	611.1	xv	1.5	m	2025-10
+yonge st	574	Kawaii Spa		beauty	spa	1	1	601.7	610.3	x	6	ml	2026-08
+yonge st	575	machi machi		cafe	tea	1		629.9	562.8	x	6	mfl	2026-11
+yonge st	576	ChaHalo		cafe	cafe	1		604	606.9	x	6	mfl	2026-10
+yonge st	577	Boom Karaoke		bar	cocktail	1	-1	634.9	553.5	x	6	mf	2026-11
+yonge st	577	Pay More		jewelry	jewelry	1	0	630.5	556.9	x	3	m	2025-12
+yonge st	577	Pho Anh Vu		fastfood	noodles	1	0	629.8	551.6	x	6	mfl	2026-11
+yonge st	578	Gold Leaf Holistic Centre		beauty	spa	1	1	595.6	600.2		3	l	2026-01
+yonge st	578	Mabu Generation		restaurant	chinese	1		603.2	600.6	x	6	mfl	2026-09
+yonge st	579	For Lease		office	bureau	2	0	630.8	540.7	xv	1.5	m	2025-12
+yonge st	579	Fresh Picked Market		convenience	convenience	1		632	544.1		3	fl	2026-09
+yonge st	579	Soto's		fastfood	counter	1	0	632	544.1		3	fl	2026-04
+yonge st	582	Chungchun		fastfood	burger	1		603.9	594	x	6	mfl	2026-10
+yonge st	584	Kung Fu Tea		cafe	tea	1		604.2	591.1	x	6	mfl	2026-10
+yonge st	586	Daymi		restaurant	bistro	1		599.7	584.6		3	fl	2026-11
+yonge st	588	Cash 4 You		office	bureau	1		602.3	579.5	x	6	ml	2026-08
+yonge st	588	Galleria Supermarket Express		grocery	grocery	1		603.8	664.9	x	6	mfl	2026-11
+yonge st	590	Seoulicious		restaurant	bistro	1		597.6	573.8		3	fl	2026-07
+yonge st	590	Souliouse		restaurant	noodles	1		604.1	573.6	x	1.3	m	2025-12
+yonge st	591	Dentistry on Glouceste		other	clinic	2		632.2	498.2	x	3	m	2025-09
+yonge st	592	Bao House		restaurant	chinese	1		604.5	569.8	x	6	mfl	2026-09
+yonge st	593	Goa Hair Salon		beauty	hair	1	0	631.4	480.3	x	6	mcl	2026-11
+yonge st	594	K9 Couture		home	gifts	1		604.5	564.4	x	3	m	2025-10
+yonge st	594	Winnie Spa		beauty	spa	1	1	603.3	562.9	x	6	ml	2026-02
+yonge st	595	Sense Maker Lemon Tea House		cafe	tea	1	0	635.2	475.7		3	fl	2026-09
+yonge st	596	Bloom Cafe		cafe	cafe	1		604.2	559.2	x	6	mfl	2026-11
+yonge st	598	Quickfix Yonge		electronics	electronics	1		604.2	553.6	x	3	m	2025-10
+yonge st	599	Sushi Kiwami		restaurant	sushi	1		630.2	460.1	x	6	mfl	2026-11
+yonge st	600	For Lease		office	bureau	2	0	604	550.1	xv	1.5	m	2025-10
+yonge st	601	For Lease		office	bureau	2	0	628.2	427.8	xv	1.5	m	2025-09
+yonge st	602	Pick Vapes		convenience	convenience	1		604.6	546.5	x	6	ml	2026-09
+yonge st	602	Yonge Street Tattos		beauty	spa	1	2	600.7	544.9	x	6	mcl	2026-11
+yonge st	603	KaleMart24		convenience	convenience	1		628.5	425.2	x	6	mfl	2026-10
+yonge st	604	Molly Tea		cafe	tea	1		604.5	543.2	x	6	mfl	2026-12
+yonge st	605	Dal Moro's Fresh Pasta To Go		fastfood	italian	1		628.6	418.3	x	6	mfl	2026-11
+yonge st	606	For Lease		office	bureau	2	0	604.2	535.2	xv	1.5	m	2025-10
+yonge st	607	Natural Nail Bar		beauty	spa	1		628.4	415.1	x	6	mcl	2026-12
+yonge st	608	For Lease		office	bureau	2	0	603.9	529.4	xv	1.5	m	2025-10
+yonge st	609	Bootmaster		fashion	shoes	1		628.6	412.1	x	3	m	2026-11
+yonge st	611	Relx		convenience	convenience	1		628.8	408.5	x	6	ml	2026-07
+yonge st	613	Broken Rice		restaurant	sushi	1		629	403.7	x	6	mfl	2026-10
+yonge st	617	Money Mart		bank	bureau	1		628.1	389.1	x	6	ml	2026-08
+yonge st	618	The Peachy		cafe	cafe	1		601.8	510.7	x	6	mfl	2026-12
+yonge st	620	Beach Hill Smokehouse		fastfood	counter	1		592.7	486.4	x	6	mfl	2026-11
+yonge st	620	Vava Designer Cakes & Gelato		bakery	bakery	1		603.1	484.9	x	6	mfl	2026-10
+yonge st	622	Pay2Day		office	bureau	1		604.4	482.3	x	6	ml	2026-12
+yonge st	623	Cosmetic World		beauty	cosmetics	1		631.1	368	x	3	m	2025-09
+yonge st	624	D&M Footwear		fashion	shoes	1		604.3	478	x	3	m	2025-10
+yonge st	626	Bake Code		bakery	bakery	1		603.3	474.5	x	6	mfl	2026-10
+yonge st	627	Rock Variety		home	gifts	1		627.4	353.2	x	3	m	2025-09
+yonge st	628	Super Chicken		fastfood	burger	1		604.2	469.6	x	6	mfl	2026-11
+yonge st	629	Gadgets Plus		electronics	electronics	1		628	349.8	x	3	m	2025-09
+yonge st	630	Gyou Ramen		fastfood	noodles	1		604.1	466.7	x	6	mfl	2026-12
+yonge st	632	For Lease		office	bureau	2	0	604.5	458.9	xv	1.5	m	2025-10
+yonge st	632	For Lease		office	bureau	2	0	604.8	462.2	xv	1.5	m	2025-10
+yonge st	632	Ono Poke Bar		restaurant	bistro	1		600.7	460.9		3	fl	2026-12
+yonge st	634	Fat Bastard Burrito		fastfood	counter	1		604.6	455.1	x	6	mfl	2026-07
+yonge st	636	For Lease		office	bureau	2	0	604.3	451.1	xv	1.5	m	2025-10
+yonge st	637	Miss Fu in ChengDu		restaurant	chinese	1		634.2	340.8	x	6	mfl	2026-12
+yonge st	638	Hockridge China		fashion	streetwear	1		604.3	447.1	x	3	m	2025-10
+yonge st	639	Darvish Restaurant		restaurant	bistro	1		632.4	311.2		3	fl	2026-11
+yonge st	639	O Bong		restaurant	noodles	1		629.3	311.4	x	6	mf	2026-02
+yonge st	639	The Bar Jokbal Night Market		convenience	convenience	1		632.4	311.2		3	f	2025-07
+yonge st	640	Nail's Attraction		beauty	spa	1		604	440.8	x	6	ml	2026-09
+yonge st	640	The Green Merchant		cannabis	cannabis	1		604.4	442.9	x	3	m	2025-10
+yonge st	641	Shinyi Dumplings		restaurant	chinese	1		628.5	300.9	x	5.2	mf	2026-04
+yonge st	641	Yummy Korean Food Restaurant		restaurant	noodles	1		631.7	303.1		3	fl	2026-12
+yonge st	644	Cash Money		bank	bureau	1		604.3	435.7	x	3	m	2025-12
+yonge st	645	Popeyes		fastfood	burger	1		628.2	294.5	x	6	mfl	2026-09
+yonge st	646	Shamshiri Restaurant		fastfood	counter	1		602.4	416.3	x	6	mfl	2026-12
+yonge st	647	The Pet Store		home	gifts	1		627.8	291.6	x	3	m	2025-09
+yonge st	648	CoCo		cafe	tea	1		601.8	411.4	x	6	mfl	2026-12
+yonge st	649	Kothur Indian Cuisine		restaurant	bistro	1		628.2	282.2	x	6	mfl	2026-11
+yonge st	649	VIP Healthy Nails		beauty	spa	1		644.3	281.3		3	c	2026-01
+yonge st	649	Xihe Peking Duck		restaurant	chinese	1	0	627.9	285	x	6	mfl	2026-10
+yonge st	650	Pho CO		restaurant	noodles	1		600.2	404.3		3	fl	2026-12
+yonge st	650	Sansotei Ramen		restaurant	noodles	1		601.9	407.7	x	6	mf	2026-06
+yonge st	652	M-Square Cake		bakery	bakery	1		601.6	403.4	x	6	mfl	2026-11
+yonge st	654	Vape Magic		convenience	convenience	1		601.8	399.1	x	6	ml	2025-12
+yonge st	655	Bulk Mine		bakery	sweets	1		629.7	261.2	x	3.6	mf	2026-10
+yonge st	655	Longhairs		beauty	hair	1	1	631.2	258.5	x	1.8	m	2025-09
+yonge st	656	Pidapipo Gelato & Sweets		fastfood	sweets	1		602.2	395.2	x	6	mf	2026-03
+yonge st	656A	Fangyuan		home	gifts	1	1	601.1	396.4	x	3	m	2025-10
+yonge st	657	180 Smoke		convenience	convenience	1	0	628.4	254.8	x	6	ml	2026-10
+yonge st	657	Beauty Bar Clinics		beauty	hair	1	1	643.6	256.5		3	l	2026-03
+yonge st	658	Kokii and...		beauty	cosmetics	1		601.8	390.7	x	3	m	2025-12
+yonge st	660	Gogo Pets		home	gifts	1		603	385.1	x	3	m	2025-10
+yonge st	662	ABC Books		books	books	1		603	379.5	x	3	m	2025-12
+yonge st	663	Canada Post		office	bureau	1		629	244.4	x	3	m	2025-09
+yonge st	663	Tim Hortons		cafe	cafe	1		628.8	237.8	x	6	mfl	2026-12
+yonge st	664	A BBQ House		restaurant	noodles	1		602.2	373.1	x	6	mfl	2026-11
+yonge st	665	Artist Alley Shop		gallery	gallery	1		630.1	229.2	x	3	m	2026-08
+yonge st	665	Signature Hair Studio		beauty	hair	1	0	632.7	231		3	cl	2026-12
+yonge st	666	Nail's Attraction		beauty	spa	1		602.5	367.9	x	6	mcl	2026-12
+yonge st	667	Anime Alley		home	gifts	1	1	631	219.9	x	3	m	2025-12
+yonge st	667	Twilight Cafe		cafe	cafe	1		629.1	221.3	x	6	mfl	2026-12
+yonge st	668	Taco Mania		fastfood	counter	1	0	595.2	363.9		3	fl	2026-10
+yonge st	668A	For Lease		office	bureau	2	0	602.1	362.7	xv	1.5	m	2025-10
+yonge st	670	Hero Tea		cafe	tea	1		602.6	359.1	x	6	mfl	2026-10
+yonge st	672	For Lease		office	bureau	2	0	602.7	354.4	xv	1.5	m	2025-10
+yonge st	672	Teabydo		restaurant	bistro	1		593.7	354.5		3	fl	2026-10
+yonge st	673	Da.si.mar Shawarma		fastfood	counter	1		629.8	212.6	x	6	mfl	2026-09
+yonge st	674	Hey I Am Yogost		fastfood	counter	1		602.5	350	x	6	mfl	2026-12
+yonge st	675	Bar Zunko		bar	cocktail	1		632.1	180.1		3	f	2026-11
+yonge st	675	Bellair Tan		beauty	spa	1	1	632.3	168.2	x	1.8	m	2025-09
+yonge st	675	For Lease		office	bureau	2	0	630.4	180.3	xv	1.5	m	2026-11
+yonge st	675	McDonald's		fastfood	burger	1		632.1	180.1		3	f	2026-01
+yonge st	675	Toro Toro		restaurant	sushi	1		629.7	184.6	x	6	mfl	2026-10
+yonge st	675	Uomo Barbershop		beauty	barber	1		628.3	167.6	x	6	mcl	2026-10
+yonge st	676	Adele Hair and Beauty Downtown		beauty	hair	1		594.3	344.7		3	cl	2026-06
+yonge st	676	For Lease		office	bureau	2	0	603.4	345.5	xv	1.5	m	2025-10
+yonge st	678	The Diner's Corner		fastfood	counter	1		603.1	341.3	x	6	mfl	2026-06
+yonge st	680	IAM Yoga Pilates		gym	gym	1		603	334.4	x	6	mfl	2026-11
+yonge st	684	Blu Shaak Coffee		cafe	cafe	1		598.7	325.7		3	fl	2026-07
+yonge st	684	For Lease		office	bureau	2	0	603	329.8	xv	1.5	m	2025-11
+yonge st	688	Bez Bazaar		convenience	convenience	1		603.3	321.7	x	6	mfl	2026-11
+yonge st	689	bb.q Chicken		fastfood	burger	1		628.5	161.2	x	6	mfl	2026-11
+yonge st	690	Cheese Bakery		bakery	bakery	1		603.2	318	x	6	mfl	2026-12
+yonge st	691	Naan Kabob		restaurant	bistro	1		628.1	156.9	x	6	mfl	2026-12
+yonge st	692	99 Grill		restaurant	bistro	1		598.2	310.6		3	fl	2026-11
+yonge st	692	Monga Fried Chicken		restaurant	burger	1		603.2	313.2	x	6	mf	2026-01
+yonge st	694	H&R Block		office	bureau	2		603.2	309.3	x	3	m	2025-12
+yonge st	695	Ginger Vietnamese Cuisine		restaurant	noodles	1		628.6	149.4	x	6	mfl	2026-05
+yonge st	699	Upper Brass		bar	club	1	1	631.4	137.5		3	fl	2026-08
+yonge st	701	Brass Rail		bar	club	1	0	628.9	140.7	x	6	ml	2026-12
+yonge st	703	H Mart	韓亞龍	grocery	grocery	1		628.3	132.7	x	6	mfl	2025-12
+yonge st	707	Pizzaiolo		fastfood	pizza	1		630.7	123.7	x	6	mfl	2026-09
+yonge st	707	The Salad House		restaurant	bistro	1		631.3	128.1		3	fl	2026-02
+yonge st	709	Chick-fil-A		fastfood	burger	1		635.3	98.2	x	6	mf	2026-12
+yonge st	710	For Lease		office	bureau	2	0	603.2	245.8	xv	1.5	m	2025-10
+yonge st	712	For Lease		office	bureau	2	0	603.4	241.9	xv	1.5	m	2025-10
+yonge st	714	For Lease		office	bureau	2	0	602.7	237.3	xv	1.5	m	2025-10
+yonge st	716	For Lease		office	bureau	2	0	602.1	231.5	xv	1.5	m	2025-10
+yonge st	718	For Lease		office	bureau	2	0	603.1	226.8	xv	1.5	m	2025-10
+yonge st	728	Shoppers Drug Mart		pharmacy	pharmacy	1		601.2	203.8	x	6	mfl	2026-10
+yonge st	730	Bingz		fastfood	chinese	1	0	599.8	159.8	x	6	mfl	2026-09
+yonge st	730	Dollarama		convenience	gifts	1		601.7	143.1	x	6	mfl	2026-05
+yonge st	730	Golden Hanger Cleaners		other	cleaners	1	0	558.5	154.2		3	l	2026-04
+yonge st	730	Pearl Yorkville Chinese Cuisine		restaurant	chinese	1	0	590.4	173.6	x	6	mfl	2026-04
+yonge st	750	BSW		beauty	cosmetics	1		600.2	130.9	x	3	m	2025-10
+yonge st	750	Flow Tatto		beauty	spa	1	2	594.2	125.1	x	6	ml	2025-10
+yonge st	750	nc salon		beauty	hair	1	1	596.6	125.8	x	6	mc	2025-10
+yonge st	754	Jongro Korean BBQ & Buffet		restaurant	noodles	1		601	118.9	x	6	mfl	2026-11
+yonge st	754	Pamper Valley		beauty	spa	1	1	599.9	121.2	x	1.8	m	2025-10
+yonge st	756	For Lease		office	bureau	2	0	600.9	111.6	xv	1.5	m	2025-10
+yonge st	758	Hype Tattoo Studio		beauty	spa	1	1	600.1	106.7	x	6	mc	2026-06
+yonge st	758	Rolltation		fastfood	counter	1		601.1	104.2	x	6	mfl	2026-07
+yonge st	760	Mogouyan Hand Pulled Noodle		restaurant	noodles	1		601.6	99.4	x	6	mfl	2026-12
+yonge st	760	jouvence Esthetics Institute		beauty	spa	1	1	598.2	98.6	x	2.5	m	2025-12
+yonge st	762	Oklahoma Brugers		fastfood	burger	1		602.6	96.7	x	6	mfl	2026-09
+yonge st	764	Fido		electronics	electronics	1		601.8	87.3	x	3	m	2025-12
+yonge st	764	Rogers		electronics	electronics	1		600	88.6	x	3	m	2025-12
+yonge st	765	Shake Shack		fastfood	burger	1		643.3	-70.3	x	6	mfl	2026-12
+yonge st	789	Balzac's Coffee		cafe	cafe	1		675.9	-159		3	fl	2026-07
+yonge st	789	TCAF Shop		books	books	1		628.5	-151.8	x	3	m	2026-05
+yonge st	789	Toronto Reference Library		books	books	1		675.9	-161.1	xh	3	m	2026-11
+yonge st	807	Mamma's Pizza		fastfood	pizza	1		630	-217.4	x	6	mfl	2026-10
+yonge st	809	Weedjar		cannabis	cannabis	1		629.1	-221.9	x	3	m	2026-05
+yonge st	811	Burrito Boyz		fastfood	counter	1		628.9	-225.5	x	6	mfl	2026-08
+yonge st	813	Lee Chen Asian Bistro		restaurant	chinese	1		629.2	-229.8	x	6	mfl	2026-07
+yonge st	819	Downtown Dental Clinic		other	clinic	2		636.6	-261.2	x	3	m	2026-05
+yonge st	823	Beauté d'Amour Nails Studio		beauty	spa	1		638.2	-269.5	x	2.5	m	2026-05
+yonge st	826	McDonald's		fastfood	burger	1		598.7	-104.4		3	fl	2026-11
+yonge st	838	1 Yorkville Dental		other	clinic	2		600.9	-61.9	x	2.2	m	2025-04
+yonge st	839	Canadian Tire		fashion	fashion	1		672.9	-383.5	xh	3	m	2026-05
+yonge st	840	QB House		beauty	hair	1	0	599.7	-141.1		3	cl	2026-08
+yonge st	852	Infinity Mart		convenience	convenience	1		599.8	-172.7	x	6	mfl	2026-05
+yonge st	860	Solo Bace		beauty	hair	1		595.8	-219.6	x	3.8	mcl	2026-08
+yonge st	874	Poppadum		restaurant	bistro	1		593.4	-248.9	x	6	mfl	2026-12
+yonge st	876	Randy's Roti & Doubles		restaurant	bistro	1		602.2	-258.5	x	3.8	mfl	2026-10
+yonge st	878	Café Rosarium		cafe	cafe	1	0	600.6	-261.8	x	6	mfl	2026-11
+yonge st	881	Happy Burger		fastfood	burger	1	0	649.1	-456.8	x	6	mfl	2026-10
+yonge st	885	Tire Biter		home	gifts	1		630.6	-465.5	x	3	m	2026-05
+yonge st	887	Civello		beauty	hair	1		631.5	-470.2	x	3.8	mcl	2026-01
+yonge st	888	The Concert Hall		theatre	theatre	1		585.7	-316.1	x	6	mf	2026-12
+yonge st	890	Crown & Dragon Restaurant		restaurant	chinese	1		603.9	-368.2	x	6	mfl	2026-08
+yonge st	891	Gentle Beau Cleaners		other	cleaners	1	0	633.5	-484.2	x	3.8	ml	2025-12
+yonge st	893	Run the Flex Dance Studio		gym	gym	1		637.7	-489.3	x	3	m	2026-05
+yonge st	895	Robot Boil House		restaurant	bistro	1		636.5	-497.3	x	3.8	mfl	2026-12
+yonge st	901	JDED Barber Shop		beauty	barber	1	0	637.1	-509.5	x	6	mcl	2026-05
+yonge st	901	Monkey Sushi		restaurant	sushi	1		636.4	-502.7	x	6	mfl	2026-12
+yonge st	901	Pink Lemon Wax Studio		beauty	spa	1	1	646.6	-503.3		3	cl	2026-07
+yonge st	901	Way Young Tech Aesthetics		beauty	spa	1	1	637.2	-513.7	x	4.4	mcl	2026-09
+yonge st	901	uTea		cafe	tea	1	0	637	-506.3	x	6	mfl	2026-05
+yonge st	909	El Tenedor Restaurant Bar		bar	cocktail	1	0	630.5	-529	x	6	mfl	2026-11
+yonge st	909	Weyonge		fastfood	counter	1	0	645	-544.5		3	fl	2026-11
+yonge st	917	Buna Love Cafe		cafe	cafe	1		633.6	-537.7	x	6	mfl	2026-12
+yonge st	917	Spark Shop and Coffee		cafe	cafe	1		638	-558.1		3	f	2026-07
+yonge st	919	Rosedale Computers		electronics	electronics	1		633.9	-540.4	x	3	m	2025-10
+yonge st	920	Coffee Lunar		cafe	cafe	1	0	589.1	-468.5	x	3.8	mfl	2026-12
+yonge st	920	Color Club for Hair		beauty	hair	1	0	567.3	-449.6		3	cl	2026-01
+yonge st	920	Oxford College		office	bureau	2	0	594.9	-438.6	x	6	mc	2026-05
+yonge st	920	Veterinary Emergency Clinic		other	clinic	2	0	515.4	-463.6	x	3	m	2026-04
+yonge st	920	Yorkville Unique Spa		beauty	spa	1	0	567.3	-449.6		3	cl	2026-03
+yonge st	921	Power Institute		gym	gym	1		633.7	-545.9	x	3	m	2026-05
+yonge st	931	Spring Cafe Bistro		cafe	cafe	1		647	-589.4		3	fl	2026-07
+yonge st	932	Subway		fastfood	counter	1		598.3	-481.9	x	6	mfl	2026-07
+yonge st	934	Tao Tea Leaf		cafe	tea	1		597.5	-487.4	x	3.8	mfl	2026-12
+yonge st	936	Expedia Cruises		office	bureau	1		598.1	-491.7	x	1.4	m	2023-02
+yonge st	944	David Mitchell Studio		beauty	hair	1		599.6	-498.2		3	l	2026-01
+yonge st	946	Rollstar Sushi		restaurant	sushi	1		598.1	-507	x	3.8	mfl	2026-11
+yonge st	948	INS Market		convenience	convenience	1		598.9	-510.1	x	6	ml	2026-11
+yonge st	980	Kerhoulas Dental Rosedale		other	clinic	2		599.5	-583.3	x	1.4	m	2022-01
+yonge st	1007	Dogfather & Co		home	gifts	1		628.4	-786.2	x	3	m	2026-05
+yonge st	1009	Lather & Steele		beauty	hair	1		629.2	-799.1	x	6	mcl	2026-09
+yonge st	1011	Dry Cleaners Plus		other	cleaners	1		629.4	-803.2	x	3	m	2026-05
+yonge st	1013	colour lab		beauty	hair	1		629.3	-807	x	6	mcl	2026-12
+yonge st	1015	House of Tea		cafe	tea	1		632.7	-811.3	x	6	ml	2026-05
+yonge st	1027	Mineral		restaurant	bistro	1	0	640.3	-852.6	x	6	mfl	2026-07
+yonge st	1027	Owl Hearing		other	optician	1	0	638.2	-833.8	x	3	m	2026-05
+yonge st	1027	Shoppers Drug Mart		pharmacy	pharmacy	1		639	-845.8	x	4.4	mfl	2026-02
+yonge st	1052	Clementine's		fashion	fashion	1		605.2	-793.9	x	1.4	m	2023-11
+yonge st	1055	Language Studies International		office	bureau	2		635.1	-926.6	x	3	m	2026-05
+yonge st	1055	Shay Ristorante		restaurant	italian	1	0	647.6	-936.3		3	fl	2026-09
+yonge st	1055	The Quail		bar	pub	1		634.6	-942.1	x	6	mfl	2026-12
+yonge st	1055	Totum Pilates		gym	gym	1	2	640.3	-926.3	x	3	m	2026-05
+yonge st	1060	Le Tigre		restaurant	bistro	1	1	593.7	-828.3		3	fl	2026-12
+yonge st	1064	CoCo		cafe	tea	1		604.7	-840.3	x	5.2	mfl	2026-12
+yonge st	1068	The Rebel House		restaurant	bistro	1		603.9	-850.6	x	5.2	mfl	2026-04
+yonge st	1070	James Perse		fashion	fashion	1		603.7	-856	x	2.2	m	2024-07
+yonge st	1073	BelloSound		electronics	electronics	1	2	637.6	-980.8	x	3	m	2026-05
+yonge st	1073	Juno Veterinary		other	clinic	2		632.8	-981.9	x	3	m	2026-05
+yonge st	1073	LSDR		gym	gym	1	2	634.9	-981.5	x	3	m	2026-05
+yonge st	1075	Bomou Artisinal Bakery		bakery	bakery	1		631.5	-1006	x	6	mfl	2026-08
+yonge st	1077	Shell Select		convenience	convenience	1		640.8	-1058.8	xh	6	mf	2026-08
+yonge st	1087	For Lease		office	bureau	2	0	638	-1070.2	xv	1.5	m	2026-05
+yonge st	1091	For Lease		office	bureau	2	0	637.1	-1085.4	xv	1.5	m	2026-05
+yonge st	1094	Pantry		restaurant	bistro	1		604.4	-923	x	5.2	mfl	2026-12
+yonge st	1095	Bar Centrale		restaurant	italian	1		632.7	-1112.7	x	6	ml	2026-09
+yonge st	1095	Terroni		restaurant	italian	1	1	641.7	-1112.2	x	6	mf	2026-02
+yonge st	1097	Pisces Gourmet		grocery	market	1		632.7	-1119.5	x	6	mfl	2026-12
+yonge st	1097A	Olliffe		grocery	market	1	0	636.2	-1120.3		3	fl	2026-09
+yonge st	1098	Mit Far Art Cafe Gallery		cafe	cafe	1		604.7	-934.5	x	5.2	mfl	2026-12
+yonge st	1098A	New Way Cleaners		other	cleaners	1		605.7	-943	x	5.2	ml	2026-09
+yonge st	1099	Nadege Patisserie		bakery	bakery	1	0	633	-1128.7	x	6	mfl	2026-09
+yonge st	1103	Harvest Wagon		grocery	market	1	0	633.7	-1139.6	x	6	mfl	2026-05
+yonge st	1103A	RBC		bank	bank	1	1	646.2	-1140.5	x	3	m	2025-09
+yonge st	1108	Avant Goût		restaurant	bistro	1		605.3	-963.2	x	5.2	mfl	2026-11
+yonge st	1112	Quanto Basta		restaurant	italian	1		605.3	-977.2	x	5.2	mfl	2026-12
+yonge st	1118	Carens Rosedale		restaurant	bistro	1		605.1	-995	x	5.2	mfl	2026-11
+yonge st	1120	The Lobby		home	gifts	1		604.9	-1001.4	x	5.2	ml	2026-05
+yonge st	1128	Farrow & Ball		home	gifts	1		605.7	-1041.8	x	3	m	2026-05
+yonge st	1133	Sash		restaurant	bistro	1		640.4	-1311.7	x	6	mfl	2026-09
+yonge st	1140	For Lease		office	bureau	2	0	583.4	-1080	xv	1.5	m	2025-01
+yonge st	1158	Sorrel		restaurant	bistro	1		606.9	-1150.4	x	5.2	mfl	2026-06
+yonge st	1162	Petite Thuet		bakery	bakery	1		606.6	-1158	x	5.2	mfl	2026-07
+yonge st	1164	Manita		restaurant	burger	1	0	594.8	-1166	x	6	mfl	2026-09
+yonge st	1170	The Detox Market		convenience	convenience	1		597.5	-1176.7		3	cl	2026-06
+yonge st	1177	Kearns & Co Hair		beauty	hair	1	0	637.6	-1448.9	x	6	mcl	2026-09
+yonge st	1177	Luni Tuni Convenience		convenience	convenience	1		635.3	-1401.2	x	3	m	2026-05
+yonge st	1177	Manipedi Spa		beauty	spa	1		642.7	-1418.8	x	6	mcl	2026-05
+yonge st	1177	Summerhill Convenience		convenience	convenience	1	0	643.9	-1413.5		3	l	2026-07
+yonge st	1199	D & E Lake Ltd., Fine Arts		gallery	gallery	1		638.2	-1457.6	x	3	m	2026-05
+yonge st	1204	Josephs Hairstyling		beauty	hair	1		605	-1309.4	x	6	mcl	2026-12
+yonge st	1208	Boxcar Social		cafe	cafe	1		604.8	-1319.3	x	5.2	mf	2026-12
+yonge st	1210	The Sober Market		grocery	liquor	1		605.2	-1323.4	x	2.2	m	2024-10
+yonge st	1219	Amy's Lash and Beauty Spa		beauty	spa	1		639	-1488		3	c	2026-11
+yonge st	1219	Fran & Co. Salon + Spa		beauty	hair	1		633.1	-1487.2	x	6	mcl	2026-11
+yonge st	1219	MC Aesthetic Studios		beauty	spa	1		639	-1488		3	l	2026-12
+yonge st	1220	Spinco		gym	gym	1		604.1	-1349.7	x	3	m	2026-05
+yonge st	1221	Dental Land Summerhill		other	clinic	2		636.3	-1496.4	x	3	m	2026-05
+yonge st	1222	Impact Kitchen		restaurant	bistro	1		604.4	-1373.8	x	3.8	mfl	2026-05
+yonge st	1223	Fusion Personal Health Studios		gym	gym	1		633.2	-1501.1	x	3	m	2026-05
+yonge st	1224A	Lemonwood		fashion	fashion	1		604.3	-1385.9	x	2.2	m	2024-07
+yonge st	1225	Mathnasium		office	bureau	2		633	-1505.7	x	3	m	2026-06
+yonge st	1226	Seahorse Restaurant		restaurant	bistro	1		596	-1393.9		3	fl	2026-11
+yonge st	1226	Tuck Shop Trading Co.		home	gifts	1		604.7	-1391	x	2.2	m	2024-07
+yonge st	1230	Muse Gallery		gallery	gallery	1		606.9	-1405.2	x	2.2	m	2024-07
+yonge st	1234	New Balance		fashion	shoes	1		607.3	-1417.5	x	2.2	m	2024-07
+yonge st	1234A	Wylie's		restaurant	bistro	1		606.9	-1423.3	x	5.2	mfl	2026-06
+yonge st	1238	Formula Fig		beauty	spa	1		604.6	-1435.2	x	5.2	mcl	2026-10
+yonge st	1240	Nutbar		fastfood	counter	1		601.2	-1461.1		3	fl	2026-12
+yonge st	1242	Waxon Waxbar		beauty	spa	1		604.5	-1461.4	x	6	mcl	2026-11
+yonge st	1244	Dua's Coffee		cafe	cafe	1	0	601.6	-1473.2		3	fl	2026-11
+yonge st	1244	Spa-Nails		beauty	spa	1	0	604.8	-1465.5	x	6	mcl	2026-11
+yonge st	1244A	Lucié Me		beauty	spa	1		604.4	-1469.8	x	1.8	m	2025-10
+yonge st	1246	Galloro Dentist		other	clinic	2		601	-1472.4	x	3	m	2025-10
+yonge st	1248	Amani Hair Cosmetic		beauty	hair	1		601.8	-1480.9		3	cl	2026-11
+yonge st	1248	DF Hair & Skin Care Salon		beauty	spa	1		601.8	-1480.9		3	l	2026-06
+yonge st	1248	For Lease		office	bureau	2	0	603.4	-1481.4	xv	1.5	m	2025-10
+yonge st	1251	Brownes Bistro		restaurant	bistro	1	-1	645.4	-1583.6	x	5.2	mfl	2026-11
+yonge st	1251	Class One Dry Cleaners		other	cleaners	1	0	658.4	-1584.1	x	5.2	ml	2026-11
+yonge st	1251	RE/MAX Prime Properties		office	bureau	2		640.1	-1590.3	x	3	m	2026-05
+yonge st	1252	Umami Poke		restaurant	bistro	1	0	604.5	-1491.9	x	6	mfl	2026-07
+yonge st	1258	Alcorn Hair		beauty	hair	1		604	-1506.6	x	6	mcl	2026-11
+yonge st	1268	Glorious Gallery Fine Furniture		home	furniture	1		606	-1529.6	x	3	m	2025-10
+yonge st	1272	Domino's		fastfood	pizza	1		606.3	-1538.1	x	6	mfl	2026-11
+yonge st	1276	Taline		restaurant	bistro	1		606.2	-1541.9	x	6	mfl	2026-11
+yonge st	1278	Anna's Heavenly Nails		beauty	spa	1	0	605.9	-1546.5	x	6	mcl	2026-11
+yonge st	1278	Summer Rose Wellness		beauty	spa	1		595.8	-1546.1		3	l	2026-07
+yonge st	1280	Popular Chinese Diner		restaurant	chinese	1		606.3	-1550.4	x	6	mf	2026-03
+yonge st	1284	VCA Animal Hospital		other	clinic	2		604.4	-1559	x	3	m	2026-05
+yonge st	1303	Outtakes		restaurant	bistro	1		647.5	-1648.8		3	f	2026-04
+yonge st	1360	Florigens Design		home	florist	1		603.9	-1740.5	x	3	m	2026-05
+yorkville ave	1	The Bespoke Wellness Group		fastfood	counter	1	0	569.2	-169.7		3	f	2026-07
+yorkville ave	1	The One Caviar Bar		bar	cocktail	1	0	586.7	-151.1	x	6	mfl	2026-12
+yorkville ave	11	Skin Vitality		beauty	spa	1		542.5	-170.8	x	1	m	2025-01
+yorkville ave	18	Tim Hortons		cafe	cafe	1	0	597.5	-200.6	x	6	mfl	2026-06
+yorkville ave	18	Yorkville Crepes		restaurant	sweets	1	0	588.1	-197.7	x	4.4	mfl	2026-02
+yorkville ave	22	Toronto Public Library - Yorkville		books	books	1		526.7	-216.3	xh	2.2	m	2025-03
+yorkville ave	60	Café Boulud		restaurant	bistro	1		406.5	-195.9	x	6	mf	2026-12
+yorkville ave	60	Cloud 9 Oasis		bar	pub	1		398.8	-204	x	2.5	m	2026-12
+yorkville ave	60	Four Seasons		hotel	hotel	1	8	429.9	-232.2	xh	4.4	mfcl	2026-09
+yorkville ave	60	Le Cafe		cafe	cafe	1		392.6	-194.3	x	2.5	m	2026-12
+yorkville ave	68	Top Nail Spa		beauty	spa	1	0	366.3	-205.8		3	cl	2026-03
+yorkville ave	69	Deco de Mode The Beauty Clinic		beauty	spa	1	0	319.1	-156.6	c	3	cl	2026-10
+yorkville ave	69	Dynasty Chinese Cuisine		restaurant	chinese	1	0	315.3	-176.7	xc	6	mfl	2026-10
+yorkville ave	69	Eastern Bay Spa		beauty	spa	1	0	319.1	-156.6	c	3	l	2025-12
+yorkville ave	69	Eunoia Nail & Beauty		beauty	spa	1	1	319.1	-156.6	c	3	cl	2026-06
+yorkville ave	69	Hair Tree		beauty	hair	1	1	319.1	-156.6	c	3	cl	2026-10
+yorkville ave	69	Her Beauty		beauty	spa	1	1	319.1	-156.6	c	3	c	2026-06
+yorkville ave	69	Nailfinity Studio		beauty	spa	1		319.1	-156.6	c	3	cl	2026-11
+yorkville ave	69	Sislash & Brow		beauty	spa	1		319.1	-156.6	c	3	cl	2026-12
+yorkville ave	70	Happy Yorkville Foot Spa		beauty	spa	1		344.7	-202.4		3	cl	2026-09
+yorkville ave	70	Kaz Barbershop		beauty	barber	1		344.7	-202.4		3	cl	2026-11
+yorkville ave	75	The Gelato Shop		fastfood	sweets	1		307.3	-169		3	fl	2026-07
+yorkville ave	75	Trattoria Nervosa		restaurant	italian	1		307.6	-173.8	x	4.4	mfl	2026-11
+yorkville ave	77	The Red Coral Lounge Isaia		bar	cocktail	1		284.6	-170.7		3	f	2026-03
+yorkville ave	78	Sadelles/ Treats		restaurant	bistro	1	1	304.4	-203.8		3	f	2026-08
+yorkville ave	81	KOKO Share Bar		restaurant	noodles	1		272.8	-171	x	6	mfl	2026-12
+yorkville ave	86	Beauty ET Al		beauty	hair	1		267.3	-199.6		3	l	2025-11
+yorkville ave	88	Oliver Jewellery		jewelry	jewelry	1		256.7	-172.2	x	6	ml	2026-10
+yorkville ave	90	Epos Cafe Couture		cafe	cafe	1		253.6	-201.2		3	f	2026-04
+yorkville ave	92	Balenciaga		fashion	fashion	1		228.7	-206.5	x	3	m	2026-05
+yorkville ave	99	Candle Emporium		home	gifts	1	-1	259	-173.1	x	1.4	m	2024-01
+yorkville ave	99	Sofia		restaurant	italian	1		239.3	-157.9	x	6	mfl	2026-12
+yorkville ave	101	Axe & Hatchet grooming Club		beauty	hair	1	0	197.1	-147.2		3	cl	2026-11
+yorkville ave	101	Morgan Roy Hair		beauty	hair	1	0	197.1	-147.2		3	c	2025-06
+yorkville ave	101	Sip Sip		cafe	cafe	1	0	199.6	-148.9	x	6	mfl	2026-12
+yorkville ave	101	Summer's		cafe	cafe	1	0	222.9	-173.8	x	5.2	ml	2025-12
+yorkville ave	102	Aburi Hana		restaurant	sushi	1		197.9	-199.3	x	6	mfl	2026-12
+yorkville ave	102	Majesty's Pleasure		beauty	hair	1	0	197.3	-202.2		3	fcl	2026-11
+yorkville ave	111	Trillium Aesthetics		beauty	spa	1	0	180.3	-169.1		3	l	2026-10
+yorkville ave	115	Kasa Moto		restaurant	sushi	1		164.4	-166.6	xh	6	mf	2026-12
+yorkville ave	116	One		restaurant	bistro	1		133.5	-202.7		3	f	2026-11
+yorkville ave	118	The Hazelton Hotel		hotel	hotel	1		104.7	-215.5	xh	5.2	ml	2025-12
+yorkville ave	118	The Spa by Valmont		beauty	spa	1		100.5	-201.7		3	c	2026-02
+yorkville ave	119	Paros		restaurant	bistro	1	-1	151.1	-168		3	fl	2026-12
+yorkville ave	121	The Oxley		restaurant	bistro	1		148.3	-159.8	xh	4.4	mfl	2026-11
+yorkville ave	133	Cibo Wine Bar		bar	cocktail	1		87.8	-176	x	5.2	mf	2026-08
+yorkville ave	153	STK		restaurant	bistro	1		41.3	-174.1	x	6	mf	2026-09
+yorkville ave	159	Lumas		gallery	gallery	1		31	-173.4	x	1.4	m	2023-11

@@ -6,6 +6,7 @@
  *   bun tools/textures/interiors/build.ts hd <room…> [--spp 32]       baked rooms → <room>.hd.webp, picture A alone, twice as wide, for whoever stands right in front of the glass
  *                                                                    (needs the graphics chip for about 4 s per room; again whenever a room was baked again)
  *   bun tools/textures/interiors/build.ts solid <room…> [--spp 256]   baked rooms → <room>.solid.bin + <room>.t.webp, the room as a mesh with its light, for whoever stands close by (solid.ts; graphics chip)
+ *   bun tools/textures/interiors/build.ts far [--with <rooms.json>]   far sheets anew from the finished files alone, for when two branches each brought rooms; --with takes over entries that are missing here
  *   bun tools/textures/interiors/build.ts spots                      where people are and what they do, from the models into rooms.json; no graphics chip (pack does it, too)
  * `all` stands for every room of ROOM_NAMES, the ones behind upper windows (UPPER), the halls (HALLS) and the entrances (LOBBIES).
  *
@@ -81,24 +82,52 @@ async function bake(n: string): Promise<void> {
 /** Rooms with lettering that can be read from the street: half of the shops show their room mirrored, these never. */
 const READABLE = new Set(['cafe', 'diner', 'counter', 'cannabis', 'liquor', 'optician', 'gallery', 'pub', 'books']);
 
-async function pack(): Promise<void> {
-  const quality = Number(f.quality ?? 84), rooms: Record<string, unknown> = {}; mkdirSync(OUT, { recursive: true }); let bytes = 0, near = 0;
-  const have = every.filter((n) => existsSync(join(DIR, `${n}.c.png`))), cw = S.w / 1.5, ch = cw / 2, some = list.length && list[0] !== 'all' ? names : null, was = some ? ((await Bun.file(join(OUT, 'rooms.json')).json()) as { rooms: Record<string, unknown> }).rooms : {};
-  for (const n of have) {
-    if (some && !some.includes(n)) { if (was[n]) rooms[n] = was[n]; continue; }
-    const j = (await Bun.file(facts(n)).json()) as { spots: object[]; mirror: boolean; pulse: boolean; open?: boolean; whole?: boolean; top?: number; way?: number; once?: object[]; rides?: object[]; done: { room: number[]; lamp: number[]; day: number[]; layers: number } }; rooms[n] = { room: j.done.room, lamp: j.done.lamp, day: j.done.day, ...(j.mirror === false || READABLE.has(n) ? { mirror: false } : {}), ...(j.pulse ? { pulse: true } : {}), ...(j.open ? { open: true } : {}), ...(j.whole ? { whole: true } : {}), ...(j.top ? { top: j.top } : {}), ...(j.way ? { way: j.way } : {}), ...(j.once ? { once: j.once } : {}), ...(j.rides ? { rides: j.rides } : {}), ...extra(n), ...(j.spots.length ? { spots: j.spots } : {}) };
-    if (j.done.layers < 3 && !j.whole) continue;
-    const c = await sharp(join(DIR, `${n}.c.png`)).webp({ quality, effort: 5, smartSubsample: true }).toBuffer(); if (j.whole) { await Bun.write(join(OUT, `${n}.webp`), c); bytes += c.length; continue; } const d = await sharp(join(DIR, `${n}.d.png`)).webp({ lossless: true, effort: 5 }).toBuffer(); await Bun.write(join(OUT, `${n}.webp`), c); await Bun.write(join(OUT, `${n}.d.webp`), d); bytes += c.length; near += d.length;
+/** What rooms.json says of a baked room. */
+async function factsOf(n: string) {
+  const j = (await Bun.file(facts(n)).json()) as { spots: object[]; mirror: boolean; pulse: boolean; open?: boolean; whole?: boolean; top?: number; way?: number; once?: object[]; rides?: object[]; done: { room: number[]; lamp: number[]; day: number[]; layers: number } }; return { j, entry: { room: j.done.room, lamp: j.done.lamp, day: j.done.day, ...(j.mirror === false || READABLE.has(n) ? { mirror: false } : {}), ...(j.pulse ? { pulse: true } : {}), ...(j.open ? { open: true } : {}), ...(j.whole ? { whole: true } : {}), ...(j.top ? { top: j.top } : {}), ...(j.way ? { way: j.way } : {}), ...(j.once ? { once: j.once } : {}), ...(j.rides ? { rides: j.rides } : {}), ...extra(n), ...(j.spots.length ? { spots: j.spots } : {}) } };
+}
+async function own(n: string, quality: number, whole = false): Promise<[number, number]> { const c = await sharp(join(DIR, `${n}.c.png`)).webp({ quality, effort: 5, smartSubsample: true }).toBuffer(); if (whole) { await Bun.write(join(OUT, `${n}.webp`), c); return [c.length, 0]; } const d = await sharp(join(DIR, `${n}.d.png`)).webp({ lossless: true, effort: 5 }).toBuffer(); await Bun.write(join(OUT, `${n}.webp`), c); await Bun.write(join(OUT, `${n}.d.webp`), d); return [c.length, d.length]; }
+
+const COLS = 2, ROWS = 14, CW = S.w / 1.5, CH = CW / 2, SHARE = S.share[2];
+/** Small picture and share of daylight of one room. */
+type Tile = { a: Buffer; b: Buffer };
+/** Out of the large picture of a room. */
+const tileOf = async (src: string): Promise<Tile> => ({ a: await sharp(await sharp(src).extract({ left: 0, top: 0, width: S.w, height: S.w / 2 }).toBuffer()).resize(CW, CH, { kernel: 'lanczos3' }).png().toBuffer(), b: await sharp(src).extract({ left: 0, top: S.share[1], width: SHARE, height: SHARE / 2 }).png().toBuffer() });
+/** The sheets with the small pictures of all rooms in the order of ROOM_ORDER; `same` tells which of them stay as they are. */
+async function sheets(have: readonly string[], tile: (n: string) => Promise<Tile>, same: (s: number) => boolean = () => false): Promise<[string[], number]> {
+  const far: string[] = [], n = COLS * ROWS; let bytes = 0;
+  for (let s = 0; s * n < every.length; s++) {
+    far.push(`far${s}.webp`); if (same(s)) continue; const part = every.slice(s * n, (s + 1) * n).map((q, i) => (have.includes(q) ? q : have[(s * n + i) % have.length]!)), tiles: { input: Buffer; left: number; top: number }[] = [];
+    for (const [i, q] of part.entries()) { const t = await tile(q), x = i % COLS, y = Math.floor(i / COLS); tiles.push({ input: t.a, left: x * CW, top: y * CH }, { input: t.b, left: COLS * CW + x * SHARE, top: y * (SHARE / 2) }); }
+    const q = await sharp({ create: { width: COLS * CW + COLS * SHARE, height: Math.ceil(part.length / COLS) * CH, channels: 3, background: '#000' } }).composite(tiles).webp({ quality: 80, effort: 5, smartSubsample: true }).toBuffer(); await Bun.write(join(OUT, `far${s}.webp`), q); bytes += q.length;
   }
+  return [far, bytes];
+}
+
+/**
+ * Far sheets from the finished files alone, and the rooms of another rooms.json that this one lacks. A sheet in which nothing is new stays as it is; rooms upstairs have no file of their own,
+ * so they are taken out of the sheet they are in.
+ */
+async function far(fresh: readonly string[] = []): Promise<void> {
+  const at = join(OUT, 'rooms.json'), all = (await Bun.file(at).json()) as { far: string[]; order: string[]; rooms: Record<string, object> }, more = f.with ? ((await Bun.file(resolve(f.with)).json()) as typeof all).rooms : {}, was = all.order, n = COLS * ROWS, news = new Set(fresh); for (const q in more) if (!all.rooms[q]) { all.rooms[q] = more[q]!; news.add(q); }
+  const old = await Promise.all(all.far.map(async (q) => Buffer.from(await Bun.file(join(OUT, q)).arrayBuffer()))), own = (q: string) => join(OUT, `${q}.webp`), have = every.filter((q) => all.rooms[q] && (existsSync(own(q)) || was.includes(q)));
+  const [sheet, bytes] = await sheets(have, async (q) => {
+    if (existsSync(own(q))) return tileOf(own(q)); const i = was.indexOf(q), src = old[Math.floor(i / n)]!, x = i % COLS, y = Math.floor((i % n) / COLS);
+    return { a: await sharp(src).extract({ left: x * CW, top: y * CH, width: CW, height: CH }).png().toBuffer(), b: await sharp(src).extract({ left: COLS * CW + x * SHARE, top: y * (SHARE / 2), width: SHARE, height: SHARE / 2 }).png().toBuffer() };
+  }, (s) => { const a = every.slice(s * n, (s + 1) * n); return a.join() === was.slice(s * n, (s + 1) * n).join() && !a.some((q) => news.has(q)); });
+  const lost = Object.keys(all.rooms).filter((q) => !have.includes(q as (typeof every)[number])); if (lost.length) throw new Error(`rooms without a place in the order: ${lost.join(', ')}`);
+  await Bun.write(at, JSON.stringify({ far: sheet, order: every, rooms: Object.fromEntries(have.map((q) => [q, all.rooms[q]])) })); console.log(`${sheet.length} far sheets of ${have.length} rooms, ${(bytes / 1e6).toFixed(1)} MB written; missing: ${every.filter((q) => !have.includes(q)).join(', ') || 'none'}`); await listed();
+}
+/** Baked rooms join those that are there: their own files, their entry, the sheet they are in. */
+async function add(): Promise<void> { const at = join(OUT, 'rooms.json'); for (const n of names) { const all = (await Bun.file(at).json()) as { rooms: Record<string, object> }; const { j, entry } = await factsOf(n); all.rooms[n] = entry; await own(n, Number(f.quality ?? 84), j.whole); await Bun.write(at, JSON.stringify(all)); } await far(names); }
+
+async function pack(): Promise<void> {
+  const quality = Number(f.quality ?? 84), rooms: Record<string, unknown> = {}, have = every.filter((n) => existsSync(join(DIR, `${n}.c.png`))); mkdirSync(OUT, { recursive: true }); let bytes = 0, near = 0;
+  for (const n of have) { const { j, entry } = await factsOf(n); rooms[n] = entry; if (j.done.layers < 3 && !j.whole) continue; const [p, q] = await own(n, quality, j.whole); bytes += p; near += q; }
   // far away and in reflections every room is a single small picture; they come in sheets of 2 × 14, each with its daylight share to the right.
   // The shaders count on the order, so a room that is still missing shows another one
-  const far: string[] = [], cols = 2, rows = 14; let farBytes = 0;
-  for (let s = 0; s * cols * rows < every.length; s++) {
-    const part = every.slice(s * cols * rows, (s + 1) * cols * rows).map((n, i) => (have.includes(n) ? n : have[(s * cols * rows + i) % have.length]!)), share = S.share[2], tiles: { input: Buffer; left: number; top: number }[] = []; if (some && !part.some((n) => some.includes(n))) { far.push(`far${s}.webp`); continue; }
-    for (const [i, n] of part.entries()) { const live = join(OUT, `${n}.webp`), src = some && !some.includes(n) && existsSync(live) ? live : join(DIR, `${n}.c.png`), x = i % cols, y = Math.floor(i / cols); tiles.push({ input: await sharp(await sharp(src).extract({ left: 0, top: 0, width: S.w, height: S.w / 2 }).toBuffer()).resize(cw, ch, { kernel: 'lanczos3' }).png().toBuffer(), left: x * cw, top: y * ch }); tiles.push({ input: await sharp(src).extract({ left: 0, top: S.share[1], width: share, height: share / 2 }).png().toBuffer(), left: cols * cw + x * share, top: y * (share / 2) }); }
-    const q = await sharp({ create: { width: cols * cw + cols * share, height: Math.ceil(part.length / cols) * ch, channels: 3, background: '#000' } }).composite(tiles).webp({ quality: 80, effort: 5, smartSubsample: true }).toBuffer(); await Bun.write(join(OUT, `far${s}.webp`), q); far.push(`far${s}.webp`); farBytes += q.length;
-  }
-  await Bun.write(join(OUT, 'rooms.json'), JSON.stringify({ far, order: every, rooms })); const known = new Set([...have.flatMap((n) => [`${n}.webp`, `${n}.d.webp`, `${n}.hd.webp`, `${n}.solid.bin`, `${n}.t.webp`]), ...far, 'rooms.json']); for (const q of readdirSync(OUT)) if (!known.has(q)) console.log(`not used any more: ${q}`);
+  const [sheet, farBytes] = await sheets(have, (n) => tileOf(join(DIR, `${n}.c.png`)));
+  await Bun.write(join(OUT, 'rooms.json'), JSON.stringify({ far: sheet, order: every, rooms })); const known = new Set([...have.flatMap((n) => [`${n}.webp`, `${n}.d.webp`, `${n}.hd.webp`, `${n}.solid.bin`, `${n}.t.webp`]), ...sheet, 'rooms.json']); for (const q of readdirSync(OUT)) if (!known.has(q)) console.log(`not used any more: ${q}`);
   console.log(`${have.length} of ${every.length} rooms; pictures ${(bytes / 1e6).toFixed(1)} MB, depth ${(near / 1e6).toFixed(1)} MB, far set ${(farBytes / 1e6).toFixed(1)} MB; missing: ${every.filter((n) => !have.includes(n)).join(', ') || 'none'}`);
 }
 
@@ -131,9 +160,9 @@ async function solid(): Promise<void> {
 /** Where people are and what they do comes from the models, not from the pictures: after a change there this alone has to run. */
 async function spots(): Promise<void> {
   const at = join(OUT, 'rooms.json'), all = (await Bun.file(at).json()) as { rooms: Record<string, Record<string, unknown>> }; let n = 0;
-  for (const [name, r] of Object.entries(all.rooms)) { const p = placesOf(name); if (!p) continue; const { spots: _, way: __, once: ___, rides: ____, ...rest } = r; all.rooms[name] = { ...rest, ...(p.way ? { way: p.way } : {}), ...(p.once ? { once: p.once } : {}), ...(p.rides ? { rides: p.rides } : {}), ...(p.spots.length ? { spots: p.spots.map(({ yaw, ...s }) => ({ ...s, yaw: Math.round(yaw * 1000) / 1000 })) } : {}) }; n += p.spots.length; }
+  for (const [name, r] of Object.entries(all.rooms)) { const p = placesOf(name); if (!p) continue; const { spots: _, way: __, once: ___, rides: ____, shows: _____, ...rest } = r; all.rooms[name] = { ...rest, ...(p.way ? { way: p.way } : {}), ...(p.once ? { once: p.once } : {}), ...(p.rides ? { rides: p.rides } : {}), ...(p.shows ? { shows: p.shows } : {}), ...(p.spots.length ? { spots: p.spots.map(({ yaw, ...s }) => ({ ...s, yaw: Math.round(yaw * 1000) / 1000 })) } : {}) }; n += p.spots.length; }
   await Bun.write(at, JSON.stringify(all)); console.log(`${n} places for people`);
 }
 
 // a connection of the closed browser can keep the process alive for minutes
-if (what === 'trace' || what === 'hd' || what === 'solid') { await (what === 'hd' ? hd() : what === 'solid' ? solid() : trace()); process.exit(process.exitCode ?? 0); } else if (what === 'bake') for (const n of names) await bake(n); else if (what === 'pack') { await pack(); await spots(); } else if (what === 'spots') await spots(); else { console.error('usage: build.ts trace|bake|pack|hd|solid|spots'); process.exit(2); }
+if (what === 'trace' || what === 'hd' || what === 'solid') { await (what === 'hd' ? hd() : what === 'solid' ? solid() : trace()); process.exit(process.exitCode ?? 0); } else if (what === 'bake') for (const n of names) await bake(n); else if (what === 'pack') { await (list.length && list[0] !== 'all' ? add() : pack()); await spots(); } else if (what === 'far') await far(); else if (what === 'spots') await spots(); else { console.error('usage: build.ts trace|bake|pack|far|hd|solid|spots'); process.exit(2); }

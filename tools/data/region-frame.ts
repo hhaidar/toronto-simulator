@@ -1,5 +1,6 @@
 /** Where the pictures from above lie: the two maps of the ground beyond the modelled square, the satellite scenes and the air photos they are made of. */
-import { GEO, toLatLon, WORLD } from '../../src/shared/geo-ref.ts';
+import { GEO, framed, toLatLon, unframed, WORLD } from '../../src/shared/geo-ref.ts';
+import { SHEETS } from '../../src/shared/sheets.ts';
 import { FAR as SKYLINE, NEAR as AROUND, WOODED } from '../../src/render/water/regionmaps.ts';
 
 export type Box = [number, number, number, number];
@@ -29,6 +30,12 @@ export type Scene = keyof typeof SCENES; export const seasons = Object.keys(SCEN
  * when the city grows; further west the numbers are negative. `square`: the modelled city, infrared, red and green in one picture.
  */
 export const PHOTO = { near: { x0: -5120, z0: -5000, side: 1600, px: 0.62 }, far: { x0: -14950, z0: -15500, side: 3700, px: 0.22 }, square: { x0: -1450, z0: -1470, side: 340, px: 2.5 } } as const;
+/** Web mercator to pixels of the coarse photo (`near`) that shows it. Its squares are counted in downtown's metres, whichever sheet is baked. */
+export function nearPhoto(e: number, m: number): { i: number; j: number; u: number; v: number } {
+  const d = SHEETS.downtown, la = (Math.atan(Math.exp(m / R)) * 2 - Math.PI / 2) / D, [x, z] = framed(d, la, e / R / D), { side, px, x0, z0 } = PHOTO.near, i = Math.floor((x - x0) / side), j = Math.floor((z - z0) / side);
+  const at = (X: number, Z: number): [number, number] => { const [p, q] = unframed(d, X, Z); return [R * q * D, R * Math.log(Math.tan(Math.PI / 4 + (p * D) / 2))]; }, X = x0 + i * side, Z = z0 + j * side, c = [at(X, Z), at(X + side, Z), at(X + side, Z + side), at(X, Z + side)], pad = 8 / px;
+  const w0 = Math.min(...c.map((p) => p[0])) - pad, h1 = Math.max(...c.map((p) => p[1])) + pad, k = px * Math.cos(d.lat0 * D); return { i, j, u: (e - w0) * k, v: (h1 - m) * k };
+}
 /** Column and row of all squares that cover a frame. */
 export function squares(kind: keyof typeof PHOTO, f: Frame): [number, number][] {
   const { side, x0, z0 } = PHOTO[kind], out: [number, number][] = [];

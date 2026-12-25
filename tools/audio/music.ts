@@ -7,11 +7,11 @@ import { rng } from '../../src/core/geo.ts';
 import { BANDS, RATE, shape, spectrum, type Mono, type Take } from './dsp.ts';
 import { loudness } from './measure.ts';
 
-type Pair = [Mono, Mono]; type Rnd = () => number;
+export type Pair = [Mono, Mono]; type Rnd = () => number;
 const TAU = 2 * Math.PI, hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12), sin = (turns: number): number => Math.sin(TAU * turns);
 
 // ---- the sheet: bars of sixteen steps, going round
-class Sheet {
+export class Sheet {
   readonly n: number; readonly r: Rnd;
   /** `step`: samples of a sixteenth, a multiple of six so that the loop is whole at 24, 32 and 48 kHz; `swing`: where the second of two sixteenths falls, 0.5 = straight. */
   constructor(readonly bars: number, readonly step: number, seed: number, private readonly swing = 0.5) { this.n = bars * 16 * step; this.r = rng(seed); }
@@ -29,14 +29,14 @@ const steps = (pattern: string, f: (step: number, what: string) => void): void =
 
 // ---- small parts
 /** A filter whose corner may move: low, band and high at once. */
-class Filter {
+export class Filter {
   private a = 0; private b = 0; low = 0; band = 0; high = 0;
   run(x: number, f: number, q = 0.7): this { const g = Math.tan((Math.PI * Math.min(f, 21000)) / RATE), k = 1 / q, a1 = 1 / (1 + g * (g + k)), v3 = x - this.b, v1 = a1 * (this.a + g * v3), v2 = this.b + g * v1; this.a = 2 * v1 - this.a; this.b = 2 * v2 - this.b; this.low = v2; this.band = v1; this.high = x - k * v1 - v2; return this; }
 }
 /** A saw without the false tones that corners bring with them. */
-const saw = (p: number, d: number): number => { const x = p - Math.floor(p); let v = 2 * x - 1; if (x < d) { const t = x / d; v -= t + t - t * t - 1; } else if (x > 1 - d) { const t = (x - 1) / d; v -= t * t + t + t + 1; } return v; };
+export const saw = (p: number, d: number): number => { const x = p - Math.floor(p); let v = 2 * x - 1; if (x < d) { const t = x / d; v -= t + t - t * t - 1; } else if (x > 1 - d) { const t = (x - 1) / d; v -= t * t + t + t + 1; } return v; };
 /** Rises in `a` seconds, falls after `hold` in about `rel`. */
-const env = (t: number, a: number, hold: number, rel: number): number => (t < a ? t / a : 1) * (t > hold ? Math.exp(-(t - hold) / rel) : 1);
+export const env = (t: number, a: number, hold: number, rel: number): number => (t < a ? t / a : 1) * (t > hold ? Math.exp(-(t - hold) / rel) : 1);
 
 // ---- drums
 const kick = (r: Rnd, o: { f?: number; sweep?: number; fall?: number; decay?: number; click?: number; drive?: number } = {}) => { const { f = 47, sweep = 120, fall = 32, decay = 7, click = 0.22, drive = 1.5 } = o; return (t: number): number => Math.tanh(drive * sin(f * t + (sweep / fall) * (1 - Math.exp(-fall * t)) + 1.4 * (1 - Math.exp(-260 * t)))) * Math.exp(-decay * t) * Math.min(1, t * 1500) + click * (r() - 0.5) * Math.exp(-t * 320); };
@@ -74,7 +74,7 @@ const from = (x: Mono) => (_: number, i: number): number => x[i] ?? 0;
 /** Runs a bus through something with a memory: once round to fill it, once more to keep. */
 const twice = (n: number, f: (i: number, keep: boolean) => void, rounds = 2): void => { for (let k = 0; k < rounds; k++) for (let i = 0; i < n; i++) f(i, k === rounds - 1); };
 /** A room of eight delays that feed each other; only the echo comes back. */
-function room(x: Pair, seconds: number, size = 1, dull = 4200, before = 0.012): Pair {
+export function room(x: Pair, seconds: number, size = 1, dull = 4200, before = 0.012): Pair {
   const n = x[0].length, len = [1433, 1601, 1867, 2053, 2251, 2399, 2617, 2797].map((v) => Math.round(v * size)), lines = len.map((l) => new Float32Array(l)), at = len.map(() => 0), low = new Float64Array(8), k = 1 - Math.exp((-TAU * dull) / RATE), g = len.map((l) => 10 ** ((-3 * l) / (seconds * RATE))), v = new Float64Array(8), pre = Math.round(before * RATE), out: Pair = [new Float32Array(n), new Float32Array(n)];
   twice(n, (i, keep) => {
     for (let j = 0; j < 8; j++) { low[j] = low[j]! + (lines[j]![at[j]!]! - low[j]!) * k; v[j] = low[j]! * g[j]!; } if (keep) { out[0][i] = v[0]! + v[2]! - v[4]! + v[6]!; out[1][i] = v[1]! - v[3]! + v[5]! + v[7]!; }
@@ -89,8 +89,8 @@ function repeats(x: Pair, delay: number, back: number, dull = 2600): Pair {
 }
 /** Everything else gives way to the kick and comes back: what makes this music breathe. */
 function duck(x: Pair, kicks: readonly number[], depth: number, seconds: number): void { const n = x[0].length, g = new Float32Array(n).fill(1), len = Math.round(seconds * RATE), pre = 120; for (const k of kicks) for (let i = -pre; i < len; i++) { const j = (k + i + n) % n, t = i < 0 ? (i + pre) / pre : 1 - i / len, v = 1 - depth * (i < 0 ? t : t * t * (3 - 2 * t)); if (v < g[j]!) g[j] = v; } for (const c of x) for (let i = 0; i < n; i++) c[i] = c[i]! * g[i]!; }
-const mix = (n: number, ...parts: readonly (readonly [Pair, number])[]): Pair => { if (process.env.TELL) console.log('    parts', parts.map(([p, g]) => (loudness(p, RATE).integrated + 20 * Math.log10(g)).toFixed(0)).join(' ')); const o: Pair = [new Float32Array(n), new Float32Array(n)]; for (const [p, g] of parts) for (const c of [0, 1] as const) { const x = p[c], y = o[c]; for (let i = 0; i < n; i++) y[i] = y[i]! + x[i]! * g; } return o; };
-/** What the ears have apart from each other, `k` times as much. */ const wide = (x: Pair, k: number): Pair => [x[0].map((l, i) => ((l + x[1][i]!) + k * (l - x[1][i]!)) / 2), x[0].map((l, i) => ((l + x[1][i]!) - k * (l - x[1][i]!)) / 2)];
+export const mix = (n: number, ...parts: readonly (readonly [Pair, number])[]): Pair => { if (process.env.TELL) console.log('    parts', parts.map(([p, g]) => (loudness(p, RATE).integrated + 20 * Math.log10(g)).toFixed(0)).join(' ')); const o: Pair = [new Float32Array(n), new Float32Array(n)]; for (const [p, g] of parts) for (const c of [0, 1] as const) { const x = p[c], y = o[c]; for (let i = 0; i < n; i++) y[i] = y[i]! + x[i]! * g; } return o; };
+/** What the ears have apart from each other, `k` times as much. */ export const wide = (x: Pair, k: number): Pair => [x[0].map((l, i) => ((l + x[1][i]!) + k * (l - x[1][i]!)) / 2), x[0].map((l, i) => ((l + x[1][i]!) - k * (l - x[1][i]!)) / 2)];
 const each = (x: Pair, make: () => (v: number) => number): Pair => x.map((c) => { const f = make(), y = new Float32Array(c.length); twice(c.length, (i, keep) => { const v = f(c[i]!); if (keep) y[i] = v; }); return y; }) as Pair;
 const cutLow = (x: Pair, f: number): Pair => each(x, () => { const a = new Filter(); return (v) => a.run(v, f).high; }), cutHigh = (x: Pair, f: number): Pair => each(x, () => { const a = new Filter(), b = new Filter(); return (v) => b.run(a.run(v, f, 0.6).low, f, 0.9).low; });
 

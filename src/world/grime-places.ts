@@ -3,6 +3,7 @@
  * it stays right when something moves: rust runs from what is screwed to a wall, grease from kitchen vents, stains lie under bins and at stops,
  * oil where cars wait, litter in the gutter. Runs in src/workers/extras.ts. Pictures: tools/art/grime.ts, drawing: grime.ts.
  */
+import { DOWNTOWN } from '../shared/sheets.ts';
 import { rng } from '../core/geo.ts';
 import type { Poly, StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
@@ -71,7 +72,7 @@ class Kerbs {
 const ROUGH: Record<string, number> = { 'Queen Street West': 0.9, 'Augusta Avenue': 1, 'Kensington Avenue': 1, 'Baldwin Street': 0.9, 'Nassau Street': 0.85, 'Oxford Street': 0.85, 'Denison Avenue': 0.7, 'Spadina Avenue': 0.8, 'Dundas Street West': 0.75, 'Dundas Street East': 0.8, 'Queen Street East': 0.75, 'Ossington Avenue': 0.75, 'Bathurst Street': 0.65, 'Sherbourne Street': 0.7, 'George Street': 0.75, 'Church Street': 0.5, 'Jarvis Street': 0.45, 'Yonge Street': 0.6, 'Dufferin Street': 0.65, 'Dovercourt Road': 0.5, 'Gould Street': 0.55, 'Victoria Street': 0.5, 'Bay Street': 0.15, 'King Street West': 0.3, 'University Avenue': 0.15, 'Wellington Street West': 0.15, 'Gardiner Expressway': 0.9 };
 const BLOCK = 40;
 /** Around Bay and King it is swept every morning; `tidyAt` in wgsl/soot.wgsl has the same corners. */
-const swept = (x: number, z: number): boolean => x > -330 && x < 290 && z > -640 && z < 330;
+const swept = (x: number, z: number): boolean => DOWNTOWN && x > -330 && x < 290 && z > -640 && z < 330;
 function roughness(s: StreetsFile): (x: number, z: number) => number {
   const map = new Map<number, number>(), key = (x: number, z: number): number => (Math.floor(x / BLOCK) + 512) * 1024 + Math.floor(z / BLOCK) + 512;
   for (const e of s.edges) { const v = ROUGH[e.name ?? '']; if (v === undefined) continue; for (let i = 2; i < e.pts.length; i += 2) { const x0 = e.pts[i - 2]!, z0 = e.pts[i - 1]!, x1 = e.pts[i]!, z1 = e.pts[i + 1]!, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 20); for (let k = 0; k <= n; k++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = key(x0 + ((x1 - x0) * k) / n + a * BLOCK, z0 + ((z1 - z0) * k) / n + b * BLOCK), q = v * (a || b ? 0.75 : 1); if (q > (map.get(c) ?? 0)) map.set(c, q); } } }

@@ -8,7 +8,7 @@ import { spent } from '../render/gpu.ts';
 import { late as lateOnes, seenFrom, type Late } from '../render/late.ts';
 import { at } from '../shared/at.ts';
 import { unpacked } from '../shared/bundle.ts';
-import { DEVICE, LEAN } from '../shared/device.ts';
+import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
 import { hire } from '../shared/room.ts';
 import type { Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
@@ -31,7 +31,7 @@ function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early
 }
 function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void): Promise<T> {
   return new Promise((ok, fail) => {
-    const w = hire(`${at('/workers/build.js')}?device=${DEVICE}`, { type: 'module' }), end = () => w.terminate();
+    const w = hire(withDevice(at('/workers/build.js')), { type: 'module' }), end = () => w.terminate();
     w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); };
     w.onerror = (e) => { end(); fail(new Error(`${job} worker: ${e.message}`)); }; w.postMessage({ job, arg, page: document.baseURI }, transfer);
     if (job === 'people') void lineFree('pictures').then(() => w.postMessage({ go: true })); // it gets ready, but its files are the largest and wait for their turn
@@ -65,7 +65,7 @@ export function prepareSite(all: boolean): { site: Promise<PackedSite & { ids: U
   const site = wait<PackedSite>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), file = at('/workers/site.js'), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
   const hear = (m: FromSite): void => { if (m.rays) rays.ok(m.rays); else if (m.site) { site.ok(m.site); if (alone || !SHARES) shares.ok([]); } else if (m.top) top.ok(m.top); else if (m.share && had.push(m.share) === SHARES) shares.ok(had); };
   const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [site, top, rays, shares]) q.no(err); }); };
-  const start = (order: Order, transfer: Transferable[]): void => { const w = hire(`${file}${file.includes('?') ? '&' : '?'}device=${DEVICE}`, { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.share) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
+  const start = (order: Order, transfer: Transferable[]): void => { const w = hire(withDevice(file), { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.share) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
   const page = document.baseURI, ways = Array.from({ length: SHARES }, () => new MessageChannel()); start({ page, all, lean: LEAN, shares: ways.map((c) => c.port1) }, ways.map((c) => c.port1)); ways.forEach(({ port2 }, k) => start({ page, k, of: SHARES, port: port2 }, [port2]));
   const lods = (l: { lods: PackedGeo[] }[]) => l.flatMap((q) => q.lods), name = (marks: PackedLandmark[], more: (PackedGeo | null)[], mats: readonly Mat[]): Uint16Array => { const ids = adopt([...marks.flatMap((m) => [m.geo, m.far, ...lods(m.pieces)]), ...more].filter((g) => !!g), mats); for (const m of marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!; return ids; };
   const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {});

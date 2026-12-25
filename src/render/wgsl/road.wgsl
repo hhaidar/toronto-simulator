@@ -208,7 +208,7 @@ fn asphalt(p: vec2f, dx: vec2f, dy: vec2f, r: RoadAt, wear: vec2f, fp: f32) -> S
   return s;
 }
 /** Front Street before Union Station is one floor of grey stone from the hotel to the columns, York Street to Bay (src/models/landmarks/front-street.ts). */
-fn frontStreet(p: vec2f) -> bool { return p.x > -156.0 && p.x < 100.0 && p.y > 133.0 && p.y < 183.0; }
+fn frontStreet(p: vec2f) -> bool { return DOWNTOWN && p.x > -156.0 && p.x < 100.0 && p.y > 133.0 && p.y < 183.0; }
 /** Its carriageway: setts of 30 by 15 cm, a little darker where the wheels run. */
 fn setts(p: vec2f, dx: vec2f, dy: vec2f, wear: vec2f, fp: f32) -> Surf {
   let b = pave(p, vec2f(0.3, 0.15), 0.5, 0.007, 0.012, fp); let h = uf(b.id); let g = pbr(T_granite, p + h * 3.0, dx, dy, 0.6); let k = 1.0 - smoothstep(0.08, 0.35, fp);
@@ -275,7 +275,7 @@ fn kerbStone(s0: Surf, p: vec2f, dx: vec2f, dy: vec2f, d: f32, fp: f32) -> Surf 
   var s = s0; s.albedo = mix(s.albedo, c, in_) * (1.0 - 0.75 * seam); s.rough = mix(s.rough, t.rough - 0.05, in_); s.n = mix(s.n, vec3f(t.n * 0.8 - lean(g) * smoothstep(0.035, 0.0, d) * 0.9 * smoothstep(0.03, 0.01, fp), 1.0), in_); s.ao = mix(s.ao, t.ao, in_) * (1.0 - 0.4 * max(seam, j * in_)); s.sun = mix(s.sun, 1.0, in_); return s;
 }
 /** The square before Union Station, from the kerb to the columns: large slabs of grey granite, a dark field before each portico between pale bands, two dark panels (src/models/landmarks/union-plaza.ts). */
-fn stationSquare(p: vec2f) -> bool { return p.x > -72.0 && p.x < 24.0 && p.y > 153.0 && p.y < 187.5; }
+fn stationSquare(p: vec2f) -> bool { return DOWNTOWN && p.x > -72.0 && p.x < 24.0 && p.y > 153.0 && p.y < 187.5; }
 fn stationSurf(p: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let o = p - vec2f(-23.9, 203.5); let q = vec2f(o.x + 0.0085 * o.y, o.y - 0.0085 * o.x); let a = abs(q.x); let w = max(0.5 * fp, 0.004);
   let field = boxcov(a, 22.9, 41.4, fp, 400.0) * smoothstep(-42.0 - w, -42.0 + w, q.y); let band = boxcov(a, 21.7, 22.9, fp, 400.0) + boxcov(a, 41.4, 42.6, fp, 400.0); let panel = boxcov(a, 13.8, 19.8, fp, 400.0) * boxcov(q.y + 60.0, 19.2, 22.8, fp, 400.0);
@@ -300,7 +300,7 @@ fn walkSurf(p: vec2f, dx: vec2f, dy: vec2f, e: vec2f, fp: f32) -> Surf {
 /** Where the middle of its streetcar lane runs, every 60 m from x = -1360 on. */
 const QUAY = array<f32, 25>(720.95, 729.3, 740.95, 742.24, 741.45, 741.9, 741.5, 740.3, 741.0, 739.6, 737.5, 739.55, 741.95, 744.7, 748.2, 751.45, 755.2, 759.45, 763.45, 767.5, 766.2, 757.0, 747.8, 738.7, 729.5);
 /** Metres from there towards the lake; far away everywhere else. */
-fn quayside(p: vec2f) -> f32 { if (p.y < 700.0 || p.y > 800.0 || p.x < -1334.0 || p.x > 79.0) { return 1e3; } let t = (p.x + 1360.0) / 60.0; let i = u32(t); return p.y - mix(QUAY[i], QUAY[i + 1u], t - f32(i)); }
+fn quayside(p: vec2f) -> f32 { if (!DOWNTOWN || p.y < 700.0 || p.y > 800.0 || p.x < -1334.0 || p.x > 79.0) { return 1e3; } let t = (p.x + 1360.0) / 60.0; let i = u32(t); return p.y - mix(QUAY[i], QUAY[i + 1u], t - f32(i)); }
 /** Right half of the leaf from its tip to its stem, 1.8 high. */
 const LEAF = array<vec2f, 13>(vec2f(0.0, 1.0), vec2f(0.16, 0.69), vec2f(0.35, 0.79), vec2f(0.27, 0.33), vec2f(0.46, 0.53), vec2f(0.53, 0.42), vec2f(0.8, 0.48), vec2f(0.71, 0.2), vec2f(0.84, 0.13), vec2f(0.36, -0.25), vec2f(0.4, -0.42), vec2f(0.045, -0.36), vec2f(0.055, -0.8));
 /** Granite setts of the promenade; `leaves`: with the drawing. */
@@ -530,7 +530,9 @@ fn gravelSurf(p: vec2f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Loose {
 fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
   let dry = select(0.22, 0.75, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0)); let mown = 0.93 + 0.14 * smoothstep(-0.25, 0.25, sin(p.x * 3.4 + 0.3 * vnoise(p * 0.2))); let clover = smoothstep(0.55, 0.75, fbm2(p * 0.9 + 31.0));
   let patchy = fbm2(p * 0.11); var c = mix(vec3f(0.066, 0.122, 0.024), vec3f(0.165, 0.142, 0.056), sat(dry * (0.35 + 1.1 * patchy))) * mown; c = mix(c, vec3f(0.040, 0.102, 0.022), clover * 0.55); c *= 0.62 + 0.72 * fbm2(p * 0.7);
-  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); let bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod); return vec4f(c, bare);
+  // (the lawns of the university and of Queen's Park are looked after, the one of King's College Circle most of all)
+  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN));
+  if (TENDED.z > 0.0) { bare *= smoothstep(0.95, 1.1, length((p - TENDED.xy) / max(TENDED.zw, vec2f(1.0)))); } return vec4f(c, bare);
 }
 fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let p = w.xz; var s: Surf; var r = RoadAt(0.0, 1e3, 0.0, 1e3, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3); var wear = vec2f(0.0); var keep = 1.0; var flat_ = 0.10; var camber = vec2f(0.0);
@@ -587,7 +589,9 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
         s = iceSurf(p, 9.0, fp); gKeep = 0.26 * fbm2(p * 0.35); return s;
       }
       let n = vec2f(vnoise(p * 3.0 + tt * 0.9) - 0.5, vnoise(p * 3.0 + 50.0 - tt * 0.8) - 0.5) * 0.10 + ringsAt(p, tt, frame.wx0.x) * 0.12;
-      s = Surf(vec3f(0.0), 0.7, normalize(vec3f(n, 1.0)), 0.0002, frame.ambUp.rgb * vec3f(0.05, 0.10, 0.11), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(s.n.x, s.n.z, s.n.y)); return s; }
+      let devo = p.x > 414.0 && p.x < 454.0 && p.y > -1111.0 && p.y < -1071.0; // the pond on Gould Street is a hand deep: its concrete floor shows through, greenish with algae
+      let deep = select(vec3f(0.05, 0.10, 0.11), vec3f(0.19, 0.18, 0.075) * (0.7 + 0.6 * fbm2(p * 0.45)), devo);
+      s = Surf(vec3f(0.0), 0.7, normalize(vec3f(n, 1.0)), 0.0002, frame.ambUp.rgb * deep, CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(s.n.x, s.n.z, s.n.y)); return s; }
     default: { let c = floor(p / vec2f(118.0, 96.0)); let q = p - c * vec2f(118.0, 96.0); let road = f32(q.x < 14.0 || q.y < 13.0); let v = fbm2(p * 0.03); s = Surf(mix(mix(vec3f(0.12, 0.13, 0.08), vec3f(0.16, 0.155, 0.145), smoothstep(0.35, 0.6, v)), vec3f(0.075), road), 0.9, vec3f(0.0, 0.0, 1.0), 0.0, vec3f(0.0), CLS_STD, 1.0, 1.0); }
   }
   if (litter > 0.0) { s = fallen(s, p, strewn, litter, fp); }

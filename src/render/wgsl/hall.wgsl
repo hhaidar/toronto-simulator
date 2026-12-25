@@ -4,7 +4,7 @@
 struct Hall {
   frame: vec4f, // where x = 0 on the plan, direction of x
   size: vec4f, // length, floor, ceiling, distance of the back wall
-  plan: vec4f, // how far the glass line bulges out in the middle, height of a storey (0 = one tall room), reach of the galleries, where visitors stand; with a traced room behind it: which way its escalators climb along the front (1, -1, 0 = there are none), from what height, to what height
+  plan: vec4f, // how far the glass line bulges out in the middle, height of a storey (0 = one tall room), reach of the galleries, where visitors stand; with a traced room behind it: which way its escalators climb along the front (1, -1, 0 = there are none), from what height, to what height, how much white pattern is burnt into the glass
   pane: vec4f, // panes: width, height, half width of the bars outside, upright and level
   post: vec4f, rail: vec4f, rib: vec4f, // bars behind the glass: one every … m, half their width, from … to … m behind it
   stair: vec4f, // from x, y to x, y
@@ -128,6 +128,15 @@ fn lcRow(d: f32, h: f32, p: f32, fp: f32) -> f32 { return mix(lcBar(d, h, fp), 2
 fn lcRing(p: vec2f, r: f32, h: f32, fp: f32) -> f32 { return lcBar(length(p) - r, h, fp); }
 /** A stroke from a to b. */
 fn lcLine(p: vec2f, a: vec2f, b: vec2f, h: f32, fp: f32) -> f32 { let q = b - a; let t = sat(dot(p - a, q) / dot(q, q)); return lcBar(length(p - a - q * t), h, fp); }
+/** White pattern burnt into glass, as on the Student Learning Centre: flat-sided patches some 70 cm across with clear glass round them, no two alike, many of them only an outline; `much` = share of the places that have one. How much of the pixel is white. */
+fn fritAt(uv: vec2f, much: f32, fp: f32) -> f32 {
+  let mean = 0.4 * much; if (fp > 0.7) { return mean; }
+  let S = vec2f(0.75, 0.62); let c = floor(uv / S); var q = array<vec2f, 9>(); var near_ = 1e9; var at = 0u;
+  for (var i = 0u; i < 9u; i++) { let k = c + vec2f(f32(i % 3u) - 1.0, f32(i / 3u) - 1.0); q[i] = (k + 0.5 + 0.94 * (vec2f(hash2f(k + 71.0), hash2f(k + 173.0)) - 0.5)) * S - uv; let l = dot(q[i], q[i]); if (l < near_) { near_ = l; at = i; } }
+  let own = c + vec2f(f32(at % 3u) - 1.0, f32(at / 3u) - 1.0); let kind = hash2f(own + 311.0) / much; if (kind > 1.0) { return mix(0.0, mean, smoothstep(0.25, 0.7, fp)); }
+  var e = 1e9; for (var i = 0u; i < 9u; i++) { if (i != at) { e = min(e, dot(0.5 * (q[i] + q[at]), normalize(q[i] - q[at]))); } }
+  let w = max(fp, 1e-3); let gap = 0.035 + 0.075 * hash2f(own + 457.0); let ring = select(0.0, sat((e - gap - 0.055) / w + 0.5), kind > 0.55); return mix(sat((e - gap) / w + 0.5) - ring, mean, smoothstep(0.25, 0.7, fp));
+}
 /** A cast rosette: ring, eight petals, boss. */
 fn lcRose(p: vec2f, r: f32, fp: f32) -> f32 { let l = length(p); let a = atan2(p.y, p.x) * 1.2732395; let w = abs(a - floor(a + 0.5)) * 0.7853982 * l; return max(max(lcBar(l - r, 0.12 * r, fp), lcBar(w, (0.05 + 0.1 * smoothstep(0.75, 0.45, l / r)) * r, fp) * step(l, r)), lcBar(l, 0.24 * r, fp)); }
 /** A scroll that rolls up round c: two turns, s = which way. */

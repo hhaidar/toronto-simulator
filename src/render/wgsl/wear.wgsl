@@ -28,9 +28,9 @@ fn flakesIn(tint: vec3f, key: u32) -> f32 {
   if (l > 0.5) { return 0.16 * step(r, 0.3); } if (hue < 0.4) { return select(0.85, 0.5 * step(r, 0.6), l < 0.01); } return 0.65 * step(r, 0.75);
 }
 /** Beads of water on a waxed surface: slope along p, and whether there is one. */
-fn beadAt(p: vec2f, size: f32, key: u32) -> vec3f {
+fn beadAt(p: vec2f, size: f32, key: u32, much: f32) -> vec3f {
   let c = p / size; let i = vec2i(floor(c)); let h = hashU3(bitcast<u32>(i.x), bitcast<u32>(i.y), key); let r = 0.16 + 0.3 * sq(uf(h)); let o = (vec2f(uf(pcg(h)), uf(pcg(h + 1u))) - 0.5) * (1.0 - 2.0 * r); let d = (fract(c) - 0.5 - o) / r; let l = dot(d, d);
-  return select(vec3f(0.0), vec3f(d * 0.75, 1.0), l < 1.0);
+  return select(vec3f(0.0), vec3f(d * 0.75, 1.0), l < 1.0 && uf(pcg(h + 2u)) < much);
 }
 
 /** A surface of a vehicle as it looks after some weeks in town. Needs s.n in the world; changes it where drops sit. */
@@ -63,26 +63,33 @@ fn roadWorn(s0: Surf, m: MatRec, I: Inst, w: vec3f, uv: vec2f, toCam: vec3f, fp:
   }
   // rain stands in beads on wax and glass, thicker on top than on the sides
   if (wet > 0.05 && fp < 0.0032 && (paint || m.metal > 0.5) && s.rough < 0.3) {
-    let a = abs(n); let flat_ = a.y > max(a.x, a.z); let p = select(select(q.xy, vec2f(q.z, q.y * 0.8), a.x > a.z), q.xz, flat_); var b = beadAt(p, 0.0085, key); let c = beadAt(p + 3.7, 0.0047, key + 7u); if (b.z == 0.0) { b = c; }
-    let k = b.z * smoothstep(0.0032, 0.0014, fp) * smoothstep(0.05, 0.5, wet) * step(hash1(key + u32(abs(floor(p.x * 9.0))) * 31u + u32(abs(floor(p.y * 9.0))), 206u), mix(0.45, 0.95, top));
+    let a = abs(n); let flat_ = a.y > max(a.x, a.z); let p = select(select(q.xy, vec2f(q.z, q.y * 0.8), a.x > a.z), q.xz, flat_); let much = mix(0.35, 0.9, top) * (0.35 + 1.3 * vnoise(p * 7.0 + soil * 19.0)); /* here more, there fewer, never by the square */ var b = beadAt(p, 0.0085, key, much); let c = beadAt(p + 3.7, 0.0047, key + 7u, much); if (b.z == 0.0) { b = c; }
+    let k = b.z * smoothstep(0.0032, 0.0014, fp) * smoothstep(0.05, 0.5, wet);
     if (k > 0.0) { let t = select(select(vec3f(b.x, b.y, 0.0), vec3f(0.0, b.y, b.x), a.x > a.z), vec3f(b.x, 0.0, b.y), flat_); s.n = normalize(s.n + outOfCar(I, t) * k); }
   }
   return s;
 }
 #ifdef CABIN
+/** Whether a wiper of a bus, truck or tram goes over the place `d` from its pivot (1 = in the middle of its way); `up` is the same height along the glass. The numbers are those of `cleared` in kit/wiper-list.ts. */
+fn swept(d: vec3f, up: f32, high: f32, ends: vec2f, turn: f32, edge: f32) -> f32 {
+  if (turn > 5.0) { let half = turn - 9.0; let s = d.x / high; let y = up - high * (sqrt(max(1.0 - s * s, 0.0)) - cos(half)); return smoothstep(ends.x - edge, ends.x, y) * smoothstep(ends.y + edge, ends.y, y) * smoothstep(high * sin(half) + edge, high * sin(half), abs(d.x)); }
+  let l = sqrt(max(dot(d, d) - high * high, 1e-4)); let a = (atan2(up, d.x * sign(turn)) - atan2(high, l)) * l; let far = 1.42 * abs(turn) * l; // (metres along its way)
+  return smoothstep(ends.x - edge, ends.x, l) * smoothstep(ends.y + edge, ends.y, l) * smoothstep(-edge, 0.0, a) * smoothstep(far + edge, far, a);
+}
 /** A pane of a vehicle: dust that the wipers leave in the corners, beads of rain, and snow where nobody has driven for a while. `c` cabin, `v` vehicle. */
 fn wornPane(s0: Surf, c: u32, v: u32, w: vec3f, fp: f32) -> Surf {
   let I = insts[v & 0xfffffu]; var s = s0; let q = inCar(I, w - I.pos); let n = inCar(I, s.n); let key = u32(I.seed * 16777216.0); let trade = cabs[c].more.z; let wet = frame.wx0.z;
   let soil = soilOf(key, select(select(select(0.0, 1.0, trade == 4.0), 2.0, trade == 1.0 || trade == 2.0 || trade == 6.0), 3.0, trade == 3.0 || trade == 5.0));
   let ahead = n.z < -0.3; let k = cabs[c].shell.x / 0.8; let e = vec2f(q.x / k, (q.y - cabs[c].screen.z) / sqrt(max(1.0 - n.y * n.y, 0.05)) + 0.05); // along the windscreen, from the foot of the wipers
-  let a = e - vec2f(-0.52, 0.0); let b = e - vec2f(0.1, 0.0); let ra = length(a); let rb = length(b); let edge = 0.012 + fp;
-  let wiped = f32(ahead) * max(smoothstep(0.62, 0.62 - edge, ra) * smoothstep(-0.2, -0.16, a.x / max(ra, 0.05)), smoothstep(0.57, 0.57 - edge, rb) * smoothstep(-0.2, -0.16, b.x / max(rb, 0.05))) * smoothstep(0.1, 0.13, min(ra, rb));
+  let a = e - vec2f(-0.57, 0.0); let b = e - vec2f(0.0, 0.0); let ra = length(a); let rb = length(b); let edge = 0.012 + fp;
+  var wiped = f32(ahead) * max(smoothstep(0.86, 0.86 - edge, ra) * smoothstep(0.02, 0.06, a.x / max(ra, 0.05)) * smoothstep(0.21, 0.24, ra), smoothstep(0.69, 0.69 - edge, rb) * smoothstep(0.02, 0.06, b.x / max(rb, 0.05)) * smoothstep(0.17, 0.2, rb));
+  let o = cbCount() + c; if (ahead && cabs[o].shell.z != 0.0) { let A = cabs[o]; let t = sqrt(max(1.0 - n.y * n.y, 0.05)); let da = q - A.hip.xyz; let db = q - A.screen.xyz; wiped = swept(da, da.y / t, A.hip.w, A.shell.xy, A.shell.z, edge); if (A.tail.z != 0.0) { wiped = max(wiped, swept(db, db.y / t, A.screen.w, A.tail.xy, A.tail.z, edge)); } }
   let film = sat((0.1 + 0.9 * soil.x) * (0.35 + 0.3 * f32(ahead) + 0.5 * soil.y * step(0.3, n.z)) * (0.6 + 0.8 * vnoise(vec2f(q.z + q.x, q.y + q.x * 0.4) * 5.0 + soil * 40.0))) * (1.0 - 0.88 * wiped) * (1.0 - 0.7 * wet);
   s.albedo = mix(s.albedo, mix(vec3f(0.3, 0.27, 0.225), vec3f(0.43, 0.44, 0.45), salty()), film * 0.4); s.emissive *= 1.0 - 0.4 * film;
   let parked = (I.bits & 0x800u) != 0u;
   if (parked && frame.wx1.x > 0.02 && n.y > 0.17) { let keep = gKeep; gKeep = 0.92; var t = s; t.cls = CLS_STD; t = applyWeather(t, w, s.n, sat(0.7 + n.y), fp); gKeep = keep; if (t.cls == CLS_SNOW) { return t; } }
   if (wet > 0.05 && fp < 0.0032) {
-    let g = abs(n); let flat_ = g.y > max(g.x, g.z); let p = select(select(q.xy, vec2f(q.z, q.y * 0.8), g.x > g.z), q.xz, flat_); var d = beadAt(p, 0.0085, key); let d2 = beadAt(p + 3.7, 0.0047, key + 7u); if (d.z == 0.0) { d = d2; }
+    let g = abs(n); let flat_ = g.y > max(g.x, g.z); let p = select(select(q.xy, vec2f(q.z, q.y * 0.8), g.x > g.z), q.xz, flat_); var d = beadAt(p, 0.0085, key, 0.85); let d2 = beadAt(p + 3.7, 0.0047, key + 7u, 0.85); if (d.z == 0.0) { d = d2; }
     let m = d.z * smoothstep(0.0032, 0.0014, fp) * smoothstep(0.05, 0.5, wet) * (1.0 - wiped * f32(!parked));
     if (m > 0.0) { let t = select(select(vec3f(d.x, d.y, 0.0), vec3f(0.0, d.y, d.x), g.x > g.z), vec3f(d.x, 0.0, d.y), flat_); s.n = normalize(s.n + outOfCar(I, t) * m); }
   }

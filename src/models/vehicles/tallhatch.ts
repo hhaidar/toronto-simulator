@@ -110,7 +110,7 @@ export function tallhatch(lod: number, clad = false): Geo {
   const g = new Geo(), b = buildBody(clad ? CLADDED : PLAIN, lod, g); wheels(b, g, clad ? CAPS : WHEEL);
   trimmings(b, g, {
     body: VM.paint, reg: 'AVKT 472', mirror: { z: -0.68, y: 1.025, size: [0.19, 0.14, 0.12], mat: clad ? VM.trim : VM.paint }, handles: { z: [-0.09, 0.93], up: 0.03, mat: clad ? VM.trim : VM.paint },
-    plateF: 0.52, plateR: 0.89, wipers: { z0: -1.13, bow: 0.32, x: [[-0.5, 0.06], [0.1, 0.6]] },
+    plateF: 0.52, plateR: 0.89, wipers: { z0: -1.13, bow: 0.32, x: [[-0.55, 0.31], [-0.02, 0.64]], blade: [0.61, 0.48] },
   });
   return g;
 }

@@ -2,6 +2,9 @@
  * Well-known places to eat whose line, counter and seats are played (sim/eateries.ts, app/platter.ts): where people queue, order, sit and stand, when the place is open and how full it is, in
  * world metres. The models take tables, stools and rails from here, too, so that nobody sits beside a chair.
  */
+import { LANE as LOBLAWS_LANE } from '../models/landmarks/loblaws-plan.ts';
+import { downtown } from './sheets.ts';
+
 export type XZ = readonly [x: number, z: number];
 /** What is eaten there: a slice on a paper plate, a sandwich in paper, a cone, a bowl with chopsticks, a cup of coffee, a plate with a fork, baskets of dumplings. */
 export const DISH = { None: 0, Slice: 1, Bun: 2, Cone: 3, Bowl: 4, Cup: 5, Plate: 6, Basket: 7, Eggs: 8 } as const;
@@ -151,8 +154,8 @@ export const SENATOR: Plan = {
 /** A rectangle in the measure of a plan as a ring in the world. */
 const about = (p: Plan, u0: number, u1: number, d0: number, d1: number): number[] => { const [x0, z0] = p.wall, a = facing(p.wall), c = Math.cos(a), s = Math.sin(a); return [[u0, d0], [u0, d1], [u1, d1], [u1, d0]].flatMap(([u, e]) => [x0 + u! * c + e! * s, z0 - u! * s + e! * c]); };
 /** Before these fronts the loose things of the street (awnings of the market, cartons, a patio of the city's own) are left out, see world/extras.ts: rings in the world. */
-export const OWN_FRONTS: readonly (readonly number[])[] = ([[ROL_SAN, 0, 9.2, 0.9], [KINGS, 7.2, 15.3, 1.6], [CHEESE, -0.6, 5.7, 1.6], [BANG_BANG, 0, 6.4, 2.5], [TERRONI, 0, 4.3, 1.2], [BANH_MI, 7, 11.9, 1.8], [GUSTO, -3.2, 7.6, 7.7], [SENATOR, 0, 5.1, 1.6]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, -1, d));
+export const OWN_FRONTS: readonly (readonly number[])[] = downtown([...([[ROL_SAN, 0, 9.2, 0.9], [KINGS, 7.2, 15.3, 1.6], [CHEESE, -0.6, 5.7, 1.6], [BANG_BANG, 0, 6.4, 2.5], [TERRONI, 0, 4.3, 1.2], [BANH_MI, 7, 11.9, 1.8], [GUSTO, -3.2, 7.6, 7.7], [SENATOR, 0, 5.1, 1.6]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, -1, d)), LOBLAWS_LANE]);
 /** Their houses as a whole: what the city had painted on those walls is gone, see world/prints.ts. */
-export const OWN_HOUSES: readonly (readonly number[])[] = ([[ROL_SAN, -0.5, 10, -30], [KINGS, -0.5, 15.8, -27], [CHEESE, -0.5, 11.6, -30], [BANG_BANG, -0.5, 7, -14], [TERRONI, -0.8, 4.8, -29], [BANH_MI, -0.5, 23.2, -17], [GUSTO, -21.7, 27, -28], [SENATOR, -0.5, 6, -32]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, d, 7));
+export const OWN_HOUSES: readonly (readonly number[])[] = downtown(([[ROL_SAN, -0.5, 10, -30], [KINGS, -0.5, 15.8, -27], [CHEESE, -0.5, 11.6, -30], [BANG_BANG, -0.5, 7, -14], [TERRONI, -0.8, 4.8, -29], [BANH_MI, -0.5, 23.2, -17], [GUSTO, -21.7, 27, -28], [SENATOR, -0.5, 6, -32]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, d, 7)));
 /** Those places, each with its room in the world. */
-export const EATERIES: readonly Eatery[] = [BADIALI, ...[ROL_SAN, KINGS, CHEESE, BANG_BANG, TERRONI, BANH_MI, GUSTO, SENATOR].map(eatery)];
+export const EATERIES: readonly Eatery[] = downtown([BADIALI, ...[ROL_SAN, KINGS, CHEESE, BANG_BANG, TERRONI, BANH_MI, GUSTO, SENATOR].map(eatery)]);

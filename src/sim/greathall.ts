@@ -4,6 +4,7 @@
  * from the plaza, whoever walks out goes on over it; to and from the trains they pass the arch at the foot of the ramps, and only while nobody can see into it.
  * The room is filled before one can look in, and where the camera is turned away. Measures: models/landmarks/union-hall.ts.
  */
+import { DOWNTOWN } from '../shared/sheets.ts';
 import type { Ctx } from './ctx.ts';
 import { crowdOn } from './demand.ts';
 import { KERB_Y, PASS, type Peds } from './peds.ts';
@@ -187,7 +188,7 @@ export class GreatHall {
     this.call[0] = 5 * R.next(); this.call[1] = 5 * R.next(); this.train = (40 + 90 * R.next()) * (c.quiet ? 0.5 : 1);
   }
   /** Metres from the camera to the walls of the hall; from high above nobody looks in. */
-  private far(): number { const c = this.ctx, x = this.lx(c.x, c.z), z = this.lz(c.x, c.z); return hypot(Math.max(0, Math.abs(x) - 38), Math.max(0, Math.abs(z) - 13)) + Math.max(0, c.y - 40) * 4; }
+  private far(): number { if (!DOWNTOWN) return Infinity; const c = this.ctx, x = this.lx(c.x, c.z), z = this.lz(c.x, c.z); return hypot(Math.max(0, Math.abs(x) - 38), Math.max(0, Math.abs(z) - 13)) + Math.max(0, c.y - 40) * 4; }
   private stream(dt: number): void {
     const c = this.ctx, F = this.folk, R = this.rnd, far = this.far(), have = this.count() + this.staffed, want = this.want(), b = this.busy(); this.few = have < want - 2;
     if (far > AWAY || !want) { for (let k = 0; k < MAX; k++) if (this.step[k] === S.Stay) { const i = F.find(this.man[k]!, this.at[k]!); if (i >= 0 && this.unseen(F.x[i]!, F.z[i]!)) { F.dismiss(i); this.free(k); } } if (far > AWAY) return; }

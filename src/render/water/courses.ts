@@ -3,6 +3,7 @@
  * the wake behind it, follows from the clock alone. And since the whole harbour repeats, tools can check that nobody ever collides.
  * The ferry lines follow the real ones (OpenStreetMap); berths, buoys and shores are those of harbour.json.
  */
+import { DOWNTOWN } from '../../shared/sheets.ts';
 export const LOOP = 1560;
 export type Kind = 'ferry' | 'shuttle' | 'tour' | 'taxi' | 'cruiser' | 'sloop' | 'schooner';
 /** Length and width of the hull, metres; speed it is made for, m/s. */
@@ -77,4 +78,4 @@ const CIRCUITS: readonly (readonly [Kind, /** laps */ number, /** seconds ahead 
 ];
 let all: Course[] | null = null;
 /** Everybody, big ones first. */
-export const courses = (): Course[] => (all ??= [...LINES.map((q) => new Course(q.kind, line(q.at, q.round, q.laps, SIZE[q.kind][2], q.ends, q.share, q.gain), q.laps, q.phase)), ...CIRCUITS.map(([kind, laps, phase, round, at]) => new Course(kind, circuit(at, round, laps), laps, phase))]);
+export const courses = (): Course[] => (all ??= !DOWNTOWN ? [] : [...LINES.map((q) => new Course(q.kind, line(q.at, q.round, q.laps, SIZE[q.kind][2], q.ends, q.share, q.gain), q.laps, q.phase)), ...CIRCUITS.map(([kind, laps, phase, round, at]) => new Course(kind, circuit(at, round, laps), laps, phase))]);

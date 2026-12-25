@@ -8,7 +8,8 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from '
 import { dirname, join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { PLACES } from '../src/app/places.ts';
+import { BEYOND, PLACES } from '../src/app/places.ts';
+import { SHEETS, sheetWith } from '../src/shared/sheets.ts';
 import { marked } from '../src/shared/at.ts';
 import { atOnce } from '../src/shared/breathe.ts';
 import { belongs, BUNDLES, nameOf, tie } from '../src/shared/bundle.ts';
@@ -59,7 +60,8 @@ if(n>3){const d=document.querySelector('#first div'),p=document.createElement('p
 halt=new AbortController();wait(8);fetch('./${main}',{cache:'reload',credentials:n%2?'omit':'same-origin',signal:halt.signal}).then(async(r)=>{if(!r.ok)throw 0;for(const b=r.body.getReader();!(await b.read()).done;)wait(8);if(!here)location.reload()}).catch((e)=>{if(e?.name!=='AbortError')wait(2)})}
 wait(20);`;
 /** As soon as main.js is here, and while it is being read: the line would be idle. Phones only ask for the plan; and only for the sheet that is baked into the names. */
-const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[plan,small,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l)=>Promise.all(l.map((f)=>fetch(f).then((r)=>r.blob()).catch(()=>{})));if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q))get(plan);else get([...plan,...small]).then(()=>get(map))}}</script>`;
+const beyond = BEYOND.map((p) => p.id).join('|'), lost = [...PLACES, ...BEYOND].filter((p) => (p.sheet ?? SHEETS.downtown.id) !== (sheetWith(p.id) ?? SHEETS.downtown).id); if (lost.length) { console.error(`src/shared/sheets.ts does not name ${lost.map((p) => p.id).join(', ')} among the places of their sheet`); process.exit(1); }
+const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[plan,small,map]=${JSON.stringify(ahead)};if(!/[?&](sheet=|place=(${beyond})(&|$))/.test(q)){const get=(l)=>Promise.all(l.map((f)=>fetch(f).then((r)=>r.blob()).catch(()=>{})));if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q))get(plan);else get([...plan,...small]).then(()=>get(map))}}</script>`;
 const early = soon.map((f) => `<link rel="preload" as="fetch" crossorigin href="./${f}">`), page = readFileSync(join(ROOT, 'index.html'), 'utf8'), start = /const q = location\.search;\s*import\('\.\/main\.js' \+ q\);/;
 if (!start.test(page)) { console.error('index.html does not start main.js the way tools/build.ts expects'); process.exit(1); }
 await Bun.write(join(OUT, 'index.html'), page.replace(start, `import('./${main}').then(come,lost);`).replace('</head>', `${next}\n<link rel="modulepreload" href="./${main}" onload="ahead()">\n${early.join('\n')}\n</head>`));
@@ -68,7 +70,7 @@ await Bun.write(join(OUT, '_headers'), ['# written by tools/build.ts', '/', `  L
 const notes = readdirSync(join(ROOT, 'docs/credits')).filter((f) => f.endsWith('.md')).sort().map((f) => readFileSync(join(ROOT, 'docs/credits', f), 'utf8'));
 await Bun.write(join(OUT, 'CREDITS.md'), [readFileSync(join(ROOT, 'CREDITS.md'), 'utf8'), ...notes].join('\n'));
 await Bun.write(join(OUT, 'LICENSE.txt'), Bun.file(join(ROOT, 'LICENSE')));
-const bare = PLACES.filter((p) => !files[`assets/places/${p.id}.avif`]).map((p) => p.id); if (bare.length) console.warn(`NO PICTURE for the card of ${bare.join(', ')}: run "bun tools/place-pictures.ts ${bare.join(' ')}", then build again`);
+const bare = [...PLACES, ...BEYOND].filter((p) => !files[`assets/places/${p.id}.avif`]).map((p) => p.id); if (bare.length) console.warn(`NO PICTURE for the card of ${bare.join(', ')}: run "bun tools/place-pictures.ts ${bare.join(' ')}", then build again`);
 // Cloudflare takes 20,000 files of at most 25 MiB each
 const out = all(OUT), heavy = out.filter((p) => statSync(p).size > 25 * 2 ** 20); if (heavy.length || out.length > 20_000) console.warn(`TOO MUCH FOR CLOUDFLARE: ${out.length} files, over 25 MiB: ${heavy.map((p) => relative(OUT, p)).join(', ') || 'none'}`);
 const size = (p: string): number => (statSync(p).isDirectory() ? readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0) : statSync(p).size);

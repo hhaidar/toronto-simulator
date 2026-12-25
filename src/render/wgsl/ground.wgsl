@@ -44,7 +44,7 @@ fn retainSurf(s0: Surf, w: vec3f, d: vec2f, N: vec3f, T: vec3f, fp: f32) -> Surf
 }
 /** How open the bed of the tracks lies to the sky: under the train shed of Union Station (its place as in union-platforms.ts) hardly any snow or rain gets to it, a little drifts in at the ends. */
 fn underShed(k: u32, w: vec3f) -> f32 {
-  if (k != K_BALLAST && k != K_TRACK) { return 1.0; } let d = w.xz - vec2f(-23.9, 203.5); let q = vec2f(d.x + 0.0085 * d.y, d.y - 0.0085 * d.x);
+  if (!DOWNTOWN || (k != K_BALLAST && k != K_TRACK)) { return 1.0; } let d = w.xz - vec2f(-23.9, 203.5); let q = vec2f(d.x + 0.0085 * d.y, d.y - 0.0085 * d.x);
   let e = min(min(q.x + 179.0, 176.0 - q.x) + 2.0 * (vnoise(w.xz * 0.7) - 0.5), 3.0 * min(q.y - 28.0, 126.0 - q.y)); return mix(1.0, 0.06, smoothstep(-0.5, 6.0, e) * step(5.0, w.y));
 }
 @fragment

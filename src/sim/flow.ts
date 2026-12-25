@@ -58,7 +58,7 @@ export class Flow {
   private refresh(count: number): void {
     const n = this.lanes.length;
     for (let q = 0; q < count; q++) {
-      const l = this.lanes[this.cursor]!, bike = (this.net.flag[l]! & F.Bike) !== 0, g = this.weigh(l), pull = bike ? 1 : clamp(1 + 0.5 * this.lean[l]! * this.ctx.tide, 0.4, 1.6), w = (bike ? g * g : g) * this.demand[l]! * this.net.len[l]! * (bike ? 1 : pull * this.tr.press[l]! * this.tr.side.share(this.net.edge[l]!)); if (!bike) this.tr.need[l] = pull; // (a bicycle is only seen from nearby)
+      const l = this.lanes[this.cursor]!, bike = (this.net.flag[l]! & F.Bike) !== 0, g = this.weigh(l), pull = bike ? 1 : clamp(1 + 0.5 * this.lean[l]! * this.ctx.tide, 0.4, 1.6), w = (bike ? g * g : g) * this.demand[l]! * this.net.len[l]! * (bike ? +!this.tr.side.closed?.[this.net.edge[l]!] : pull * this.tr.press[l]! * this.tr.side.share(this.net.edge[l]!)); if (!bike) this.tr.need[l] = pull; // (a bicycle is only seen from nearby)
       this.raw[l] = w;
       if (w > 1e-4) { this.next[this.nextN++] = l; if (bike) this.bikeSum += w; else this.sum += w; }
       if (++this.cursor < n) continue;

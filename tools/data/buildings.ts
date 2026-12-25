@@ -75,7 +75,7 @@ export async function bake(log: (s: string) => void = console.log): Promise<{ fi
   const { buildings, keys, upper, upperKeys } = dress(blocks, idx, streets, log); dropGone({ version: 1, attribution: '', buildings, shops: [] }, log, keys);
   const front = findFrontage(buildings, streets), { shops } = layoutShops(buildings, streets, front, businesses(log), log);
   step(`dressed: ${buildings.length} records, ${front.edges.length} street walls`);
-  const file: BuildingsFile = { version: 1, attribution: ATTRIBUTION, buildings, shops }; pleat(buildings, keys, log); giveHalls(buildings, log); giveGrounds(file, log); buildings.push(...upper); keys.push(...upperKeys); drawnByHand(file, keys, log); reshape(file, keys, log); settle(file, log); spreadHalls(file.buildings, log);
+  const file: BuildingsFile = { version: 1, attribution: ATTRIBUTION, buildings, shops }; pleat(buildings, keys, log); giveHalls(buildings, log); giveGrounds(file, log); buildings.push(...upper); keys.push(...upperKeys); if (DOWNTOWN) drawnByHand(file, keys, log); reshape(file, keys, log); settle(file, log); spreadHalls(file.buildings, log);
   return { file, keys };
 }
 

@@ -3,10 +3,11 @@ import { cornerGain, cornerTone, SOUND } from './acoustics.ts';
 import { falloff, Knob, Loop, lowpass, panner, Place, type Desk, type LoopStyle, type Shot } from './desk.ts';
 import type { SoundName } from './bank.ts';
 import { smoothstep, type Scene, type SirenKind } from './scene.ts';
+import { DOWNTOWN, downtown } from '../shared/sheets.ts';
 
 /** Centreline of the elevated Gardiner Expressway through downtown, world metres. */
-const GARDINER = [-1620, 575, -1180, 620, -740, 645, -460, 638, -260, 599, -74, 540, 108, 470, 260, 421, 440, 386, 650, 385, 1420, 383];
-const UNION = [-23, 190] as const;
+const GARDINER = downtown([-1620, 575, -1180, 620, -740, 645, -460, 638, -260, 599, -74, 540, 108, 470, 260, 421, 440, 386, 650, 385, 1420, 383]);
+const UNION = DOWNTOWN ? [-23, 190] as const : [1e5, 1e5] as const;
 /** Compass points (x, z) from which the rest of the city is heard: north, east, west. The south has the expressway and the lake. */
 const FAR = [[0, -1, 0.93], [1, -0.2, 1], [-1, 0.1, 1.08]] as const;
 

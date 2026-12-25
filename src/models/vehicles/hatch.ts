@@ -91,7 +91,7 @@ export function hatch(lod: number): Geo {
   wheels(b, g, HATCH_WHEEL);
   trimmings(b, g, {
     body: VM.paint, reg: 'BXPT 835', mirror: { z: -0.62, y: 0.978, size: [0.195, 0.135, 0.12] }, handles: { z: [-0.06, 0.98], up: 0.034 },
-    plateF: 0.44, plateR: 0.805, wipers: { z0: -1.07, bow: 0.33, x: [[-0.5, 0.06], [0.1, 0.6]] }, fin: 1.6,
+    plateF: 0.44, plateR: 0.805, wipers: { z0: -1.07, bow: 0.33, x: [[-0.55, 0.31], [-0.02, 0.64]], blade: [0.61, 0.48] }, fin: 1.6,
   });
   return g;
 }

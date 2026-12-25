@@ -4,6 +4,7 @@
  * `bun tools/data/tram-lines.ts` lists what became of each and fails if one is missing.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
+import { SHEET } from '../shared/sheets.ts';
 import { boundsOf, hypot, polyLength, within, wrap } from './util.ts';
 
 /** N = -Z, E = +X. */
@@ -16,7 +17,7 @@ export interface Service {
   /** Share of the usual number of cars: lines that share a street share the cars too. */ share: number;
   /** Runs beyond the edge of today's map; the check does not miss it. */ outside?: true;
 }
-export const SERVICES: readonly Service[] = [
+const DOWNTOWN: readonly Service[] = [
   { no: '501', legs: [['Queen Street', 'W']], to: 'Long Branch', share: 1 },
   { no: '501', legs: [['Queen Street', 'E']], to: 'Neville Park', share: 1 },
   { no: '504A', legs: [['King Street', 'W']], to: 'Dundas West Stn', share: 0.6 },
@@ -32,6 +33,14 @@ export const SERVICES: readonly Service[] = [
   { no: '510', legs: [['Spadina Avenue', 'S'], ['Queens Quay', 'E']], to: 'Union Stn', share: 1 },
   { no: '511', legs: [['Bathurst Street', 'S'], ['Fleet Street', 'W', 14, 100], ['Manitoba Drive', 'W', 45], ['Manitoba Drive', 'E', 45], ['Fleet Street', 'E', 14, 100], ['Bathurst Street', 'N']], to: 'Exhibition', back: 'Bathurst Stn', turn: 2, share: 0.8 },
 ];
+/** The same lines on the other sheets, as far as they come there. The 510 goes underground at the northern end of Spadina Crescent; on Spadina Avenue south of College Street the 506 has no business. */
+const NORTH: readonly Service[] = [
+  { no: '506', legs: [['Carlton Street', 'W'], ['College Street', 'W']], to: 'High Park', share: 1 },
+  { no: '506', legs: [['College Street', 'E'], ['Carlton Street', 'E']], to: 'Main Street Stn', share: 1 },
+  { no: '510', legs: [['Spadina Avenue', 'N'], ['Spadina Crescent', 'N']], to: 'Spadina Stn', share: 1 },
+  { no: '510', legs: [['Spadina Avenue', 'S'], ['Spadina Crescent', 'S'], ['Spadina Avenue', 'S']], to: 'Union Stn', share: 1 },
+];
+export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : DOWNTOWN;
 /** Is this edge a part of the street? 'Lower Spadina Avenue' and 'King Street East' are. */
 export const isStreet = (name: string | undefined, street: string): boolean => !!name && (name.startsWith(street) || name.startsWith(`Lower ${street}`));
 

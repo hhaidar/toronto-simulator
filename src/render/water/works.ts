@@ -4,12 +4,14 @@
  */
 import * as pc from 'playcanvas';
 import { rng } from '../../core/geo.ts';
+import { DOWNTOWN } from '../../shared/sheets.ts';
 import { LAKE_Y } from '../../shared/geo-ref.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { storage, upload } from '../gpu.ts';
 import { rawMesh, wgslMaterial } from '../material.ts';
 import type { HarbourFile } from './land.ts';
 import { boxAround, M, paint, Shell, type Skin } from './shell.ts';
+import { toWorld } from '../../shared/geo-ref.ts';
 import { CARRIED, Flights, place } from './flights.ts';
 import { dash8, lightPlane, motorBoat, motorBoatFar, rotor, sailBoat, sailBoatFar, wheel } from './craft.ts';
 import worksSrc from './works.wgsl' with { type: 'text' };
@@ -92,6 +94,14 @@ function runways(s: Shell, file: HarbourFile, y: number, L: Lights): void {
   for (const t of file.taxi) for (let i = 2; i < t.length; i += 2) { const ax = t[i - 2]! / 10, az = t[i - 1]! / 10, bx = t[i]! / 10, bz = t[i + 1]! / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.5) continue; strip(s, ax, az, bx, bz, 0.4, y + 0.045, yellow); const nx = -(bz - az) / l, nz = (bx - ax) / l; for (let d = 20; d < l; d += 45) for (const q of [-9.5, 9.5]) L.add(ax + ((bx - ax) * d) / l + nx * q, y + 0.3, az + ((bz - az) * d) / l + nz * q, 0.16, TINT.blue, 16); }
 }
 
+/** The other sheets see one of them from far away: the CN Tower, which on its own sheet is a model of src/models/landmarks. */
+function tower(s: Shell, y: number, L: Lights): void {
+  const [x, z] = toWorld(43.6426, -79.3871), shaft = paint(0.4, 0.39, 0.365, M.Concrete); s.at(x, 0, z).turned(0, 0, [[y - 0.5, 25], [28, 19], [90, 14], [200, 10.5], [334, 8]], 12, shaft); s.turned(0, 0, [[446, 4.6], [447, 7.6], [454, 7.6], [457, 3.4]], 16, WHITE); s.turned(0, 0, [[356, 6.5], [447, 4.6]], 12, shaft);
+  s.turned(0, 0, [[333, 9], [336, 17], [340, 21.5], [344, 19.5], [351, 19.5], [354, 15], [357, 8]], 24, (i) => (i === 3 ? paint(0.05, 0.07, 0.09, M.Pane) : WHITE)); s.turned(0, 0, [[457, 2.4], [505, 1.6], [553, 0.35]], 8, WHITE);
+  for (const [h, r] of [[555, 0], [505, 1.8], [343, 22]] as const) for (let i = 0; i < (r ? 3 : 1); i++) L.add(x + Math.cos(i * 2.1) * r, h, z + Math.sin(i * 2.1) * r, 0.8, TINT.red, 60, 2.4, 0.5, 0);
+  for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; L.add(x + Math.cos(a) * 20, 347.5, z + Math.sin(a) * 20, 0.9, TINT.warm, 22); }
+}
+
 function landmarks(s: Shell, y: number, L: Lights): void {
   const red2 = (h: number, x: number, z: number, r: number) => { for (let i = 0; i < 3; i++) L.add(x + Math.cos(i * 2.1) * r, h, z + Math.sin(i * 2.1) * r, 0.5, TINT.red, 26, 2.4, 0.5, 0); };
   const stack = (x: number, z: number, h: number, r0: number, r1: number, bands: boolean) => { const n = 14; s.at(x, 0, z).turned(0, 0, Array.from({ length: n + 1 }, (_, i) => [y - 0.5 + (h * i) / n, r0 + (r1 - r0) * Math.pow(i / n, 0.8)] as [number, number]), 24, (i) => (bands && i >= n - 4 ? (i % 2 ? WHITE : RED) : paint(0.36, 0.35, 0.325, M.Concrete))); red2(h + 0.6, x, z, r1); red2(h * 0.6, x, z, r0 + (r1 - r0) * 0.6 + 0.3); };
@@ -138,11 +148,11 @@ function docks(s: Shell, file: HarbourFile, y: number, boats: number[]): void {
 export class Works {
   readonly parts: pc.MeshInstance[] = [];
   private readonly turning: { node: pc.GraphNode; mi: pc.MeshInstance; speed: (e: EnvState) => number; angle: number; pose: (n: pc.GraphNode, a: number) => void }[] = []; private readonly glow: pc.MeshInstance; private readonly herds: Drove[] = [];
-  private readonly mat: pc.ShaderMaterial; private readonly flights: Flights; private readonly fleet: { node: pc.GraphNode; /** parked, propellers turning, wheels in */ looks: pc.MeshInstance[]; seen: boolean }[] = []; private readonly carried: Float32Array; private readonly carriedAt: number; private readonly lightList: pc.StorageBuffer; private readonly ground: number;
+  private readonly mat: pc.ShaderMaterial; private readonly flights: Flights | null; private readonly fleet: { node: pc.GraphNode; /** parked, propellers turning, wheels in */ looks: pc.MeshInstance[]; seen: boolean }[] = []; private readonly carried: Float32Array; private readonly carriedAt: number; private readonly lightList: pc.StorageBuffer; private readonly ground: number;
 
   constructor(private readonly device: pc.GraphicsDevice, file: HarbourFile, y: number, private readonly bind: Record<string, unknown>, lamps: Float32Array) {
     const s = new Shell(), L = new Lights(), boats: number[] = [], herds: Herd[] = [], free = [2, 4, 8]; this.mat = this.material(false); this.ground = y + 0.05;
-    buildings(s, file, y); runways(s, file, y, L); landmarks(s, y, L); docks(s, file, y, boats); this.parts.push(this.solid(s, 'Works'));
+    buildings(s, file, y); runways(s, file, y, L); (DOWNTOWN ? landmarks : tower)(s, y, L); docks(s, file, y, boats); this.parts.push(this.solid(s, 'Works'));
     // boats at their berths; every fourth has an engine and no mast
     for (let i = 0; i < file.moorings.length; i += 2) { const r = rng(i + 5); boats.push(file.moorings[i]! / 10, LAKE_Y, file.moorings[i + 1]! / 10, 0.4 + 0.3 * r(), 0.85 + 0.3 * r(), r(), 1, 0); }
     const split = (f: (r: number) => boolean) => boats.filter((_, i) => f(boats[i - (i % 8) + 5]!)); herds.push({ shell: sailBoat(), plain: sailBoatFar(), swap: 260, reach: 4200, size: 9, up: 5, at: split((r) => r < 0.74), summer: true }, { shell: motorBoat(), plain: motorBoatFar(), swap: 200, reach: 4200, size: 6, up: 1, at: split((r) => r >= 0.74), summer: true });
@@ -155,11 +165,11 @@ export class Works {
     const inst = this.material(true); for (const h of herds) { if (!h.at.length) continue; const d = new Drove(h, device, (q) => this.solid(q, 'Herd', inst)); this.herds.push(d); this.parts.push(...d.parts); }
     // things that turn
     const add = (shell: Shell, speed: (e: EnvState) => number, pose: (n: pc.GraphNode, a: number) => void) => { const node = new pc.GraphNode('Turning'), mi = this.solid(shell, 'Turning', this.mat, node); this.parts.push(mi); this.turning.push({ node, mi, speed, angle: 0, pose }); };
-    add(rotor(26), (e) => Math.min(2.4, 0.18 + e.wind * 0.16), (n, a) => { n.setPosition(-3916.9, 65, 747); n.setEulerAngles((a * 180) / Math.PI, 0, 0); });
-    add(wheel(9.4, 12), () => 0.16, (n, a) => { n.setPosition(-232, 11.4 + 0, 2990); n.setRotation(new pc.Quat().setFromEulerAngles(0, (-0.5 * 180) / Math.PI, 0).mul(new pc.Quat().setFromEulerAngles(0, 0, (a * 180) / Math.PI))); });
-    this.flights = new Flights(free.map((i) => file.stands[i]!).map(([x, z, a]) => [x! / 10, z! / 10, (a! * Math.PI) / 180] as const)); const looks = [dash8(), dash8(true, true), dash8(false, true)].map((q) => this.solid(q, 'Flight'));
-    for (let i = 0; i < this.flights.count; i++) { const node = new pc.GraphNode('Flight'), mine = looks.map((l) => { const mi = new pc.MeshInstance(l.mesh!, this.mat, node); mi.cull = false; mi.visible = false; return mi; }); this.fleet.push({ node, looks: mine, seen: false }); this.parts.push(...mine); }
-    this.carriedAt = L.list.length; for (let i = 0; i < this.flights.count * CARRIED.length; i++) L.add(0, -50, 0, 0, TINT.white, 0); this.carried = new Float32Array(this.flights.count * CARRIED.length * 12);
+    if (DOWNTOWN) add(rotor(26), (e) => Math.min(2.4, 0.18 + e.wind * 0.16), (n, a) => { n.setPosition(-3916.9, 65, 747); n.setEulerAngles((a * 180) / Math.PI, 0, 0); });
+    if (DOWNTOWN) add(wheel(9.4, 12), () => 0.16, (n, a) => { n.setPosition(-232, 11.4 + 0, 2990); n.setRotation(new pc.Quat().setFromEulerAngles(0, (-0.5 * 180) / Math.PI, 0).mul(new pc.Quat().setFromEulerAngles(0, 0, (a * 180) / Math.PI))); });
+    this.flights = DOWNTOWN ? new Flights(free.map((i) => file.stands[i]!).map(([x, z, a]) => [x! / 10, z! / 10, (a! * Math.PI) / 180] as const)) : null; const planes = this.flights?.count ?? 0, looks = planes ? [dash8(), dash8(true, true), dash8(false, true)].map((q) => this.solid(q, 'Flight')) : [];
+    for (let i = 0; i < planes; i++) { const node = new pc.GraphNode('Flight'), mine = looks.map((l) => { const mi = new pc.MeshInstance(l.mesh!, this.mat, node); mi.cull = false; mi.visible = false; return mi; }); this.fleet.push({ node, looks: mine, seen: false }); this.parts.push(...mine); }
+    this.carriedAt = L.list.length; for (let i = 0; i < planes * CARRIED.length; i++) L.add(0, -50, 0, 0, TINT.white, 0); this.carried = new Float32Array(planes * CARRIED.length * 12);
     const glow = glowing(device, L, this.bind.frame); this.glow = glow.mi; this.lightList = glow.list; this.parts.push(this.glow);
     console.info(`works: ${s.v.length / 12} vertices, ${boats.length / 8} boats, ${big.length / 8} airliners, ${lamps.length / 2} lamps, ${L.list.length / 12} lights`);
   }
@@ -169,11 +179,11 @@ export class Works {
     for (const h of this.herds) h.update(cam, planes, env.season === 3);
     this.glow.setParameter('clock', time % 8400); this.carried.fill(0);
     this.fleet.forEach((f, i) => {
-      const p = this.flights.at(i, time); f.looks.forEach((m, k) => { m.visible = !!p && k === (p.gear ? (p.spin ? 1 : 0) : 2); }); if (!p) { f.seen = false; return; } const old = f.node.getWorldTransform().clone(); place(f.node, p, this.ground); const now = f.node.getWorldTransform(), was = f.seen ? old : now.clone(); f.seen = true; for (const m of f.looks) m.setParameter('before', was.data as any);
+      const p = this.flights!.at(i, time); f.looks.forEach((m, k) => { m.visible = !!p && k === (p.gear ? (p.spin ? 1 : 0) : 2); }); if (!p) { f.seen = false; return; } const old = f.node.getWorldTransform().clone(); place(f.node, p, this.ground); const now = f.node.getWorldTransform(), was = f.seen ? old : now.clone(); f.seen = true; for (const m of f.looks) m.setParameter('before', was.data as any);
       if (!p.spin) return; const v = new pc.Vec3(), nose = now.getX(new pc.Vec3());
       CARRIED.forEach((c, k) => { if (c[12] && (!p.airborne || p.pitch > 0.09) && p.y < 1) return; now.transformPoint(v.set(c[0]!, c[1]!, c[2]!), v); const ahead = c[12] ? Math.max(0, (nose.x * (cam.x - v.x) + nose.y * (cam.y - v.y) + nose.z * (cam.z - v.z)) / Math.hypot(cam.x - v.x, cam.y - v.y, cam.z - v.z)) ** 6 : 1; this.carried.set([v.x, v.y, v.z, c[3]!, c[4]! * c[7]! * ahead, c[5]! * c[7]! * ahead, c[6]! * c[7]! * ahead, c[11]!, c[8]!, c[9]!, c[10]! + i * 0.3, 0], (i * CARRIED.length + k) * 12); });
     });
-    upload(this.lightList, this.carried, this.carriedAt * 4);
+    if (this.carried.length) upload(this.lightList, this.carried, this.carriedAt * 4);
   }
 
   private material(many: boolean): pc.ShaderMaterial { const m = wgslMaterial(many ? 'Herd' : 'Works', worksSrc, { attributes: ATTRS, cull: pc.CULLFACE_NONE, defines: { HERD: many } }); for (const k in this.bind) m.setParameter(k, this.bind[k] as any); m.setParameter('before', new pc.Mat4().data as any); return m; }

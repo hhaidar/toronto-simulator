@@ -10,6 +10,7 @@ import type { Corridor } from './extras/corridor.ts';
 import { yawOf, type Site } from './extras/site.ts';
 import { r2, r3 } from './streets-geom.ts';
 import { realStairs } from './streets-sites.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 export const SUBWAY_POLE = 'subway_pole';
 export interface MapStop { x: number; z: number; t: Record<string, string> }
@@ -72,9 +73,9 @@ export function hangTransit(c: Calling): TransitSign[] {
     const yaw = yawOf(-dz, dx), n = nameOf(q.name); c.posts.push([SUBWAY_POLE, r3(x), r3(z), r2(yaw)]); site.claim(x, z, 0.45); c.stands(x, z, 0.06, 0, 3.6); c.stands(x, z, 0.42, 2.6, 3.6); put(TransitForm.Pole, x, CURB_H, z, r2(yaw), `pylon|${n}${deep(n)}`); tally('boxes of the subway on poles');
   }
   // round Union Station: panels on the wall, found by looking from the pavement
-  const RAIL: [x: number, z: number, dx: number, dz: number, y: number, id: string][] = [
+  const RAIL: [x: number, z: number, dx: number, dz: number, y: number, id: string][] = downtown<[x: number, z: number, dx: number, dz: number, y: number, id: string]>([
     [104, 193.9, -1, 0, 5.1, 'rail|Union Station|GO,VIA|3.6'], [-150, 193, 1, 0, 5.1, 'rail|Union Station|GO,UP,VIA|4.2'], [126, 366, 1, 0, 4.7, 'rail|Union Station|BUS,GO|4'], [-190, 209, 0, 1, 5.84, 'rail|UP Express|UP|2.6'], // between the rows of windows, over the string course
-  ];
+  ]);
   for (const [x, z, dx, dz, y, id] of RAIL) { const d = solid.ray(x, z, dx, dz, 30); if (d === Infinity || !land.inside(x, z)) { tally('panels without a wall'); continue; } put(TransitForm.Wall, x + dx * d, CURB_H + y, z + dz * d, yawOf(-dx, -dz), id); tally('panels of the railways'); }
   return out;
 }

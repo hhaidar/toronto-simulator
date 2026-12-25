@@ -14,6 +14,8 @@ import { OSM_PBF } from './buildings-source.ts';
 import { alike, hasTrade, oneName, sameHouse, Spelling, squash } from './shops-names.ts';
 import { editedOn, ensureLists, floorOf, loadLists, mapped, type Addr, type From, type Rec } from './shops-source.ts';
 import { COURT, HIDDEN, tradeOf, type Trade } from './shops-trades.ts';
+import { DOWNTOWN, SHEET } from '../../src/shared/sheets.ts';
+import { listFor } from '../lib/where.ts';
 
 export interface Biz {
   name: string; /** the name in Chinese, if a sign has it */ zh?: string; kind: ShopKind; type: ShopType; /** see `Trade` */ tier: 1 | 2 | 3;
@@ -102,8 +104,8 @@ export function merge(osm: OsmCrop, edited: Record<string, string>, log: (s: str
 
 // ---------------------------------------------------------------------------------------------------------- the two tables
 
-export const LIST = join(import.meta.dir, 'shops-lists.tsv'), DOORS = join(import.meta.dir, 'shops-doors.tsv');
-const HEAD = '# Businesses of downtown Toronto, December 2026. Made by tools/data/shops-merge.ts, not by hand; corrections: shops-known.ts. Sources and licences: docs/credits/businesses.md\n# street\tnumber\tname\tin Chinese\tkind\ttype\ttier\tlevel\tx\tz\tflags (x = position of the shop itself, c = crowded address, h = whole house, v = empty)\ttrust\tlists\tlast seen\n';
+export const LIST = listFor(join(import.meta.dir, 'shops-lists')), DOORS = listFor(join(import.meta.dir, 'shops-doors'));
+const HEAD = '# Businesses of ' + (DOWNTOWN ? 'downtown Toronto' : SHEET.name) + ', December 2026. Made by tools/data/shops-merge.ts, not by hand; corrections: shops-known.ts. Sources and licences: docs/credits/businesses.md\n# street\tnumber\tname\tin Chinese\tkind\ttype\ttier\tlevel\tx\tz\tflags (x = position of the shop itself, c = crowded address, h = whole house, v = empty)\ttrust\tlists\tlast seen\n';
 export const write = (list: Biz[]): string => HEAD + list.slice().sort((a, b) => (a.street < b.street ? -1 : a.street > b.street ? 1 : a.no - b.no || (a.suf < b.suf ? -1 : a.suf > b.suf ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.x - b.x))).map((b) => [b.street, b.no ? `${b.no}${b.suf}` : '', b.name, b.zh ?? '', b.kind, b.type, b.tier, b.level ?? '', Math.round(b.x * 10) / 10, Math.round(b.z * 10) / 10, `${b.exact ? 'x' : ''}${b.crowd ? 'c' : ''}${b.house ? 'h' : ''}${b.vacant ? 'v' : ''}`, b.trust, b.from, b.seen].join('\t')).join('\n') + '\n';
 export const read = (text: string): Biz[] => text.split('\n').filter((l) => l && l[0] !== '#').map((l) => { const [street, no, name, zh, kind, type, tier, level, x, z, f, trust, from, seen] = l.split('\t') as string[], n = /^(\d*)(.*)$/.exec(no!)!; return { street: street!, no: Number(n[1]) || 0, suf: n[2]!, name: name!, ...(zh ? { zh } : {}), kind: kind as ShopKind, type: type as ShopType, tier: Number(tier) as Biz['tier'], level: level === '' ? null : Number(level), x: Number(x), z: Number(z), exact: f!.includes('x'), ...(f!.includes('c') ? { crowd: true } : {}), ...(f!.includes('h') ? { house: true } : {}), ...(f!.includes('v') ? { vacant: true } : {}), trust: Number(trust), from: from!, seen: seen! }; });
 

@@ -12,7 +12,7 @@
  */
 import * as pc from 'playcanvas';
 import { at, cutOf, missing, smallOf } from '../shared/at.ts';
-import { DEVICE } from '../shared/device.ts';
+import { withDevice } from '../shared/device.ts';
 import { hire } from '../shared/room.ts';
 import type { Ask, Hold, Order, Placed, Squares } from '../workers/pictures.ts';
 import type { Packer } from './bc.ts';
@@ -75,7 +75,7 @@ export class Late {
    */
   async start(pack: Packer): Promise<void> {
     this.pack = pack; this.left = this.queue.length; if (!this.left) { this.finish(); return; }
-    this.worker = hire(`${at('/workers/pictures.js')}?device=${DEVICE}`, { type: 'module' }); this.worker.onmessage = (e: MessageEvent<Squares>) => this.got(e.data);
+    this.worker = hire(withDevice(at('/workers/pictures.js')), { type: 'module' }); this.worker.onmessage = (e: MessageEvent<Squares>) => this.got(e.data);
     this.worker.onerror = (e) => { console.warn('pictures stay blurred:', e.message); this.worker?.terminate(); this.worker = undefined; this.left = 0; this.finish(); };
     if (this.held) this.worker.postMessage({ hold: true } satisfies Hold); this.worker.postMessage({ pictures: this.queue.map(({ url, of }, id) => ({ id, url, whole: !!of.put })), order: this.order(), side: SIDE } satisfies Ask);
     while (!this.shown && this.worker) { this.look(); let n = 0; while (n < 4 && this.place()) n++; await (n ? pack.gpu.queue.onSubmittedWorkDone() : new Promise((r) => setTimeout(r, 8))); }

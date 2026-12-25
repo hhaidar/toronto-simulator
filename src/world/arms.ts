@@ -13,7 +13,7 @@ const ARMS = 192, ROWS = 15;
 /** Seconds to take a hand and to let go of it. */ const EASE = 0.4;
 /** Metres (of the head from the camera) at which nobody can see whether hands touch, or hold a parcel. */ const FAR = 60, FAR_BOX = 110;
 type V3 = [number, number, number];
-/** How many parcels can be carried at once. */ export const BOXES = 8;
+/** How many parcels can be carried at once. */ export const BOXES = 14;
 /** Seconds to lift one out of a hold. */ const LIFT = 1.55;
 /** From 0 to 1, gently. */ const ease = (t: number): number => { const q = Math.max(0, Math.min(1, t)); return q * q * (3 - 2 * q); };
 /** What the crowd knows about the person in a slot at this moment. */

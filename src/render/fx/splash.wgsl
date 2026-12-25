@@ -19,7 +19,7 @@ attribute vertex_position: vec3f;
   let s0 = toPx(c0); if (any(s0 < vec2f(1.0)) || any(s0 > frame.res.xy - 2.0)) { return o; }
   // land on the surface that is really drawn there, if it faces up
   let p = sceneP(s0); if (p.y < y - 0.3 || p.y > y + 2.8 || roofed(p)) { return o; } let hard = p.y > y + 0.25;
-  if (hard || p.y < y - 0.1) {
+  if (abs(p.y - y) > 0.03 + 0.004 * distance(p, frame.camPos.xyz)) { // (a tyre and a sill stand upright below 25 cm too)
     let f = normalize(cross(sceneP(s0 + vec2f(0.0, 1.0)) - p, sceneP(s0 + vec2f(1.0, 0.0)) - p)); if (abs(f.y) < 0.7) { return o; }
   }
   let to = frame.camPos.xyz - p; let dist = length(to); let v = to / dist; let ppm = focal() / dist; let t = age / life;

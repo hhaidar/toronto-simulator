@@ -102,7 +102,7 @@ export function pickup(lod: number): Geo {
   wheels(b, g, PICKUP_WHEEL);
   trimmings(b, g, {
     body: VM.paint, reg: 'BK 38420', mirror: { z: -0.82, y: 1.31, size: [0.235, 0.2, 0.13], mat: VM.trim }, handles: { z: [-0.08, 0.93], up: 0.03, mat: VM.chrome },
-    plateF: 0.643, plateR: 0.64, sink: 0.008, wipers: { z0: -1.065, bow: 0.22, x: [[-0.6, 0.06], [0.12, 0.7]] }, fin: 0.85,
+    plateF: 0.643, plateR: 0.64, sink: 0.008, wipers: { z0: -1.065, bow: 0.22, x: [[-0.61, 0.28], [0.03, 0.76]], blade: [0.56, 0.56] }, fin: 0.85,
   });
   if (lod < 2) pair(g, (q) => {
     // running board, wheel houses inside the box

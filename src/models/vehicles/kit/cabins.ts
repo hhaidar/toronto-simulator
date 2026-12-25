@@ -2,6 +2,8 @@
  * Where people sit behind the glass. The shader (src/render/wgsl/cabin.wgsl) traces seats, dashboard, wheel and people from these
  * numbers; `buildVehicle` writes the number of the cabin into the uv of the glass. Metres in model space, driver on the left.
  */
+import { cleared } from './wiper-list.ts';
+
 export interface Cabin {
   /** Driver's hip point: distance from the centreline, height, z; distance to the seats behind, 0 = one row. */ hip: [number, number, number, number];
   /** Half width inside at the window sill, narrowing per metre above it, height of the sill, of the headliner. */ shell: [number, number, number, number];
@@ -70,8 +72,8 @@ export function cabinBehind(id: string, y: number, z: number): CabinKind | undef
 export const cabinIndex = (k: CabinKind): number => Object.keys(CABINS).indexOf(k) + 1;
 /** Lists of people: `ways` different ones for each group (0 anybody, 1 police, 2 ambulance, 3 transit, 4 trades, 5 behind, 6 fire service, 7 at the wheel of a taxi) and season, `places` in each. As CB_WAYS, CB_GROUPS and CB_PLACES in cabin.wgsl. */
 export const FOLK = { places: 36, ways: 4, groups: 8 } as const;
-/** The table as the shader reads it: struct Cab, 36 numbers each. After the cabins come the people who may sit in them: grey ones here, until src/world/passengers.ts knows them. */
+/** The table as the shader reads it: struct Cab, 36 numbers each. After the cabins comes a second record for each: what its wipers keep clear, if it has other ones than a car. Then the people who may sit in them: grey ones here, until src/world/passengers.ts knows them. */
 export function cabinData(): Float32Array {
-  const cabins = (Object.values(CABINS) as Cabin[]).flatMap((c) => [...c.hip, ...c.shell, ...c.screen, ...c.tail, ...c.odds, ...c.more, ...(c.hall ?? [0, 0, c.hip[1] - 0.32, 1]), ...(c.wall ?? [1e3, 0, 9, 0]), ...(c.gate ?? [0, 0, 1e3, 0])]), f = new Float32Array(cabins.length + FOLK.ways * FOLK.groups * 2 * FOLK.places * 36); f.set(cabins);
+  const wide = 36, clear = Object.keys(CABINS).flatMap((id) => { const l = cleared(id); return [...l, ...new Array<number>(wide - l.length).fill(0)]; }), cabins = (Object.values(CABINS) as Cabin[]).flatMap((c) => [...c.hip, ...c.shell, ...c.screen, ...c.tail, ...c.odds, ...c.more, ...(c.hall ?? [0, 0, c.hip[1] - 0.32, 1]), ...(c.wall ?? [1e3, 0, 9, 0]), ...(c.gate ?? [0, 0, 1e3, 0])]).concat(clear), f = new Float32Array(cabins.length + FOLK.ways * FOLK.groups * 2 * FOLK.places * 36); f.set(cabins);
   for (let o = cabins.length, i = 0; o < f.length; o += 36, i++) { const g = [0.03, 0.12, 0.3][i % 3]!; f.set([0.03, 0.02, 0.015, 0.06, 0.4, 0.2, 0.13, 0, g, g, g, 0, 0.03, 0.032, 0.04], o); } return f;
 }

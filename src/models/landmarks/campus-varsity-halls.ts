@@ -1,0 +1,38 @@
+/** Varsity Pavilion (Diamond Schmitt, 2007), brick, glass and a slanting metal box on columns at the south end of the track, and Varsity Arena (1926) behind the stand. Metres from the middle of the field. */
+import type { Geo } from '../../core/geo.ts';
+import { defineMaterial, M } from '../../core/materials.ts';
+import { beam, ccw, Face, hip, lerp, ringRect, slab, sweep } from './kit.ts';
+import { letters } from './letters.ts';
+import { GL, L, litGlass } from './mats.ts';
+
+const H = {
+  brick: defineMaterial('varsity.brick', { color: [0.4, 0.185, 0.14], rough: 0.9, tex: 'brick_red', texSize: 2.6 }),
+  old: defineMaterial('varsity.arena.brick', { color: [0.41, 0.27, 0.215], rough: 0.92, tex: 'brick_red', texSize: 2.6 }),
+  roof: defineMaterial('varsity.arena.roof', { color: [0.36, 0.355, 0.36], rough: 0.84 }),
+  metal: defineMaterial('varsity.panel', { color: [0.55, 0.565, 0.59], rough: 0.42, metal: 0.6 }),
+  white: defineMaterial('varsity.panel.white', { color: [0.77, 0.79, 0.8], rough: 0.5 }),
+  blue: defineMaterial('varsity.glass.blue', { color: [0.04, 0.08, 0.36], rough: 0.12, metal: 0.2 }),
+  frame: defineMaterial('varsity.frame', { color: [0.16, 0.17, 0.18], rough: 0.5, metal: 0.4 }),
+} as const;
+const wall = (g: Geo, f: Face, v0: number, v1: number, w1 = v1): void => { g.quad(f.p(0, v0), f.p(f.len, v0), f.p(f.len, w1), f.p(0, v1)); };
+
+function pavilion(g: Geo, hi: boolean): void {
+  // the brick block at the east end with the greeting, a glass stair beside it
+  const E = ringRect(49.9, 80.9, 66.9, 97.3); g.use(H.brick); for (const f of Face.ring(E)) wall(g, f, 0, 9.9); g.use(L.panelWhite); sweep(g, E, true, [[0, 9.6], [0.06, 9.6], [0.06, 10.1], [-0.3, 10.1], [-0.3, 9.9]], 0, false); g.use(M.concreteDark).cap(E, 9.92);
+  const n = Face.from(66.9, 80.9, 49.9, 80.9); if (hi) { g.use(L.letterWhite); letters(g, n, 'geo', 'HOME OF THE', n.len - 5.6, 7.3, 0.78, { center: true, depth: 0.05, d: 0.02, tol: 0.02 }); letters(g, n, 'geo', 'VARSITY BLUES', n.len - 5.6, 6, 0.78, { center: true, depth: 0.05, d: 0.02, tol: 0.02 }); }
+  const T = ccw([38.6, 81.6, 43.9, 77.3, 49.9, 81.3, 49.9, 97.2, 34.7, 96.6]); Face.ring(T).forEach((f, i) => { const k = Math.max(1, Math.round(f.len / 1.5)), rows = 5; for (let r = 0; r < rows; r++) for (let j = 0; j < (hi ? k : 1); j++) { const a = (j * f.len) / (hi ? k : 1), b = ((j + 1) * f.len) / (hi ? k : 1), v0 = (r * 10.2) / rows, v1 = ((r + 1) * 10.2) / rows; g.use((j * 3 + r + i) % 7 === 0 ? H.blue : litGlass(((j * 5 + r * 3 + i) % 9) / 9)); g.quad(f.p(a, v0), f.p(b, v0), f.p(b, v1), f.p(a, v1)); } if (hi) { g.use(H.frame); for (let j = 0; j <= k; j++) slab(g, f, (j * f.len) / k - 0.04, 0, (j * f.len) / k + 0.04, 10.2, 0, 0.1, 'tb'); for (let r = 0; r <= rows; r++) slab(g, f, 0, (r * 10.2) / rows - 0.05, f.len, (r * 10.2) / rows + 0.05, 0, 0.07, 'lr'); } }); g.use(M.concreteDark).cap(T, 10.2); g.use(H.brick).box(36.4, 6.6, 92.5, 3.8, 13.2, 10.2, 'y');
+  // the box: grey metal that slants forward, two rows of blue glass, a white west end; round columns below, glass set back
+  const A: [number, number] = [11.7, 90.6], B: [number, number] = [35, 76.6], D = [38.3, 81.9], Q = [14.5, 95.7], y0 = 4.2, ya = 10, yb = 11.4, f = Face.from(B[0], B[1], A[0], A[1]), L0 = f.len;
+  g.use(H.white); const w = L0 * 0.62; g.quad(f.p(w, y0), f.p(L0, y0), f.p(L0, ya), f.p(w, lerp(yb, ya, w / L0))); g.use(H.metal); const top = (u: number): number => lerp(yb, ya, u / L0), P = (u: number, v: number, d = 0): [number, number, number] => f.p(u, v, d);
+  g.quad(P(0, y0 - 0.2, 0.9), P(2.6, y0, 0.9), P(2.6, top(2.6), 0.4), P(0, top(0), 0.4)); g.quad(P(0, y0 - 0.2, 0), P(0, y0 - 0.2, 0.9), P(0, top(0), 0.4), P(0, top(0), 0)); g.quad(P(0, y0 - 0.2, 0), P(2.6, y0, 0), P(2.6, y0, 0.9), P(0, y0 - 0.2, 0.9)); g.quad(P(2.6, y0, 0.9), P(3.4, y0 + 1, 0.1), P(3.4, top(3.4), 0.1), P(2.6, top(2.6), 0.4)); g.quad(P(3.4, y0, 0.06), P(w, y0, 0.06), P(w, y0 + 1, 0.06), P(3.4, y0 + 1, 0.06)); g.quad(P(3.4, 9.4, 0.06), P(w, 9.4, 0.06), P(w, top(w), 0.06), P(3.4, top(3.4), 0.06)); for (const [a, b, m] of [[5.2, 6.4, H.blue], [6.4, 8.2, GL.warm], [8.2, 9.4, H.blue]] as const) { g.use(m); g.quad(P(3.4, a, 0.02), P(w, a, 0.02), P(w, b, 0.02), P(3.4, b, 0.02)); }
+  if (hi) { g.use(L.frameWhite); for (let i = 0; i <= 8; i++) { const u = lerp(3.4, w, i / 8); slab(g, f, u - 0.04, 5.2, u + 0.04, 9.4, 0.02, 0.09, 'tb'); } for (const v of [5.2, 6.4, 8.2, 9.4]) slab(g, f, 3.4, v - 0.05, w, v + 0.05, 0.02, 0.09, 'lr'); g.use(H.frame); for (let i = 1; i < 5; i++) { const u = lerp(w, L0, i / 5); slab(g, f, u - 0.015, y0, u + 0.015, 10, 0, 0.015, 'tb'); } g.use(GL.dark); slab(g, f, w + 5.6, 5.4, w + 6.3, 9, 0, 0.03, 'lrtb'); }
+  const o: [Face, number, number][] = [[Face.from(A[0], A[1], Q[0]!, Q[1]!), ya, ya], [Face.from(Q[0]!, Q[1]!, D[0]!, D[1]!), ya, yb], [Face.from(D[0]!, D[1]!, B[0], B[1]), yb, yb]]; g.use(H.metal); for (const [q, a, b] of o) wall(g, q, y0, a, b); const R = ccw([...A, ...Q, ...D, ...B]), hAt = (x: number, z: number): number => { const t = ((x - A[0]) * (B[0] - A[0]) + (z - A[1]) * (B[1] - A[1])) / (L0 * L0); return lerp(ya, yb, Math.max(0, Math.min(1, t))); }; g.cap(R, hAt); g.use(L.panelWhite).cap(R, y0, false);
+  g.use(litGlass(0.2)); const under = Face.from(B[0] + 1.6, B[1] + 2.6, A[0] + 1, A[1] + 2.4); wall(g, under, 0, y0); for (const [a, b] of [[A, Q], [D, B]] as const) { const q = Face.from(a[0]!, a[1]!, b[0]!, b[1]!); g.use(H.brick); beam(g, q.p(a === D ? 0.2 : 1.6, y0 / 2, -0.2), q.p(q.len - (a === D ? 1.6 : 0.2), y0 / 2, -0.2), 0.3, y0); } g.use(H.brick); wall(g, Face.from(Q[0]!, Q[1]!, D[0]!, D[1]!), 0, y0); g.use(M.concrete); for (let i = 0; i < 7; i++) { const p = f.p(1.4 + (i * (L0 - 2.8)) / 6, 0, -0.6); g.cylinder(p, [p[0], y0, p[2]], 0.32, 0.32, hi ? 12 : 4, false); } if (hi) { g.use(H.frame); for (let i = 0; i <= 12; i++) slab(g, under, (i * under.len) / 12 - 0.04, 0, (i * under.len) / 12 + 0.04, y0, 0, 0.08, 'tb'); }
+  // the covered walk that goes on to the west
+  g.use(H.brick); const pg = Face.from(-46, 95.2, 11, 95.2); g.use(H.frame); g.box(-17.5, 3.7, 93.6, 57, 0.34, 4.4); g.use(H.brick); const bw = pg.back(-0.02); wall(g, bw, 0, 3.55); wall(g, pg, 0, 3.55); g.use(M.concrete); for (let i = 0; i < 12; i++) g.box(-45.4 + i * 5.1, 1.77, 91.8, 0.36, 3.54, 0.36, 'yY');
+}
+function arena(g: Geo, hi: boolean): void {
+  const body = ringRect(67.7, -11.2, 112.4, 69.3), ends = [ringRect(68.9, -17.5, 111.6, -11.2), ringRect(67.7, 69.3, 95.8, 79.2)]; g.use(H.old); for (const r of [body, ...ends]) Face.ring(r).forEach((f, i) => { wall(g, f, 0, 8.8); if (!hi || (i === 0 && r === body)) return; const n = Math.max(2, Math.round(f.len / 5.4)); for (let k = 0; k <= n; k++) { const u = lerp(0.45, f.len - 0.45, k / n); g.use(H.old); slab(g, f, u - 0.45, 0, u + 0.45, 8, 0, 0.22, 'b'); if (k === n) break; const c = u + (f.len - 0.9) / n / 2; g.use(litGlass(((k * 3 + i) % 7) / 7)); g.quad(f.p(c - 1.2, 4.6, 0.015), f.p(c + 1.2, 4.6, 0.015), f.p(c + 1.2, 7, 0.015), f.p(c - 1.2, 7, 0.015)); g.use(M.concrete); slab(g, f, c - 1.4, 4.4, c + 1.4, 4.6, 0, 0.12, 'b'); g.use(H.frame); for (const o of [-0.4, 0.4]) slab(g, f, c + o - 0.03, 4.6, c + o + 0.03, 7, 0.015, 0.06, 'tb'); slab(g, f, c - 1.2, 5.77, c + 1.2, 5.83, 0.015, 0.06, 'lr'); } g.use(H.old); });
+  g.use(M.concrete); for (const r of ends) { sweep(g, r, true, [[0, 8.55], [0.1, 8.55], [0.1, 9], [-0.35, 9], [-0.35, 8.8]], 0, false); g.use(M.concreteDark).cap(r, 8.82); g.use(M.concrete); } g.use(H.roof); hip(g, 67.4, -11.5, 112.7, 69.6, 8.7, 10.9); if (hi) { g.use(M.galvanised); for (const z of [14, 29, 44]) g.box(90.3, 19.9, z, 1.5, 1.3, 2.2, 'y'); }
+}
+export function halls(g: Geo, hi: boolean): void { pavilion(g, hi); arena(g, hi); }

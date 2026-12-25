@@ -143,7 +143,7 @@ const FRONT: Omit<Door, 'side'> = {
 export const VAN_WHEEL: WheelStyle = { r: 0.35, w: 0.23, rim: 0.213, kind: 'steel' };
 export const VAN_TRIM: Trimmings = {
   body: VM.paint, reg: 'BN 71463', mirror: { z: -1.5, y: 1.36, size: [0.2, 0.33, 0.14], mat: VM.trim }, handles: { z: [-0.74], up: 0.05, mat: VM.trim },
-  plateF: 0.56, plateR: 0.84, sink: -0.004, wipers: { z0: -1.94, bow: 0.22, x: [[-0.66, 0.02], [0.08, 0.74]] },
+  plateF: 0.56, plateR: 0.84, sink: -0.004, wipers: { z0: -1.94, bow: 0.22, x: [[-0.74, 0.25], [-0.02, 0.75]], blade: [0.7, 0.6] },
 };
 export function van(lod: number): Geo {
   const g = new Geo(), b = buildBody(VAN_LOOK, lod, g), skin = g.idx.length;

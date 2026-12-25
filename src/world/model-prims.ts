@@ -2,6 +2,7 @@
 import { m4, type PartDef } from '../core/geo.ts';
 import { materialTable } from '../core/materials.ts';
 import { LOOKOUT } from '../models/landmarks/cn-tower.ts';
+import { SHUT } from '../models/landmarks/stackt-box.ts';
 import { primFlags, PrimKind, type PrimList } from '../render/bvh.ts';
 import { rasterTri } from './city.ts';
 import { isCutout } from './mats.ts';
@@ -21,7 +22,7 @@ export function modelPrims(g: Bare, x: number, z: number, yaw: number, prims: Pr
       const e = (s: number, t: number, k: number) => p[s * 3 + k]! - p[t * 3 + k]!, id = Math.floor(g.uv[A * 2]!), u0 = g.uv[A * 2]! - id, u1 = g.uv[B * 2]! - id, part = u0 < 0.001 && u1 > 0.999 ? 0 : (Math.round(u0 * 65535) | (Math.round(u1 * 65535) << 16)) >>> 0; // curved boards come in upright pieces
       prims.push(p[A * 3]!, p[A * 3 + 1]!, p[A * 3 + 2]!, e(B, A, 0), e(B, A, 1), e(B, A, 2), e(C, B, 0), e(C, B, 1), e(C, B, 2), primFlags(true, PrimKind.Screen, id), 0, part); continue;
     }
-    prims.push(p[a]!, p[a + 1]!, p[a + 2]!, p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!, p[c]! - p[a]!, p[c + 1]! - p[a + 1]!, p[c + 2]! - p[a + 2]!, primFlags(false, PrimKind.Mesh, mat), 0, LOOKOUT.has(mat) ? 1 : 0);
+    prims.push(p[a]!, p[a + 1]!, p[a + 2]!, p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!, p[c]! - p[a]!, p[c + 1]! - p[a + 1]!, p[c + 2]! - p[a + 2]!, primFlags(false, PrimKind.Mesh, mat), 0, LOOKOUT.has(mat) || mat === SHUT ? 1 : 0);
     if (height) rasterTri(height, p[a]!, p[a + 1]!, p[a + 2]!, p[b]!, p[b + 1]!, p[b + 2]!, p[c]!, p[c + 1]!, p[c + 2]!);
   }
 }

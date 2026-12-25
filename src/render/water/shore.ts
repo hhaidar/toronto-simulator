@@ -1,6 +1,6 @@
 /** Signed distance to the water's edge, and how open to the weather each patch of water is. */
 import type { StreetsFile } from '../../shared/city-types.ts';
-import { WORLD } from '../../shared/geo-ref.ts';
+import { AROUND } from '../../shared/around.ts';
 
 export interface ShoreField {
   x0: number; z0: number; /** metres per texel */ cell: number; w: number; h: number;
@@ -78,8 +78,8 @@ function field(rings: number[][], x0: number, z0: number, cell: number, w: numbe
   return { x0, z0, cell, w, h, data };
 }
 
-/** The quays in detail, and everything out to the islands more coarsely. */
+/** The quays in detail, and everything out to the islands more coarsely. Where the lake lies kilometres away, all of it is open water. */
 export function buildShoreField(streets: StreetsFile): { near: ShoreField; far: ShoreField } {
   const rings = streets.lake.flatMap((p) => [p.outer, ...(p.holes ?? [])]);
-  return { near: field(rings, WORLD.minX, WORLD.maxZ - 640, 2.5, Math.ceil(WORLD.sizeX / 2.5), 256, 4, 300), far: field(rings, -3400, 400, 12.5, 512, 288, 2, 700) };
+  const [x0, z0, cell, w, h] = AROUND.lake; return { near: field(rings, ...AROUND.shore, 4, 300), far: AROUND.own ? field(rings, x0, z0, cell, w, h, 2, 700) : { x0, z0, cell, w, h, data: new Float32Array(w * h * 2).map((_, i) => (i & 1 ? 1 : 2000)) } };
 }

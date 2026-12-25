@@ -2,6 +2,7 @@
 import { ROOF_BARS } from '../shared/roof-bars.ts';
 import { rng } from '../core/geo.ts';
 import { FacadeStyle as F, type BuildingRec } from '../shared/city-types.ts';
+import { downtown } from '../shared/sheets.ts';
 
 /** Kept in bits 13 to 15 of `info` in the building record, painted in wgsl/city_mat.wgsl. Pavers mean a terrace that people use: src/world/rooftops.ts furnishes it. */
 export const COVER = { Gravel: 0, White: 1, Tar: 2, Pebble: 3, Sedum: 4, Pavers: 5 } as const;
@@ -11,15 +12,15 @@ const SHARE: Record<string, readonly number[]> = {
   tower: [0.45, 0.4, 0.15], low: [0.3, 0.36, 0.14, 0, 0.2], podium: [0.14, 0.12, 0, 0, 0.4, 0.34],
 };
 /** Places on roofs that anybody can look up: x, z, cover. Every part of a building below the point gets it; only the top one shows. */
-const KNOWN: readonly (readonly [number, number, number])[] = [
+const KNOWN: readonly (readonly [number, number, number])[] = downtown([
   [88, -112, COVER.Sedum], // the bank pavilion of the TD Centre
   [184, 343, COVER.Sedum], [234, 378, COVER.Sedum], [168, 293, COVER.Sedum], // CIBC Square and its park over the tracks
-];
+]);
 /** Pools under the open sky, as the map has them or the house advertises them: x, z. */
-export const POOLS: readonly (readonly [number, number])[] = [
+export const POOLS: readonly (readonly [number, number])[] = downtown([
   [-869, -200], [410, 752], [-837, -268], [-125, -483], [-268, -388], [638, -362], [267, 630], [-69, 837], // hotels and condos on the map
   [-984, -222], [-140, 450], [-1048, -184], // King Charlotte, Maple Leaf Square, The Charlie (the Bisha has its own, see world/roof-bars.ts)
-];
+]);
 const BRICK = new Set<number>([F.BrickVictorian, F.BrickWarehouse]), GLASS = new Set<number>([F.GlassCurtain, F.GlassCondo, F.ModernPodium]);
 
 export const inRing = (r: readonly number[], x: number, z: number): boolean => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const zi = r[i + 1]!, zj = r[j + 1]!; if (zi > z !== zj > z && x < ((r[j]! - r[i]!) * (z - zi)) / (zj - zi) + r[i]!) c = !c; } return c; };

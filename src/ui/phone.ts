@@ -13,7 +13,7 @@ export const full = {
   get can(): boolean { return document.fullscreenEnabled === true; },
   get on(): boolean { return !!document.fullscreenElement; },
   /** Only works while a touch is being answered. */
-  set(on: boolean): void { try { if (on !== full.on) void (on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(sideways) : document.exitFullscreen()).catch(() => { /* refused */ }); } catch { /* not here */ } },
+  set(on: boolean): void { try { if (on !== full.on && (!on || navigator.userActivation?.isActive !== false /* (who has just come over from another part of the city has not touched this page yet) */)) void (on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(sideways) : document.exitFullscreen()).catch(() => { /* refused */ }); } catch { /* not here */ } },
 };
 /** On an iPad a finger drawn downwards leaves the full screen, and that is how one looks up at a tower. There it is only a switch in the panel. */
 export const fullAtOnce = (): boolean => full.can && !/apple/i.test(navigator.vendor);

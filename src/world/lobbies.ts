@@ -12,20 +12,22 @@ import { HALLS, ROOM_ORDER, type RoomsFile } from '../shared/rooms.ts';
 import { busyAt, shopRand, type ShopType } from '../shared/shops.ts';
 import { SHOP_BYTES, SHOP_FLOOR, type PlacedShop } from './fronts.ts';
 import { HALLS as GLASS, ROOM_PANES, type Hall } from '../models/landmarks/halls.ts';
+import { DOWNTOWN } from '../shared/sheets.ts';
 
-export interface Lobby { b: BuildingRec; /** number of the wall within its outline */ e: number; /** from where to where on that wall, metres */ u0: number; u1: number; /** a name out of ROOM_ORDER; null = windows */ room: string | null; /** middle of the doors, from u0; -1 = none */ door: number; seed: number; /** behind the glass of a landmark */ pane?: true; /** panes that belong to another hall, see `others` in halls.ts */ others?: Hall['others'] }
+export interface Lobby { b: BuildingRec; /** number of the wall within its outline */ e: number; /** from where to where on that wall, metres */ u0: number; u1: number; /** a name out of ROOM_ORDER; null = windows */ room: string | null; /** middle of the doors, from u0; -1 = none */ door: number; seed: number; /** behind the glass of a landmark */ pane?: true; /** panes that belong to another hall, see `others` in halls.ts */ others?: Hall['others']; /** the lamps go out at this hour, see `Behind` */ until?: number }
 
 /** Who comes to a room that is no shop: like the customers of which business, from when to when it is lit, and how many in the morning, at noon, in the afternoon, in the evening, late at night. */
 interface Life { like: ShopType; open: number; close: number; busy: readonly [number, number, number, number, number]; /** instead of that: how full it is at which hour, straight in between */ curve?: readonly (readonly [number, number])[] }
 const life = (like: ShopType, open: number, close: number, ...busy: [number, number, number, number, number]): Life => ({ like, open, close, busy }), OFFICE = life('bureau', 0, 24, 0.8, 0.62, 0.52, 0.14, 0.03), HOME = life('hotel', 0, 24, 0.5, 0.35, 0.45, 0.5, 0.15);
 const LIFE: Record<string, Life> = {
   travertine: OFFICE, marble: OFFICE, granite: OFFICE, reception: OFFICE, bankhall: life('bureau', 7, 23, 0.45, 0.65, 0.55, 0.35, 0.05), greathall: life('hotel', 0, 24, 1, 0.8, 1, 0.7, 0.3), galleria: life('fashion', 6.5, 25, 0.5, 1, 0.85, 0.55, 0.05), market: life('market', 6.5, 19, 0.7, 1, 0.7, 0, 0),
-  foyer: life('theatre', 9.5, 24, 0.05, 0.2, 0.2, 1, 0.3), campus: life('books', 6.5, 24, 0.7, 0.95, 0.9, 0.5, 0.08), hospital: life('clinic', 0, 24, 0.85, 0.9, 0.7, 0.4, 0.2), aquarium: life('sweets', 8.5, 23, 0.4, 0.95, 1, 0.6, 0), trophies: life('gifts', 9.5, 19, 0.2, 0.8, 0.9, 0.3, 0), brewery: life('pub', 10.5, 24, 0, 0.7, 0.7, 1, 0.5), concourse: life('fashion', 5.5, 25.5, 1, 0.9, 0.9, 0.5, 0.15),
+  foyer: life('theatre', 9.5, 24, 0.05, 0.2, 0.2, 1, 0.3), campus: life('books', 6.5, 24, 0.7, 0.95, 0.9, 0.5, 0.08), hospital: life('clinic', 0, 24, 0.85, 0.9, 0.7, 0.4, 0.2), aquarium: life('sweets', 8.5, 23, 0.4, 0.95, 1, 0.6, 0), trophies: life('gifts', 9.5, 19, 0.2, 0.8, 0.9, 0.3, 0), brewery: life('pub', 10.5, 24, 0, 0.7, 0.7, 1, 0.5), tavern: life('pub', 11, 25, 0, 0.85, 0.6, 1, 0.45), videobar: life('cocktail', 19, 26, 0, 0, 0, 0.75, 1), concourse: life('fashion', 5.5, 25.5, 1, 0.9, 0.9, 0.5, 0.15),
   hotel: life('hotel', 0, 24, 0.8, 0.6, 0.7, 0.8, 0.4), grandhotel: life('hotel', 0, 24, 0.75, 0.65, 0.8, 1, 0.4), lobby: HOME, lobby_walnut: HOME, lobby_tile: HOME, loft: life('bureau', 6, 24, 0.75, 0.6, 0.6, 0.3, 0.04), stairway: life('hotel', 0, 24, 0.4, 0.25, 0.35, 0.45, 0.12), vacant: life('gallery', 7.5, 18.5, 0.6, 0.5, 0.6, 0, 0), bureau: life('bureau', 8, 19, 0.5, 0.7, 0.6, 0.1, 0), clinic: life('clinic', 8, 19, 0.6, 0.8, 0.7, 0.2, 0), theatre: life('theatre', 10, 24, 0.05, 0.2, 0.25, 1, 0.4), gallery: life('gallery', 9.5, 21, 0.3, 0.8, 0.9, 0.3, 0), bank: life('bank', 8, 20, 0.6, 1, 0.8, 0.1, 0), gym: life('gym', 5.5, 23.5, 1, 0.7, 0.7, 1, 0.2), restaurant: life('bistro', 7, 24, 0.6, 0.9, 0.4, 1, 0.4), bar: life('cocktail', 11, 26, 0, 0.4, 0.5, 1, 0.9),
 };
 // before the curtain rises everybody comes within an hour, and once more in the interval; at noon there are free concerts on the steps
 LIFE.cityroom = { ...life('theatre', 9.5, 24, 0.05, 0.2, 0.2, 1, 0.3), curve: [[9.5, 0], [10, 0.12], [11.6, 0.15], [11.9, 0.75], [12.9, 0.75], [13.3, 0.15], [17.9, 0.12], [18.5, 0.6], [18.9, 1], [19.4, 1], [19.6, 0.15], [20.5, 0.12], [20.65, 1], [21, 1], [21.15, 0.12], [21.9, 0.12], [22.05, 1], [22.5, 0.6], [23, 0.05], [24, 0]] };
 LIFE.cinema = { ...life('theatre', 10.5, 25.5, 0.05, 0.3, 0.5, 1, 0.4), curve: [[10.5, 0], [11, 0.2], [13, 0.4], [16, 0.55], [18, 0.85], [19, 1], [21.5, 0.9], [22.5, 0.6], [24, 0.25], [25.5, 0.05]] };
+LIFE.storehall = LIFE.supermarket = life('grocery', 7, 23, 0.6, 0.85, 1, 0.8, 0.25); LIFE.pharmacy = life('pharmacy', 8, 22, 0.6, 0.9, 1, 0.6, 0.2);
 export const lifeOf = (room: string): Life => LIFE[room] ?? OFFICE;
 /** How many people are in there now, 0..1. */
 export const lobbyBusy = (room: string, hour: number): number => { const l = lifeOf(room), h = hour + 24 < l.close ? hour + 24 : hour; if (h < l.open || h >= l.close) return 0; if (!l.curve) return busyAt(l.busy, hour); const i = l.curve.findIndex((q) => q[0] > h); if (i < 1) return i ? 0 : l.curve[0]![1]; const [a, p] = l.curve[i - 1]!, [b, q] = l.curve[i]!; return p + ((q - p) * (h - a)) / (b - a); };
@@ -85,10 +87,10 @@ export function planLobbies(b: BuildingRec, shopsAt: (e: number) => readonly Pla
 }
 
 /** Rooms behind the glass of landmarks (`rooms` in src/models/landmarks/halls.ts): each on a wall of its own that nobody draws, for the records, the pictures with depth and the people. */
-export const paneLobbies = (): Lobby[] => ROOM_PANES.map(({ hall, of: [room, u0, u1, door] }, i) => {
+export const paneLobbies = (): Lobby[] => (DOWNTOWN ? ROOM_PANES : []).map(({ hall, of: [room, u0, u1, door, until] }, i) => {
   const h: Hall = GLASS[hall], trim = h.trim.map((v) => Math.round(v * 255)) as [number, number, number], seed = 7001 + i * 131;
   const b: BuildingRec = { outer: [...h.from, ...h.to], y0: h.floor, y1: h.ceil, floorH: h.ceil, groundH: h.ceil, bayW: 3, style: S.LimestoneClassic, wall: trim, glass: trim, trim, balcony: 0, roof: 0, use: 4, tier: 0, seed, frontage: [0] };
-  return { b, e: 0, u0, u1, room, door: door === undefined ? -1 : door - u0, seed, pane: true, others: h.others };
+  return { b, e: 0, u0, u1, room, door: door === undefined ? -1 : door - u0, seed, pane: true, others: h.others, until };
 });
 /** People inside are drawn into one picture for all windows. Would somebody with their feet at (x, y, z) in this hall show through panes that belong to another one? */
 export function strays(l: Lobby, x: number, y: number, z: number, eye: { x: number; y: number; z: number }): boolean {
@@ -101,7 +103,7 @@ const MIRROR = 1 << 12, WINDOWS = 1 << 28, HOMES = 1 << 29, clamp = (v: number, 
 export function lobbyRecords(list: readonly Lobby[], rooms: RoomsFile | null): ArrayBuffer {
   const out = new ArrayBuffer(list.length * SHOP_BYTES), f = new Float32Array(out), u = new Uint32Array(out), order = rooms?.order ?? ROOM_ORDER;
   list.forEach((l, i) => {
-    const o = i * (SHOP_BYTES / 4), facts = l.room ? rooms?.rooms[l.room] : undefined, t = lifeOf(l.room ?? 'reception'), [r, g, c] = l.b.trim, metal = l.b.style <= S.SteelGridDark || l.b.style === S.ModernPodium;
+    const o = i * (SHOP_BYTES / 4), facts = l.room ? rooms?.rooms[l.room] : undefined, t = l.until ? { open: 6.5, close: l.until } : lifeOf(l.room ?? 'reception'), [r, g, c] = l.b.trim, metal = l.b.style <= S.SteelGridDark || l.b.style === S.ModernPodium;
     // a hall begins where its way in comes to lie behind the doors; closed rooms show their middle where the front is narrower
     const turned = l.room && facts?.mirror !== false && shopRand(l.b.seed, 521) < 0.5, wide = facts?.room[0] ?? 10, way = facts?.way === undefined ? undefined : turned ? wide - facts.way : facts.way, at = l.door < 0 || way === undefined ? shopRand(l.b.seed, 520 + l.e) : (way - l.u0 - l.door) / wide, part = l.room && isHall(l.room) ? at - Math.floor(at) : 0.5;
     f[o] = l.u0; f[o + 1] = l.u1; f[o + 2] = l.door; f[o + 3] = 1.9; u[o + 4] = (Math.max(0, order.indexOf(l.room ?? 'openplan')) | (turned ? MIRROR : 0) | (l.room ? 0 : WINDOWS) | (l.b.use === 1 || l.b.use === 2 ? HOMES : 0)) >>> 0; u[o + 5] = l.seed;

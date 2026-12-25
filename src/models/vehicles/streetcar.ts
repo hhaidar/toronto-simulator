@@ -2,16 +2,18 @@
  * Low-floor articulated streetcar in three building blocks: cab section, middle section, tail section (the cab turned
  * round, single-ended: doors stay on the right). Every section is 6.04 m between couplings, so five make 30.2 m.
  */
-import { Geo, m4, type V2, type V3, v3 } from '../../core/geo.ts';
+import { Geo, m4, type V2, type V3 } from '../../core/geo.ts';
 import { type Body, buildBody, endFrame, type Look, pair, shut, type Side } from './kit/body.ts';
 import { asked, BLIND, board, sheet, SHOW, written } from './kit/blinds.ts';
 import { blink, circle } from './kit/features.ts';
 import { VM } from './kit/mats.ts';
 import { inset, mix, ramp, through, rounded } from './kit/math.ts';
-import { barProfile, mount, pod, strokes, sweep } from './kit/parts.ts';
+import { mount, pod, strokes } from './kit/parts.ts';
 import type { Patch } from './kit/patch.ts';
 import { slab } from './kit/slab.ts';
 import { box, clear, door, joint } from './kit/transit.ts';
+import { WIPERS } from './kit/wiper-list.ts';
+import { wipers } from './kit/wipers.ts';
 
 export const SECTION = 6.04;
 const H = SECTION / 2, CUT = H - 0.27;
@@ -216,13 +218,7 @@ function cab(lod: number, k: CabKind): Geo {
       const m = b.s.flank(-1.5, 2.86).p;
       q.use(VM.white); pod(q, [[-0.2, 0.001], [-0.18, 0.03], [-0.08, 0.05], [0.06, 0.05], [0.12, 0.034], [0.125, 0.001]].map(([z, r]) => ({ c: [m[0] + 0.03, 2.86 - Math.abs(z!) * 0.12, -1.5 + z!] as V3, r: [r! * 1.1, r!] as V2, e: 2.6 })), 8);
     });
-    if (!k.tail) {
-      // single pantograph wiper parked across the screen
-      const at = (x: number, y: number, up: number): V3 => { const h = b.s.face(Math.abs(x), y), n: V3 = [x < 0 ? -h.n[0] : h.n[0], h.n[1], h.n[2]]; return v3.add([x, h.p[1], h.p[2]], v3.scale(n, up)); };
-      g.use(VM.trim);
-      sweep(g, [at(-0.05, 1.24, 0.03), at(-0.28, 1.52, 0.05), at(-0.5, 1.82, 0.045)], [0, 0, -1], barProfile(0.03, 0.022), {});
-      sweep(g, [at(-0.22, 1.36, 0.016), at(-0.44, 1.76, 0.02), at(-0.68, 2.14, 0.016)], [0, 0, -1], barProfile(0.02, 0.03), {});
-    }
+    if (!k.tail) wipers(g, b, WIPERS.streetcar_front);
   }
   return g;
 }
