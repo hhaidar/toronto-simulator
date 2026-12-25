@@ -9,7 +9,7 @@ const { f } = flags(), base = f.base ?? `http://localhost:${process.env.PORT ?? 
 /** Where each trip begins: on the expressway, some way before the gate. */
 const TRIPS = [
   { name: 'to the valley', url: '/?ui=0&clock=0&hour=14', spot: { x: 900, z: 390, yaw: -1.574, level: 9 }, on: /Don Valley Parkway/, next: 'valley' },
-  { name: 'to downtown', url: '/?ui=0&clock=0&hour=14&sheet=valley', spot: { x: -2283, z: 4680, yaw: 1.2, level: 9 }, on: /downtown/, next: null },
+  { name: 'to downtown', url: '/?ui=0&clock=0&hour=14&sheet=valley', spot: { x: -2283, z: 4680, yaw: 1.2, level: 6.5 }, on: /downtown/, next: null },
 ];
 const { page, close } = await launch({ width: 1280, height: 720, dpr: 1, patient: true }), errors = relay(page, false); let bad = 0;
 const ready = (): Promise<unknown> => page.waitForFunction(() => ((window as any).__frames ?? 0) > 200 && !!(window as any).__sim?.drive, { timeout: 90000, polling: 200 });

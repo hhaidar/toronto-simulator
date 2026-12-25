@@ -15,7 +15,7 @@ import { rng } from '../core/geo.ts';
 import { M, defineMaterial } from '../core/materials.ts';
 import { PrimKind, PrimList, primFlags } from '../render/bvh.ts';
 import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
-import { clear, Elevated } from './ramps.ts';
+import { clear, Elevated, kerbless } from './ramps.ts';
 import { valleyGround } from './parkway.ts';
 import { pondWater, riverWater } from './river.ts';
 import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
@@ -307,6 +307,9 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0);
       if (L < 0.02 || onEdge(x0, z0, x1, z1)) { u += L; continue; }
       const ox = ((z1 - z0) / L) * 0.4, oz = ((x0 - x1) / L) * 0.4; if (cuts.length && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return gate(x, z) && [1, -1].some((k) => cuts.some((c) => inRing(c.poly.outer, x + ox * k, z + oz * k))); })) { u += L; continue; } // here the road goes on into the cut
+      if (VALLEY) { const go = kerbless(roads, x0, z0, x1, z1); if (go.length !== 1 || go[0]![1] - go[0]![0] < 0.999) { // where a ramp comes up to the street the pavement goes on
+        const kx = (-(z1 - z0) / L) * KERB_W, kz = ((x1 - x0) / L) * KERB_W; for (const [p, q] of go) { const ax = x0 + (x1 - x0) * p, az = z0 + (z1 - z0) * p, bx = x0 + (x1 - x0) * q, bz = z0 + (z1 - z0) * q; wall(bx, bz, ax, az, 0, CURB_H, K.Kerb, u + p * L); const y = CURB_H + 0.003, a = m.v(ax, y, az, u + p * L, 0, K.Kerb), b = m.v(bx, y, bz, u + q * L, 0, K.Kerb), c = m.v(bx + kx, y, bz + kz, u + q * L, KERB_W, K.Kerb), d = m.v(ax + kx, y, az + kz, u + p * L, KERB_W, K.Kerb); m.i.push(a, b, c, a, c, d); }
+        u += L; continue; } }
       wall(x1, z1, x0, z0, 0, CURB_H, K.Kerb, u);
       const y = CURB_H + 0.003, a = m.v(x0, y, z0, u, 0, K.Kerb), b = m.v(x1, y, z1, u + L, 0, K.Kerb), c = m.v(x1 + off[j]![0], y, z1 + off[j]![1], u + L, KERB_W, K.Kerb), d = m.v(x0 + off[i]![0], y, z0 + off[i]![1], u, KERB_W, K.Kerb);
       m.i.push(a, b, c, a, c, d); u += L;

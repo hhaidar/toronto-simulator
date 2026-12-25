@@ -18,7 +18,7 @@ const HALF = Uint16Array.from({ length: 4097 }, (_, i) => {
 });
 
 /** Rings are flat lists [x, z, …]; `inside` says whether their inside counts as negative (holes turn it round). */
-export interface EdgeRings { at: Uint32Array; pts: Float64Array | Float32Array; inside: Uint8Array }
+export interface EdgeRings { at: Uint32Array; pts: Float64Array | Float32Array; inside: Uint8Array; /** for every number in `pts`, by the first of a side: this side has no kerb, a ramp goes on there */ open?: Uint8Array }
 
 /** Which cells have their middle inside: rings add up along each row. */
 function fill(r: EdgeRings): Uint8Array {
@@ -40,7 +40,7 @@ function splat(out: Float32Array, ch: number, r: EdgeRings): void {
   for (let q = 0; q + 1 < r.at.length; q++) {
     const from = r.at[q]!, n = (r.at[q + 1]! - from) / 2; if (n < 3) continue;
     for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, x0 = r.pts[from + i * 2]!, z0 = r.pts[from + i * 2 + 1]!, x1 = r.pts[from + j * 2]!, z1 = r.pts[from + j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1e-3) continue;
+      const j = (i + 1) % n, x0 = r.pts[from + i * 2]!, z0 = r.pts[from + i * 2 + 1]!, x1 = r.pts[from + j * 2]!, z1 = r.pts[from + j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 1e-3 || r.open?.[from + i * 2]) continue;
       const dx = (x1 - x0) / L, dz = (z1 - z0) / L, R = FAR;
       const c0 = Math.max(0, Math.floor((Math.min(x0, x1) - R - WORLD.minX) / CELL)), c1 = Math.min(N - 1, Math.ceil((Math.max(x0, x1) + R - WORLD.minX) / CELL)), r0 = Math.max(0, Math.floor((Math.min(z0, z1) - R - WORLD.minZ) / CELL)), r1 = Math.min(H - 1, Math.ceil((Math.max(z0, z1) + R - WORLD.minZ) / CELL));
       for (let row = r0; row <= r1; row++) {

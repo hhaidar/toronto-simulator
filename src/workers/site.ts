@@ -28,6 +28,7 @@ import { boardPrims } from '../world/board-prims.ts';
 import { buildCity, HF_H, HF_TEXEL, HF_W, type CityData } from '../world/city.ts';
 import type { PaneMesh } from '../world/clearglass.ts';
 import { packRings, type EdgeRings } from '../world/edges.ts';
+import { Elevated, kerbless } from '../world/ramps.ts';
 import { cycleTrack, type TrackPiece } from '../world/cycletrack.ts';
 import { buildExpressway } from '../world/expressway.ts';
 import { seen, type Seen } from '../world/footholds.ts';
@@ -142,10 +143,14 @@ export async function build(all: boolean, tell: Tell, lean: boolean, shares: rea
   const marks = own.map(({ d, b, ready }) => packed(d, b, ready));
   for (const c of city.chunks) if (!c.far) { const q = cutToLand(c.positions, 4, c.indices, WALLS); c.positions = q.v as typeof c.positions; c.indices = q.idx as typeof c.indices; }
   const { buildings: list, shops: _s, lobbies, height: _h, ...walls } = city, { tiles, ...rest } = below, leds = buildScreens(buildings, { skip: cleared }); cutModelToLand(leds, 0, 0, 0);
+  const kerbs = packRings(streets.road.flatMap((p) => [{ ring: p.outer, inside: true }, ...(p.holes ?? []).map((ring) => ({ ring, inside: false }))]));
+  if (valleyNow()) { // no gutter either where a ramp comes up to the street
+    const roads = new Elevated(streets), { at, pts } = kerbs, open = (kerbs.open = new Uint8Array(pts.length)); for (let q = 0; q + 1 < at.length; q++) for (let i = at[q]!, a = i, b = at[q + 1]!; i < b; i += 2) { const j = i + 2 < b ? i + 2 : a, l = kerbless(roads, pts[i]!, pts[i + 1]!, pts[j]!, pts[j + 1]!); open[i] = l.reduce((t, [f, g]) => t + g - f, 0) < 0.5 ? 1 : 0; }
+  }
   const site: PackedSite = {
     plans: LANDMARKS.map(({ id, name, x, z, yaw }) => ({ id, name, x, z, yaw })), screens: SCREEN_PANELS, marks, kinds: paneKinds(), ground, height: height.slice(), city: { ...walls, lobbies: lobbies.map(({ b: _b, ...l }) => l) }, tops: tops.map(({ geo, far, ...t }) => ({ ...t, lods: [cut(geo, t.x, t.z), cut(far, t.x, t.z)] })), express: { ...express, parts: express.parts.map(({ geo, x, z }) => ({ x, z, lods: [cut(geo, x, z)] })) },
     below: { ...rest, blocks: [] }, tiles: tiles.map(({ x, z, lods }) => ({ x, z, lods: lods.map((g) => cut(g, x, z)) })), panels, leds: one(leds), names: one(buildTowerNames(buildings)),
-    edges: [packRings(streets.road.flatMap((p) => [{ ring: p.outer, inside: true }, ...(p.holes ?? []).map((ring) => ({ ring, inside: false }))])), packRings([...solid.map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.in ?? []).map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.out ?? []).map((ring) => ({ ring, inside: false }))])], mats: materialTable(), failed,
+    edges: [kerbs, packRings([...solid.map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.in ?? []).map((ring) => ({ ring, inside: true })), ...(valleyNow()?.woods?.out ?? []).map((ring) => ({ ring, inside: false }))])], mats: materialTable(), failed,
   };
   const arrays: ArrayBufferView[] = [...(shares.length ? [] : [ground.vertices, ground.indices]), ground.segCells, ground.segIdx, ground.map, ground.kinds, site.height, ...walls.chunks.flatMap((c) => [c.positions, c.indices]), ...site.edges.flatMap((e) => [e.at, e.pts, e.inside])], models = [...modelsOf(marks), ...[...site.tops, ...site.express.parts, ...site.tiles].flatMap((q) => q.lods), site.leds, site.names].filter((g) => !!g);
   tell({ site }, [...new Set([...models.flatMap(buffersOf), ...arrays.map((a) => a.buffer as ArrayBuffer), ground.segs, ...(shares.length ? [] : [ground.marks]), walls.bldg, walls.walls])]); if (lean) rays();

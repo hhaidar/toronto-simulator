@@ -35,6 +35,9 @@ export function clear(len: number, hit: (t: number) => boolean): [number, number
   return out;
 }
 
+/** Stretches 0..1 of a side of the pavement that have a kerb: none where a raised road goes on at the height of the street. Looked at 40 cm beyond the side, away from the pavement (outlines go round it the way src/world/ground.ts expects). */
+export const kerbless = (e: Elevated, x0: number, z0: number, x1: number, z1: number): [number, number][] => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, ox = (-(z1 - z0) / L) * 0.4, oz = ((x1 - x0) / L) * 0.4; return clear(L, (t) => e.road(x0 + (x1 - x0) * t + ox, z0 + (z1 - z0) * t + oz, 0, null, 0, 0.5)); };
+
 const CELL = 16, ROW = 8, key = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
 
 export class Elevated {
