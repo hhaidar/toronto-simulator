@@ -138,6 +138,8 @@ export function buildCity(file: BuildingsFile, prims: PrimList, opts: { skip?: (
   list.forEach((b, i) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const r = b.outer; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]!); x1 = Math.max(x1, r[k]!); z0 = Math.min(z0, r[k + 1]!); z1 = Math.max(z1, r[k + 1]!); } for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++) for (let c = Math.floor(z0 / CELL); c <= Math.floor(z1 / CELL); c++) { const k = cell(a, c), l = below.get(k); if (l) l.push(i); else below.set(k, [i]); } });
   const inside = (r: readonly number[], x: number, z: number): boolean => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
   const roofed = (bi: number, y: number, x: number, z: number): boolean => (below.get(cell(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []).some((i) => { const q = list[i]!; return i !== bi && q.y0 < y - 0.3 && q.y1 > y - 1 && inside(q.outer, x, z); });
+  /** Does another house stand at this place between these two heights? */
+  const beside = (bi: number, lo: number, hi: number, x: number, z: number): boolean => (below.get(cell(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []).some((i) => { const q = list[i]!; return i !== bi && q.y0 < hi - 0.1 && q.y1 > lo + 0.1 && inside(q.outer, x, z); });
 
   // only the highest part of a building wears its lit crown
   const crest = crests(list).walls;
@@ -188,8 +190,11 @@ export function buildCity(file: BuildingsFile, prims: PrimList, opts: { skip?: (
         if (ri === 0 && (b.crest || b.foot)) { leaning(e, j, w); continue; }
         if (L < 0.02 || b.y1 <= b.y0) continue;
         const k = P.length / 4;
-        P.push(x0, b.y0, z0, w, x1, b.y0, z1, w, x1, b.y1, z1, w, x0, b.y1, z0, w);
+        // a parapet that stands against a house next door, as high or higher: from the roof one would see both in one plane, so it stands a little further in
+        const edge = roofs[bi] ? b.y1 : roofLevel(b), ox = -(z1 - z0) / L, oz = (x1 - x0) / L, flush = edge < b.y1 - 0.1 && edge > b.y0 && [0.5, 0.12, 0.88].some((t) => beside(bi, edge, b.y1, x0 + (x1 - x0) * t + ox * 0.15, z0 + (z1 - z0) * t + oz * 0.15)), top = flush ? edge : b.y1;
+        P.push(x0, b.y0, z0, w, x1, b.y0, z1, w, x1, top, z1, w, x0, top, z0, w);
         I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        if (flush) { const ix = ox * -0.04, iz = oz * -0.04, m = k + 4; P.push(x0 + ix, edge - 0.05, z0 + iz, w, x1 + ix, edge - 0.05, z1 + iz, w, x1 + ix, b.y1, z1 + iz, w, x0 + ix, b.y1, z0 + iz, w); I.push(m, m + 1, m + 2, m, m + 2, m + 3); }
         if (b.y0 > 2 && [0.2, 0.8].some((t) => roofed(bi, b.y0, x0 + (x1 - x0) * t + ((z1 - z0) / L) * 0.3, z0 + (z1 - z0) * t - ((x1 - x0) / L) * 0.3))) { // stands on another roof: reach down behind its parapet, a little inside so that flush walls do not fight
           const ix = ((z1 - z0) / L) * 0.04, iz = (-(x1 - x0) / L) * 0.04, m = P.length / 4; P.push(x0 + ix, b.y0 - 1, z0 + iz, w, x1 + ix, b.y0 - 1, z1 + iz, w, x1 + ix, b.y0, z1 + iz, w, x0 + ix, b.y0, z0 + iz, w); I.push(m, m + 1, m + 2, m, m + 2, m + 3);
         }
