@@ -5,7 +5,7 @@
 import { ACT, WHO, type PedState } from '../sim/types.ts';
 import { aside, put } from './roof-bars.ts';
 
-/** So much higher than the ice does the sole of a skate stand, m. */ export const BLADE = 0.055;
+/** So much higher than the ice does the sole of a skate stand, m. */ export const BLADE = 0.07;
 export const STEP = 0.5; const TAU = Math.PI * 2;
 /** Is somebody with this number on the ice? Numbers as `skate` gives them: the trail below the Gardiner has three rings in winter, City Hall and Lake Devo have three each. */
 export const onSkates = (id: number): boolean => { const k = ((id & 0xffffff) - 1) / 360, at = id >>> 24; return (at === 0x32 && k < 192) || (at === 0x33 && k < 512); };

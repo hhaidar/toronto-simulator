@@ -8,7 +8,7 @@ import { BLADE, onSkates } from '../world/skating.ts';
 
 /** How many single skates are drawn at once, and how near one has to be. */
 export const SKATES = 72; const NEAR = 46;
-const boot = defineMaterial('skate.boot', { color: [1, 1, 1], rough: 0.46, tint: true, noSnow: true }), dark = defineMaterial('skate.sole', { color: [0.035, 0.035, 0.04], rough: 0.6, noSnow: true }), lace = defineMaterial('skate.lace', { color: [0.78, 0.77, 0.73], rough: 0.85, noSnow: true }), steel = defineMaterial('skate.blade', { color: [0.72, 0.74, 0.77], rough: 0.2, metal: 1, noSnow: true });
+const boot = defineMaterial('skate.boot', { color: [1, 1, 1], rough: 0.46, tint: true, noSnow: true }), dark = defineMaterial('skate.sole', { color: [0.035, 0.035, 0.04], rough: 0.6, noSnow: true }), lace = defineMaterial('skate.lace', { color: [0.78, 0.77, 0.73], rough: 0.85, noSnow: true }), steel = defineMaterial('skate.blade', { color: [0.86, 0.88, 0.9], rough: 0.34, metal: 0.6, noSnow: true });
 /** Length of the foot that the model is made for, half its width, and how high the shaft reaches. */ export const FOOT = { long: 0.27, half: 0.046, high: 0.172 };
 
 /** Outline of the boot from above at a height: from the heel round the ball of the foot to the toe and back. `n` points, toe to -Z, origin below the ankle. */
@@ -20,7 +20,7 @@ export function skateModel(): Geo[] {
     g.use(boot); for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = rings[k]!, b = rings[k + 1]!; g.quad(a[i]!, a[j]!, b[j]!, b[i]!); }
     g.use(dark); const sole = cut(0.088, -0.202, H * 0.94, -0.006, n), top = cut(0.088, -0.202, H * 0.94, 0.004, n); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.quad(sole[i]!, sole[j]!, top[j]!, top[i]!); g.quad([0, -0.006, sole[i]![2]], [0, -0.006, sole[j]![2]], sole[j]!, sole[i]!); }
     const box = (x: number, y0: number, y1: number, z0: number, z1: number): void => { const P = (i: number, j: number, k: number): [number, number, number] => [i ? x : -x, j ? y1 : y0, k ? z1 : z0]; g.quad(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)); g.quad(P(1, 0, 0), P(0, 0, 0), P(0, 1, 0), P(1, 1, 0)); g.quad(P(1, 0, 1), P(1, 0, 0), P(1, 1, 0), P(1, 1, 1)); g.quad(P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)); g.quad(P(0, 1, 1), P(1, 1, 1), P(1, 1, 0), P(0, 1, 0)); g.quad(P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)); };
-    box(0.014, -0.03, -0.004, 0.004, 0.074); box(0.014, -0.03, -0.004, -0.178, -0.085); box(0.008, -0.036, -0.025, -0.192, 0.082); g.use(steel); box(0.0024, -BLADE, -0.03, -0.205, 0.088);
+    box(0.014, -0.038, -0.004, 0.012, 0.074); box(0.014, -0.038, -0.004, -0.172, -0.095); box(0.008, -0.044, -0.034, -0.192, 0.082); g.use(steel); box(0.003, -BLADE, -0.04, -0.205, 0.088);
     if (n > 9) { g.use(lace); for (let k = 0; k < 6; k++) { const t = k / 5, y = 0.068 + 0.085 * t, z = -0.168 + 0.106 * Math.min(1, t * 1.35); g.cylinder([-0.021, y, z], [0.021, y + 0.006, z], 0.0028, 0.0028, 5); } }
     return g;
   });
