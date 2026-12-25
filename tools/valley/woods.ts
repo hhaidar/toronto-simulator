@@ -7,6 +7,7 @@ import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { valley, valleyAt, spanned, type ValleyFile } from '../../src/shared/valley.ts';
+import { sideAt } from '../../src/shared/valley-side.ts';
 import { areas } from '../data/streets-ground.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
 import { buffer, closing, diff, disc, dropSmall, Field, fromPath, inter, offset, polySet, setArea, shoelace, tidy, union, type Line } from '../data/streets-geom.ts';
@@ -15,7 +16,7 @@ import { brush, viewAt } from './ledges.ts';
 import { valleyMask } from './mesh.ts';
 
 /** Metres between two trees of a wood, share of trees on open ground, metres that stay free beside a road and a path. */
-const APART = 9.4, OPEN = 0.045, ROADSIDE = 5.5, PATH = 1.9, RAILSIDE = 5.2;
+const APART = 9.4, OPEN = 0.045, ROADSIDE = 5.5, PATH = 1.9, RAILSIDE = 5.2, /** south of it the lake and the harbour begin */ SHORELINE = 3700;
 const hollow = await valleyMask(), osm = await loadOsm(), s = (await Bun.file(baked('streets.json')).json()) as StreetsFile, R = rng(4187);
 const box = polySet([[[WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.minZ, WORLD.maxX, WORLD.maxZ, WORLD.minX, WORLD.maxZ]]]), near = (p: ReturnType<typeof areas>) => inter(union(...p.map((a) => a.set)), box);
 const woods = near(areas(osm, (t) => t.natural === 'wood' || t.landuse === 'forest')), wood = new Field(woods), scrub = new Field(near(areas(osm, (t) => t.natural === 'scrub' || t.natural === 'wetland'))), wet = near(areas(osm, (t) => t.natural === 'water' || !!t.water || t.waterway === 'riverbank'));
@@ -32,7 +33,12 @@ for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
   const inWood = wood.inside(x, z), bush = !inWood && scrub.inside(x, z), shore = bank.inside(x, z), y = valleyAt(x, z); if (!inWood && !bush && d > (shore ? 0.5 : OPEN)) continue;
   const rim = inWood && !(wood.inside(x + 7, z) && wood.inside(x - 7, z) && wood.inside(x, z + 7) && wood.inside(x, z - 7)); let kind = bush ? 4 : shore && c < 0.4 ? 1 : c > 0.955 ? 2 : c > 0.93 ? 3 : rim && c < 0.3 ? 4 : 0;
   let high = kind === 4 ? 2.2 + 2.6 * e : kind === 1 ? 10 + 6 * e : (rim ? 9 : 12.5) + 9 * e; const top = ceiling(x, z, y); if (top < high) { high = top; kind = 4; if (top < 1.6) continue; high = Math.min(high, 4.5); }
-  out.push([x, z, high, kind, c * 31]);
+  if (sideAt(x, z) < y) out.push([x, z, high, kind, c * 31]);
+}
+// beyond the band the side of the valley is wooded all the way down
+const Q = rng(977); let side = 0; for (let j = -8; j < H + 8; j++) for (let i = -8; i < W + 8; i++) {
+  const a = Q(), b = Q(), c = Q(), e = Q(), x = WORLD.minX + (i + 0.12 + 0.76 * a + (j & 1) * 0.5) * APART, z = WORLD.minZ + (j + 0.12 + 0.76 * b) * APART, y = sideAt(x, z); if (y > -1.5 || y < valleyAt(x, z) + 0.3 || z > SHORELINE) continue;
+  const bush = c < 0.16, high = Math.min(bush ? 2.4 + 2.4 * e : 10 + 8 * e, ceiling(x, z, y)); if (high < 1.6) continue; side++; out.push([x, z, high, bush || high < 5 ? 4 : c > 0.95 ? 2 : c > 0.92 ? 3 : 0, c * 31]);
 }
 for (const [x, z] of brush(R)) { const y = valleyAt(x, z), high = Math.min(1.1 + 1.5 * R(), ceiling(x, z, y)); if (high > 0.7 && free.inside(x, z)) out.push([x, z, high, 4, R() * 31]); }
 const n = out.length, file = new ArrayBuffer(4 + n * 6), v = new DataView(file); v.setUint32(0, n, true); out.sort((p, q) => Math.floor(p[1] / 160) - Math.floor(q[1] / 160) || Math.floor(p[0] / 160) - Math.floor(q[0] / 160));
@@ -40,4 +46,4 @@ out.forEach(([x, z, h, k, r], i) => { v.setInt16(4 + i * 2, Math.round(x * 5), t
 // where it is wood below the trees, for the look of the ground
 const under = dropSmall(tidy(closing(inter(woods, hollow), 4, 'round'), 1.5), 300), rise = (await Bun.file(baked('rise.json')).json()) as { valley: ValleyFile }, outline = { in: [] as number[][], out: [] as number[][] };
 for (const p of under) { const l = fromPath(p).map((v) => Math.round(v * 2) / 2); (shoelace(l) > 0 ? outline.in : outline.out).push(l); } rise.valley.woods = outline; await Bun.write(baked('rise.json'), JSON.stringify(rise));
-await Bun.write(baked('woods.bin'), file); console.log(`${n} trees in ${(setArea(hollow) / 1e6).toFixed(1)} km² of valley, ${(file.byteLength / 1024).toFixed(0)} kB${valley ? '' : ' (no valley!)'}`);
+await Bun.write(baked('woods.bin'), file); console.log(`${n} trees, ${side} of them on the sides beyond the band, in ${(setArea(hollow) / 1e6).toFixed(1)} km² of valley, ${(file.byteLength / 1024).toFixed(0)} kB${valley ? '' : ' (no valley!)'}`);

@@ -126,6 +126,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let sandy = smoothstep(2.4, 2.9, kind); let rocky = smoothstep(1.2, 1.7, kind) * (1.0 - sandy); s.albedo = mix(mix(wall, stone, rocky), vec3f(0.42, 0.36, 0.25) * (0.74 + 0.36 * fine + 0.16 * tuft), sandy); s.albedo = mix(s.albedo, lawn, smoothstep(0.7, 0.0, out_ - 0.5 * tuft) * step(1.5, kind));
     s.ao = mix(1.0, mix(0.35, 1.0, gap_), rocky * seen); s.n = normalize(s.n + (vec3f(hash1(who, 6u), hash1(who, 7u) * 0.6, hash1(who, 8u)) - vec3f(0.5, 0.2, 0.5)) * 1.1 * rocky * seen); s.sun = mix(s.sun, s.sun * mix(0.3, 1.0, gap_), rocky * seen);
     s.albedo *= mix(1.0, 0.42, wet); s.albedo = mix(s.albedo, vec3f(0.035, 0.05, 0.02), 0.5 * wet * (1.0 - sandy)); s.rough = mix(0.92, 0.35, wet); gKeep = 1.0 - wet;
+    if (VALLEY && kind > 3.5) { s.albedo = mix(lawn, vec3f(0.034, 0.054, 0.018), 0.55 * smoothstep(0.38, 0.62, vnoise(p * 0.12))) * (0.62 + 0.5 * vnoise(p * 0.31)); s.n = normalize(g * sign(g.y + 1e-5) + vec3f(0.0, 0.6, 0.0)); s.ao = 1.0; s.rough = 0.92; gKeep = 1.0; } // the side of the Don Valley: rough grass and thicket
   } else { gKeep = select(1.0 - 0.55 * soil * sat(1.0 - u.r), 0.5, lane); }
   s = applyWeather(s, w, s.n, 1.0, fp);
   // the city goes on to the horizon, and so do its lights

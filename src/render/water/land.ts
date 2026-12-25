@@ -3,6 +3,7 @@
  * Outlines are exact; colours come from a land-cover picture (landmaps.ts); what stands on it is in wood.ts and works.ts.
  */
 import { VALLEY } from '../../shared/valley.ts';
+import { SIDE } from '../../shared/valley-side.ts';
 import { addWoods } from '../../world/woods.ts';
 import { ask } from '../../shared/ask.ts';
 import { rest } from '../../shared/breathe.ts';
@@ -42,12 +43,13 @@ export interface HarbourFile {
   /** surface (asphalt, paved path, boardwalk, gravel), width, first point, then steps */ lanes: number[][];
 }
 
-/** Section through the bank: metres out from the edge, height. None, sea wall, piled rock, beach. */
+/** Section through the bank: metres out from the edge, height. None, sea wall, piled rock, beach, and the side of the Don Valley, down to its floor within the strip between the modelled band and this land. */
 const BANKS: [number, number][][] = [
   [[0, LAND_Y], [0, LAND_Y], [0, LAND_Y], [0, LAND_Y], [0, LAND_Y]],
   [[0, LAND_Y], [0.02, LAND_Y], [0.08, -0.5], [0.16, -1.5], [0.25, -2.6]],
   [[0, LAND_Y], [0.9, LAND_Y - 0.12], [2.3, -0.7], [4.1, -1.6], [6.8, -2.6]],
   [[0, LAND_Y], [3, LAND_Y - 0.12], [10, -0.95], [18, -1.6], [32, -2.4]],
+  SIDE.map(([out, y]) => [out, y]),
 ];
 
 /** Where the land of the square ends in the west and this one begins. */
