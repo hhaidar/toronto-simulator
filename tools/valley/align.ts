@@ -70,6 +70,12 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
     const by = Array.from({ length: n }, (_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = q[b * 2]! - q[a * 2]!, dz = q[b * 2 + 1]! - q[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1, x = q[i * 2]!, z = q[i * 2 + 1]!; if (!F.inside(x, z)) return NaN; const L = F.ray(x, z, dz / l, -dx / l, 14), R = F.ray(x, z, -dz / l, dx / l, 14); return L + R < e.width + 3.5 && L + R > e.width - 2.5 ? (R - L) / 2 : NaN; });
     e.pts = by.every(Number.isNaN) ? q : shift(q, calm(by, 3, 14));
   }
+  // two ramps for opposite directions on one pavement keep to the right of each other
+  const lines = new Map(rest.map((e) => [e, e.pts])); for (const e of rest) {
+    const p = lines.get(e)!, n = p.length / 2; if (n < 6) continue; const by = new Array<number>(n).fill(0); let found = 0;
+    for (const g of rest) { const q = lines.get(g)!; if (g === e || q.length < 12 || [e.a, e.b].some((k) => k === g.a || k === g.b)) continue; const M = lineLen(q), apart = (e.width + g.width) / 2 - 0.6; for (let i = 0; i < n; i++) { const c = beside(q, p[i * 2]!, p[i * 2 + 1]!), a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; if (c.s < 1 || c.s > M - 1 || (dx * c.dx + dz * c.dz) / l > -0.9 || c.o > 1.5 || c.o < -apart) continue; by[i] = Math.max(by[i]!, (apart + c.o) / 2); found++; } }
+    if (found > 3) e.pts = shift(p, calm(by, 2, 14));
+  }
   for (const e of rest) for (const end of [0, 1] as const) {
     const ni = end ? e.b : e.a, node = nodes[ni]!; if (node.ground) { const [x, z] = was.get(ni)!; if (!tails.get(e)![end].length) e.pts = endAt(e.pts, end, x!, z!, 30); continue; }
     const T = widest(ni, (g) => g !== e && mainOf.has(g)) ?? widest(ni, (g) => g !== e && g.width >= e.width && !(g.width === e.width && edges.indexOf(g) > edges.indexOf(e))); if (!T) continue;

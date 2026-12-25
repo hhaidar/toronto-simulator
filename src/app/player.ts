@@ -2,6 +2,7 @@
 import type * as pc from 'playcanvas';
 import type { HoldKey, MoveMode } from '../ui/api.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { VALLEY, valleyAt } from '../shared/valley.ts';
 import type { Footing, Ledge } from './collide.ts';
 import type { Carrier } from '../world/relief.ts';
 import type { Pad } from './pad.ts';
@@ -97,10 +98,10 @@ export class Player {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fx = -s, fz = -c, rx = c, rz = -s;
 
     if (this.mode === 'fly') {
-      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), alt = Math.max(0, this.y - 2), max = (this.running ? 70 : 16) * (0.6 + Math.min(1.6, alt / 90)), up = this.frozen ? 0 : Math.max(-1, Math.min(1, on('KeyE', 'Space') - on('KeyQ') + (P ? P.climb : 0)));
+      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), low = VALLEY ? Math.min(0, valleyAt(this.x, this.z)) : 0, alt = Math.max(0, this.y - low - 2), max = (this.running ? 70 : 16) * (0.6 + Math.min(1.6, alt / 90)), up = this.frozen ? 0 : Math.max(-1, Math.min(1, on('KeyE', 'Space') - on('KeyQ') + (P ? P.climb : 0)));
       const tx = (fx * cp * iz + rx * ix) * max, tz = (fz * cp * iz + rz * ix) * max, ty = (sp * iz + up) * max, a = 1 - Math.exp(-dt * 3.2);
       this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a; this.vy += (ty - this.vy) * a;
-      this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(0.6, Math.min(900, this.y + this.vy * dt));
+      this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(low + 0.6, Math.min(900, this.y + this.vy * dt));
       this.x = Math.max(WORLD.minX - 1820, Math.min(WORLD.maxX + 1820, this.x)); this.z = Math.max(WORLD.minZ - 1800, Math.min(WORLD.maxZ + 2240, this.z)); this.speed = Math.hypot(this.vx, this.vz); this.eye = 0; this.bob = 0;
       return;
     }
