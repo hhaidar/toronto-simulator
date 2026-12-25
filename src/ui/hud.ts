@@ -11,6 +11,7 @@
  * and is never held back: no event is ever stopped. When a focused control has used an arrow or Space, the event
  * still arrives, with `defaultPrevented` set, so the app can choose to ignore it.
  */
+import { WORLD } from '../shared/geo-ref.ts';
 import { Season, type WeatherKind } from '../shared/env.ts';
 import type { HudState, Place, SimApi, Stand } from './api.ts';
 import { openArea } from './areas.ts';
@@ -114,6 +115,7 @@ class Interface implements Hud {
   private panel!: Panel;
   private thumbs!: Thumbs; private pads!: PadHands;
   /** What stands on the picture, and what comes over it. */ private readonly street = el('div', 'th-layer-street'); private readonly upper = el('div', 'th-layer-upper');
+  /** The note about the end of the map has been shown. */ private atEdge = false;
   private readonly hint = new Txt(''); private readonly hintBox: HTMLElement; private readonly firstBox = el('div', 'th-toast th-first'); /** What a key does right here. */ private readonly askBox = el('div', 'th-toast th-first th-prompt'); private asked = ''; private readonly bar: HTMLElement; private readonly rate = new Txt(''); private readonly counter = el('div', 'th-fps', { 'aria-hidden': 'true' }, this.rate.node, ' FPS');
   private readonly tell = el('div', 'th-live', { 'aria-live': 'polite' });
   /** Ends every listener on the window. */ private readonly off = new AbortController(); /** Once the walk has begun: remembers where it ends. */ private readonly walks = keepVisit(this.off.signal);
@@ -234,6 +236,10 @@ class Interface implements Hud {
     if (s.mode !== this.mode) {
       if (this.mode && this.inside && touch) { this.modeAt = now; this.hintUntil = 0; this.tell.textContent = s.mode === 'fly' ? 'Flying' : s.mode === 'tour' ? 'On tour' : s.mode === 'drive' ? 'At the wheel' : 'Walking'; /* for screen readers */ this.wake(now); /* the buttons show it */ } else if (s.mode === 'drive' || s.mode === 'walk') { this.hintUntil = 0; this.wake(now); /* the instruments show it, and whoever walks sees it */ } else if (this.mode && this.inside) { this.modeAt = now; this.say(s.mode === 'fly' ? (bare ? 'Flying' : FLYING) : (bare ? 'On tour' : 'On tour. T to walk on your own'), now, s.mode === 'fly' ? 3000 : 2600); this.wake(now); }
       this.mode = s.mode; this.host.classList.toggle('is-driving', s.mode === 'drive');
+    }
+    // nobody gets any further here: say why, once each time
+    if (s.mode === 'walk' || s.mode === 'drive') {
+      const out = Math.min(s.x - WORLD.minX, WORLD.maxX - s.x, s.z - WORLD.minZ, WORLD.maxZ - s.z); if (out > 30) this.atEdge = false; else if (!this.atEdge && this.inside && s.y > -1 && out < (s.mode === 'drive' ? 13 : 6.6)) { this.atEdge = true; if (this.over === 'none') this.say('The map ends here', now, 3200); }
     }
     if (s.muted !== this.muted) { this.muted = s.muted; if (this.inside && this.over === 'none') this.say(s.muted ? 'Sound off' : 'Sound on', now, 1600); }
     if (s.photo !== this.photo) {
