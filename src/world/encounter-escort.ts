@@ -75,6 +75,8 @@ export class Escort implements Scene {
     a.fill(); me.show.see = st ? [front[0], 2.2, front[1]] : [X, 1.6, Z]; if (st) { car.id = alone(C.car, C.cabin, () => K.tr.nextId++); me.own = new Drive(t, car.id, C.car, C.tint, car.x, car.z, car.yaw, p.drive!); return me; }
     const v = K.one(at.bay, 0, C.car); K.count[at.bay] = Math.max(1, K.count[at.bay]!); K['tint'][v] = C.tint; K.id[v] = car.id = alone(C.car, C.cabin, () => K.tr.nextId++); car.x = K.x[v]!; car.z = K.z[v]!; car.yaw = K.yaw[v]!; return me;
   }
+  /** For whoever has only just come by the map: they have not seen yet what stands in the bay, so it makes room. By day that is nearly always a van, since deliveries begin close to the visitor (deliver.ts), and the scene would hardly ever be there. */
+  static vacate(t: Town, p: EncounterPlace): void { const at = p.door ? find(t, p, CASTS[p.act as 'star' | 'premier'].car) : null; if (at) Escort.clear(t.kerb!, at.bay); }
   private static clear(K: Kerb, bay: number): void { const v = K.from[bay]!; if (v >= 0) { if (K.tr.alive[v]) K.tr.unmoor(v); K.from[bay] = -1; } for (let i = K.n - 1; i >= 0; i--) if (K.bay[i] === bay) K['drop'](i); }
   /** From the middle of the car, x to the side of the kerb and z to its back, to the ground. */
   private static by(c: { x: number; z: number; yaw: number; side: number }, x: number, z: number): [number, number] { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), q = x * c.side; return [c.x + k * q + s * z, c.z - s * q + k * z]; }
