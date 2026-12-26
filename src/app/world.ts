@@ -5,7 +5,7 @@ import type { BuskerThings } from '../world/busker.ts';
 import { cartPlaces } from '../shared/stands.ts';
 import * as pc from 'playcanvas';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
-import { LAND_PATH, LAND_PHONE, type LandFile, riseAt, setLand, type RiseFile } from '../shared/rise.ts';
+import { LAND_PATH, LAND_PHONE, landBase, type LandFile, riseAt, setLand, type RiseFile } from '../shared/rise.ts';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { Season, type EnvState } from '../shared/env.ts';
 import { BIN_LOOKS, BIN_SPAN, binTone, isBin } from '../shared/bin-looks.ts';
@@ -262,7 +262,7 @@ export class World {
     this.wintry = new Seasonal(obj, this.collider); let cn = -1; for (const { d, b } of marks) { await rest(); if (b.statues) this.visits.add(d.x, d.z, d.yaw, b.statues); const id = obj.addModel(`landmark.${d.id}`, [thinned.get(d) ?? b.geo, b.far], { lodDist: [420], shadow: 0 }); if (d.id === 'cn-tower') cn = id; obj.place(id, { x: d.x, y: 0, z: d.z, yaw: d.yaw }); for (const q of b.pieces ?? []) { const k = obj.addModel(q.id, q.lods, { lodDist: q.lodDist, maxDist: q.maxDist, shadow: 0 }), c = Math.cos(d.yaw), s = Math.sin(d.yaw); for (const [x, y, z, yaw] of q.at) { const at = { x: d.x + x * c + z * s, y, z: d.z - x * s + z * c, yaw: d.yaw + yaw }, slot = obj.place(k, at); if (q.winter) this.wintry.add(slot, at.x, y, at.z, at.yaw, q.bump); } } for (const s of b.solid) this.collider.ring(s, true); for (const [x, z, r] of b.loose ?? []) this.collider.circle(x, z, r, true); }
     const hung: number[] = []; if (sign) for (const t of sign.tiles) { await rest(); const id = t.lods[0]!.n ? obj.addModel('signs', t.lods, { lodDist: [45, 150], maxDist: 900, shadow: 130, cuts: !!sign.cuts }) : -1; hung.push(id); if (id >= 0) obj.place(id, { x: t.x, y: 0, z: t.z, yaw: 0 }); }
     if (site.leds) obj.place(obj.addModel('screens', [site.leds], { shadow: 0 }), { x: 0, y: 0, z: 0, yaw: 0 });
-    for (const t of tops) { await rest(); obj.place(obj.addModel(`top.${t.id}`, t.lods, { lodDist: [380], shadow: 0 }), { x: t.x, y: t.away === undefined ? 0 : t.away - 76.6 - riseAt(t.x, t.z), z: t.z, yaw: 0 }); for (const s of t.solid) this.collider.ring(s); }
+    for (const t of tops) { await rest(); obj.place(obj.addModel(`top.${t.id}`, t.lods, { lodDist: [380], shadow: 0 }), { x: t.x, y: t.away === undefined ? 0 : t.away - (landBase() ?? 76.6) - riseAt(t.x, t.z), z: t.z, yaw: 0 }); for (const s of t.solid) this.collider.ring(s); }
     if (site.names) obj.place(obj.addModel('tower names', [site.names], { shadow: 0 }), { x: 0, y: 0, z: 0, yaw: 0 });
     for (const q of express.parts) await rest(), obj.place(obj.addModel('expressway', q.lods, { shadow: 200 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head

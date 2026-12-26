@@ -4,14 +4,16 @@
  */
 import * as pc from 'playcanvas';
 import { rng } from '../../core/geo.ts';
-import { DOWNTOWN } from '../../shared/sheets.ts';
+import { AXIS, CN_GROUND } from '../../shared/cn-deck.ts';
+import { landBase } from '../../shared/rise.ts';
+import { DOWNTOWN, SHEETS } from '../../shared/sheets.ts';
 import { LAKE_Y } from '../../shared/geo-ref.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { storage, upload } from '../gpu.ts';
 import { rawMesh, wgslMaterial } from '../material.ts';
 import type { HarbourFile } from './land.ts';
 import { boxAround, M, paint, Shell, type Skin } from './shell.ts';
-import { toWorld } from '../../shared/geo-ref.ts';
+import { toWorld, unframed } from '../../shared/geo-ref.ts';
 import { CARRIED, Flights, place } from './flights.ts';
 import { dash8, lightPlane, motorBoat, motorBoatFar, rotor, sailBoat, sailBoatFar, wheel } from './craft.ts';
 import worksSrc from './works.wgsl' with { type: 'text' };
@@ -94,12 +96,10 @@ function runways(s: Shell, file: HarbourFile, y: number, L: Lights): void {
   for (const t of file.taxi) for (let i = 2; i < t.length; i += 2) { const ax = t[i - 2]! / 10, az = t[i - 1]! / 10, bx = t[i]! / 10, bz = t[i + 1]! / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.5) continue; strip(s, ax, az, bx, bz, 0.4, y + 0.045, yellow); const nx = -(bz - az) / l, nz = (bx - ax) / l; for (let d = 20; d < l; d += 45) for (const q of [-9.5, 9.5]) L.add(ax + ((bx - ax) * d) / l + nx * q, y + 0.3, az + ((bz - az) * d) / l + nz * q, 0.16, TINT.blue, 16); }
 }
 
-/** The other sheets see one of them from far away: the CN Tower, which on its own sheet is a model of src/models/landmarks. */
-function tower(s: Shell, y: number, L: Lights): void {
-  const [x, z] = toWorld(43.6426, -79.3871), shaft = paint(0.4, 0.39, 0.365, M.Concrete); s.at(x, 0, z).turned(0, 0, [[y - 0.5, 25], [28, 19], [90, 14], [200, 10.5], [334, 8]], 12, shaft); s.turned(0, 0, [[446, 4.6], [447, 7.6], [454, 7.6], [457, 3.4]], 16, WHITE); s.turned(0, 0, [[356, 6.5], [447, 4.6]], 12, shaft);
-  s.turned(0, 0, [[333, 9], [336, 17], [340, 21.5], [344, 19.5], [351, 19.5], [354, 15], [357, 8]], 24, (i) => (i === 3 ? paint(0.05, 0.07, 0.09, M.Pane) : WHITE)); s.turned(0, 0, [[457, 2.4], [505, 1.6], [553, 0.35]], 8, WHITE);
-  for (const [h, r] of [[555, 0], [505, 1.8], [343, 22]] as const) for (let i = 0; i < (r ? 3 : 1); i++) L.add(x + Math.cos(i * 2.1) * r, h, z + Math.sin(i * 2.1) * r, 0.8, TINT.red, 60, 2.4, 0.5, 0);
-  for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; L.add(x + Math.cos(a) * 20, 347.5, z + Math.sin(a) * 20, 0.9, TINT.warm, 22); }
+/** The other sheets see one of them from far away: the CN Tower. Its model comes from cnTowerFar (tower-tops.ts); these are the red lamps on its mast, which are smaller than a pixel from there. */
+function mast(L: Lights): void {
+  const [x, z] = toWorld(...unframed(SHEETS.downtown, AXIS.x, AXIS.z)), foot = CN_GROUND - (landBase() ?? 76.6);
+  for (const [h, r] of [[554, 0], [505, 1.8]] as const) for (let i = 0; i < (r ? 3 : 1); i++) L.add(x + Math.cos(i * 2.1) * r, foot + h, z + Math.sin(i * 2.1) * r, 0.8, TINT.red, 60, 2.4, 0.5, 0);
 }
 
 function landmarks(s: Shell, y: number, L: Lights): void {
@@ -152,7 +152,7 @@ export class Works {
 
   constructor(private readonly device: pc.GraphicsDevice, file: HarbourFile, y: number, private readonly bind: Record<string, unknown>, lamps: Float32Array) {
     const s = new Shell(), L = new Lights(), boats: number[] = [], herds: Herd[] = [], free = [2, 4, 8]; this.mat = this.material(false); this.ground = y + 0.05;
-    buildings(s, file, y); runways(s, file, y, L); (DOWNTOWN ? landmarks : tower)(s, y, L); docks(s, file, y, boats); this.parts.push(this.solid(s, 'Works'));
+    buildings(s, file, y); runways(s, file, y, L); if (DOWNTOWN) landmarks(s, y, L); else mast(L); docks(s, file, y, boats); this.parts.push(this.solid(s, 'Works'));
     // boats at their berths; every fourth has an engine and no mast
     for (let i = 0; i < file.moorings.length; i += 2) { const r = rng(i + 5); boats.push(file.moorings[i]! / 10, LAKE_Y, file.moorings[i + 1]! / 10, 0.4 + 0.3 * r(), 0.85 + 0.3 * r(), r(), 1, 0); }
     const split = (f: (r: number) => boolean) => boats.filter((_, i) => f(boats[i - (i % 8) + 5]!)); herds.push({ shell: sailBoat(), plain: sailBoatFar(), swap: 260, reach: 4200, size: 9, up: 5, at: split((r) => r < 0.74), summer: true }, { shell: motorBoat(), plain: motorBoatFar(), swap: 200, reach: 4200, size: 6, up: 1, at: split((r) => r >= 0.74), summer: true });
