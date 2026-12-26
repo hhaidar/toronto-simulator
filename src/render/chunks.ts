@@ -28,6 +28,7 @@ import dusting from './wgsl/dusting.wgsl' with { type: 'text' };
 import goth from './wgsl/goth.wgsl' with { type: 'text' };
 import looks from './wgsl/looks.wgsl' with { type: 'text' };
 import inst from './wgsl/inst.wgsl' with { type: 'text' };
+import parkway from './wgsl/parkway.wgsl' with { type: 'text' };
 import road from './wgsl/road.wgsl' with { type: 'text' };
 import hit from './wgsl/hit.wgsl' with { type: 'text' };
 import cars from './wgsl/cars.wgsl' with { type: 'text' };
@@ -62,7 +63,7 @@ registerChunk('gbuffer', gbuffer);
 registerChunk('weather', weather);
 registerChunk('hit', hit);
 registerChunk('cars', cars); registerChunk('carmirror', carmirror); registerChunk('lamps', lamps);
-registerChunk('road', road); registerChunk('concrete', `${deckWgsl()}\n${concrete}`); registerChunk('viaduct', viaduct); registerChunk('piers', piers);
+registerChunk('parkway', parkway); registerChunk('road', road); registerChunk('concrete', `${deckWgsl()}\n${concrete}`); registerChunk('viaduct', viaduct); registerChunk('piers', piers);
 registerChunk('melt', melt);
 /** Only the sunlight on the sheet of the Don Valley asks for it. */
 registerChunk('canopy', `const CANOPY_SPOT: f32 = ${1 / CANOPY.texel};\nconst CANOPY_LOW: f32 = ${CANOPY.low.toFixed(1)};\nconst CANOPY_SPAN: f32 = ${(CANOPY.step * 255).toFixed(2)};\nconst CANOPY_TOP: f32 = 30.0;\n${canopy}`);

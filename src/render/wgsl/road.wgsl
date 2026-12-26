@@ -98,8 +98,8 @@ fn jointAt(D: Deck, p: vec2f, fp: f32) -> vec4f {
 fn deckWear(s0: Surf, p: vec2f, dx: vec2f, dy: vec2f, D: Deck, fp: f32) -> Surf {
   var s = s0; let r = D.r; if (r.half_ > 500.0) { return s; } let near = smoothstep(0.03, 0.006, fp); let x = D.j; let e = r.half_ - abs(r.s); let rim = e <= 2.1; let seams = abs(x) < 3.8;
   // what fell out was filled with a shovel and rolled over by whoever came next
-  let c = floor(vec2f(r.t / 8.5, (r.s + 40.0) / 2.6)); let h = hashU3(u32(i32(c.x) + 8192), u32(i32(c.y)), r.seg ^ 0x5a5u); let shovel = uf(h) < 0.13 * D.old && fp < 0.25;
-  let b = floor(r.t / 38.0); let B = hashU3(u32(i32(b) + 4096), r.seg, 77u); let skid = uf(B) < 0.42 && fp < 0.5; if (!(rim || seams || shovel || skid)) { return s; } // most of a lane is just asphalt
+  let c = floor(vec2f(r.t / 8.5, (r.s + 40.0) / 2.6)); let h = hashU3(u32(i32(c.x) + 8192), u32(i32(c.y)), r.seg ^ 0x5a5u); let shovel = uf(h) < select(0.13, 0.03, PARKWAY) * D.old && fp < 0.25;
+  let b = floor(r.t / 38.0); let B = hashU3(u32(i32(b) + 4096), r.seg, 77u); let skid = uf(B) < select(0.42, 0.10, PARKWAY) && fp < 0.5; if (!(rim || seams || shovel || skid)) { return s; } // most of a lane is just asphalt
   var mid = 0.5; if (rim || seams || shovel) { mid = vnoise(p * 2.9); } var grain = 0.5; if (near > 0.0) { grain = mix(0.5, vnoise(p * 43.0), near); }
   if (shovel) {
     let o = vec2f(r.t, r.s + 40.0) - (c + vec2f(0.2 + 0.6 * hash1(h, 1u), 0.35 + 0.3 * hash1(h, 2u))) * vec2f(8.5, 2.6); let R = vec2f(0.3 + 0.75 * hash1(h, 3u), 0.18 + 0.34 * hash1(h, 4u)); let bend = vec2f(vnoise(p * 1.9 + 11.0), vnoise(p * 2.3 + 47.0)) - 0.5; let d = (length((o + bend * vec2f(0.9, 0.45)) / R) - 1.0) * R.y + (mid - 0.5) * 0.30 + (vnoise(p * 11.0) - 0.5) * 0.11;
@@ -207,6 +207,7 @@ fn asphalt(p: vec2f, dx: vec2f, dy: vec2f, r: RoadAt, wear: vec2f, fp: f32) -> S
   s.albedo *= 1.0 - 0.24 * wear.x; s.rough -= 0.14 * wear.x; let drip = wear.y * smoothstep(0.42, 0.8, fbm2(p * vec2f(0.8, 0.8) + 3.0)); s.albedo *= 1.0 - 0.5 * drip; s.rough -= 0.2 * drip;
   return s;
 }
+#include "parkway"
 /** Front Street before Union Station is one floor of grey stone from the hotel to the columns, York Street to Bay (src/models/landmarks/front-street.ts). */
 fn frontStreet(p: vec2f) -> bool { return DOWNTOWN && p.x > -156.0 && p.x < 100.0 && p.y > 133.0 && p.y < 183.0; }
 /** Its carriageway: setts of 30 by 15 cm, a little darker where the wheels run. */
@@ -547,7 +548,7 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
   var e = vec2f(10.0); if (k < 7u) { e = edgeAt(p); } let island = k < 2u && d.y < -9e3; if (island && k == 0u) { e.x = -d.x; } // islands in the road (src/world/islands.ts): the exact distance around them, plain paving on them
   // The compiler writes a function out in full wherever it is called. So whatever several kinds of ground have in common is called once, here and after the switch.
   if (k == 0u) { r = roadAt(p); wear = wheelWear(r); } else if (k == 7u) { r = gDeck.r; /* (whoever draws the deck has asked deckAt) */ if (r.half_ < 500.0) { wear = wheelWear(r); e.x = abs(r.s) - r.half_ - 0.25; } }
-  if (k == 0u && frontStreet(p)) { s = setts(p, dx, dy, wear, fp); } else if (k == 0u || k == 4u || k == 7u) { s = asphalt(p, dx, dy, r, wear, fp); }
+  if (k == 0u && frontStreet(p)) { s = setts(p, dx, dy, wear, fp); } else if (PARKWAY && k == 7u && r.half_ < 500.0) { s = parkwayRoad(p, dx, dy, r, wear, fp); } else if (k == 0u || k == 4u || k == 7u) { s = asphalt(p, dx, dy, r, wear, fp); }
   let stony = d.y > 0.5; var loose: Loose; loose.on = 1.0; if (k == 15u) { if (stony) { loose = gravelSurf(p, d, dx, dy, fp); } else { loose = sandSurf(p, d, dx, dy, fp); } }
   if (k == 1u || k == 6u || loose.on < 0.999) { s = walkSurf(p, dx, dy, select(vec2f(select(e.x, 10.0, island), e.y), vec2f(10.0), k == 15u), fp); }
   var litter = 0.0; var strewn = e; // leaves: how many, and where they gather

@@ -29,6 +29,8 @@ const hash1 = (h: number, k: number): number => (pcg(u32(h + Math.imul(k, 0x9e37
 /** A number for a piece of road whose asphalt is that old: `asphalt` asks hash1(id + 17, 3) for its age. */
 function idOf(age: number, seed: number): number { let best = 1, off = 9; for (let i = 0; i < 400; i++) { const id = pcg(seed * 977 + i) & 0xffff, d = Math.abs(hash1(id + 17, 3) - age); if (d < off) { off = d; best = id; } if (off < 0.02) break; } return best; }
 const heightBits = (y: number): number => Math.max(0, Math.min(127, Math.round((y + DEEPEST) * STEPS))) << 9;
+/** The parkway from the photographs of 2024 to 2026: full of tar between Queen Street and the viaduct at Bloor Street, much better kept from there to the north. */
+const parkwayAge = (z: number, r: number): number => 0.30 + 0.12 * r + 0.46 * Math.min(1, Math.max(0, (z - 700) / 1500));
 export const isRebuilt = (x: number): boolean => REBUILT.some(([a, b]) => x > a && x < b);
 
 /** The points a line needs to stay within 4 cm of where it was drawn, and its height within 5 cm: the map has one every six metres, and every piece is work for each pixel nearby. */
@@ -64,15 +66,15 @@ export function deckLines(s: StreetsFile): DeckLine[] {
       const t = ((j.a[0] - ax) * ez - (j.a[1] - az) * ex) / det, u = ((j.a[0] - ax) * dz - (j.a[1] - az) * dx) / det; if (t < 0 || t >= 1 || u < 0 || u > 1 || Math.abs(elev[i - 1]! + (elev[i]! - elev[i - 1]!) * t - j.y) > 1.2) continue; crossed.push(at[i - 1]! + (at[i]! - at[i - 1]!) * t);
     }
     crossed.sort((a, b) => a - b); const ends: number[] = []; let last = 0, h = pcg(ei * 31 + 7);
-    const wants = (): number => { h = pcg(h); return 55 + 110 * (h / 2 ** 32); }; let want = wants();
+    const wants = (): number => { h = pcg(h); return (VALLEY ? 4 : 1) * (55 + 110 * (h / 2 ** 32)); }; let want = wants();
     for (const t of crossed.length ? crossed : Array.from({ length: Math.floor(L / 90) }, (_, i) => (i + 1) * 90)) if (t - last > want && L - t > 25) { ends.push(t); last = t; want = wants(); }
-    ends.push(L); let k = 0; const ageOf = (x: number): number => { h = pcg(h); const r = h / 2 ** 32; h = pcg(h); const q = h / 2 ** 32; return isRebuilt(x) ? 0.02 + 0.2 * r : q < 0.2 ? 0.12 + 0.2 * r : 0.5 + 0.48 * r; };
-    let id = idOf(ageOf(p[0]!), ei * 64 + k);
+    ends.push(L); let k = 0; const ageOf = (x: number, z: number): number => { h = pcg(h); const r = h / 2 ** 32; h = pcg(h); const q = h / 2 ** 32; return VALLEY ? parkwayAge(z, r) : isRebuilt(x) ? 0.02 + 0.2 * r : q < 0.2 ? 0.12 + 0.2 * r : 0.5 + 0.48 * r; };
+    let id = idOf(ageOf(p[0]!, p[1]!), ei * 64 + k);
     for (let i = 1; i < n; i++) {
       const cut = [at[i - 1]!, ...ends.filter((t) => t > at[i - 1]! + 0.05 && t < at[i]! - 0.05), at[i]!], steep = Math.abs(elev[i]! - elev[i - 1]!), all: number[] = []; for (let q = 1; q < cut.length; q++) { const m = Math.max(1, Math.ceil(((cut[q]! - cut[q - 1]!) / Math.max(0.01, at[i]! - at[i - 1]!)) * steep)); for (let r = 0; r < m; r++) all.push(cut[q - 1]! + ((cut[q]! - cut[q - 1]!) * r) / m); } all.push(at[i]!);
       const span = Math.max(0.01, at[i]! - at[i - 1]!), spot = (t: number): [number, number, number] => { const f = (t - at[i - 1]!) / span; return [p[i * 2 - 2]! + (p[i * 2]! - p[i * 2 - 2]!) * f, p[i * 2 - 1]! + (p[i * 2 + 1]! - p[i * 2 - 1]!) * f, elev[i - 1]! + (elev[i]! - elev[i - 1]!) * f]; };
       for (let q = 1; q < all.length; q++) {
-        const t0 = all[q - 1]!, t1 = all[q]!; if (t1 - t0 < 1e-3) continue; const [ax, az, ay] = spot(t0), [bx, bz, by] = spot(t1); while (k < ends.length - 1 && t0 >= ends[k]! - 0.06) id = idOf(ageOf(ax), ei * 64 + ++k);
+        const t0 = all[q - 1]!, t1 = all[q]!; if (t1 - t0 < 1e-3) continue; const [ax, az, ay] = spot(t0), [bx, bz, by] = spot(t1); while (k < ends.length - 1 && t0 >= ends[k]! - 0.06) id = idOf(ageOf(ax, az), ei * 64 + ++k);
         out.push({ a: [ax, az], b: [bx, bz], t0, half: e.width / 2, info: ((Math.min(7, e.fwd) << 1) | (Math.min(7, e.back) << 4) | heightBits((ay + by) / 2) | (id << 16)) >>> 0, len: L, reach: e.width / 2 + 5 });
       }
     }
@@ -101,4 +103,4 @@ export function deckCells(lines: readonly DeckLine[]): number[][] {
   });
 }
 /** The rebuilt stretches for the shader: 1 where everything is as old as the road, less where it is new. */
-export const deckWgsl = (): string => `const DECK_LOW = ${DEEPEST.toFixed(1)}; const DECK_STEP = ${(1 / STEPS).toFixed(2)}; const DECK_JOINTS = ${!VALLEY}; const DECK_AT = vec2f(${DECK_GRID.x.toFixed(1)}, ${DECK_GRID.z.toFixed(1)}); const DECK_CELL = ${DECK_GRID.cell.toFixed(1)}; const DECK_W = ${DECK_GRID.w}; const DECK_H = ${DECK_GRID.h};\n/** How long the salt has had its way with the expressway here, 0 to 1. */\nfn yearsAt(x: f32) -> f32 { var k = 1.0; ${REBUILT.map(([a, b]) => `k = min(k, 1.0 - 0.7 * smoothstep(${a.toFixed(1)}, ${(a + 1).toFixed(1)}, x) * smoothstep(${b.toFixed(1)}, ${(b - 1).toFixed(1)}, x));`).join(' ')} return k; }`;
+export const deckWgsl = (): string => `const DECK_LOW = ${DEEPEST.toFixed(1)}; const DECK_STEP = ${(1 / STEPS).toFixed(2)}; const DECK_JOINTS = ${!VALLEY}; const PARKWAY = ${VALLEY}; const DECK_AT = vec2f(${DECK_GRID.x.toFixed(1)}, ${DECK_GRID.z.toFixed(1)}); const DECK_CELL = ${DECK_GRID.cell.toFixed(1)}; const DECK_W = ${DECK_GRID.w}; const DECK_H = ${DECK_GRID.h};\n/** How long the salt has had its way with the expressway here, 0 to 1. */\nfn yearsAt(x: f32) -> f32 { var k = 1.0; ${REBUILT.map(([a, b]) => `k = min(k, 1.0 - 0.7 * smoothstep(${a.toFixed(1)}, ${(a + 1).toFixed(1)}, x) * smoothstep(${b.toFixed(1)}, ${(b - 1).toFixed(1)}, x));`).join(' ')} return k; }`;
