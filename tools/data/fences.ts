@@ -24,6 +24,8 @@ import type { HomesFile } from '../../src/world/homes-types.ts';
 import { Elevated } from '../../src/world/ramps.ts';
 import { Field, offset, PointGrid, polySet, r2, simplifyLine } from './streets-geom.ts';
 import { downtown, onSheet } from '../../src/shared/sheets.ts';
+import { onViaduct } from '../../src/shared/spans.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 
 const { f } = flags(), t0 = performance.now(), site = await loadSite({ fences: false, yards: true }), { streets, road, solid, paths, land, grass, pool, clear } = site;
 type V2 = [number, number];
@@ -74,7 +76,7 @@ const emit = (w: Want, ax: number, az: number, bx: number, bz: number): void => 
 const homes = (await Bun.file(baked('homes.json')).json().catch(() => null)) as HomesFile | null, gardens = homes?.yards.length ? new Field(offset(polySet(homes.yards.map((y) => [y])), 0.25)) : null;
 /** Why nothing can stand here: '' = it can. */
 const against = (w: Want, x: number, z: number): string => {
-  if (x < WORLD.minX + 1.5 || x > WORLD.maxX - 1.5 || z < WORLD.minZ + 1.5 || z > WORLD.maxZ - 1.5 || owned(x, z)) return 'edge'; if (solid.inside(x, z)) return 'house'; if (gardens?.inside(x, z)) return 'garden'; if (road.inside(x, z) || road.near(x, z, w.kerb ?? 0.2).d < Infinity || !land.inside(x, z)) return 'road'; if (pool.inside(x, z)) return 'pool';
+  if (x < WORLD.minX + 1.5 || x > WORLD.maxX - 1.5 || z < WORLD.minZ + 1.5 || z > WORLD.maxZ - 1.5 || owned(x, z)) return 'edge'; if (solid.inside(x, z)) return 'house'; if (gardens?.inside(x, z)) return 'garden'; if (road.inside(x, z) || road.near(x, z, w.kerb ?? 0.2).d < Infinity || !land.inside(x, z)) return 'road'; if (pool.inside(x, z)) return 'pool'; if (VALLEY && onViaduct(x, z)) return 'thing'; // (it has a wall and a veil of its own)
   if (w.yard && !openInside(w, x, z)) return 'tight'; if (w.path !== 0 && paths.near(x, z, w.path ?? 0.8).d < Infinity) return 'path'; if (w.drive && drives.near(x, z, w.drive).d < Infinity) return 'drive'; const lies = parked(x, z); if (lies) return lies; if (!clear(x, z, 0.03)) return 'thing'; for (const q of taken.within(x, z, w.near ?? 0.7)) if (q.v !== lines) return 'fence'; return '';
 };
 /** A yard, and not the strip before a house front: looks to all sides that lie inside the ring. */

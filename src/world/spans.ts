@@ -1,11 +1,12 @@
 /**
- * What carries the two high bridges of the Don Valley: the steel arches of the Prince Edward Viaduct between its concrete piers, with the subway running through them and the veil of steel rods along its sidewalks,
+ * What carries the two high bridges of the Don Valley: the steel arches of the Prince Edward Viaduct between its concrete piers, with the subway running through them (the veil of steel rods along its sidewalks: veil.ts),
  * and the trusses of the Leaside Bridge. The streets on top of them are streets like any other (ground.ts lays them and their parapets). Proportions after photographs, places after the map (src/shared/spans.ts).
  */
 import { defineMaterial, M } from '../core/materials.ts';
 import type { Geo, V3 } from '../core/geo.ts';
-import { HIGH_BRIDGES, type HighBridge } from '../shared/spans.ts';
+import { HIGH_BRIDGES, VIADUCT_EDGES, type HighBridge } from '../shared/spans.ts';
 import { valleyAt } from '../shared/valley.ts';
+import { veil } from './veil.ts';
 
 const STEEL = defineMaterial('span.steel', { color: [0.13, 0.145, 0.175], rough: 0.62 }), GREEN = defineMaterial('span.green', { color: [0.3, 0.36, 0.33], rough: 0.66 }), STONE = defineMaterial('span.stone', { color: [0.66, 0.64, 0.58], rough: 0.9, tex: 'concrete_wall' });
 /** Underside of the street, and the floor of the subway below it. */
@@ -17,8 +18,8 @@ export type Column = [x: number, z: number, r: number, top?: 1];
 /** Puts things together along one bridge: t metres along it, y up, o to its right. */
 export class Site {
   readonly L: number; private readonly ux: number; private readonly uz: number;
-  constructor(private readonly b: Pick<HighBridge, 'from' | 'to'>, private readonly at: Place) { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1]; this.L = Math.hypot(dx, dz); this.ux = dx / this.L; this.uz = dz / this.L; }
-  xz(t: number, o: number): [number, number] { return [this.b.from[0] + this.ux * t - this.uz * o, this.b.from[1] + this.uz * t + this.ux * o]; }
+  constructor(private readonly b: Pick<HighBridge, 'from' | 'to'>, private readonly at: Place, private readonly mid = 0) { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1]; this.L = Math.hypot(dx, dz); this.ux = dx / this.L; this.uz = dz / this.L; }
+  xz(t: number, q: number): [number, number] { const o = q + this.mid; return [this.b.from[0] + this.ux * t - this.uz * o, this.b.from[1] + this.uz * t + this.ux * o]; }
   floor(t: number, o: number): number { const [x, z] = this.xz(t, o); return valleyAt(x, z); }
   /** A bar from one place to another, w wide and h high; its ends stay open. `up`: h is measured upright, else along the bridge. */
   bar(m: number, a: V3, b: V3, w: number, h: number): void {
@@ -38,7 +39,7 @@ const eight = (a: number, b: number, c = 0.29): [number, number][] => [[-a / 2 +
 /** `columns` takes what nobody walks or drives through down there: x, z and how far around. */
 export function highBridges(at: Place, columns: Column[]): void {
   for (const b of HIGH_BRIDGES) {
-    const s = new Site(b, at), ends = [0, ...b.piers.map((p) => p[0]), s.L], thick = [0, ...b.piers.map((p) => p[1]), 0], foot = (t: number, o: number, r: number): number => Math.min(...[[-r, -r], [r, -r], [r, r], [-r, r], [0, 0]].map(([a, c]) => s.floor(t + a!, o + c!))) - 0.8;
+    const arched = b.kind === 'arches', mid = arched ? (VIADUCT_EDGES[0] + VIADUCT_EDGES[1]) / 2 : 0, half = arched ? (VIADUCT_EDGES[1] - VIADUCT_EDGES[0]) / 2 : b.half, s = new Site(b, at, mid), ends = [0, ...b.piers.map((p) => p[0]), s.L], thick = [0, ...b.piers.map((p) => p[1]), 0], foot = (t: number, o: number, r: number): number => Math.min(...[[-r, -r], [r, -r], [r, r], [-r, r], [0, 0]].map(([a, c]) => s.floor(t + a!, o + c!))) - 0.8;
     const stand = (t: number, o: number, w: number, d: number): void => { if (s.floor(t, o) > -1.2) return; const n = Math.max(1, Math.round(d / w)); for (let i = 0; i < n; i++) columns.push([...s.xz(t, o + d * ((i + 0.5) / n - 0.5)), (w / 2) * 1.08]); };
     if (b.kind === 'arches') {
       const RIBS = [-9.3, -3.4, 2.6, 9.3], springs = (a: number, c: number): number => -7.4 - Math.min(22, (c - a) * 0.255);
@@ -54,7 +55,7 @@ export function highBridges(at: Place, columns: Column[]): void {
         }
         for (const o of RIBS) s.bar(STEEL, [a, DECK - 0.45, o], [c, DECK - 0.45, o], 0.45, 0.9);
       }
-      for (let t = 3; t < s.L; t += 5.6) s.bar(STEEL, [t, DECK - 0.3, -b.half + 0.5], [t, DECK - 0.3, b.half - 0.5], 0.34, 0.6);
+      for (let t = 3; t < s.L; t += 5.6) s.bar(STEEL, [t, DECK - 0.3, -half + 0.5], [t, DECK - 0.3, half - 0.5], 0.34, 0.6);
       // the subway: a floor on beams, a walkway with a railing on both sides
       const from = 12, to = s.L - 6; for (let t = from; t < to; t += 24) {
         const e = Math.min(to, t + 24); s.bar(M.concreteDark, [t, TRACKS, -1.7], [e, TRACKS, -1.7], 13.2, 0.42); for (const o of [-8, -5.2, -1.7, 1.8, 4.6]) s.bar(STEEL, [t, TRACKS - 0.65, o], [e, TRACKS - 0.65, o], 0.3, 0.9);
@@ -63,13 +64,12 @@ export function highBridges(at: Place, columns: Column[]): void {
       }
       b.piers.forEach(([t, w], i) => {
         const spring = Math.max(Math.min(springs(ends[i]! + thick[i]! / 2, t - w / 2), springs(t + w / 2, ends[i + 2]! - thick[i + 2]! / 2)), -40) - 1.2;
-        for (const side of [-1, 1]) { const o = side * (b.half - 1.1), base = foot(t, o, 4); s.block(STONE, t, o, eight(w, 5.6), Math.min(base, spring), -4.2, 0.97); s.block(STONE, t, o, eight(w + 0.7, 6.2), -4.4, -3.7); s.block(STONE, t, o, eight(w - 0.5, 5.1), -3.7, 1.35); s.block(STONE, t, o, eight(w + 0.3, 5.7), 1.2, 1.55); if (base < spring) s.block(STONE, t, o * 0.98, rect(w + 2.2, 8.2), base, spring + 0.8, 0.93); stand(t, o, w + 2.2, 8.2); }
+        for (const side of [-1, 1]) { const o = side * (half - 1.6), base = foot(t, o, 4); s.block(STONE, t, o, eight(w, 5.6), Math.min(base, spring), -4.2, 0.97); s.block(STONE, t, o, eight(w + 0.7, 6.2), -4.4, -3.7); s.block(STONE, t, o, eight(w - 0.5, 5.1), -3.7, 1.35); s.block(STONE, t, o, eight(w + 0.3, 5.7), 1.2, 1.55); if (base < spring) s.block(STONE, t, o * 0.98, rect(w + 2.2, 8.2), base, spring + 0.8, 0.93); stand(t, o, w + 2.2, 8.2); }
         // the wall between the two shafts, open where the trains pass and in an arch below them
-        const y0 = foot(t, 0, 4), wide = b.half * 2 - 6; if (y0 < spring) s.block(STONE, t, 0, rect(w + 1.6, wide + 1), y0, spring + 0.8); if (spring > y0) stand(t, 0, w + 1.6, wide);
+        const y0 = foot(t, 0, 4), wide = half * 2 - 6; if (y0 < spring) s.block(STONE, t, 0, rect(w + 1.6, wide + 1), y0, spring + 0.8); if (spring > y0) stand(t, 0, w + 1.6, wide);
         s.block(STONE, t, 0, rect(w - 1.6, wide + 1), TRACKS - 3.4, TRACKS - 1.15); s.block(STONE, t, 0, rect(w - 1.6, wide + 1), DECK - 0.9, DECK); for (const o of [-wide / 2 + 1.6, wide / 2 - 1.6]) s.block(STONE, t, o, rect(w - 1.6, 4), spring + 0.6, TRACKS - 3.3);
       });
-      // the veil: masts that lean outwards, a beam along their heads, rods from there down to the parapet
-      for (const side of [-1, 1]) { const o0 = side * (b.half + 1.35), o1 = side * (b.half + 2.35), from2 = 8, n = Math.floor((s.L - 14) / 6.1); for (let k = 0; k <= n; k++) { const t = from2 + k * 6.1; s.bar(M.galvanised, [t, -1.1, o0], [t, 5.4, o1], 0.16, 0.26); s.bar(M.galvanised, [t, 3.5, o1 - side * 1.15], [t, 4.5, o1 + side * 0.75], 0.09, 0.12); if (k === n) continue; s.bar(M.galvanised, [t, 4.0, o1 - side * 0.9], [t + 6.1, 4.0, o1 - side * 0.9], 0.26, 0.3); for (let q = 0.2; q < 6.1; q += 0.38) s.bar(M.galvanised, [t + q, 0.9, o0 - side * 0.35], [t + q, 3.9, o1 - side * 0.9], 0.016, 0.016); } }
+      veil(s, mid);
     } else {
       const RIBS = [-8.6, 0, 8.6], DEEP = 7.6;
       for (let i = 0; i + 1 < ends.length; i++) {

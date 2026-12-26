@@ -1,6 +1,11 @@
 /** The two high bridges over the Don Valley, along their middle: from where they leave the table land to where they reach it again (outlines and piers © OpenStreetMap contributors, ODbL). */
 export interface HighBridge { from: readonly [number, number]; to: readonly [number, number]; /** half the width of its deck */ half: number; /** metres along it to the middle of each pier, and how thick that is */ piers: readonly (readonly [number, number])[]; kind: 'arches' | 'truss' }
 export const PRINCE_EDWARD: HighBridge = { from: [-2329, 1705.2], to: [-1859.5, 1718.2], half: 13.1, piers: [[51, 4.4], [80, 4.4], [135.6, 5], [215.3, 5.2], [310.2, 5.2], [392.2, 5]], kind: 'arches' };
+/** Its deck does not lie evenly about that line: metres to the right of it to the northern and to the southern edge. */
+export const VIADUCT_EDGES = [-12.3, 10.6] as const;
+const alongViaduct = (x: number, z: number): [t: number, o: number, L: number] => { const { from, to } = PRINCE_EDWARD, dx = to[0] - from[0], dz = to[1] - from[1], L = Math.hypot(dx, dz); return [((x - from[0]) * dx + (z - from[1]) * dz) / L, (-(x - from[0]) * dz + (z - from[1]) * dx) / L, L]; };
+/** On its deck, and at the two edges where src/world/veil.ts builds the wall. */
+export const onViaduct = (x: number, z: number): boolean => { const [t, o, L] = alongViaduct(x, z); return t > -1 && t < L + 1 && o > VIADUCT_EDGES[0] - 1.6 && o < VIADUCT_EDGES[1] + 1.6; }, viaductWall = (x: number, z: number): boolean => { const [t, o, L] = alongViaduct(x, z); return t > -1 && t < L + 1 && VIADUCT_EDGES.some((e) => Math.abs(o - e) < 0.75); };
 export const LEASIDE: HighBridge = { from: [-268.8, -305], to: [-309.5, -700], half: 14, piers: [[39, 3.4], [105, 3.4], [162, 3.4], [219, 3.4], [293, 3.4], [344, 3.4]], kind: 'truss' };
 export const HIGH_BRIDGES = [PRINCE_EDWARD, LEASIDE] as const;
 const beside = (b: HighBridge, x: number, z: number, more: number): boolean => { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1], L = Math.hypot(dx, dz), t = ((x - b.from[0]) * dx + (z - b.from[1]) * dz) / L; return t > -more && t < L + more && Math.abs((-(x - b.from[0]) * dz + (z - b.from[1]) * dx) / L) < b.half + 3; };
