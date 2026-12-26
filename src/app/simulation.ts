@@ -191,7 +191,7 @@ export class Simulation implements SimApi {
   }
   /** How many people and vehicles are out, see crowding.ts. */ private readonly crowding = new Crowding(); /** Seconds until a new choice is carried out: a control that is being dragged would exchange everybody ten times. */ private recrowd = 0;
   private crowded(): void { const c = this.crowding, s = this.state.crowd; s.auto = c.auto; s.people = c.level('people'); s.vehicles = c.level('vehicles'); }
-  private chosen(): void { this.crowded(); this.recrowd = 0.4; this.save('to.crowd', `${this.crowding.auto ? 'auto' : 'own'}@${this.crowding.level('people')},${this.crowding.level('vehicles')}`); this.changed(); }
+  private chosen(): void { this.crowded(); this.recrowd = 0.4; const c = this.crowding; this.save('to.crowd', c.auto ? `auto@${c.room},${c.room}` : `own@${c.level('people')},${c.level('vehicles')}`); this.changed(); }
   setCrowd(k: 'people' | 'vehicles', share: number): void { this.crowding.set(k, share); this.chosen(); }
   setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = Math.min(this.crowding.room, this.crowding.ceiling); this.chosen(); }
   private crowds(dt: number, interval: number): void {
