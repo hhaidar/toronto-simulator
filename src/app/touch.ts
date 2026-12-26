@@ -37,6 +37,8 @@ export class Touch implements Fingers {
     // a finger whose end the browser has swallowed, in a gesture of the system for example, must not keep the others from looking
     window.addEventListener('touchstart', (e) => { const there = Array.from(e.touches, (t) => t.identifier); for (const id of [this.stick, ...this.eyes.keys()]) if (id >= 0 && !there.includes(id)) this.lift(id); }, { capture: true, passive: true });
     const all = () => { for (const id of [this.stick, ...this.eyes.keys()]) this.lift(id); }; window.addEventListener('blur', all); document.addEventListener('visibilitychange', all);
+    // A held stick and look gestures still have coordinates from the old screen.
+    matchMedia('(orientation: portrait)').addEventListener('change', all);
     for (const name of ['pointerdown', 'pointermove'] as const) window.addEventListener(name, (e) => { if (e.pointerType !== 'mouse') { if (name === 'pointerdown' && performance.now() - this.keyAt > KEYS) this.on = true; } else if (e.buttons || e.movementX || e.movementY) this.away(); }, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => { if (e.repeat || !e.code || e.target instanceof HTMLInputElement || /^(Audio|Media|Volume|Browser|Launch|Power|Sleep|WakeUp)/.test(e.code)) return; this.keyAt = performance.now(); this.away(); }, true);
     document.addEventListener('gesturestart', (e) => e.preventDefault()); // two fingers on an iPhone would enlarge the page

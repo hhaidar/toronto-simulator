@@ -347,6 +347,23 @@
   .is-leaving .th-body { transform: translateY(110%); }
 }
 @media (max-width: 1000px) { .th-credit-line span { display: none; } }
+/* Keep the selected pin and zoom buttons clear between the two sheets on shorter phones. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .is-touch .th-ask, .is-touch .th-go-about { display: none; }
+  .is-touch .th-top { padding-block: calc(var(--st) + var(--s1)) var(--s2); }
+  .is-touch .th-areas { margin-top: var(--s1); }
+  .is-touch .th-body { gap: var(--s2); padding-top: var(--s2); }
+  .is-touch .th-choice { grid-template-columns: calc(var(--u) * 5) minmax(0, 1fr); gap: var(--s2); }
+  .is-touch .th-choice :is(.th-lens, .th-go) { min-height: calc(var(--u) * 5); height: auto; }
+  .is-touch .th-zoom { display: flex; }
+  .is-touch .th-zoom button + button { border-top: 0; border-left: 1px solid var(--line); }
+}
+@media (max-width: 360px), (max-width: 700px) and (max-height: 500px) {
+  .is-touch .th-atlas > .th-made { font-size: 12px; column-gap: .4em; padding-inline: .5em; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 500px) {
+  .is-touch .th-atlas > .th-made { max-width: calc(100% - max(var(--s4), var(--sl)) - var(--u) * 22 - max(var(--s4), var(--sr))); }
+}
 /* upright, but with room: a tablet */
 @media (max-aspect-ratio: 1/1) and (min-width: 700px) {
   .th-choice { grid-template-columns: calc(var(--u) * 15) minmax(0, 1fr); }
@@ -535,7 +552,8 @@
 .th-paper h2 { font: 700 var(--t4)/1.2 'TO Sign', system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 .th-paper header .th-round { margin-left: auto; }
 .th-paper .th-seg button { padding: 0 var(--s4); }
-@media (max-width: 560px) { .th-paper > header { flex-wrap: wrap; gap: var(--s2); } .th-paper header .th-seg { order: 3; flex: 1 0 100%; grid-auto-columns: 1fr; } }
+@media (max-width: 560px) { .th-paper > header { flex-wrap: wrap; gap: var(--s2); } .th-paper header .th-seg { order: 3; flex: 1 0 100%; min-width: 0; grid-template-columns: 1.4fr 1fr 1.2fr; }
+  .th-paper .th-seg button { padding-inline: var(--s1); white-space: normal; } }
 .th-scroll { padding: var(--s5); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .th .th-scroll:focus-visible { outline-offset: calc(var(--u) * -.2); }
 .th-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--u) * 18)), 1fr)); gap: var(--s5) calc(var(--u) * 2.2); }
@@ -658,6 +676,16 @@
 .is-touch .th-toast { max-width: min(21em, calc(100vw - 2 * (max(var(--el), var(--er)) + 10px + var(--reach) * 2))); text-align: center; text-wrap: balance; white-space: normal; }
 .is-touch .th-first { width: max-content; }
 
+/* On narrow screens a full sentence goes above the thumbs, clear of the action label and the speedometer. */
+@media (max-width: 540px) {
+  .is-touch { --message-bottom: calc(var(--eb) + var(--reach) * 2 + var(--u) * 3); }
+  .is-touch :is(.th-hintbox, .th-first) { bottom: var(--message-bottom); }
+  .is-touch .th-toast { max-width: min(21em, 100vw - var(--el) - var(--er)); }
+  .is-touch .th-where { max-width: calc(100vw - var(--el) - var(--er) - var(--door) - 36px); }
+  .is-touch.has-fps .th-where { max-width: 40vw; }
+  .is-touch .th-sights button, .is-touch .th-now { min-height: 44px; }
+}
+
 /* the menu: everything a fingertip wide */
 .is-touch .th-menu { padding-top: var(--s4); gap: var(--s3); }
 .is-touch.is-in .th-menu-top { display: none; } /* the button at the top closes it */
@@ -705,22 +733,13 @@
   .th-found mark { color: CanvasText; } .th-found li[aria-selected='true'] mark { color: inherit; } .th-go { border: 2px solid; }
 }
 
-/* ================================================================ a phone held upright (turn.ts) */
-.th-turn { position: absolute; inset: 0; z-index: 40; display: none; grid-template-rows: auto minmax(0, 1fr); padding: calc(var(--st) + var(--s5)) max(var(--s5), var(--sr)) calc(var(--sb) + var(--s5)) max(var(--s5), var(--sl)); background: var(--plate); pointer-events: auto; text-align: center; }
-.th-turn.is-open { display: grid; }
-:root:has(.th-turn.is-open) #view { visibility: hidden; } /* on the start page the city shows through a window in the card, above everything */
-.th-turn .th-brand svg { margin: 0 auto; height: calc(var(--u) * 2); }
-.th-turn-how { align-self: center; display: grid; justify-items: center; gap: var(--s5); padding-bottom: calc(var(--u) * 4); }
-.th-turn h2 { font: 700 calc(var(--u) * 1.7)/1.2 'TO Sign', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: inherit; text-wrap: balance; }
-.th-turn p { color: var(--soft); text-wrap: balance; }
-.th-turn .th-again { margin: 0; min-height: calc(var(--u) * 4); padding: var(--s3) calc(var(--u) * 1.8); }
-.th-turn-phone { width: calc(var(--u) * 7.5); height: calc(var(--u) * 7.5); color: var(--accent); animation: th-turn 3.4s var(--go) infinite; will-change: transform; }
-.th-turn-phone svg { width: 100%; height: 100%; }
-@keyframes th-turn { 0%, 22% { transform: none; } 48%, 86% { transform: rotate(-90deg); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .th-turn-phone { animation: none; transform: rotate(-90deg); } }
-/* what a phone is told first (pocket.ts); it lies over the request to turn the phone */
-.th-pocket { z-index: 41; }
-.th-pocket .th-turn-how { gap: var(--s4); padding-bottom: calc(var(--u) * 2); }
-.th-pocket .th-turn-how > svg { width: calc(var(--u) * 5); height: calc(var(--u) * 5); color: var(--gold); }
-.th-pocket p { max-width: 34em; margin: var(--s2) auto 0; font-size: var(--t3); line-height: 1.45; }
-@media (min-aspect-ratio: 1/1) { .th-pocket { padding-block: calc(var(--st) + var(--s4)) calc(var(--sb) + var(--s4)); } .th-pocket .th-turn-how { grid-template-columns: auto minmax(0, 32em); justify-content: center; align-items: center; column-gap: var(--s6); padding-bottom: 0; text-align: left; } .th-pocket p { margin-left: 0; } .th-pocket .th-go { grid-column: 2; justify-self: start; } }
+/* ================================================================ first visit on a phone (pocket.ts) */
+.th-pocket { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; overflow-y: auto; padding: calc(var(--st) + var(--s5)) max(var(--s5), var(--sr)) calc(var(--sb) + var(--s5)) max(var(--s5), var(--sl)); background: var(--plate); pointer-events: auto; text-align: center; }
+:root:has(.th-pocket) #view { visibility: hidden; } /* on the start page the city shows through a window in the card, above everything */
+.th-pocket .th-brand svg { margin: 0 auto; height: calc(var(--u) * 2); }
+.th-pocket-body { align-self: center; display: grid; justify-items: center; gap: var(--s4); padding-bottom: calc(var(--u) * 2); }
+.th-pocket-body > svg { width: calc(var(--u) * 5); height: calc(var(--u) * 5); color: var(--gold); }
+.th-pocket h2 { font: 700 calc(var(--u) * 1.7)/1.2 'TO Sign', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: inherit; text-wrap: balance; }
+.th-pocket p { max-width: 34em; margin: var(--s2) auto 0; font-size: var(--t3); line-height: 1.45; color: var(--soft); text-wrap: balance; }
+.th-pocket .th-again { margin: 0; min-height: calc(var(--u) * 4); padding: var(--s3) calc(var(--u) * 1.8); }
+@media (min-aspect-ratio: 1/1) { .th-pocket { padding-block: calc(var(--st) + var(--s4)) calc(var(--sb) + var(--s4)); } .th-pocket-body { grid-template-columns: auto minmax(0, 32em); justify-content: center; align-items: center; column-gap: var(--s6); padding-bottom: 0; text-align: left; } .th-pocket p { margin-left: 0; } .th-pocket .th-go { grid-column: 2; justify-self: start; } }

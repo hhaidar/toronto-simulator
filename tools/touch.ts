@@ -1,8 +1,8 @@
 /**
- * Plays with fingers: is asked to turn the phone, walks with the fixed stick and looks around at the same time, runs, jumps, climbs onto a bicycle and off again, flies, opens the
- * panel, the map and the help, holds the phone upright once more, and picks up a mouse and keys in between. Says what worked, and leaves pictures.
+ * Plays with fingers: walks with the fixed stick and looks around at the same time, runs, jumps, gets on a bicycle and off again, flies, opens the
+ * panel, the map and the help, rotates the device and back, and picks up a mouse and keys in between. Says what worked, and leaves pictures.
  *
- *   bun tools/touch.ts [--out folder] [--device phone|tablet|small] [--place union] [--hour 14]
+ *   bun tools/touch.ts [--out folder] [--device phone|tablet|small] [--landscape] [--place union] [--hour 14]
  *
  * This is the touch emulation of a browser on a computer. It proves that the controls work together, not how they feel in a hand.
  */
@@ -25,7 +25,7 @@ type Finger = [x: number, y: number, id: number]; const fingers = new Map<number
 const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()].map(([x, y, id]) => ({ x, y, id })) });
 const down = (id: number, x: number, y: number) => { fingers.set(id, [x, y, id]); return send('touchStart'); }, up = (id: number) => { const p = fingers.get(id); fingers.delete(id); return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: fingers.size && p ? [{ x: p[0], y: p[1], id }] : [] }); }; // with others still down the one that leaves is named; one that is merely missing in the next list stays
 const drag = async (moves: Finger[], ms: number) => { const from = moves.map(([, , id]) => fingers.get(id)!), steps = Math.max(1, Math.round(ms / 16)); for (let i = 1; i <= steps; i++) { moves.forEach(([x, y, id], k) => fingers.set(id, [from[k]![0] + ((x - from[k]![0]) * i) / steps, from[k]![1] + ((y - from[k]![1]) * i) / steps, id])); await send('touchMove'); await wait(12); } };
-const me = () => page.evaluate(() => { const S = (window as any).__sim, p = S.player, t = S.state.touch; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, speed: p.speed, dist: p.dist, air: p.airborne, footing: p.footing, leap: t.leap, on: t.on, thumb: { ...t.thumb }, over: document.querySelector<HTMLElement>('.th')!.dataset.over ?? 'none', touch: document.querySelector('.th')!.classList.contains('is-touch') }; });
+const me = () => page.evaluate(() => { const S = (window as any).__sim, p = S.player, t = S.state.touch; return { mode: S.state.mode, bike: S.state.drive?.bike, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, speed: p.speed, dist: p.dist, air: p.airborne, footing: p.footing, leap: t.leap, on: t.on, thumb: { ...t.thumb }, over: document.querySelector<HTMLElement>('.th')!.dataset.over ?? 'none', touch: document.querySelector('.th')!.classList.contains('is-touch') }; });
 const middle = (sel: string) => page.evaluate((s: string) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r && r.width ? ([r.left + r.width / 2, r.top + r.height / 2] as [number, number]) : null; }, sel);
 const tap = async (sel: string, id = 9) => { const m = await middle(sel); if (!m) { ok(`${sel} can be tapped`, false); return; } await down(id, ...m); await wait(60); await up(id); };
 const shot = async (name: string) => { if (out) { await Bun.write(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, Buffer.from(await page.screenshot({ type: 'png' }))); } };
@@ -35,15 +35,19 @@ const frames = (k: number) => page.evaluate((k: number) => new Promise<void>((do
 await page.evaluateOnNewDocument(() => { const w = window as any, W = w.CloseWatcher; if (W) w.CloseWatcher = class extends W { constructor() { super(); w.__back = this; } }; });
 
 try {
-  // what a phone is told before anything else (pocket.ts) has been answered already; it is held upright at first and asked to turn; a tablet has room either way
-  await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('toronto.anyway', '1'); } catch { /* the empty page before the first one */ } });
-  const phone = (f.device ?? 'phone') !== 'tablet', asks = () => page.evaluate(() => { const e = document.querySelector('.th-turn:not(.th-pocket)')!, m = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return { on: getComputedStyle(e).display !== 'none', top: e.contains(m) }; });
-  await hold(false); await page.goto(`${base}/?place=${f.place ?? 'union'}&hour=${f.hour ?? 14}&season=summer&weather=${f.weather ?? 'fair'}&clock=0`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.th-atlas'); await wait(900);
-  const up0 = await asks(); if (phone) { ok('held upright a phone is asked to turn, over everything', up0.on && up0.top); await shot('upright'); await hold(true); await wait(700); ok('turned, the page is gone', !(await asks()).on); } else ok('nobody asks a tablet to turn', !up0.on);
+  const flat = !!f.landscape;
+  await hold(flat); await page.goto(`${base}/?place=${f.place ?? 'union'}&hour=${f.hour ?? 14}&season=summer&weather=${f.weather ?? 'fair'}&clock=0`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.th-atlas'); await wait(900);
+  if (await middle('#th-anyway')) { await shot('notice'); await tap('#th-anyway'); }
   await page.waitForSelector('.is-ready .th-go:not(:disabled)', { timeout: 90_000 }); await wait(500); await shot('start');
-  await tap('.th-go'); await wait(1400); const a = await me(); ok('a tap on the start button steps out, and the buttons for fingers are there', a.touch && a.on && !!(await middle('.k-jump')) && !!(await middle('.k-menu'))); await shot('street');
-  const box = (sel: string) => page.evaluate((s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, sel), all = await Promise.all(['.th-stick', '.k-jump', '.th-way', '.k-menu'].map(box)), clash = all.some((p, i) => all.some((q, k) => k > i && p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b));
-  const [stick, act, way, menu] = all as [typeof all[0], typeof all[0], typeof all[0], typeof all[0]]; ok('stick bottom left, one button bottom right, menu top left, compass top right, and nothing touches anything', !clash && stick.r < W / 2 && stick.b > H * 0.75 && act.l > W / 2 && act.b > H * 0.75 && menu.r < W / 2 && menu.b < H / 3 && way.l > menu.r && way.b < H / 3 && all.every((q) => q.l >= 0 && q.t >= 0 && q.r <= W && q.b <= H));
+  await tap('.th-atlas .th-go'); await page.waitForSelector('.th.is-in', { timeout: 5000 }); await wait(1000);
+  // Turn as soon as the start screen opens onto the street, then return to the starting orientation.
+  await hold(!flat); await wait(800);
+  ok('the canvas follows a turn on entry', await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#view')!; return c.clientWidth === innerWidth && c.clientHeight === innerHeight && Math.abs(c.width / c.height - innerWidth / innerHeight) < .01; }));
+  await hold(flat); await page.waitForFunction(() => !!(window as any).__sim, { timeout: 90_000 }); await wait(1400); const a = await me(); ok('a tap on the start button steps out, and the buttons for fingers are there', a.touch && a.on && !!(await middle('.k-jump')) && !!(await middle('.k-menu'))); await shot('street');
+  const box = (sel: string) => page.evaluate((s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, sel);
+  const clear = (rects: Awaited<ReturnType<typeof box>>[]) => rects.every((p, i) => p.r > p.l && p.b > p.t && p.l >= 0 && p.t >= 0 && p.r <= W && p.b <= H && !rects.some((q, k) => k > i && p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b));
+  const all = await Promise.all(['.th-stick', '.k-jump', '.th-way', '.k-menu'].map(box));
+  const [stick, act, way, menu] = all as [typeof all[0], typeof all[0], typeof all[0], typeof all[0]]; ok('stick bottom left, one button bottom right, menu top left, compass top right, and nothing touches anything', clear(all) && stick.r < W / 2 && stick.b > H * 0.75 && act.l > W / 2 && act.b > H * 0.75 && menu.r < W / 2 && menu.b < H / 3 && way.l > menu.r && way.b < H / 3);
   ok('a finger finds at least 44 pixels of each', [act, way, menu].every((q) => q.r - q.l >= 44 && q.b - q.t >= 44)); ok('no small map and no sign on the glass', await page.evaluate(() => getComputedStyle(document.querySelector('.th-dial')!).display === 'none' && getComputedStyle(document.querySelector('.th-sign')!).opacity === '0'));
   const tips = () => page.evaluate(() => ['.to-walk', '.to-look'].map((q) => Number(getComputedStyle(document.querySelector(q)!).opacity) > 0.5)), rose = () => page.evaluate(() => Number(/rotate\((-?[\d.]+)deg/.exec((document.querySelector('.th-rose') as unknown as HTMLElement).style.transform)?.[1] ?? NaN)); const t0 = await tips(); ok('the first time a word stands beside each thumb', t0[0]! && t0[1]!);
 
@@ -67,24 +71,34 @@ try {
     const S = (window as any).__sim, p = S.player, col = S.world.collider, list = S.world.streets.furniture.filter((q: any) => q[0] === 'bike_share' || q[0] === 'bike_ebike').sort((a: any, b: any) => Math.hypot(a[1] - p.x, a[2] - p.z) - Math.hypot(b[1] - p.x, b[2] - p.z));
     for (const [, bx, bz] of list.slice(0, 40)) for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, x = bx + Math.sin(a) * 0.8, z = bz + Math.cos(a) * 0.8; if (col.blocked(x, z)) continue; if (col.ledge(x, z, -Math.sin(a), -Math.cos(a), 0.15, 0.42, 1.6)) { p.teleport(x, z, a, -0.25); S.world.renderer.cut(); return { x, z, a }; } } return null;
   });
-  if (!bike) ok('a bicycle to climb onto', false); else {
-    await wait(900); const q = await me(); ok('in front of a bicycle the button offers to climb', q.leap === 'climb', q.leap); await shot('bicycle'); await tap('.k-jump'); await wait(1300); const o = await me(); ok('and a tap does', o.y > 0.5, `${o.y.toFixed(2)} m up, ${o.leap}`); await shot('on-bicycle');
-    await page.evaluate((a: number) => { (window as any).__sim.player.yaw = (window as any).__sim.player.sYaw = a + Math.PI; }, bike.a); await wait(300); await tap('.k-jump'); await wait(1700); const g = await me(); ok('another tap gets down', g.y < 0.3, `${g.y.toFixed(2)} m`);
+  if (!bike) ok('a bicycle to ride', false); else {
+    await wait(900); const q = await me(); ok('in front of a bicycle the button offers a ride', q.leap === 'bike', q.leap); await shot('bicycle');
+    await tap('.k-jump'); await wait(1300); const o = await me(); ok('a tap gets on the bike', o.mode === 'drive' && o.bike, o.mode);
+    const riding = await Promise.all(['.th-stick', '.th-gplate', '.k-out', '.k-view', '.k-horn'].map(box));
+    ok('the speedometer and riding controls are visible and separate', clear(riding)); await shot('on-bicycle');
+    await tap('.k-out'); await wait(1500); ok('the exit button gets off the bike', (await me()).mode === 'walk');
   }
 
   // panel, map, help
   await tap('.k-menu'); await wait(800); ok('the button at the top opens the menu', (await me()).over === 'panel'); await shot('panel');
-  const scroll = () => page.evaluate(() => document.querySelector('.th-pages')!.scrollTop), before = await scroll(); const pg = (await box('.th-pages')), px = (pg.l + pg.r) / 2; await down(4, px, Math.min(pg.b, H) - 40); await drag([[px, Math.min(pg.b, H) - 40 - Math.min(170, (Math.min(pg.b, H) - pg.t) * 0.7), 4]], 300); await up(4); await wait(500); const after = await scroll(), still = await me(); ok('a finger scrolls it, not the page', after > before + 60 || H > 1000, `${after - before} px`); ok('and nobody walks off meanwhile', still.speed < 0.1);
+  const scroll = () => page.evaluate(() => document.querySelector('.th-pages')!.scrollTop), before = await scroll(); const pg = (await box('.th-pages')), px = (pg.l + pg.r) / 2; await down(4, px, Math.min(pg.b, H) - 65); await drag([[px, Math.min(pg.b, H) - 65 - Math.min(170, (Math.min(pg.b, H) - pg.t) * 0.7), 4]], 300); await up(4); await wait(700); const after = await scroll(), still = await me(); ok('a finger scrolls it, not the page', after > before + 60 || H > 1000, `${after - before} px`); ok('and nobody walks off meanwhile', still.speed < 0.1);
   await tap('.k-menu'); await wait(700); ok('and closes it', (await me()).over === 'none');
   await tap('.th-way'); await wait(1000); ok('a tap on the compass opens the map', (await me()).over === 'map'); const scale = () => page.evaluate(() => (window as any).__sim.hud.atlas.scale as number), z0 = await scale(); await down(5, W * 0.64, H * 0.5); await down(6, W * 0.74, H * 0.5); await drag([[W * 0.56, H * 0.42, 5], [W * 0.84, H * 0.56, 6]], 300); await up(5); await up(6); await wait(500); const z1 = await scale(); ok('two fingers enlarge it', z1 > z0 * 1.6, `${z0.toFixed(2)} to ${z1.toFixed(2)}`); await shot('map'); await page.evaluate(() => (window as any).__back?.requestClose()); await wait(600); ok('the way back of Android closes it instead of leaving', (await me()).over === 'none');
 
   // up into the air: two buttons beside the small map, and one to land above it
-  await page.evaluate(() => (window as any).__sim.setMode('fly')); await wait(500); const air = await Promise.all(['.k-up', '.k-down', '.k-land', '.th-way', '.th-stick'].map(box)), meet = air.some((p, i) => air.some((q, k) => k > i && p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b)), upAt = (await middle('.k-up'))!; await down(3, ...upAt); await wait(900); await up(3); const h = await me(); ok('flying: up, down and land stand clear of each other, and up goes up', !meet && h.y > 3, `${h.y.toFixed(0)} m`); await shot('fly'); await tap('.k-land'); await wait(2500); ok('and lands', (await page.evaluate(() => (window as any).__sim.state.mode)) === 'walk');
+  await page.evaluate(() => (window as any).__sim.setMode('fly')); await wait(500); const air = await Promise.all(['.k-up', '.k-down', '.k-land', '.th-way', '.th-stick'].map(box)), upAt = (await middle('.k-up'))!; await down(3, ...upAt); await wait(900); await up(3); const h = await me(); ok('flying: up, down and land stand clear of each other, and up goes up', clear(air) && h.y > 3, `${h.y.toFixed(0)} m`); await shot('fly'); await tap('.k-land'); await wait(2500); ok('and lands', (await page.evaluate(() => (window as any).__sim.state.mode)) === 'walk');
 
   // held the other way, and back
-  await hold(!phone); await wait(1600); const size = await page.evaluate(() => { const S = (window as any).__sim, r = S.world.renderer, c = document.getElementById('view') as HTMLCanvasElement, b = c.getBoundingClientRect(); return { css: [b.width, b.height], inner: [innerWidth, innerHeight], out: r.outputSize as number[], fov: S.engine.camera.camera.fov as number }; }); ok('turned, the picture fills the window', size.css[0] === size.inner[0] && size.css[1] === size.inner[1] && Math.abs(size.out[0]! / size.out[1]! - W / H) < 0.03, `${size.out.join(' × ')}, ${size.fov.toFixed(0)}° high`);
-  if (phone) { const g = await asks(); ok('upright in the middle of a walk it asks again', g.on && g.top); await shot('upright-walk'); } else { await shot('other-way'); }
-  await hold(phone); await wait(1600); const st1 = (await middle('.th-stick'))!; await down(1, ...st1); await drag([[st1[0], st1[1] - R * 0.88, 1]], 100); await wait(500); ok('and back again one still walks', !(await asks()).on && (await me()).speed > 1.2); await up(1);
+  for (const landscape of [!flat, flat]) {
+    const from = (await middle('.th-stick'))!; await down(1, ...from); await drag([[from[0], from[1] - R, 1]], 120);
+    await hold(landscape); await wait(1600);
+    ok('turning releases the previous stick', !(await me()).thumb.on); await up(1);
+    const size = await page.evaluate(() => { const S = (window as any).__sim, c = document.getElementById('view')!, b = c.getBoundingClientRect(); return { visible: getComputedStyle(c).visibility === 'visible', width: b.width, height: b.height, out: S.world.renderer.outputSize as number[], fov: S.engine.camera.camera.fov as number }; });
+    ok(`${landscape ? 'landscape' : 'portrait'} picture fills the window`, size.visible && size.width === W && size.height === H && Math.abs(size.out[0]! / size.out[1]! - W / H) < 0.03, `${size.out.join(' × ')}, ${size.fov.toFixed(0)}° high`);
+    const st = (await middle('.th-stick'))!, radius = (await box('.th-stick')).r - st[0];
+    await down(1, ...st); await drag([[st[0], st[1] - radius * 0.88, 1]], 100); await wait(500);
+    ok('the stick walks after turning', (await me()).speed > 1.2); await up(1); await shot(landscape ? 'landscape' : 'portrait');
+  }
 
   // a mouse and keys take over, and give way again
   await page.mouse.move(200, 300); await page.mouse.move(230, 320); await wait(200); ok('a mouse puts the buttons away', !(await me()).touch); await down(7, W * 0.7, H * 0.5); await up(7); await wait(200); ok('a finger brings them back', (await me()).touch);

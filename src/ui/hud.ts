@@ -33,7 +33,6 @@ import { Panel, type Page, type Press } from './panel.ts';
 import { fetchParks } from './parks.ts';
 import { answerBack, buzz, full, fullAtOnce, stayAwake } from './phone.ts';
 import { pocketNotice } from './pocket.ts';
-import { Turn } from './turn.ts';
 import { Sign } from './sign.ts';
 import { failedPage, unsupportedPage } from './start.ts';
 import { Thumbs } from './thumbs.ts';
@@ -133,12 +132,16 @@ class Interface implements Hud {
     this.hintBox = el('div', 'th-hintbox', null, el('div', 'th-toast', null, this.hint.node, el('span', 'th-flykeys', null, ...[['E', 'up'], ['Q', 'down'], ['F', 'land']].map(([k, t]) => el('span', '', null, el('kbd', '', null, k), t))))); this.fFly = new Flag(this.hintBox, 'is-fly');
     const tool = (icon: string, t: string, k: string, to: Over) => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon), el('span', '', null, t), el('kbd', '', { 'aria-hidden': 'true' }, k)); b.addEventListener('click', (e) => { e.stopPropagation(); this.go(to); }); return b; };
     this.bar = el('nav', 'th-corner k-keys', { 'aria-label': 'Menu' }, tool(ICON.menu, 'Menu', 'Tab', 'panel'));
-    this.street.append(this.sign.root, this.dial.root, this.compass.root, this.counter, this.bar, this.gauge.root, this.hintBox, this.firstBox, this.askBox); host.append(this.street, this.atlas.root, this.upper, this.controls.root, this.tell, new Turn(this.off.signal, () => { this.resized = true; }).root, pocketNotice() ?? '');
+    this.street.append(this.sign.root, this.dial.root, this.compass.root, this.counter, this.bar, this.gauge.root, this.hintBox, this.firstBox, this.askBox); host.append(this.street, this.atlas.root, this.upper, this.controls.root, this.tell, pocketNotice() ?? '');
     const flag = (c: string) => new Flag(host, c);
     this.fNight = flag('is-night'); this.fQuiet = flag('is-quiet'); this.fOver = flag('has-over'); this.fPhoto = flag('is-photo'); this.fHidden = flag('is-hidden'); this.fIn = flag('is-in'); this.fHint = flag('has-hint'); this.fTouch = flag('is-touch'); this.fLoose = flag('is-loose'); this.fFirst = flag('is-first'); this.fAsk = flag('has-prompt'); this.fCount = flag('has-fps'); this.fCount.set(recall('to.fps') === '1');
     this.fTouch.set(host.classList.contains('is-touch')); host.classList.toggle('is-new', this.newcomer); this.night(dark()); this.host.dataset.over = 'none'; this.bar.inert = true;
     this.mini = recall('to.minimap') !== '0'; this.dial.setMini(this.mini);
     const { signal } = this.off; window.addEventListener('resize', () => { this.resized = true; }, { signal });
+    // The safe-area padding can settle after the window resize, moving the live preview and stick.
+    const area = new ResizeObserver(() => { this.resized = true; });
+    area.observe(host); signal.addEventListener('abort', () => area.disconnect());
+    matchMedia('(orientation: portrait)').addEventListener('change', () => this.thumbs?.letGo(), { signal });
     // a phone that is turned end for end keeps its size, but the notch changes sides, a moment later
     screen.orientation?.addEventListener?.('change', () => { this.resized = true; setTimeout(() => { this.resized = true; }, 400); }, { signal }); window.addEventListener('keydown', (e) => this.key(e), { capture: true, signal });
     void fontsReady?.then(() => { this.resized = true; }); void this.load(map); this.measure();
