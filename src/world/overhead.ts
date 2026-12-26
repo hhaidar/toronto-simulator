@@ -1,15 +1,22 @@
 /** What lies below the elevated roads and the railway: no tree may grow and nothing on a roof may stand up through them. */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { VALLEY } from '../shared/valley.ts';
 
 /** The city is asked in squares of this size: one that no edge of a deck comes closer to than SPARE has a single answer for all of it. */ const CELL = 16, SPARE = 4;
 const UNKNOWN = 0, NO = 1, YES = 2, EDGE = 3;
 
+/** In the valley the raised roads and the parkway are not in the list of decks, only their middle lines are known: each becomes a strip as wide as the road. */
+const strips = (s: StreetsFile): number[][] => !VALLEY ? [] : s.edges.filter((e) => e.elev && e.cls !== 'pedestrian').map((e) => {
+  const n = e.pts.length / 2, w = e.width / 2 + 0.6, right: number[] = [], left: number[] = [];
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = e.pts[b * 2]! - e.pts[a * 2]!, dz = e.pts[b * 2 + 1]! - e.pts[a * 2 + 1]!, L = Math.hypot(dx, dz) || 1, x = e.pts[i * 2]!, z = e.pts[i * 2 + 1]!; right.push(x - (dz / L) * w, z + (dx / L) * w); left.unshift(x + (dz / L) * w, z - (dx / L) * w); }
+  return [...right, ...left];
+});
 /** Is there a deck above this place, or within `r` metres of it? */
 export function belowDecks(s: StreetsFile): (x: number, z: number, r?: number) => boolean {
-  const list = s.decks.filter((d) => (d.kind === 'expressway' || d.kind === 'rail')).map((d) => {
-    const o = d.poly.outer; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < o.length; i += 2) { x0 = Math.min(x0, o[i]!); x1 = Math.max(x1, o[i]!); z0 = Math.min(z0, o[i + 1]!); z1 = Math.max(z1, o[i + 1]!); }
-    return { x0, z0, x1, z1, rings: [o, ...(d.poly.holes ?? [])] };
+  const list = [...s.decks.filter((d) => (d.kind === 'expressway' || d.kind === 'rail')).map((d) => [d.poly.outer, ...(d.poly.holes ?? [])]), ...strips(s).map((o) => [o])].map((rings) => {
+    const o = rings[0]!; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < o.length; i += 2) { x0 = Math.min(x0, o[i]!); x1 = Math.max(x1, o[i]!); z0 = Math.min(z0, o[i + 1]!); z1 = Math.max(z1, o[i + 1]!); }
+    return { x0, z0, x1, z1, rings };
   });
   const look = (x: number, z: number, r: number): boolean => {
     for (const d of list) {
