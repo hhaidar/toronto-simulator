@@ -89,6 +89,8 @@ Both say so when something else keeps the machine busy, because their numbers me
 
 `?place=dundas&hour=21&weather=rain` opens a scene directly. Useful ones: `place` (cityhall, union, dundas, cntower, harbour, kingbay, flatiron, queenwest, skyline) or `x`, `z`, `yaw`, `pitch`, `y`; `hour` (0 to 24); `weather` (clear, fair, overcast, fog, drizzle, rain, storm, flurries, snow, blizzard); `season` (spring, summer, autumn, winter); `day` (of the year, 1 to 365: each has its own evening sky); `date` (2027-03-29: which weekday it is, and where the street is dug up); `works` (0: nowhere); `mood` (golden, hazy, burning, violet: the same evening sky every day); `clock` (simulated seconds per second); `mode` (walk, fly, tour); `quality` (auto, performance, balanced, ultra); `ui=0` hides the interface.
 
+For the IKEA encounter, `?darwin=1&ui=0` starts on the pavement facing Darwin. Adding `x` and `z` or a `place` keeps your chosen starting point. To test the anniversary without forcing the encounter, use `?date=2026-12-09` and search the downtown map for IKEA.
+
 ## Where things are
 
 | Folder | |
