@@ -6,6 +6,7 @@ import { ask } from '../shared/ask.ts';
 import { at } from '../shared/at.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { valleyAt } from '../shared/valley.ts';
+import { beyond } from '../shared/core.ts';
 import { sideAt } from '../shared/valley-side.ts';
 import { CANOPY, CELL, PLANT, WOODS_V } from '../shared/wild.ts';
 import type { Grove, LandMaps } from '../render/water/landmaps.ts';
@@ -24,8 +25,9 @@ export async function addWoods(maps: LandMaps): Promise<Canopy | null> {
   const { texel, low, step } = CANOPY, w = Math.ceil(WORLD.sizeX / texel), h = Math.ceil(WORLD.sizeZ / texel), px = new Uint8Array(w * h * 2); let o = 12 + cells * 8, t = old;
   for (let c = 0; c < cells; c++) {
     const i = v.getInt16(12 + c * 8, true), j = v.getInt16(14 + c * 8, true), count = v.getUint16(16 + c * 8, true), small = v.getUint16(18 + c * 8, true) === 1, g: Grove = { first: t, count, x0: i * CELL, z0: j * CELL, x1: (i + 1) * CELL, z1: (j + 1) * CELL, top: small ? 4 : 30, low: small };
+    const inner = beyond((i + 0.5) * CELL, (j + 0.5) * CELL) < -CELL; // (no plant of this cell stands anywhere near the side)
     groves.push(g); for (let k = 0; k < count; k++, o += 4, t++) {
-      const x = (i + (all[o]! + 0.5) / 256) * CELL, z = (j + (all[o + 1]! + 0.5) / 256) * CELL, high = all[o + 2]! / 9, kind = all[o + 3]! >> 5, y = Math.max(valleyAt(x, z), sideAt(x, z)) + 0.05; trees[t * 4] = x; trees[t * 4 + 1] = z; trees[t * 4 + 2] = packed(high, y); trees[t * 4 + 3] = kind + (all[o + 3]! & 31) / 32 + 0.004;
+      const x = (i + (all[o]! + 0.5) / 256) * CELL, z = (j + (all[o + 1]! + 0.5) / 256) * CELL, high = all[o + 2]! / 9, kind = all[o + 3]! >> 5, y = Math.max(valleyAt(x, z), inner ? -Infinity : sideAt(x, z)) + 0.05; trees[t * 4] = x; trees[t * 4 + 1] = z; trees[t * 4 + 2] = packed(high, y); trees[t * 4 + 3] = kind + (all[o + 3]! & 31) / 32 + 0.004;
       const [half, from] = CROWN[kind]!, R = half * high; if (R < 0.8 || kind === PLANT.grass) continue; const u = (x - WORLD.minX) / texel - 0.5, s = (z - WORLD.minZ) / texel - 0.5, e = Math.max(0.5, R / texel);
       for (let q = Math.max(0, Math.ceil(s - e)); q <= Math.min(h - 1, s + e); q++) for (let p = Math.max(0, Math.ceil(u - e)); p <= Math.min(w - 1, u + e); p++) {
         const d2 = ((p - u) ** 2 + (q - s) ** 2) / (e * e); if (d2 > 1) continue; const mid = y + high * (0.5 + from / 2), arch = high * (0.5 - from / 2) * Math.sqrt(1 - d2 * 0.8), up = Math.max(1, Math.min(255, Math.round((mid + arch - low) / step))), down = Math.max(1, Math.min(255, Math.round((mid - arch - low) / step))), m = (q * w + p) * 2;

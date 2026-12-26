@@ -11,7 +11,7 @@ import { DOWNTOWN } from './sheets.ts';
 
 /** What is in which, by the path of the file: signs change with the map, the others hardly ever. Those of the other sheets (signs-…) go alone: most people never see them, and whoever is there does without the bundle, which is nearly all shop signs of downtown. */
 const KINDS = {
-  signs: /^small\/textures\/(?!signs-)[^/]+$/, plain: /^textures\/(nature\/coat_\d+|grime|screens|flags)\.webp$|^assets\/people\/wear\.webp$/, small: /^small\/(?!textures\/[^/]+$)/,
+  signs: /^small\/textures\/(?!(?:signs|art)-)[^/]+$/, plain: /^textures\/(nature\/coat_\d+|grime|screens|flags)\.webp$|^assets\/people\/wear\.webp$/, small: /^small\/(?!textures\/[^/]+$)/,
   women: /^assets\/people\/f\d+\.bin$/, men: /^assets\/people\/m\d+\.bin$/, others: /^assets\/people\/(?![fm]\d+\.)[^/]+\.bin$/,
 } as const;
 export type Bundle = keyof typeof KINDS;

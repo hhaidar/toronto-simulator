@@ -80,7 +80,7 @@ export interface PackedTop { roof: ReturnType<typeof roofItems>; trim: TrimData;
 
 /** What walls and roofs may be off the land they stand on, metres: they go down to the road, 15 cm below the pavement. */
 const WALLS = 0.008;
-const get = async <T>(path: string): Promise<T> => { const r = await ask(at(path)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return (await r.json()) as T; }, maybe = <T>(path: string): Promise<T | null> => get<T>(path).catch(() => null);
+const get = async <T>(path: string): Promise<T> => { const r = await ask(at(path)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return (await r.json()) as T; }, maybe = <T>(path: string): Promise<T | null> => get<T>(path).catch(() => null), land = (path: string): Promise<RiseFile | LandFile | null> => fetchLines<RiseFile | LandFile>(path).catch(() => null);
 const flat = ({ vertexCount, pos, nrm, uv, mat, idx }: Geo): PaneMesh => ({ vertexCount, pos: pos.slice(), nrm: nrm.slice(), uv: uv.slice(), mat: mat.slice(), idx: idx.slice() });
 
 type Fine = Pick<PackedLandmark, 'geo' | 'shelf' | 'seen' | 'flags'>;
@@ -104,7 +104,7 @@ function lift(d: LandmarkDef, b: LandmarkBuild): void { cutModelToLand(b.far, d.
 
 /** Every `of`th landmark from number `k` on. The worker with the city hears through `port` what it has to know of them, the page gets them ready to draw. */
 export async function share(k: number, of: number, port: MessagePort, tell: Tell): Promise<void> {
-  const rise = maybe<RiseFile | LandFile>(LAND_PATH), failed: string[] = [], built: { i: number; d: LandmarkDef; b: LandmarkBuild }[] = [], say = (m: FromShare, t: Transferable[] = []): void => port.postMessage(m, t);
+  const rise = land(LAND_PATH), failed: string[] = [], built: { i: number; d: LandmarkDef; b: LandmarkBuild }[] = [], say = (m: FromShare, t: Transferable[] = []): void => port.postMessage(m, t);
   const mine = LANDMARKS.map((d, i) => ({ i, d })).filter(({ i }) => i % of === k), work = (l: typeof mine): void => { for (const { i, d } of l) try { const b = d.build(); if (b.pits && !d.digs) throw new Error('it has pits, but `digs` is not set'); built.push({ i, d, b }); } catch (err) { failed.push(`landmark ${d.id}: ${String(err)}`); } };
   const lays = k === 0, ground = lays ? new Promise<Laying>((ok) => { port.onmessage = (e: MessageEvent<Laying>) => ok(e.data); }) : null;
   const waits = (d: LandmarkDef): boolean => LAND_FINE && !!d.late, bends = LAND_FINE && mine.some(({ d }) => d.late || d.rails); // (those have to know how high the land lies)
@@ -122,7 +122,7 @@ function hears(port: MessagePort): () => Promise<FromShare> { const here: FromSh
 /** `all`: the unfinished stations of the subway have open stairs in the pavement as well. `lean`, on phones: one landmark after the other is packed as soon as it stands, which has to wait for the height of the land. `shares`: to the workers that build the landmarks; without them it builds all of them itself. */
 export async function build(all: boolean, tell: Tell, lean: boolean, shares: readonly MessagePort[] = []): Promise<void> {
   tell({ rings: [...LANDMARKS.flatMap((d) => d.clear), ...OWN_SIGNS] }, []); // (at once: the signs wait for it)
-  const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), maybe<HorizonFile>('/data/horizon.json'), maybe<RiseFile | LandFile>(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), others = shares.map(hears); files.catch(() => {}); // (awaited below)
+  const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), maybe<HorizonFile>('/data/horizon.json'), land(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), others = shares.map(hears); files.catch(() => {}); // (awaited below)
   if (lean) setLand((await files)[4]);
   const failed: string[] = [], raise = (d: LandmarkDef) => { try { const b = d.build(); return [{ d, b, ready: lean ? fine(d, b, true) : null }]; } catch (err) { failed.push(`landmark ${d.id}: ${String(err)}`); return []; } }, first = shares.length ? [] : LANDMARKS.map((d) => (LAND_FINE && !lean && d.late ? null : raise(d))), tops = buildTowerTops();
   const [streets, buildings, yards, horizon, rise, metro, parking, homes] = await files, height = new Float32Array(HF_W * HF_H), prims = new PrimList(); setLand(rise); const own = shares.length ? [] : LANDMARKS.flatMap((d, i) => first[i] ?? raise(d)); readyStreets(streets, buildings, yards); if (parking) addParking(streets, parking);

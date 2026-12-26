@@ -30,11 +30,19 @@ const smallPaint = (art: ArtFile, pic: number): 'tag' | 'throw' | 'coat' | null 
 
 /** Records for the walls. Walls are found again by where they start, because their numbers change whenever a building is added. */
 export function* printRecords(f: ExtrasFile, art: ArtFile, walls: ArrayBuffer, marks: Marks | null = null): Generator<undefined, { data: ArrayBuffer; count: number; lost: number }> {
-  const wf = new Float32Array(walls), N = WALL_WORDS, at = (x: number, z: number, dx: number, dz: number, a = 0, b = 0, c = 0) => `${Math.round(x * 20) + a},${Math.round(z * 20) + b},${Math.round(dx * 20) * 100 + Math.round(dz * 20) + c}`, want = new Map<string, number>(), id = new Int32Array(f.walls.length).fill(-1);
-  for (const [i, [x, z, turn]] of (f.walls as [number, number, number][]).entries()) { if (!(i & 63)) yield; const dx = Math.cos(turn), dz = Math.sin(turn); for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) for (const c of [0, -1, 1, -100, 100]) { const k = at(x, z, dx, dz, a, b, c); if (!want.has(k) || !(a || b || c)) want.set(k, i); } }
-  // (a house on a steep street stands a few centimetres inside its outline, shared/level.ts)
-  for (const [i, [x, z, turn]] of (f.walls as [number, number, number][]).entries()) { const dx = Math.cos(turn), dz = Math.sin(turn); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const c of [0, -1, 1, -100, 100]) { const k = at(x, z, dx, dz, a, b, c); if (!want.has(k)) want.set(k, i); } if (!(i & 63)) yield; }
-  for (let i = 0; i < wf.length / N; i++) { if (!(i & 1023)) yield; const hit = want.get(at(wf[i * N]!, wf[i * N + 1]!, wf[i * N + 2]!, wf[i * N + 3]!)); if (hit !== undefined && id[hit]! < 0) id[hit] = i; }
+  const wf = new Float32Array(walls), N = WALL_WORDS, id = new Int32Array(f.walls.length).fill(-1), n0 = f.walls.length, X = new Int32Array(n0), Z = new Int32Array(n0), T = new Int32Array(n0), near = new Map<number, number[]>();
+  // A wall counts as the one of a record when its foot lies within 5 cm of it and it looks the same way; failing that within 15 cm, because a house on a steep street stands a few centimetres inside its outline
+  // (shared/level.ts). Records lie in squares of 80 cm, and in every square that their 15 cm touch, in their order.
+  const cell = (x: number, z: number): number => (x >> 4) * 65536 + (z >> 4), way = (dx: number, dz: number): number => Math.round(dx * 20) * 100 + Math.round(dz * 20);
+  for (const [i, [x, z, turn]] of (f.walls as [number, number, number][]).entries()) {
+    const a = (X[i] = Math.round(x * 20)), b = (Z[i] = Math.round(z * 20)); T[i] = way(Math.cos(turn), Math.sin(turn)); if (!(i & 1023)) yield;
+    for (let p = (a - 3) >> 4; p <= (a + 3) >> 4; p++) for (let q = (b - 3) >> 4; q <= (b + 3) >> 4; q++) { const k = p * 65536 + q, l = near.get(k); if (l) l.push(i); else near.set(k, [i]); }
+  }
+  for (let i = 0; i < wf.length / N; i++) {
+    if (!(i & 1023)) yield; const x = Math.round(wf[i * N]! * 20), z = Math.round(wf[i * N + 1]! * 20), l = near.get(cell(x, z)); if (!l) continue; const t = way(wf[i * N + 2]!, wf[i * N + 3]!); let hit = -1, rank = 0;
+    for (const k of l) { const a = Math.max(Math.abs(X[k]! - x), Math.abs(Z[k]! - z)), c = Math.abs(T[k]! - t); if (a > 3 || (c > 1 && c !== 100)) continue; const r = a > 1 ? 1 : a || c ? 2 : 3; if (r > rank || r === 3) { rank = r; hit = k; } }
+    if (hit >= 0 && id[hit]! < 0) id[hit] = i;
+  }
   const data = new ArrayBuffer(Math.max(1, f.prints.length) * 64), o = new Float32Array(data), u = new Uint32Array(data); let n = 0, lost = 0;
   for (const [i, q] of f.prints.entries()) {
     const [pic, wall, along, y, w, h, layer = 0, coat = 0, hue = 0] = q as [number, number, number, number, number, number, number?, number?, number?], W = id[wall]!; if (W < 0) { const [x, z] = f.walls[wall] as [number, number, number]; if (!OWN_HOUSES.some((r) => inRing(r, x, z))) lost++; continue; }

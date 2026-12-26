@@ -1,5 +1,5 @@
 /**
- * The recordings: fetched in the background, the most important ones first, and decoded when somebody wants to hear them. What
+ * The recordings: fetched in the background, the most important ones first, long ones when they are wanted, and decoded when somebody wants to hear them. What
  * has been silent for longest is forgotten again when more than BUDGET is decoded; its compressed bytes stay, so it is back
  * within a blink. Nothing is ever copied: loops and takes are played out of the middle of the decoded file.
  */
@@ -11,7 +11,7 @@ export type { SoundName } from './takes.ts';
 export const RATE = 44100;
 const INFO: Record<SoundName, TakeInfo> = TAKES;
 /** What any street needs; the others follow in the order of the table. */
-const FIRST: SoundName[] = ['cityDay', 'step.concrete', 'wash', 'babble', 'voices', 'tyre', 'engine', 'hvac', 'tramRoll', 'gong', 'door', 'wind', 'cityNight'];
+const FIRST: SoundName[] = ['cityDay', 'step.concrete', 'wash', 'babble', 'voices', 'tyre', 'engine', 'hvac', 'tramRoll', 'gong', 'door', 'wind'];
 /** Decoded sound that may lie around, bytes. */
 export const BUDGET = 56e6;
 
@@ -64,9 +64,9 @@ export class Bank {
   private want(name: Key): Sound { const s = this.sound(name); s.used = this.clock; if (!s.buffer) void this.decode(name); return s; }
   private bytes(name: Key): Promise<ArrayBuffer> { const s = this.sound(name); if (!s.bytes) { s.bytes = this.get(this.info(name).url); s.bytes.catch(() => {}); } return s.bytes; }
   private decoder(rate: number): OfflineAudioContext { let d = this.decoders.get(rate); if (!d) this.decoders.set(rate, (d = new OfflineAudioContext(2, 1, rate))); return d; }
-  /** What every street needs three at a time, the rest one by one, so that they never get in the way of anything else. What has files of its own, or is wanted only at some places, waits until somebody asks. */
+  /** What every street needs three at a time, the rest one by one, so that they never get in the way of anything else. What has files of its own, is wanted only at some places, or goes on without end (rain, crickets, a guitar: they fade in anyway) waits until somebody asks. */
   private async fetchAll(): Promise<void> {
-    const get = async (names: IterableIterator<Key>): Promise<void> => { for (const n of names) await this.bytes(n).catch(() => {}); }, first = this.keys(FIRST).values(); await Promise.all([get(first), get(first), get(first)]); await get((Object.keys(INFO) as SoundName[]).filter((n) => !INFO[n].split && !INFO[n].late).values());
+    const get = async (names: IterableIterator<Key>): Promise<void> => { for (const n of names) await this.bytes(n).catch(() => {}); }, first = this.keys(FIRST).values(); await Promise.all([get(first), get(first), get(first)]); await get((Object.keys(INFO) as SoundName[]).filter((n) => !INFO[n].split && !INFO[n].late && !INFO[n].loop).values());
   }
   /** Fetches all takes of a sound that will be wanted soon. */
   prepare(name: SoundName): void { for (const k of this.keys([name])) void this.bytes(k).catch(() => {}); }

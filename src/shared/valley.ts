@@ -38,7 +38,7 @@ let given: ValleyFile | null = null;
 export const valleyNow = (): ValleyFile | null => given;
 /** Called by `setLand` with every map: nobody else has to fetch it. */
 export function setValley(from: ValleyFile | null): void {
-  given = from; spans = (from?.spans ?? []).map((r) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!); } return { r, x0, z0, x1, z1 }; });
+  given = from; spans = (from?.spans ?? []).map((r) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]!); x1 = Math.max(x1, r[i]!); z0 = Math.min(z0, r[i + 1]!); z1 = Math.max(z1, r[i + 1]!); } return { r, x0, z0, x1, z1 }; }); near.clear(); for (const s of spans) for (let j = Math.floor(s.z0 / BLOCK); j <= Math.floor(s.z1 / BLOCK); j++) for (let i = Math.floor(s.x0 / BLOCK); i <= Math.floor(s.x1 / BLOCK); i++) { const k = i * 4096 + j, l = near.get(k); if (l) l.push(s); else near.set(k, [s]); }
   if (!from) { valley = null; valleyTris = new Uint32Array(0); return; } const bin = atob(from.mesh), all = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) all[i] = bin.charCodeAt(i); const file = all.buffer;
   const [bits, count] = new Uint32Array(file, 0, 2) as unknown as [number, number], flags = new Uint8Array(file, 8, (bits + 7) >> 3), lo = new Uint8Array(file, 8 + flags.length, count), hi = new Uint8Array(file, 8 + flags.length + count, count), used = new Uint8Array(V_W * V_H), tri: number[] = []; let bit = 0;
   walkValley(() => { const on = (flags[bit >> 3]! >> (bit & 7)) & 1; bit++; return !!on; }, (ax, ay, bx, by, cx, cy) => { const a = ay * V_W + ax, b = by * V_W + bx, c = cy * V_W + cx; used[a] = used[b] = used[c] = 1; tri.push(a, b, c); });
@@ -52,9 +52,10 @@ function flatten(h: Float32Array, a: number, b: number, c: number): void {
   for (let y = Math.min(ay, by, cy); y <= Math.max(ay, by, cy); y++) for (let x = Math.min(ax, bx, cx); x <= Math.max(ax, bx, cx); x++) { const v = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, w = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / d; if (v < -1e-9 || w < -1e-9 || v + w > 1 + 1e-9) continue; h[y * V_W + x] = h[a]! + (h[b]! - h[a]!) * v + (h[c]! - h[a]!) * w; }
 }
 
-let spans: { r: number[]; x0: number; z0: number; x1: number; z1: number }[] = [];
+interface Span { r: number[]; x0: number; z0: number; x1: number; z1: number }
+let spans: Span[] = []; /** Which of them touch a block of so many metres. */ const near = new Map<number, Span[]>(), BLOCK = 64;
 /** Does a street cross the valley here on a bridge? */
-export const spanned = (x: number, z: number): boolean => spans.some(({ r, x0, z0, x1, z1 }) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; });
+export const spanned = (x: number, z: number): boolean => !!near.get(Math.floor(x / BLOCK) * 4096 + Math.floor(z / BLOCK))?.some(({ r, x0, z0, x1, z1 }) => { if (x < x0 || x > x1 || z < z0 || z > z1) return false; let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; });
 /** For whoever walks up there: the ground, or the bridge where there is one. */
 export const footing = (x: number, z: number): number => { const y = valleyAt(x, z); return y && spanned(x, z) ? 0 : y; };
 /** Height of the valley's ground at a place, zero where there is none: exactly that of the triangle there. */

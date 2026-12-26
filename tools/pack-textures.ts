@@ -22,7 +22,7 @@ await Promise.all(TEX_LAYERS.map(async (name) => {
   }
   const img = (b: Buffer) => sharp(b, { raw: { width: size, height: size, channels: 4 } });
   const a = await img(A).webp({ quality: 84, alphaQuality: 70, effort: 5 }).toFile(`${OUT}/${name}_a.webp`);
-  const b = await img(B).webp({ quality: 88, alphaQuality: 75, effort: 5, smartSubsample: true }).toFile(`${OUT}/${name}_b.webp`);
+  const b = await img(B).webp({ quality: 88, alphaQuality: 70, /* from 75 on the shade in the joints is kept nearly bit by bit, a quarter of the file for one part in a hundred */ effort: 5, smartSubsample: true }).toFile(`${OUT}/${name}_b.webp`);
   bytes += a.size + b.size;
 }));
 console.log(`packed ${TEX_LAYERS.length} layers, ${(bytes / 1e6).toFixed(1)} MB`);

@@ -106,7 +106,9 @@ function ground(file: HarbourFile): { v: Float32Array; idx: Uint32Array } {
 registerChunk('shoreline', `const LAKE_Y: f32 = ${LAKE_Y};\nconst LAND_Y: f32 = ${LAND_Y};`); registerChunk('surface', `#include "shoreline"\n${surfaceSrc}`);
 
 /** What the land is made of, before any of it is on the graphics chip. */
-export interface LandFiles { file: HarbourFile; lines: WaysFile | null; maps: LandMaps }
+export interface LandFiles { file: HarbourFile; lines: WaysFile | null; maps: LandMaps; /** its surface, if somebody has already asked `layLand` for it */ laid?: ReturnType<typeof layLand> }
+/** The plain land around the city, cut where the ground beneath it bends. Knows nothing but the heights of the land, so it can be made while the city is still being built. */
+export const layLand = (file: LandFiles['file']): Promise<{ v: Float32Array; idx: Uint32Array }> => inTurns((function* () { const made = ground(file); yield; return yield* cuttingToLand(made.v, 5, made.idx); })());
 /** Fetches and prepares it, most of it in a worker. Takes about as long as the city needs to be built, so ask for it early. */
 export async function fetchLand(): Promise<LandFiles> {
   const small = (m: LandMap): LandMap => ({ w: m.w >> 1, h: m.h >> 1, cover: halved(m.cover, m.w, m.h), use: halved(m.use, m.uw, m.uh), uw: m.uw >> 1, uh: m.uh >> 1 });
@@ -136,13 +138,13 @@ export class Land {
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }, water: boolean): void { this.ways?.update(env.hour, dt); this.homes?.update(cam, this.r.planes); this.wood?.update(cam, this.r.planes); this.works?.update(env, dt, env.time, cam, this.r.planes); this.boats?.update(env, dt, cam, this.r.planes, water); }
 
   private async load(files: Promise<LandFiles>): Promise<void> {
-    const { file, lines, maps } = await files, t0 = performance.now(), { device, r } = this;
+    const { file, lines, maps, laid } = await files, t0 = performance.now(), { device, r } = this;
     const tex = (name: string, w: number, h: number, px: Uint8Array) => { const o = { mips: true, aniso: 8 }, F = pc.PIXELFORMAT_RGBA8; if (px.length === w * h * 4) { const t = filled(device, name, w, h, F, px, o); spent(px); return t; } const t = tex2D(device, name, w, h, F, o); (t.lock() as Uint8Array).set(px); t.unlock(); return letGo(t); };
     const box = (b: readonly number[]) => [b[0]!, b[1]!, 1 / (b[2]! * b[3]!), 1 / (b[2]! * b[4]!)], pair = (n: string, m: LandMap) => ({ [`cover${n}`]: tex(`cover${n}`, m.w, m.h, m.cover), [`use${n}`]: tex(`use${n}`, m.uw, m.uh, m.use) });
     const { town } = maps, plan = town ? { plan: tex('plan', TOWN[3] / HALF, TOWN[4] / HALF, town.plan), planBox: box(TOWN) } : { plan: tex('plan', 1, 1, new Uint8Array(4)), planBox: [0, 0, 0, 0] };
     const bind: Record<string, unknown> = { ...plan, frame: r.frame.buffer, ...pair('Wide', maps.wide), ...pair('Fine', maps.fine), wideBox: box(WIDE), fineBox: box(FINE), leafNoise: this.noise, skyMap: r.sky.map };
     await rest(); const mat = wgslMaterial('Land', landSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aBank: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE }); for (const k in bind) mat.setParameter(k, bind[k] as any);
-    await rest(); const made = ground(file); await rest(); const g = await inTurns(cuttingToLand(made.v, 5, made.idx)); await rest(); const mesh = rawMesh(device, g.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }], g.v.length / 5, g.idx, [-7e4, -3, -7e4], [7e4, 1, 7e4]);
+    await rest(); const g = await (laid ?? layLand(file)); await rest(); const mesh = rawMesh(device, g.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }], g.v.length / 5, g.idx, [-7e4, -3, -7e4], [7e4, 1, 7e4]);
     const mi = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Land')); mi.cull = false; mi.drawBucket = 250; this.parts.push(mi); // late: most of it lies behind the city
     await rest(); if (town) { this.homes = new Homes(device, town, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map }); this.parts.push(this.homes.mesh); }
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
