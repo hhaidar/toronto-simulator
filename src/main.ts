@@ -38,24 +38,32 @@ async function boot(): Promise<void> {
   sendAway(); const back = comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined);
   let asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place });
   if (!navigator.gpu) throw new NoWebGpu('This browser has no WebGPU'); // before it loads a city that it cannot show
+  // A direct link skips the map. Keep the first card until the city has a frame to show.
+  const direct = q.get('ui') === '0', first = direct ? document.getElementById('first') : null;
+  const status = first?.querySelector('p');
   if (!pocket) fetchFirst(); const files = fetchCity();
   if (!asked && q.get('darwin') === '1') {
-    const f = ikea((await files).buildings);
+    const f = ikea((await moving(files)).buildings);
     if (f) asked = { ...PLACES[0]!, x: f.door.x + 3.8 * f.nx + 0.65 * f.tx, z: f.door.z + 3.8 * f.nz + 0.65 * f.tz, yaw: Math.atan2(f.nx, f.nz), pitch: -0.455 };
   }
   const start = asked ?? { ...PLACES[0]! };
-  if (q.get('ui') !== '0') openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
+  if (!direct) openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); // the map stands there before anybody has asked for the graphics chip
   const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), W = window as unknown as Record<string, unknown>;
   const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone(() => { untilThen(sim); engine.device.fire('destroy'); chip.destroy(); });
   if (q.has('debug')) (await import('./dev/gpu-debug.ts')).traceGpuErrors((engine.device as unknown as { wgpu: GPUDevice }).wgpu);
-  if (q.get('ui') !== '0') sim.hud = createHud(root, sim, sim.mapData);
+  if (!direct) sim.hud = createHud(root, sim, sim.mapData);
   engine.device.on('devicelost', () => { if (!startAnew(sim)) showUnsupported(root, 'The graphics chip has stopped several times in a row. It often helps to close other tabs and programs first.'); });
   const d = sim.director; const names = Object.keys(Season).map((s) => s.toLowerCase()), named = oneOf('season', names), season = named ? names.indexOf(named) : num('season', -1); if (season in names) d.setSeason(season as SeasonId);
   const weather = oneOf('weather', WEATHER_KINDS); if (weather) d.setWeather(weather, true); if (q.has('hour')) d.setHour(num('hour', 17)); if (q.has('clock')) d.clockRate = num('clock', 60); if (back) { d.setSeason(back.season); d.setWeather(back.weather, true); if (back.auto) d.setWeather('auto'); d.setHour(back.hour); d.clockRate = back.clock ?? d.clockRate; Object.assign(d.env, { day: back.day ?? d.env.day, date: back.date ?? d.env.date, mood: back.mood, draw: back.draw }); }
   else if (q.has('day')) d.env.day = num('day', d.env.day); else if (!['season', 'hour', 'weather', 'clock', 'ui'].some((k) => q.has(k))) d.anyDay(); if (!back && q.has('weekday')) d.env.date = lastOne(num('weekday', 2)); if (!back && q.has('date')) d.env.date = Math.floor(Date.parse(q.get('date')!) / 864e5) || d.env.date; d.env.mood = oneOf('mood', MOODS) ?? d.env.mood; d.settle();
   const quality = oneOf<QualityId>('quality', ['auto', 'performance', 'balanced', 'ultra']); if (quality) sim.setQuality(quality);
   if (q.has('scale')) sim.fixedScale = num('scale', 0.67); // before the first frame, or the ladder acts while nobody looks
-  await moving(sim.load(start, pocket ? (_, label) => building(label) : undefined)); building(false); if (back?.muted) sim.toggleMute(); for (const [f, on] of Object.entries(back?.rt ?? {}) as [RtFeature, boolean][]) if (on !== sim.state.rt[f]) sim.setRt(f, on); void stayedBlack(engine.app, canvas).then((black) => { if (!black || isGone()) return; engine.app.autoRender = false; showUnsupported(root, 'This device couldn\'t draw the picture. An update of the browser often helps, or another device.'); });
+  await moving(sim.load(start, (fraction, label) => {
+    if (pocket) building(label);
+    if (status) status.textContent = `${label} … ${Math.round(fraction * 100)}%`;
+  }));
+  first?.remove(); building(false);
+  if (back?.muted) sim.toggleMute(); for (const [f, on] of Object.entries(back?.rt ?? {}) as [RtFeature, boolean][]) if (on !== sim.state.rt[f]) sim.setRt(f, on); void stayedBlack(engine.app, canvas).then((black) => { if (!black || isGone()) return; engine.app.autoRender = false; showUnsupported(root, 'This device couldn\'t draw the picture. An update of the browser often helps, or another device.'); });
   const r = sim.world.renderer; if (sim.fixedScale) r.scale = sim.fixedScale; if (q.has('out')) r.output = num('out', 5.3) * 1e6; r.debugMode = num('view', 0);
   if (q.has('look')) { const l = q.get('look')!.split(',').map(Number); r.look = [l[0]!, l[1]!, l[2]!]; r.saturation = l[3] ?? r.saturation; }
   const mode = back?.mode ?? oneOf<MoveMode>('mode', ['walk', 'fly', 'tour']); if (mode) sim.setMode(mode); if (back?.spot?.car) sim.drive.resume(back.spot.car);
