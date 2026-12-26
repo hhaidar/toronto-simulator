@@ -213,6 +213,9 @@ Looked at on Wikimedia Commons, not included:
 
 Guessed: the height of the hill at the canoe (beside the plaza it follows from the 22 steps), which float stands where, how things are arranged behind the glass of the campus, what stands on the back of the pillars.
 
+### 277 Front Street West: the tower at John Street over The Pint
+Drawn after street pictures of September 2014 and August 2026 (looked at, nothing taken over): the overhang on its slanting piers, ribbons of dark glass between bands of concrete, the pointed glass canopy at the corner, the glass roof that runs south, steps and planted wall, the way into the garage, the red signs. Heights from the City's 3-D models. The garage is only an opening.
+
 ### The Bentway: walk, skate trail and Staging Grounds below the Gardiner
 
 The models are written for this project (`src/models/landmarks/bentway.ts`), the plan in `src/shared/bentway-ground.ts`. Nothing of the photographs is in them; they were looked at, and places, widths and heights were measured in them beside the pillars.

@@ -202,7 +202,7 @@ function build(): LandmarkBuild {
   return {
     corners, geo, far: shape(false, null).o, panes: panes!, lights,
     buildings: [rec(TOWER, OVER, TOP, FacadeStyle.ConcreteSlab, { ...tower, wall: [...tower.wall], glass: [...tower.glass], trim: [...tower.trim], skin: { win: [...tower.skin.win] } }), rec(PENT, TOP, 70.5, FacadeStyle.Mechanical, { wall: [158, 149, 133] })],
-    pieces: [{ id: 'pint.room', lods: [seated(pub(true, FJ)), seated(pub(false, FJ))], lodDist: [18], maxDist: 62, at: [[0, 0, 0, 0]] }, { id: 'pint.patio', lods: [seated(patio(true, FJ)), seated(patio(false, FJ))], lodDist: [26], maxDist: 170, at: [[0, 0, 0, 0]] }],
+    pieces: [{ id: 'pint.room', lods: [seated(pub(FJ))], lodDist: [], maxDist: 62, at: [[0, 0, 0, 0]] }, { id: 'pint.patio', lods: [seated(patio(true, FJ)), seated(patio(false, FJ))], lodDist: [26], maxDist: 170, at: [[0, 0, 0, 0]] }],
     solid: [
       ccw([-648.7, 160.2, -661.8, 160.2, -666.5, 164.2, -674.6, 166, -674.6, 158.6, -679.2, 158.6, -679.2, 163.6, -680, 163.6, -680, 168.5, BACK, 168.5, BACK, 186, -680, 186, -680, 210, BACK, 210, BACK, 211.7, -665.5, 222.4, -650.56, 222.4, -650.6, 188, -636.03, 173.5, -636.03, 160.72, -639.77, 157, -648.7, 157]),
       ccw([-672.8, 159.1, -672.1, 158.4, -668.9, 158.4, -668.2, 159.1, -668.2, 162.1, -668.9, 162.8, -672.1, 162.8, -672.8, 162.1]), [STAIR.west - 0.72, 156.6, STAIR.west - 0.72, STAIR.south, BACK, STAIR.south, BACK, 168, -679.2, 163.6, -679.2, 156.6], [-688.4, 156.6, -688.4, 169.8, -686.3, 169.8, -686.3, 156.6],
