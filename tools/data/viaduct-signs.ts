@@ -7,7 +7,7 @@ import { WORLD } from '../../src/shared/geo-ref.ts';
 import { F, layoutOf } from '../../src/sim/lanes.ts';
 import type { layRoads } from '../../src/sim/prebuilt.ts';
 import { SIDE } from '../../src/world/ramps.ts';
-import { BOARD, plateSize } from '../../src/world/roadsigns-types.ts';
+import { BOARD, boardLines, boardSize, plateSize } from '../../src/world/roadsigns-types.ts';
 import { PointGrid, r2, r3, type Field } from './streets-geom.ts';
 
 type Net = ReturnType<typeof layRoads>['net'];
@@ -16,8 +16,6 @@ const UNDER = 5.4, OUT = 0.28, LIMIT = 90;
 /** Where the board at the exit and the one before it may stand, metres before the fork: first choice, nearest, farthest. */
 const AT_EXIT = [22, 12, 60] as const, AHEAD = [500, 420, 640] as const;
 const isMain = (e: RoadEdge): boolean => /Gardiner/.test(e.name) && !!e.elev;
-/** As it is written on a board. */
-const brief = (t: string): string => t.replace(/ Street\b/, ' St').replace(/ Avenue\b/, ' Ave').replace(/ Boulevard\b/, ' Blvd').replace(/ Parkway\b/, ' Pkwy').replace(/ Expressway\b/, ' Expwy');
 
 export interface Overhead { gantries: number[][]; barrels: [number, number, number][]; boards: [number, number, number, number, number, string][]; told: string[] }
 
@@ -48,17 +46,18 @@ export function overhead(s: StreetsFile, net: Net, deck: Field, walls: Field, le
     }
     return false;
   };
-  const size = (lines: string[], num: string, note: string, arrows: number, wide: number): [number, number] => [r2(Math.max(wide, 0.7 + Math.max(...lines.map((t) => t.length)) * 0.265)), r2(0.36 + (num ? 0.44 : 0) + lines.length * 0.56 + (note ? 0.46 : 0) + (arrows ? 0.78 : 0))];
+  /** Does another road leave between a place `d` metres before a fork and the fork? */
+  const other = (ni: number, d: number): boolean => { for (let g = 0; g < 30; g++) { const e = into(ni).find(isMain); if (!e) return false; d -= long(e); if (d <= 0) return false; ni = e.a; if (from(ni).some((q) => q.elev && !isMain(q))) return true; } return false; };
 
   for (const [x, z, num, to] of s.exits ?? []) {
     if (!num) continue;
     // the fork that belongs to this record: the road goes on, a ramp begins (the points of the graph were moved onto the surveyed deck, hence the way round)
     let ni = -1, near = 90; s.nodes.forEach((n, i) => { const d = Math.hypot(n.x - x, n.z - z); if (d < near && into(i).some(isMain) && from(i).some(isMain) && from(i).some((e) => e.elev && !isMain(e))) { near = d; ni = i; } });
     if (ni < 0) { if (x > WORLD.minX && x < WORLD.maxX) out.told.push(`exit ${num} at ${x}, ${z}: no fork found`); continue; }
-    const before = into(ni).find(isMain)!, after = from(ni).find(isMain)!, ramp = from(ni).find((e) => e.elev && !isMain(e))!, names = to.split(';').map(brief).slice(0, 3), n = Math.min(ramp.fwd, before.fwd - 1), only = Math.max(0, Math.min(n, before.fwd - after.fwd));
+    const before = into(ni).find(isMain)!, after = from(ni).find(isMain)!, ramp = from(ni).find((e) => e.elev && !isMain(e))!, names = boardLines(to), n = Math.min(ramp.fwd, before.fwd - 1), only = Math.max(0, Math.min(n, before.fwd - after.fwd));
     const centre = (e: RoadEdge, k: number): number => { const l = layoutOf(e, false, false).fwd.slice().sort((a, b) => a - b).slice(-k); return l.reduce((a, b) => a + b, 0) / l.length; };
-    if (!hang(ni, AT_EXIT, (p) => { const [w, h] = size(names, num, '', n, n * 2.9); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}||${n}|${only}`, mid: centre(p.e, n) }; })) out.told.push(`exit ${num} (${names.join(', ')}): no place for the board at the fork`);
-    if (!hang(ni, AHEAD, (p, d) => { const note = `${Math.round(d / 50) * 50} m`, [w, h] = size(names, num, note, 0, 0); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}|${note}|0|0`, mid: centre(p.e, 2) }; })) out.told.push(`exit ${num} (${names.join(', ')}): no place for the board before it`);
+    if (!hang(ni, AT_EXIT, (p) => { const [w, h] = boardSize(names, num, n, only > 0); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}||${n}|${only}`, mid: centre(p.e, n) }; })) out.told.push(`exit ${num} (${names.join(', ')}): no place for the board at the fork`);
+    if (!hang(ni, AHEAD, (p, d) => { const note = other(ni, d) ? `${Math.round(d / 50) * 50} m` : 'NEXT EXIT', [w, h] = boardSize([...names, note], num, 0, false); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}|${note}|0|0`, mid: centre(p.e, 2) }; })) out.told.push(`exit ${num} (${names.join(', ')}): no place for the board before it`);
     // in the fork, as soon as there is room for it between the two roads
     const L = Math.min(160, long(ramp)), [gw] = plateSize(`gore|${num}`), lane = layoutOf(ramp, false, false).fwd, left = Math.min(...lane) - 1.85;
     for (let d = 10, done = false; d < L && !done; d += 2) {
@@ -87,14 +86,17 @@ export function overhead(s: StreetsFile, net: Net, deck: Field, walls: Field, le
     for (let d = 14; d < Math.min(70, L * 0.7) && !done; d += 3) {
       const p = on(road, L - d), y = heightOf(road, L - d); if (y < 2 || !inside(p)) continue; let o = road.width / 2 + SIDE; if (y > level - 0.05) while (o < 14 && deck.inside(p.x - p.dz * o, p.z + p.dx * o)) o += 0.1; o += OUT; const x = p.x - p.dz * o, z = p.z + p.dx * o;
       if (walls.inside(x, z) || walls.near(x, z, 1).d < 1 || masts.some((m) => Math.hypot(m[0] - x, m[2] - z) < 5) || out.gantries.some((q) => Math.hypot(q[0]! - x, q[1]! - z) < 9)) continue; let hit = false; for (const q of all.within(x, z, 2)) if (Math.abs(q.v - y) < 9) hit = true; if (hit) continue;
-      const names = l.map((q) => q.to.split(';').map(brief).slice(0, 2)), rows = Math.max(...names.map((n) => n.length)), w = 3.5, h = r2(0.36 + rows * 0.56 + 0.78), mid = Math.max(0, ...layoutOf(road, false, false).fwd.map(Math.abs)) > 1 ? 0 : layoutOf(road, false, false).fwd[0]!, top = y + UNDER + h / 2; done = true;
+      const names = l.map((q) => boardLines(q.to, 2)), rows = Math.max(...names.map((n) => n.length)), w = 3.5, h = r2(0.2 + rows * 0.54 + 0.72), mid = Math.max(0, ...layoutOf(road, false, false).fwd.map(Math.abs)) > 1 ? 0 : layoutOf(road, false, false).fwd[0]!, top = y + UNDER + h / 2; done = true;
       out.gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(o), r2(mid - w), r2(y), r2(top)]); names.forEach((n, i) => { const m = mid + (i ? 1 : -1) * (w / 2 + 0.04); out.boards.push([r2(p.x - p.dz * m), r2(top), r2(p.z + p.dx * m), yaw(p), BOARD, `hwy|${w}|${h}||${n.join(';')}||${i ? 'ur' : 'ul'}|0`]); });
     }
     if (!done) out.told.push(`fork to ${l.map((q) => q.to).join(' and ')}: no place for boards`);
   }
   s.nodes.forEach((n, ni) => {
     const on1 = from(ni).find(isMain); if (!on1 || (into(ni).some(isMain) && !into(ni).some((e) => e.elev && !isMain(e)))) return;
-    for (let d = into(ni).some(isMain) ? 160 : 330; d < 460; d += 6) { const p = along(ni, -d); if (!p || !inside(p)) continue; const o = post(p, 5); if (o === null) continue; const order = `max|${LIMIT}|big`, h = plateSize(order)[1]; out.gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(o), r2(o), level, r2(level + 1.5 + h)]); out.boards.push([r2(p.x - p.dz * o), r2(level + 1.45 + h / 2), r2(p.z + p.dx * o), yaw(p), 0.045, order]); limits++; break; }
+    for (let d = into(ni).some(isMain) ? 160 : 330; d < 460; d += 6) { const p = along(ni, -d); if (!p || !inside(p)) continue; const o = post(p, 5); if (o === null) continue; const order = `max|${LIMIT}|big`, h = plateSize(order)[1]; out.gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(o), r2(o), level, r2(level + 1.5 + h)]); out.boards.push([r2(p.x - p.dz * o), r2(level + 1.45 + h / 2), r2(p.z + p.dx * o), yaw(p), 0.045, order]); limits++;
+    // the badge of the road a little farther on
+    for (let u = d + 60; u < d + 260; u += 6) { const b = along(ni, -u); if (!b || !inside(b)) continue; const c = post(b, 5); if (c === null) continue; const y = level + 2.5; out.gantries.push([r2(b.x), r2(b.z), r3(-b.dz), r3(b.dx), r2(c), r2(c), level, r2(y + 0.5)]); out.boards.push([r2(b.x - b.dz * c), r2(y), r2(b.z + b.dx * c), yaw(b), 0.045, `route|gardiner|${b.dx > 0 ? 'EAST' : 'WEST'}`]); break; }
+    break; }
   });
   out.told.push(`${out.boards.filter((b) => b[5].startsWith('hwy')).length} boards over the lanes, ${out.boards.filter((b) => b[5].startsWith('gore')).length} in forks, ${limits} times the limit, ${out.barrels.length} barrels`); return out;
 }

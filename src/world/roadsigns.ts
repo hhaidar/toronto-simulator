@@ -5,7 +5,7 @@
 import { Geo, type V2, type V3 } from '../core/geo.ts';
 import { defineMaterial } from '../core/materials.ts';
 import type { Cutter } from './cuts.ts';
-import { ACORN, ARM_SIGN, armY, BOARD, NameForm, PANEL, plateSize, SQUARE, TransitForm, type NameSign, type Plate as TrafficSign, type RoadSignsFile, type TransitSign } from './roadsigns-types.ts';
+import { ACORN, ARM_SIGN, armY, BOARD, NameForm, PANEL, plateSize, SQUARE, TAB, tabWidth, TransitForm, type NameSign, type Plate as TrafficSign, type RoadSignsFile, type TransitSign } from './roadsigns-types.ts';
 import { inColumns, SIGN_FACE, type AtlasRect, type Columns, type SignTile, type SignsFile } from './signs.ts';
 
 const M = {
@@ -81,17 +81,19 @@ function onArm(q: Plate, [, , , , , , w, h, a]: NameSign, art: Art, lod: number)
 }
 
 /** Outline of a sheet that is no rectangle, from the lower left corner on, as parts of its width and height. */
-const OUTLINE: Record<string, readonly V2[]> = { stop: Array.from({ length: 8 }, (_, i) => [0.5 + 0.538 * Math.cos(-Math.PI * 5 / 8 + (i * Math.PI) / 4), 0.5 + 0.538 * Math.sin(-Math.PI * 5 / 8 + (i * Math.PI) / 4)] as V2), work: [[0.5, 0.01], [0.99, 0.5], [0.5, 0.99], [0.01, 0.5]], hump: [[0.5, 0.01], [0.99, 0.5], [0.5, 0.99], [0.01, 0.5]], school: [[0, 0], [1, 0], [1, 0.58], [0.5, 1], [0, 0.58]] };
+const OUTLINE: Record<string, readonly V2[]> = { stop: Array.from({ length: 8 }, (_, i) => [0.5 + 0.538 * Math.cos(-Math.PI * 5 / 8 + (i * Math.PI) / 4), 0.5 + 0.538 * Math.sin(-Math.PI * 5 / 8 + (i * Math.PI) / 4)] as V2), work: [[0.5, 0.01], [0.99, 0.5], [0.5, 0.99], [0.01, 0.5]], hump: [[0.5, 0.01], [0.99, 0.5], [0.5, 0.99], [0.01, 0.5]], school: [[0, 0], [1, 0], [1, 0.58], [0.5, 1], [0, 0.58]], route: Array.from({ length: 16 }, (_, i) => [0.5 + 0.495 * Math.cos((i * Math.PI) / 8), 0.5 + 0.495 * Math.sin((i * Math.PI) / 8)] as V2) };
+/** A board with the number of its exit on a tab, from the corner between the two on. */
+const tabbed = (order: string, w: number, h: number): readonly V2[] | undefined => { const num = order.split('|')[3]; if (!num) return undefined; const x = 1 - tabWidth(num) / w, y = 1 - TAB / h; return [[x, y], [0, y], [0, 0], [1, 0], [1, 1], [x, 1]]; };
 /** Sign for the traffic: a flat sheet with a bare back on two rails, strapped to a round pole, bolted to a square one, or under the arm of a signal. */
 function traffic(q: Plate, [, , , , r, a, off = 0, , sticker = -1]: TrafficSign, order: string, art: Art, lod: number): void {
-  const g = q.g, pic = art(a), [w, h] = plateSize(order), u0 = off - w / 2, u1 = off + w / 2, v0 = -h / 2, v1 = h / 2, board = r === BOARD, arm = r < 0 && !board, T = board ? 0.2 : arm ? 0.02 : r + 0.024, kind = order.slice(0, order.indexOf('|') < 0 ? undefined : order.indexOf('|')), shape = OUTLINE[kind]; if (!pic || (lod === 2 && h < 0.25)) return;
+  const g = q.g, pic = art(a), [w, h] = plateSize(order), u0 = off - w / 2, u1 = off + w / 2, v0 = -h / 2, v1 = h / 2, board = r === BOARD, arm = r < 0 && !board, T = board ? 0.2 : arm ? 0.02 : r + 0.024, kind = order.slice(0, order.indexOf('|') < 0 ? undefined : order.indexOf('|')), shape = kind === 'hwy' ? tabbed(order, w, h) : OUTLINE[kind]; if (!pic || (lod === 2 && h < 0.25)) return;
   g.use(M.back); if (shape) { const p = shape.map(([x, y]) => q.p(u0 + x * w, v0 + y * h, T - 0.003)); for (let i = 1; i < p.length - 1; i++) g.face3(p[0]!, p[i + 1]!, p[i]!); } else { const [A, B, C, D] = [q.p(u1 - 0.004, v0 + 0.004, T - 0.003), q.p(u0 + 0.004, v0 + 0.004, T - 0.003), q.p(u0 + 0.004, v1 - 0.004, T - 0.003), q.p(u1 - 0.004, v1 - 0.004, T - 0.003)]; g.quad(A, B, C, D); }
   if (lod === 0 && !board) {
     const rails = h > 0.32 ? [v0 + h * 0.2, v1 - h * 0.2] : [0]; if (arm) { for (const u of [-w * 0.3, w * 0.3]) { q.box(u - 0.016, u + 0.016, v0 + 0.05, 0.46, T - 0.028, T - 0.004, 'f'); g.use(M.steel); q.box(u - 0.024, u + 0.024, 0.4, 0.52, -0.075, 0.066); g.use(M.back); } }
     else if (r > SQUARE + 0.001) { const l = Math.min(0, u0 + 0.04), e = Math.max(0, u1 - 0.04), k = w > 1 || off ? [l, e] : [-Math.min(0.16, w * 0.36), Math.min(0.16, w * 0.36)]; for (const v of rails) q.box(k[0]!, k[1]!, v - 0.018, v + 0.018, r + 0.002, T - 0.004, 'f'); g.use(M.steel); for (const v of rails) q.strap(v - 0.009, r + 0.0035, 0.018, 10); }
     const s = sticker >= 0 ? art(sticker) : undefined; if (s) { g.use(SIGN_FACE.paint); q.pic(s, off - 0.24, off + 0.24, -0.24, 0.24, T - 0.0045, false); }
   }
-  g.use(SIGN_FACE.paint); q.pic(pic, u0, u1, v0, v1, T);
+  g.use(kind === 'cms' ? SIGN_FACE.open : SIGN_FACE.paint); q.pic(pic, u0, u1, v0, v1, T); // (lamps shine by themselves)
 }
 
 /** Where the middle of the picture lies on the thing that carries it: right, up, back, and how far the picture stands off. The models are in src/models/props (street.ts, transit.ts). */

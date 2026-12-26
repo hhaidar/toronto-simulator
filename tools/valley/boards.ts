@@ -1,5 +1,6 @@
 /**
- * Signs of the Don Valley Parkway: a board on a cantilever over the lanes that leave at every exit, one that announces it, the small one in the fork, and the speed limit after a ramp has joined.
+ * Signs of the Don Valley Parkway: a board on a cantilever over the lanes that leave at every exit, one that announces it, the small one in the fork, the speed limit and the badge of the road after a ramp has joined,
+ * and near the Leaside Bridge the two boards with lamps. Wording and looks after photographs (tools/signs/highway-art.ts).
  * Names and numbers are those of the map (© OpenStreetMap contributors, ODbL). The steel goes into `gantries`, the signs into `boards` of streets.json, as those of the Gardiner (tools/data/viaduct-signs.ts).
  *
  *   SHEET=valley bun tools/valley/boards.ts        after lane-room.ts, before roadsigns.ts
@@ -10,7 +11,7 @@ import type { RiseFile } from '../../src/shared/rise.ts';
 import { underHigh } from '../../src/shared/spans.ts';
 import { setValley, spanned, valleyAt, VALLEY, type ValleyFile } from '../../src/shared/valley.ts';
 import { layoutOf } from '../../src/sim/lanes.ts';
-import { BOARD, plateSize } from '../../src/world/roadsigns-types.ts';
+import { BOARD, boardLines, boardSize, plateSize } from '../../src/world/roadsigns-types.ts';
 import { r2, r3 } from '../data/streets-geom.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
 import { baked } from '../lib/where.ts';
@@ -43,21 +44,23 @@ const hang = (ni: number, [best, lo, hi]: readonly [number, number, number], wha
   }
   return false;
 };
-const brief = (t: string): string => t.replace(/ Street\b/, ' St').replace(/ Avenue\b/, ' Ave').replace(/ Road\b/, ' Rd').replace(/ Drive\b/, ' Dr').replace(/ Boulevard\b/, ' Blvd').replace(/ Parkway\b/, ' Pkwy').replace(/ Expressway\b/, ' Expwy').replace(/\b(West|East|North|South)bound\b/, '$1').replace(/ (?:North)$/, ' N').replace(/ South$/, ' S').replace(/ East$/, ' E').replace(/ West$/, ' W');
-const size = (lines: string[], num: string, note: string, arrows: number, wide: number): [number, number] => [r2(Math.max(wide, 0.7 + Math.max(...lines.map((t) => t.length)) * 0.265)), r2(0.36 + (num ? 0.44 : 0) + lines.length * 0.56 + (note ? 0.46 : 0) + (arrows ? 0.78 : 0))];
+/** Does another road leave between a place `d` metres before a fork and the fork? */
+const other = (ni: number, d: number): boolean => { for (let g = 0; g < 30; g++) { const e = into(ni).find(isMain); if (!e) return false; d -= length.get(e)!; if (d <= 0) return false; ni = e.a; if (from(ni).some((q) => q.elev && !isMain(q))) return true; } return false; };
 
 // what the map says about a ramp: names on its first pieces, the number on the fork
 const ramps = osm.ways.filter((w) => /_link$/.test(w.tags.highway ?? '')).map((w) => ({ l: wayLine(osm, w), to: w.tags['destination:street'] ?? w.tags.destination ?? '', num: w.tags['junction:ref'] ?? '' })).filter((r) => r.to && !/Don Valley/.test(r.to) && r.l.length >= 4); // (who is on the parkway needs no sign to it)
 const about = (e: RoadEdge): { to: string; num: string } | null => { let best: (typeof ramps)[number] | null = null, far = 6; for (const r of ramps) { let d = 0, n = 0; for (const u of [0.15, 0.3, 0.5]) { const p = on(e, Math.min(length.get(e)! * u, 60 * u * 2)), c = beside(r.l, p.x, p.z); d += Math.abs(c.o) + (c.s < -2 ? -c.s : 0); n++; } if (d / n < far) { far = d / n; best = r; } } return best; };
 
-let exits = 0, limits = 0;
+let exits = 0, limits = 0, badges = 0;
+/** Where the road as a whole leads from a fork, not only its next bend. */
+const heading = (ni: number, valley: boolean): string => { let a: Spot | null = null, b: Spot | null = null; for (let d = 1600; d > 0 && !a; d -= 200) a = along(ni, d); for (let d = 1600; d > 0 && !b; d -= 200) b = along(ni, -d); const n = s.nodes[ni]!, dx = (b ?? n).x - (a ?? n).x, dz = (b ?? n).z - (a ?? n).z; return valley ? (dz > 0 ? 'SOUTH' : 'NORTH') : dx > 0 ? 'EAST' : 'WEST'; };
 s.nodes.forEach((_, ni) => {
   const before = into(ni).find(isMain), after = from(ni).find(isMain), ramp = from(ni).find((e) => e.elev && !isMain(e)); if (!before || !after || !ramp || !inside(on(ramp, 0))) return;
   const info = about(ramp); if (!info) { told.push(`ramp at ${s.nodes[ni]!.x}, ${s.nodes[ni]!.z}: the map has no name for it`); return; } exits++;
-  const { num } = info, names = info.to.split(';').map(brief).slice(0, 2), n = Math.max(1, Math.min(ramp.fwd, before.fwd - 1)), only = Math.max(0, Math.min(n, before.fwd - after.fwd)), end = on(ramp, Math.min(70, length.get(ramp)! * 0.9)), c = beside(after.pts, end.x, end.z), left = c.o < 0;
+  const { num } = info, names = boardLines(info.to, 2), n = Math.max(1, Math.min(ramp.fwd, before.fwd - 1)), only = Math.max(0, Math.min(n, before.fwd - after.fwd)), end = on(ramp, Math.min(70, length.get(ramp)! * 0.9)), c = beside(after.pts, end.x, end.z), left = c.o < 0;
   const centre = (e: RoadEdge, k: number): number => { const l = layoutOf(e, false, false).fwd.slice().sort((a, b) => (left ? b - a : a - b)).slice(-k); return l.reduce((a, b) => a + b, 0) / l.length; };
-  if (!hang(ni, AT_EXIT, (p) => { const [w, h] = size(names, num, '', n, n * 2.9); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}||${n}|${only}`, mid: centre(p.e, n) }; })) told.push(`exit ${num} (${names.join(', ')}) at ${s.nodes[ni]!.x}, ${s.nodes[ni]!.z}: no place for the board at the fork`);
-  if (!hang(ni, AHEAD, (p, d) => { const note = `${Math.round(d / 50) * 50} m`, [w, h] = size(names, num, note, 0, 0); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}|${note}|0|0`, mid: centre(p.e, Math.min(2, p.e.fwd)) }; })) told.push(`exit ${num} (${names.join(', ')}): no place for the board before it`);
+  if (!hang(ni, AT_EXIT, (p) => { const [w, h] = boardSize(names, num, n, only > 0); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}||${n}|${only}`, mid: centre(p.e, n) }; })) told.push(`exit ${num} (${names.join(', ')}) at ${s.nodes[ni]!.x}, ${s.nodes[ni]!.z}: no place for the board at the fork`);
+  if (!hang(ni, AHEAD, (p, d) => { const note = other(ni, d) ? `${Math.round(d / 50) * 50} m` : 'NEXT EXIT', [w, h] = boardSize([...names, note], num, 0, false); return { order: `hwy|${w}|${h}|${num}|${names.join(';')}|${note}|0|0`, mid: centre(p.e, Math.min(2, p.e.fwd)) }; })) told.push(`exit ${num} (${names.join(', ')}): no place for the board before it`);
   // in the fork, as soon as there is grass between the two roads
   const order = num ? `gore|${num}` : ''; if (!order) return; const [gw] = plateSize(order);
   for (let d = 12; d < Math.min(200, length.get(ramp)! - 5); d += 2) {
@@ -67,7 +70,19 @@ s.nodes.forEach((_, ni) => {
 });
 s.nodes.forEach((_, ni) => {
   if (!from(ni).some(isMain) || (into(ni).some(isMain) && !into(ni).some((e) => e.elev && !isMain(e)))) return;
-  for (let d = 170; d < 420; d += 6) { const p = along(ni, -d); if (!p || !inside(p)) continue; const at = post(p, 6); if (!at) continue; const order = `max|${LIMIT}|big`, h = plateSize(order)[1], [x, z] = place(p, at.o), y = Math.max(at.foot, p.y); gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(at.o), r2(at.o), r2(at.foot), r2(y + 1.5 + h)]); boards.push([r2(x), r2(y + 1.45 + h / 2), r2(z), yaw(p), 0.045, order]); limits++; break; }
+  for (let d = 170; d < 420; d += 6) { const p = along(ni, -d); if (!p || !inside(p)) continue; const at = post(p, 6); if (!at) continue; const order = `max|${LIMIT}|big`, h = plateSize(order)[1], [x, z] = place(p, at.o), y = Math.max(at.foot, p.y); gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(at.o), r2(at.o), r2(at.foot), r2(y + 1.5 + h)]); boards.push([r2(x), r2(y + 1.45 + h / 2), r2(z), yaw(p), 0.045, order]); limits++;
+    // the badge of the road, as soon as there is room behind it; towards downtown the way on to the other road stands below
+    for (let u = d + 70; u < d + 330; u += 6) { const b = along(ni, -u); if (!b || !inside(b)) continue; const c = post(b, 6); if (!c) continue; const [bx, bz] = place(b, c.o), valley = /Don Valley/.test(b.e.name), k = heading(ni, valley), top = Math.max(c.foot, b.y), more = valley && k === 'SOUTH' && b.z > -300, y0 = top + 2.1; const l: [string, number][] = more ? [['way|WEST', y0], ['route|gardiner|up', y0 + 0.66], [`route|dvp|${k}`, y0 + 1.64]] : [[`route|${valley ? 'dvp' : 'gardiner'}|${k}`, y0 + 0.2]];
+      gantries.push([r2(b.x), r2(b.z), r3(-b.dz), r3(b.dx), r2(c.o), r2(c.o), r2(c.foot), r2(l.at(-1)![1] + 0.45)]); for (const [id, y] of l) boards.push([r2(bx), r2(y), r2(bz), yaw(b), 0.045, id]); badges++; break; }
+    break; }
 });
+// the two boards with lamps near the Leaside Bridge, on a frame that spans one direction, and what else is to be found on the way to Don Mills Road South
+const nearest = (x: number, z: number, way: string): Spot | null => { let best: Spot | null = null, bd = 200; for (const e of s.edges) if (isMain(e)) for (let u = 0, L = length.get(e)!; u < L; u += 4) { const p = on(e, u), d = Math.hypot(p.x - x, p.z - z); if (d < bd && heading(e.a, true) === way) { bd = d; best = p; } } return best; };
+for (const [x, z, way, text] of [[-395, -330, 'NORTH', 'DVP  MOVING WELL;TO EGLINTON AVE  6 MIN;TO HWY 401       11 MIN'], [-700, -40, 'SOUTH', 'DVP;MOVING WELL;TO  GARDINER  4 MIN']] as const) {
+  let done = false; const c = nearest(x, z, way); if (c) for (let k = 0; k < 160 && !done; k++) { const L = length.get(c.e)!; let u = 0, bd = 1e9; for (let t = 0; t < L; t += 2) { const q = on(c.e, t), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd) { bd = d; u = t; } } const at = u + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * 5; if (at < 3 || at > L - 3) continue; const p = on(c.e, at), r = post(p, 6); if (!r) continue; const l = -(p.e.width / 2 + 0.75), [lx, lz] = place(p, l), w = 8.2, h = 1.9, y = p.y + UNDER + h / 2; if (!open(lx, lz) || road(lx, lz, 0.4, p.y - 2, p.y + 8, p.e)) continue;
+    const mid = (r.o + l) / 2, [bx, bz] = place(p, mid); gantries.push([r2(p.x), r2(p.z), r3(-p.dz), r3(p.dx), r2(r.o), r2(l), r2(r.foot), r2(y), r2(valleyAt(lx, lz))]); boards.push([r2(bx - p.dx * 0.64), r2(y), r2(bz - p.dz * 0.64), yaw(p), BOARD, `cms|${w}|${h}|${text}`]); done = true; }
+  if (!done) told.push(`no place for the board with lamps near ${x}, ${z}`);
+}
+{ const q = boards.find((b) => /^hwy.*\|7A\|Don Mills Rd\.;SOUTH\|\|/.test(b[5]) && b[3] < 0), p = q ? nearest(q[0], q[2], 'SOUTH') : null; let done = false; if (p) for (let u = 14; u < 120 && !done; u += 4) { const L = length.get(p.e)!; let best = 0, bd = 1e9; for (let t = 0; t < L; t += 2) { const c = on(p.e, t), d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = t; } } if (best - u < 0) break; const c = on(p.e, best - u), at = post(c, 7); if (!at) continue; const [x, z] = place(c, at.o + 0.4), y = Math.max(at.foot, c.y) + 1.6; gantries.push([r2(c.x), r2(c.z), r3(-c.dz), r3(c.dx), r2(at.o + 0.4), r2(at.o + 0.4), r2(at.foot), r2(y + 1.95)]); boards.push([r2(x), r2(y + 0.5), r2(z), yaw(c), 0.045, 'hosp|'], [r2(x), r2(y + 1.42), r2(z), yaw(c), 0.045, 'sight|East York;Civic Centre']); done = true; } if (!done) told.push('no place for the blue signs before Don Mills Road South'); }
 s.gantries = gantries; s.boards = boards; await Bun.write(baked('streets.json'), JSON.stringify(s));
-console.log([...told, `${exits} exits: ${boards.filter((b) => b[5].startsWith('hwy')).length} boards over the lanes, ${boards.filter((b) => b[5].startsWith('gore')).length} in forks, ${limits} times the limit`].join('\n')); process.exit(0);
+console.log([...told, `${exits} exits: ${boards.filter((b) => b[5].startsWith('hwy')).length} boards over the lanes, ${boards.filter((b) => b[5].startsWith('gore')).length} in forks, ${limits} times the limit, ${badges} badges of the road`].join('\n')); process.exit(0);

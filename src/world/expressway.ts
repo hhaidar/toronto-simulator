@@ -62,9 +62,14 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
   if (VALLEY) { const roads = new Elevated(s); parkwaySteel(s, roads, at, columns); highBridges(at, columns); queenBridge(at, columns); donBridges(s, roads, at, columns); railArches(at, columns); highMasts(s, at, columns); wayBridges(s, at, columns); valleyMarks(s, at, columns); }
   for (const [x, y, z] of s.barrels ?? []) { const c = at(x, z), p = (h: number): [number, number, number] => [x - c.x, y + h, z - c.z]; c.geo.use(YELLOW).cylinder(p(0), p(0.86), 0.4, 0.45, 14, false).use(M.plasticBlack).cylinder(p(0.86), p(0.95), 0.47, 0.44, 14, 'top'); }
   // steel for the signs: a post on a bracket outside the parapet, and two tubes with struts between them over the lanes
-  for (const [x, z, nx, nz, o, end, foot, top] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number][]) {
+  for (const [x, z, nx, nz, o, end, foot, top, far] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number, number?][]) {
     const c = at(x + nx * o, z + nz * o), g = c.geo.use(M.galvanised), p = (u: number, y: number): [number, number, number] => [x + nx * u - c.x, y, z + nz * u - c.z];
     if (o === end) { g.cylinder(p(o, foot - (o ? 0.5 : 0.02)), p(o, top), 0.045, 0.045, 8); continue; }
+    if (far !== undefined) { // a frame over one direction: two posts, and between them a lattice of tubes, four along it and struts on every side
+      const lift = 0.55, deep = 0.5, q = (u: number, y: number, v: number): [number, number, number] => [x + nx * u + nz * v - c.x, y, z + nz * u - nx * v - c.z]; for (const [u, f] of [[o, foot], [end, far]] as const) { columns.push([x + nx * u, z + nz * u, 0.3]); for (const v of [-deep, deep]) g.cylinder(q(u, f - 0.6, v), q(u, top + lift + 0.12, v), 0.12, 0.11, 10); for (let y = Math.max(foot, far) + 1.2; y < top; y += 1.5) g.cylinder(q(u, y, -deep), q(u, y + 0.9, deep), 0.045, 0.045, 6, false); }
+      const L = o - end, n = Math.round(L / 1.2); for (const v of [-deep, deep]) for (const h of [-lift, lift]) g.cylinder(q(o, top + h, v), q(end, top + h, v), 0.065, 0.065, 8); for (let k = 0; k < n; k++) { const a = o - (L * k) / n, b = o - (L * (k + 1)) / n, s1 = k & 1 ? lift : -lift; for (const v of [-deep, deep]) g.cylinder(q(a, top + s1, v), q(b, top - s1, v), 0.03, 0.03, 6, false); for (const h of [-lift, lift]) g.cylinder(q(a, top + h, k & 1 ? deep : -deep), q(b, top + h, k & 1 ? -deep : deep), 0.03, 0.03, 6, false); }
+      continue;
+    }
     if (VALLEY) columns.push([x + nx * o, z + nz * o, 0.34]); g.cylinder(p(o, foot - 1.2), p(o, top + 0.75), 0.24, 0.18, 14); g.cylinder(p(o - 0.55, foot - 0.75), p(o, foot - 0.75), 0.16, 0.16, 8); g.cylinder(p(o - 0.55, foot - 0.25), p(o, foot - 0.25), 0.16, 0.16, 8);
     for (const h of [-0.42, 0.42]) g.cylinder(p(o, top + h), p(end, top + h), 0.09, 0.07, 10);
     const n = Math.max(2, Math.round((o - end) / 1.3)); for (let k = 0; k < n; k++) { const a = o - ((o - end) * k) / n, b = o - ((o - end) * (k + 1)) / n; g.cylinder(p(a, top + (k & 1 ? 0.42 : -0.42)), p(b, top + (k & 1 ? -0.42 : 0.42)), 0.035, 0.035, 6, false); }
