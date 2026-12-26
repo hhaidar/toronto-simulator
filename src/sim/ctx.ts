@@ -1,6 +1,6 @@
 /** Things every part of the simulation needs each frame: clock, weather, camera, what can be seen, event list. */
 import type { StreetsFile } from '../shared/city-types.ts';
-import type { EnvState } from '../shared/env.ts';
+import { Season, type SeasonId, type EnvState } from '../shared/env.ts';
 import { weekdayOf } from '../shared/calendar.ts';
 import { rush, tide } from './demand.ts';
 import { Mask, clamp01, hypot, smooth } from './util.ts';
@@ -14,7 +14,7 @@ export class Ctx {
   /** Where the crowd is centred: the camera, pushed forward when looking down from a height. */ cx = 0; cz = 0;
   /** 0 at street level, 1 in the air: spreads traffic over a wider area. */ high = 0;
   // environment
-  hour = 12; day = 180; night = 0; rain = 0; snow = 0; snowCover = 0; wet = 0; storm = 0; fog = 0; temp = 18; wind = 2;
+  hour = 12; day = 180; season: SeasonId = Season.Summer; night = 0; rain = 0; snow = 0; snowCover = 0; wet = 0; storm = 0; fog = 0; temp = 18; wind = 2;
   /** The day in the calendar (shared/calendar.ts) or -1, 0 Sunday … 6 Saturday, how much of the day's traffic jams belong to this hour (0..1), and which way people drive: -1 into the city, 1 out of it. */ date = -1; weekday = 2; rush = 0; tide = 0; /** Monday to Friday, when signs forbid what holds others up. */ peak = false;
   /** 0 dry … 1 sheet of ice: longer gaps, lower speeds. */ slick = 0;
   /** Darkness as drivers feel it: night, heavy rain, snow, fog. */ dim = 0;
@@ -41,7 +41,7 @@ export class Ctx {
     this.high = smooth(10, 120, cam.y);
     const push = Math.min(260, Math.max(0, cam.y - 6) * 1.3);
     this.cx = cam.x + this.fx * push; this.cz = cam.z + this.fz * push;
-    this.hour = env.hour; this.day = env.day; this.night = env.night; this.rain = env.rain; this.snow = env.snow; this.snowCover = env.snowCover; this.wet = env.wet; this.storm = env.storm; this.fog = env.fog;
+    this.hour = env.hour; this.day = env.day; this.season = env.season; this.night = env.night; this.rain = env.rain; this.snow = env.snow; this.snowCover = env.snowCover; this.wet = env.wet; this.storm = env.storm; this.fog = env.fog;
     this.date = env.date ?? -1; this.weekday = this.date < 0 ? 2 : weekdayOf(this.date); this.rush = this.date < 0 ? 0 : rush(this.weekday, this.hour); this.tide = this.date < 0 ? 0 : tide(this.weekday, this.hour);
     this.peak = this.weekday > 0 && this.weekday < 6 && ((this.hour >= 7 && this.hour < 9.5) || (this.hour >= 15.5 && this.hour < 18.5));
     this.temp = env.temperature; this.wind = env.wind;
