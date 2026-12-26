@@ -17,6 +17,7 @@ import { joinSquares, type LandFile, planeAt, type RiseFile, setLand } from '../
 import { LAND_FINE, SHEET } from '../../src/shared/sheets.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import type { MetroFile } from '../../src/shared/metro.ts';
+import { follow, type Placed as Drawn, partOf, placed } from '../lib/drawn-outline.ts';
 import { groundAt } from '../lib/ground.ts';
 import { baked } from '../lib/where.ts';
 
@@ -190,7 +191,11 @@ const toLine = (x: number, z: number, r: readonly number[]): number => { let d =
 const touches = (a: readonly number[], b: readonly number[], d: number): boolean => { const p = box(a), q = box(b); if (p[0] > q[2] + d || q[0] > p[2] + d || p[1] > q[3] + d || q[1] > p[3] + d) return false; for (const [u, v] of [[a, b], [b, a]] as const) for (let i = 0; i < u.length; i += 2) if (inside(v, u[i]!, u[i + 1]!) || toLine(u[i]!, u[i + 1]!, v) < d) return true; return false; };
 /** An outline `by` metres wider all round, for signs and canopies on the walls. */
 function wider(r: readonly number[], by: number): number[] { const n = r.length / 2, o: number[] = []; for (let i = 0; i < n; i++) { const p = (i + n - 1) % n, q = (i + 1) % n; let ax = r[i * 2]! - r[p * 2]!, az = r[i * 2 + 1]! - r[p * 2 + 1]!, bx = r[q * 2]! - r[i * 2]!, bz = r[q * 2 + 1]! - r[i * 2 + 1]!; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; let nx = az + bz, nz = -ax - bx; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const k = by / Math.max(0.5, nx * bz - nz * bx); o.push(Math.round((r[i * 2]! + nx * k) * 10) / 10, Math.round((r[i * 2 + 1]! + nz * k) * 10) / 10); } return o; }
+/** From this share of its points on a landmark belongs to a house. */
+const PART = 0.2;
 interface House { name: string; ring: number[]; top: number; mark: boolean; low: number; high: number }
+/** What is drawn of the landmarks above the storey with the doors. A few stand on houses of the city: a new front, a pair of towers. */
+let drawn: Drawn[] = [];
 function levels(height: (x: number, z: number) => number): { bodies: LevelBody[]; notes: string[] } {
   const around = (r: readonly number[]): [number, number] => { let lo = 1e9, hi = -1e9; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const n = Math.max(1, Math.ceil(Math.hypot(r[i]! - r[j]!, r[i + 1]! - r[j + 1]!) / 5)); for (let k = 0; k < n; k++) { const v = height(r[j]! + ((r[i]! - r[j]!) * k) / n, r[j + 1]! + ((r[i + 1]! - r[j + 1]!) * k) / n); lo = Math.min(lo, v); hi = Math.max(hi, v); } } return [lo, hi]; };
   const houses: House[] = [], taken = LANDMARKS.flatMap((d) => d.clear), tops = new Map<string, number>(); for (const b of buildings.buildings) if (b.osm) tops.set(b.osm, Math.max(tops.get(b.osm) ?? 0, b.y1));
@@ -198,15 +203,17 @@ function levels(height: (x: number, z: number) => number): { bodies: LevelBody[]
   for (const b of buildings.buildings) { let x = 0, z = 0; const n = b.outer.length / 2; for (let i = 0; i < n; i++) { x += b.outer[i * 2]! / n; z += b.outer[i * 2 + 1]! / n; } if (taken.some((r) => inside(r, x, z)) || PADS.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) continue; /* the first are not built, the others stand on a terrace */ houses.push({ name: b.name ?? `${x.toFixed(0)},${z.toFixed(0)}`, ring: ringway(b.outer), top: (b.osm && tops.get(b.osm)) || b.y1, mark: false, low: LOW, high: HIGH }); }
   /** The furthest that the land lies from h where two outlines meet. */
   const seam = (a: readonly number[], b: readonly number[], h: number): number => { let m = 0; for (const [u, v] of [[a, b], [b, a]] as const) for (let i = 0; i < u.length; i += 2) if (inside(v, u[i]!, u[i + 1]!) || toLine(u[i]!, u[i + 1]!, v) < 0.6) m = Math.max(m, Math.abs(height(u[i]!, u[i + 1]!) - h)); return m; };
-  const used = new Set<House>(), bodies: LevelBody[] = [], notes: string[] = [];
+  const used = new Set<House>(), bodies: LevelBody[] = [], notes: string[] = []; drawn = LANDMARKS.filter((d) => !(d.id in OWN)).map((d) => placed(d.id, d.build().geo, d, LOW));
   for (const seed of houses.map((q) => ({ q, a: area(q.ring) })).filter((e) => e.a > LARGE && e.q.top > HIGH + 1).sort((a, b) => b.a - a.a).map((e) => e.q)) {
     if (used.has(seed)) continue; const own = around(seed.ring); if (own[1] - own[0] < FALLS) continue;
     const h = Math.round(((own[0] + own[1]) / 2) * 100) / 100, gather = (deep: number): House[] => { const g = [seed]; for (let i = 0; i < Math.min(g.length, deep) && g.length < 40; i++) for (const q of houses) if (q.top > LOW && !g.includes(q) && touches(g[i]!.ring, q.ring, 0.6) && seam(g[i]!.ring, q.ring, h) > 0.4) g.push(q); return g; };
     let group = gather(99); if (group.length > 24) group = gather(1); // whatever shares a wall with it stands as it does, where one would see the difference; of a whole block only the next ones
+    for (const m of drawn) { if (partOf(m, group.map((q) => q.ring)) < PART) continue; for (const q of houses) if (q.top > LOW && !group.includes(q) && partOf(m, [q.ring]) > 0.08) group.push(q); } // a landmark is not divided between two heights
     const [lo, hi] = group.reduce(([a, b], q) => { const [c, d] = around(q.ring); return [Math.min(a, c), Math.max(b, d)]; }, [1e9, -1e9]), say = `${seed.name}: ${group.length} houses, ${area(seed.ring).toFixed(0)} m2, falls ${(own[1] - own[0]).toFixed(2)} m, all of them ${(hi - lo).toFixed(2)}${group.length > 1 ? ` (${[...new Set(group.slice(1).map((q) => q.name))].slice(0, 5).join('; ')})` : ''}`;
     if (group.some((q) => used.has(q) || q.ring.some((v, i) => (i & 1 ? v < LAND.minZ + 2 || v > LAND.maxZ - 2 : v < LAND.minX + 2 || v > LAND.maxX - 2))) || group.length > 24 || hi - lo > 9) { notes.push(say); continue; } for (const q of group) used.add(q);
     const off = Math.max(h - lo, hi - h), rings = group.map((q) => plainer(q.ring)).filter((r, i, l) => !l.some((o, k) => k !== i && (area(o) > area(r) || (area(o) === area(r) && k < i)) && r.every((v, m) => m & 1 || inside(o, v, r[m + 1]!)))), close = houses.filter((q) => !group.includes(q) && q.top > LOW);
-    bodies.push({ name: say, h, low: seed.low, high: seed.high === HIGH ? Math.round(Math.max(HIGH, LOW + off * 4.5) * 10) / 10 : seed.high, top: Math.ceil(Math.max(...group.map((q) => q.top)) + 8), rings: rings.map((r) => wider(r, close.some((q) => touches(r, q.ring, 2.6)) ? 0.3 : 1.2)) });
+    bodies.push({ name: say, h, low: seed.low, high: seed.high === HIGH ? Math.round(Math.max(HIGH, LOW + off * 4.5) * 10) / 10 : seed.high, top: Math.ceil(Math.max(...group.map((q) => q.top)) + 8), rings: [] }); const body = bodies.at(-1)!, wide = rings.map((r) => wider(r, close.some((q) => touches(r, q.ring, 2.6)) ? 0.3 : 1.2)), marks = drawn.filter((m) => partOf(m, wide) >= PART), names = new Set(marks.map((m) => m.id));
+    const got = follow(wide, body, marks, close.filter((q) => !names.has(q.name)).map((q) => q.ring), height); body.rings = got.rings; if (got.left > 40) notes.push(`${body.name.split(':')[0]}: ${got.left} points of landmarks still hang outside its outline`);
   }
   return { bodies, notes };
 }
@@ -258,8 +265,10 @@ function fronts(height: (x: number, z: number) => number, large: readonly LevelB
     const met = strange.filter((k) => within(k, own)); if (met.length) return { no: 'a neighbour stands into it', met }; if (parts.some((k) => B[k]!.crest || B[k]!.foot || B[k]!.outer.some((v, m) => !(m & 1) && toLine(v, B[k]!.outer[m + 1]!, r) > 0.03 && !inside(r, v, B[k]!.outer[m + 1]!)))) return { no: 'a part reaches out of it' };
     if (!SMALLER.some((v) => { const q = smaller(r, v); return q.every((x, k) => k & 1 || inside(own, x, q[k + 1]!)); })) return { no: 'too tight between its neighbours' };
     const top = Math.ceil(Math.max(b.y1, ...parts.map((k) => B[k]!.y1)) + 3), deep = drop(own, h), high = tall ? (from ? [from] : levels(b)).find((v) => deep * ROOM <= v / 2) : 0; if (high === undefined) return { no: 'falls too far' };
-    const strips: number[][] = []; for (let e = 0; e < n; e++) { if (out[e]! < 0 || long(e) < 1.5 || !(b.frontage.includes(e) || b.balcony > 0)) continue; const j = (e + 1) % n, L = long(e), dx = (r[j * 2]! - r[e * 2]!) / L, dz = (r[j * 2 + 1]! - r[e * 2 + 1]!) / L, P = (u: number, o: number): number[] => [r[e * 2]! + dx * u - dz * o, r[e * 2 + 1]! + dz * u + dx * o]; const s = [...P(0.02, 0.2), ...P(L - 0.02, 0.2), ...P(L - 0.02, HANGS), ...P(0.02, HANGS)]; const fall = drop(s, h); if (tall && fall * ROOM > high / 2) continue; strips.push([h, tall ? wide2(high) : -UP(OVERHEAD + Math.max(0.4, fall * ROOM)), top, ...ringway(s.map(wide2))]); }
-    return { body: [h, tall ? wide2(high) : UP(0.15 + Math.max(0.4, deep * ROOM)), top, ...ringway(own)], strips, tall };
+    const hung = drawn.filter((m) => partOf(m, [own]) >= PART); let more: number[][] = []; const from0 = tall ? wide2(high) : UP(0.15 + Math.max(0.4, deep * ROOM));
+    if (hung.length) [own, ...more] = follow([ringway(own)], { h, low: tall ? high / 2 : 0.15, high: from0, top }, hung, near.map((k) => B[k]!.outer), height).rings as [number[], ...number[][]];
+    const strips: number[][] = more.map((p) => [h, from0, top, ...p]); for (let e = 0; e < n; e++) { if (out[e]! < 0 || long(e) < 1.5 || !(b.frontage.includes(e) || b.balcony > 0)) continue; const j = (e + 1) % n, L = long(e), dx = (r[j * 2]! - r[e * 2]!) / L, dz = (r[j * 2 + 1]! - r[e * 2 + 1]!) / L, P = (u: number, o: number): number[] => [r[e * 2]! + dx * u - dz * o, r[e * 2 + 1]! + dz * u + dx * o]; const s = [...P(0.02, 0.2), ...P(L - 0.02, 0.2), ...P(L - 0.02, HANGS), ...P(0.02, HANGS)]; const fall = drop(s, h); if (tall && fall * ROOM > high / 2) continue; strips.push([h, tall ? wide2(high) : -UP(OVERHEAD + Math.max(0.4, fall * ROOM)), top, ...ringway(s.map(wide2))]); }
+    return { body: [h, from0, top, ...ringway(own)], strips, tall };
   };
   const steepFront = (i: number): boolean => { const b = B[i]!, r = b.outer, n = r.length / 2, y = ends(i); return b.frontage.some((e) => { const j = (e + 1) % n, L = Math.hypot(r[j * 2]! - r[e * 2]!, r[j * 2 + 1]! - r[e * 2 + 1]!); return L > 4 && Math.abs(y[j]! - y[e]!) / L > STEEP; }); };
   const reaches = (i: number, body: readonly number[]): boolean => { const p = B[i]!.outer, ring = body.slice(3); for (let v = 0; v < p.length; v += 2) if (inside(ring, p[v]!, p[v + 1]!)) return true; return false; };
