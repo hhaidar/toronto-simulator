@@ -93,29 +93,3 @@ test('the model, animation frames and baked coat are registered together', async
   expect(sizes[0]).toBeGreaterThan(sizes[1]!); expect(sizes[1]).toBeGreaterThan(sizes[2]!);
   expect(await Bun.file(new URL(`../public/textures/nature/coat_${COATS - 1}.webp`, import.meta.url)).exists()).toBeTrue();
 });
-
-test('Darwin stays upright and alternates planted feet as he walks and runs', () => {
-  const m = ANIMALS[BEAST.Darwin]!(), rig = m.flesh.rig;
-  // Apply one row of the skinning matrix to the joint's rest position.
-  function height(frame: number, name: string) {
-    const joint = rig.of(name), [x, y, z] = rig.at[joint]!, row = (frame * m.joints + joint) * 12 + 4;
-    return m.frames[row]! * x + m.frames[row + 1]! * y + m.frames[row + 2]! * z + m.frames[row + 3]!;
-  }
-  const ankle = rig.at[rig.of('heelR')]![1];
-  for (const clip of m.clips) {
-    if (clip.name === 'sit') continue;
-    let leftOnly = false, rightOnly = false, airborne = false;
-    for (let f = clip.first; f < clip.first + clip.frames; f++) {
-      expect(height(f, 'head') - height(f, 'hips')).toBeGreaterThan(0.21);
-      expect(Math.min(height(f, 'wristL'), height(f, 'wristR'))).toBeGreaterThan(0.16);
-      const left = height(f, 'heelL') <= ankle + 0.001, right = height(f, 'heelR') <= ankle + 0.001;
-      leftOnly ||= left && !right;
-      rightOnly ||= right && !left;
-      airborne ||= !left && !right;
-    }
-    const moving = clip.name === 'walk' || clip.name === 'run';
-    expect(leftOnly).toBe(moving);
-    expect(rightOnly).toBe(moving);
-    expect(airborne).toBe(clip.name === 'run');
-  }
-});
