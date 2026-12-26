@@ -7,8 +7,9 @@
 import * as pc from 'playcanvas';
 import type { EnvState } from '../shared/env.ts';
 import { LEAN } from '../shared/device.ts';
-import { WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { WORLD } from '../shared/geo-ref.ts';
 import { VALLEY } from '../shared/valley.ts';
+import { LAMP_CELLS } from './world-wgsl.ts';
 import { landSlope, liftAt, riseAt, slopeFrom } from '../shared/rise.ts';
 import { FrameData, RT_FLAG } from './frame.ts';
 import { Kernel, KernelPass, storage, tex2D, upload, type ParamValue } from './gpu.ts';
@@ -59,8 +60,6 @@ const SHADOW_RANGE = 600;
 /** Where the boxes of the vehicles begin in their buffer, in vec4u, after the cells; and how many fit. */
 const BOX_AT = 32 * 32 * 2, MAX_BOXES = 420;
 const DYN_SLOTS = 12;
-/** Cells of 16 m that know which lamps reach them, `worldCell` in the shaders. */
-const LAMP_CELLS = worldGrid(16);
 /** Fixed lamps that lighting.wgsl looks at in one cell. */
 const LAMPS_A_CELL = 24;
 
@@ -487,20 +486,20 @@ export class Renderer {
   setStaticLights(data: Float32Array, count: number, reach: Uint16Array): void {
     const first = (MAX_LIGHTS * REACH_DIRS) / 2; upload(this.lightIdx, new Uint32Array(reach.buffer, reach.byteOffset, reach.byteLength / 4));
     this.staticCount = count; upload(this.lights, data, 0, count * 12);
-    const { w: G, h: H } = LAMP_CELLS, lists: number[][] = Array.from({ length: G * H }, () => []);
+    const { w: G, h: H, x0: X0, z0: Z0 } = LAMP_CELLS, lists: number[][] = Array.from({ length: G * H }, () => []);
     for (let i = 0; i < count; i++) {
       const x = data[i * 12]!, z = data[i * 12 + 2]!, r = data[i * 12 + 3]!;
-      const x0 = Math.max(0, Math.floor((x - r - WORLD.minX) / 16)), x1 = Math.min(G - 1, Math.floor((x + r - WORLD.minX) / 16));
-      const z0 = Math.max(0, Math.floor((z - r - WORLD.minZ) / 16)), z1 = Math.min(H - 1, Math.floor((z + r - WORLD.minZ) / 16));
+      const x0 = Math.max(0, Math.floor((x - r - X0) / 16)), x1 = Math.min(G - 1, Math.floor((x + r - X0) / 16));
+      const z0 = Math.max(0, Math.floor((z - r - Z0) / 16)), z1 = Math.min(H - 1, Math.floor((z + r - Z0) / 16));
       for (let j = z0; j <= z1; j++) for (let k = x0; k <= x1; k++) {
-        const nx = Math.max(WORLD.minX + k * 16, Math.min(x, WORLD.minX + k * 16 + 16)), nz = Math.max(WORLD.minZ + j * 16, Math.min(z, WORLD.minZ + j * 16 + 16));
+        const nx = Math.max(X0 + k * 16, Math.min(x, X0 + k * 16 + 16)), nz = Math.max(Z0 + j * 16, Math.min(z, Z0 + j * 16 + 16));
         if ((nx - x) ** 2 + (nz - z) ** 2 < r * r) lists[j * G + k]!.push(i);
       }
     }
     const cells = new Uint32Array(G * H * 2), idx: number[] = [];
     lists.forEach((l, i) => {
       if (l.length > LAMPS_A_CELL) { // lighting.wgsl looks at no more than these: the ones that matter most to the cell, not those that happen to stand first in the list
-        const cx = WORLD.minX + (i % G) * 16 + 8, cz = WORLD.minZ + Math.floor(i / G) * 16 + 8, weight = (q: number) => (data[q * 12 + 4]! + data[q * 12 + 5]! + data[q * 12 + 6]!) / (1 + Math.max(0, Math.hypot(data[q * 12]! - cx, data[q * 12 + 2]! - cz) - 8) ** 2);
+        const cx = X0 + (i % G) * 16 + 8, cz = Z0 + Math.floor(i / G) * 16 + 8, weight = (q: number) => (data[q * 12 + 4]! + data[q * 12 + 5]! + data[q * 12 + 6]!) / (1 + Math.max(0, Math.hypot(data[q * 12]! - cx, data[q * 12 + 2]! - cz) - 8) ** 2);
         const w = new Map(l.map((q) => [q, weight(q)])); l.sort((p, q) => w.get(q)! - w.get(p)!); l.length = LAMPS_A_CELL;
       }
       cells[i * 2] = first + idx.length; cells[i * 2 + 1] = l.length; idx.push(...l);

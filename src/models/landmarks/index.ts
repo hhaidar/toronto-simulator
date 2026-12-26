@@ -79,12 +79,15 @@ import { chesterHill } from './chester-hill.ts';
 import { downtown, onSheet } from '../../shared/sheets.ts';
 import { LIBERTY_METRO, PAI_HOUSE, TO_NE_HOUSE } from './grounds.ts';
 import { frontJohn } from './front-john.ts';
+import { CONVENTION_PANELS, conventionFront } from './convention-front.ts';
+import { artsCentre } from './arts-centre.ts';
+import { meridianHall } from './meridian-hall.ts';
 import { loblaws } from './loblaws.ts';
 import { RING as LOBLAWS_RING } from './loblaws-plan.ts';
 
 export type { LandmarkBuild, LandmarkDef, PropLight } from './types.ts';
 /** Boards with moving pictures that belong to a model. */
-export const SCREEN_PANELS = downtown([...YONGE_PANELS, ...TED_PANELS]);
+export const SCREEN_PANELS = downtown([...YONGE_PANELS, ...TED_PANELS, ...CONVENTION_PANELS]);
 /** Outlines of houses whose names are part of a model: the sign maker leaves them alone. */
 export const OWN_SIGNS: number[][] = downtown([...STATION_FRONTS, QUEEN_SPADINA_RING, [...LIBERTY_METRO.ring], [...PAI_HOUSE.ring], [...TO_NE_HOUSE.ring], SENATOR_ELSEWHERE, [...UNION_RING], [...DUNDAS_831_RING], [...LOBLAWS_RING]]);
 
@@ -93,6 +96,6 @@ export const LANDMARKS: LandmarkDef[] = [...downtown([
   cnTower, towerSquare, rogersCentre, cityHall, nathanPhillipsSquare, squareLandings, oldCityHall, unionStation, ...UNION_PLATFORMS, royalYork, ...YONGE_STREET, flatiron, royThomsonHall,
   stJames, stMichaels, metropolitan, jarvisBaptist, stGeorgesGreek, firstLutheran, allSaints, ocad, arena, artGallery, aquarium, osgoode, stLawrenceMarket, stLawrenceHall, stLawrenceNorth, campbellHouse, universityAvenue,
   hockeyHall, roundhouse, railwayPark, locomotives, canadaLife, fourSeasons, royalAlexandra, princessOfWales, tiffLightbox, walkOfFame, queenSpadina,
-  queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, frontJohn, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
+  queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, frontJohn, conventionFront, meridianHall, artsCentre, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
   ...WEST_SIDE.filter((l) => l.x > WORLD.minX), ...BENTWAY,
 ]), ...onSheet('queenspark', [legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS]), ...onSheet('valley', [...WYNFORD, ...DON_MILLS, chesterHill])];
