@@ -48,7 +48,7 @@ export class Thumbs {
     b.addEventListener('click', (e) => { if (!e.detail) { this.api.hold(key, true); this.api.hold(key, false); } }); // a screen reader only clicks
     return b;
   }
-  private letGo(): void { for (const [key, b] of this.held) { this.api.hold(key, false); b.classList.remove('is-down'); } this.held.clear(); }
+  letGo(): void { for (const [key, b] of this.held) { this.api.hold(key, false); b.classList.remove('is-down'); } this.held.clear(); }
 
   /** Whether something lies over the street: then the button at the top closes it. */
   opened(on: boolean): void { if (this.fOpen.set(on)) { this.way.set(on ? 'Close' : 'Menu'); this.menu.setAttribute('aria-label', on ? 'Close' : 'Menu'); this.letGo(); } }
