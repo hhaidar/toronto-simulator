@@ -1,5 +1,7 @@
 /** What colours cars have in town. Kept apart from the models, because the simulation parks cars by it. */
 export type Tint = { rgb: [number, number, number]; w: number };
+/** The last eight paint picks of the mid-engined supercar are reserved for the Purrari. */
+export const PURRARI_SHARE = 8 / 64;
 /** Shades one takes for the same colour from across the street. */
 export type Hue = 'white' | 'black' | 'grey' | 'silver' | 'blue' | 'red' | 'green' | 'brown' | 'orange' | 'yellow';
 type Row = [hue: Hue, weight: number, r: number, g: number, b: number];

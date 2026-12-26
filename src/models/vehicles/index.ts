@@ -1,6 +1,6 @@
 /** The whole fleet: three levels of detail, lamp positions and paint palettes for everything that moves in the city. */
 import type { Geo, V3 } from '../../core/geo.ts';
-import { CAR_TINTS, PICKUP_TINTS, type Tint } from '../../shared/paint.ts';
+import { CAR_TINTS, PICKUP_TINTS, PURRARI_SHARE, type Tint } from '../../shared/paint.ts';
 import { ambulance } from './ambulance.ts';
 import { boxtruck } from './boxtruck.ts';
 import { bus } from './bus.ts';
@@ -22,6 +22,7 @@ import { FLEET_TINTS } from './kit/fleet.ts';
 import { SECTION, streetcarFront, streetcarMid, streetcarRear } from './streetcar.ts';
 import { police, suv } from './suv.ts';
 import { fireengine } from './fireengine.ts';
+import { purrari } from './purrari.ts';
 import { supercar } from './supercar.ts';
 import { supergt } from './supergt.ts';
 import { chauffeur } from './chauffeur.ts';
@@ -29,8 +30,8 @@ import { van } from './van.ts';
 
 export const VEHICLE_IDS = ['sedan', 'hatch', 'suv', 'taxi', 'pickup', 'van', 'boxtruck', 'bus', 'streetcar_front', 'streetcar_mid', 'streetcar_rear', 'police', 'ambulance', 'cyclist', 'train_loco', 'train_coach', 'ferry', 'sailboat', 'airliner', 'electric', 'crossover', 'fastback', 'train_cab', 'airport_end', 'airport_mid', 'supercar', 'supergt', 'fireengine', 'chauffeur', 'tallhatch'] as const;
 export type VehicleId = (typeof VEHICLE_IDS)[number];
-/** Models that the simulation does not number: bikes on which somebody from the crowd sits, and the tall hatchback with grey cladding, which two in five of them wear (living.ts). `buildVehicle` makes them like the others. */
-export const BIKE_IDS = ['bicycle', 'rental', 'patrol', 'tallhatch_clad'] as const;
+/** Models that the simulation does not number: bikes on which somebody from the crowd sits, the tall hatchback with grey cladding and the Purrari (living.ts). `buildVehicle` makes them like the others. */
+export const BIKE_IDS = ['bicycle', 'rental', 'patrol', 'tallhatch_clad', 'purrari'] as const;
 export type ModelId = VehicleId | (typeof BIKE_IDS)[number];
 export type { Tint };
 export interface VehicleModel {
@@ -50,6 +51,8 @@ const FRAMES: Tint[] = [t(22, 0.03, 0.032, 0.036), t(15, 0.16, 0.17, 0.185), t(9
 const PANELS: Tint[] = [t(78, 0.93, 0.4, 0.09), t(22, 0.4, 0.72, 0.24)];
 /** Whoever buys such a car wants it seen. */
 const LOUD: Tint[] = [t(20, 0.72, 0.03, 0.035), t(15, 0.95, 0.72, 0.03), t(13, 0.93, 0.33, 0.03), t(12, 0.88, 0.885, 0.88), t(11, 0.03, 0.032, 0.036), t(9, 0.03, 0.2, 0.62), t(8, 0.3, 0.31, 0.33), t(7, 0.42, 0.68, 0.05), t(5, 0.03, 0.24, 0.13)];
+const SKY = t(1, 0.27, 0.79, 0.97);
+const SUPERCAR_TINTS = [...LOUD, { ...SKY, w: LOUD.reduce((sum, c) => sum + c.w, 0) * PURRARI_SHARE / (1 - PURRARI_SHARE) }];
 const BLACK: Tint[] = [t(1, 0.022, 0.023, 0.026)], FIXED: Tint[] = [t(1, 1, 1, 1)], /** Grey as in the city; the last one of the 64 is black, with the white doors that is what the province drives. A scene asks for it with PROVINCE. */ PATROL: Tint[] = [t(63, 0.3, 0.305, 0.32), t(1, 0.022, 0.023, 0.026)];
 
 interface Spec { make(lod: number): Geo; size: [length: number, width: number, /** Top of the body, if something thin reaches above it. */ top?: number]; tints: Tint[]; /** One mesh for every level. */ plain?: boolean }
@@ -62,7 +65,7 @@ const SPEC: Record<ModelId, Spec> = {
   patrol: { make: patrolBike, size: [1.75, 0.6], tints: [t(1, 0.03, 0.032, 0.036)] },
   train_loco: { make: trainLoco, size: [20.7, 3.15], tints: FLEET_TINTS.engine }, train_coach: { make: trainCoach, size: [25.91, 3], tints: FLEET_TINTS.coach }, train_cab: { make: trainCab, size: [25.91, 3], tints: FLEET_TINTS.cab }, airport_end: { make: airportEnd, size: [25.91, 3.2], tints: FLEET_TINTS.airEnd }, airport_mid: { make: airportMid, size: [25.91, 3.2], tints: FLEET_TINTS.airMid },
   electric: { make: electric, size: [4.72, 1.85], tints: CAR_TINTS }, crossover: { make: crossover, size: [4.75, 1.91], tints: CAR_TINTS }, fastback: { make: fastback, size: [4.71, 1.91], tints: CAR_TINTS },
-  supercar: { make: supercar, size: [4.58, 1.99], tints: LOUD }, supergt: { make: supergt, size: [4.64, 1.98], tints: LOUD }, fireengine: { make: fireengine, size: [9.4, 2.46], tints: FIXED }, chauffeur: { make: chauffeur, size: [5.34, 2.04], tints: BLACK },
+  supercar: { make: supercar, size: [4.58, 1.99], tints: SUPERCAR_TINTS }, purrari: { make: purrari, size: [4.58, 1.99], tints: [SKY] }, supergt: { make: supergt, size: [4.64, 1.98], tints: LOUD }, fireengine: { make: fireengine, size: [9.4, 2.46], tints: FIXED }, chauffeur: { make: chauffeur, size: [5.34, 2.04], tints: BLACK },
   tallhatch: { make: tallhatch, size: [4.35, 1.77], tints: TALLHATCH_TINTS }, tallhatch_clad: { make: tallhatchClad, size: [4.35, 1.77], tints: TALLHATCH_TINTS },
   // massing only: the simulation never sends these three, boats and aircraft at the harbour come from src/render/water
   ferry: { make: ferryMassing, size: [38, 9], tints: FIXED, plain: true }, sailboat: { make: sailboatMassing, size: [9, 3], tints: FIXED, plain: true }, airliner: { make: airlinerMassing, size: [32.8, 28.4], tints: FIXED, plain: true },
@@ -117,7 +120,10 @@ function upright(g: Geo): Geo {
 }
 
 /** One level of a vehicle, with everything that is done to it once it stands. */
-export const assembled = (id: ModelId, lod: number): Geo => aim(upright(placed(glaze(SPEC[id].make(lod), id), id)), id);
+export function assembled(id: ModelId, lod: number): Geo {
+  const body = id === 'purrari' ? 'supercar' : id;
+  return aim(upright(placed(glaze(SPEC[id].make(lod), body), body)), body);
+}
 export function buildVehicle(id: ModelId): VehicleModel {
   const { size: [length, width, top], tints, plain } = SPEC[id], at = (l: number) => assembled(id, l), near = at(0), lods: [Geo, Geo, Geo] = plain ? [near, near, near] : [near, at(1), at(2)];
   return { id, lods, length, width, height: top ?? near.bounds().max[1], headlights: lamps(near, VM.head, -1), taillights: lamps(near, VM.tail, 1), tints };

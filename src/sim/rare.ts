@@ -3,6 +3,7 @@
  * all as soon as there is snow or salt on the road. Everything here is drawn from the number of a vehicle or of a parking space and never from the random sequence of the
  * traffic, so all others drive and stand exactly as they would without it.
  */
+import { PURRARI_SHARE } from '../shared/paint.ts';
 import type { Ctx } from './ctx.ts';
 import type { Doors } from './doors.ts';
 import type { Traffic } from './traffic.ts';
@@ -14,6 +15,9 @@ export const EXOTIC: ReadonlySet<number> = new Set([VT.Supercar, VT.SuperGt]);
 const PLAIN: ReadonlySet<number> = new Set([VT.Sedan, VT.Hatch, VT.Suv]);
 /** Share of the private cars, which are six in ten of all that drive, on a warm dry day in an ordinary street. */
 const SHARE = 0.0105;
+
+/** Tint survives handoffs between distant traffic, nearby traffic and the driver. */
+export const isPurrari = (type: number, tint: number): boolean => type === VT.Supercar && tint >= 1 - PURRARI_SHARE;
 
 /** Streets one drives along to be seen; Yorkville lies on the midtown sheet of the map. */
 const SCENE = /^(Yorkville Avenue|Cumberland Street|Hazelton Avenue|Bay Street|King Street West)$/;
