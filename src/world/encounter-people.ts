@@ -10,8 +10,8 @@ import { ACT, PFLAG, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Rand } from '../sim/util.ts';
 
 export type V3 = [number, number, number];
-/** What this needs of the simulation. */ export interface Town { readonly folk: Peds; readonly ctx: Ctx; readonly peds: PedState; readonly vehicles?: VehicleState; readonly entries: Entries | null; readonly kerb: Kerb | null }
-export interface Eye { x: number; y: number; z: number; yaw?: number }
+/** What this needs of the simulation. */ export interface Town { readonly folk: Peds; readonly ctx: Ctx; readonly peds: PedState; readonly vehicles?: VehicleState; readonly entries: Entries | null; readonly kerb: Kerb | null; /** What there is to hear, see SimEvent. */ readonly events?: { push(e: { kind: string; x: number; z: number }): unknown } }
+export interface Eye { x: number; y: number; z: number; yaw?: number; /** The map or a menu lies over the street: nothing of it is to be seen. */ covered?: boolean }
 
 /** Things to do with arms and head on top of a clip; whoever does one looks there too. Photo and Selfie: with a phone, for which the clip of ACT.Phone is set. */
 export const DO = { Look: 0, /** in time with `beat` */ Clap: 1, Applaud: 2, Photo: 3, Wave: 4, Selfie: 5, /** hands, with whoever stands opposite; `beat`: seconds since they began */ Shake: 6, /** hold a door, see ASK.Usher */ Usher: 7 } as const;
@@ -23,7 +23,7 @@ export interface Show { /** what they look at */ see: V3; /** how likely clappin
 
 /** What the director asks of an encounter. */
 export interface Scene {
-  readonly name: string; readonly over: boolean; readonly crowd: Audience; readonly show: Show; /** Ground on which nobody else steps now: round whoever it is about and round the guards. Without it: round everybody in `cast`. */ readonly rooms?: readonly Room[]; /** Metres from the walker to where it happens. */ readonly near: number;
+  readonly name: string; readonly over: boolean; readonly crowd: Audience; readonly show: Show; /** Ground on which nobody else steps now: round whoever it is about and round the guards. Without it: round everybody in `cast`. */ readonly rooms?: readonly Room[]; /** Metres from the walker to where it happens. */ readonly near: number; /** Counts as met, however short they were near. */ readonly counts?: boolean;
   /** People of a certain look. */ readonly cast: readonly (readonly [id: number, look: Look])[];
   /** After the simulation's step. */ step(dt: number, eye: Eye, wet: boolean, motions: Motions): void;
   /** After the crowd has been placed. */ draw(): void;
@@ -59,7 +59,7 @@ export class Onlooker extends Actor {
 
 /** Those who stand around: where, how many, who comes and who leaves. */
 export class Audience {
-  readonly all: Onlooker[] = []; private spots: [x: number, z: number][] = []; private wait = 3; closed = false; want = 0;
+  readonly all: Onlooker[] = []; private spots: [x: number, z: number][] = []; private wait = 3; closed = false; want = 0; /** From how far they come, metres, and how far they turn round for it (cosine, see Peds.claim). */ reach = 19; turn = 0.05;
   constructor(private readonly t: Town, private readonly r: Rand, private mx: number, private mz: number, private yaw: number, /** free around the one in the middle */ private readonly room: number, /** ground that is wanted for something else */ private readonly taken: (x: number, z: number) => boolean = () => false) {}
   /** Looks for free ground in front of the one in the middle and beside; the arc is open behind. Returns how many could stand there. */
   prepare(most: number): number {
@@ -92,7 +92,7 @@ export class Audience {
   fill(): void { const F = this.t.folk; for (let k = 0; k < this.want; k++) { const s = this.spot(); if (!s) return; if (F.crowded(s[0], s[1], 0.6, F.n)) continue; const i = F.hire(s[0], s[1], toward(s[0], s[1], this.mx, this.mz), 0, 0, F.someone(s[0], s[1], false)); if (i < 0) return; const o = this.add(i, s); o.here = true; } }
   step(dt: number, show: Show): void {
     const F = this.t.folk, R = this.r;
-    if (!this.closed && (this.wait -= dt) <= 0) { this.wait = this.all.length < 3 ? R.range(1.5, 4) : R.range(4, 13); if (this.all.length < this.want) { const s = this.spot(), i = s ? F.claim(s[0], s[1], 19, 0.05, true) : -1; if (s && i >= 0) { const o = this.add(i, this.toward(F.x[i]!, F.z[i]!) ?? s); o.x = F.x[i]!; o.z = F.z[i]!; this.walk(o, R.range(1.05, 1.35)); } } }
+    if (!this.closed && (this.wait -= dt) <= 0) { this.wait = this.all.length < 3 ? R.range(1.5, 4) : R.range(4, 13); if (this.all.length < this.want) { const s = this.spot(), i = s ? F.claim(s[0], s[1], this.reach, this.turn, true) : -1; if (s && i >= 0) { const o = this.add(i, this.toward(F.x[i]!, F.z[i]!) ?? s); o.x = F.x[i]!; o.z = F.z[i]!; this.walk(o, R.range(1.05, 1.35)); } } }
     for (const o of this.all) {
       if (o.i < 0) continue; if ((this.t.peds.flags[o.i]! & PFLAG.Umbrella) !== 0) o.going = true; if (o.called) continue;
       if (o.wait >= 0) { if ((o.wait -= dt) < 0) { o.wait = -1; o.bends = 0; this.walk(o, R.range(1.0, 1.35)); } continue; }
