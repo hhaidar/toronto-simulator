@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { materialTable } from '../../src/core/materials.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import { GATES } from '../../src/models/landmarks/square-landings.ts';
+import type { LandmarkBuild, LandmarkDef } from '../../src/models/landmarks/types.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
 import { baked } from '../lib/where.ts';
 import { BITS, DEEP, FILE, GRAB, GROUND, HOLE, MAGIC, OPEN, SIDE as T, SKY, SLOPE, SQUARE as C, STEP, seen, type Head, type Seen } from '../../src/world/footholds.ts';
@@ -224,7 +225,12 @@ const softMaterials = (): number[] => materialTable().filter((m) => m.glass || m
 /** Builds all landmarks and looks where they carry somebody. */
 export function bake(gates = GATES): { ground: Ground[]; now: Seen[]; file: Uint8Array<ArrayBuffer> } {
   const marks = LANDMARKS.map((d) => ({ d, b: d.build() })), now = marks.map(({ d, b }) => seen(d, b)); if (new Set(now.map((s) => s.id)).size < now.length) throw new Error('two landmarks with the same id');
-  const ground = surveyFootholds(marks.map(({ d, b }) => ({ pos: Float32Array.from(b.geo.pos), idx: Uint32Array.from(b.geo.idx), mat: Uint16Array.from(b.geo.mat), x: d.x, z: d.z, yaw: d.yaw, rings: b.solid, pits: b.pits ?? [] })), { gates, soft: softMaterials() });
+  const hard = materialTable().find((m) => !softMaterials().includes(m.id))!.id; /** What is drawn, and a thin wall in each piece of glass that lets nobody through. */ const drawn = (d: LandmarkDef, b: LandmarkBuild) => {
+    const pos = Array.from(b.geo.pos), idx = Array.from(b.geo.idx), mat = Array.from(b.geo.mat), c = Math.cos(d.yaw), s = Math.sin(d.yaw), put = (x: number, y: number, z: number): number => { const u = x - d.x, v = z - d.z; pos.push(c * u - s * v, y, s * u + c * v); mat.push(hard); return mat.length - 1; };
+    for (const [ax, az, bx, bz, y0, y1] of (b.shut ?? []) as [number, number, number, number, number, number][]) { const l = Math.hypot(bx - ax, bz - az), nx = (-(bz - az) / l) * 0.06, nz = ((bx - ax) / l) * 0.06, q = [[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]] as const, lo = q.map(([x, z]) => put(x, y0, z)), hi = q.map(([x, z]) => put(x, y1, z)); for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; idx.push(lo[i]!, lo[k]!, hi[k]!, lo[i]!, hi[k]!, hi[i]!); } idx.push(hi[0]!, hi[2]!, hi[1]!, hi[0]!, hi[3]!, hi[2]!, lo[0]!, lo[1]!, lo[2]!, lo[0]!, lo[2]!, lo[3]!); }
+    return { pos: Float32Array.from(pos), idx: Uint32Array.from(idx), mat: Uint16Array.from(mat) };
+  };
+  const ground = surveyFootholds(marks.map(({ d, b }) => ({ ...drawn(d, b), x: d.x, z: d.z, yaw: d.yaw, rings: b.solid, pits: b.pits ?? [] })), { gates, soft: softMaterials() });
   return { ground, now, file: pack(ground, now.map((s) => [s.id, s.mark])) };
 }
 

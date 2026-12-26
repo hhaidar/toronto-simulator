@@ -23,6 +23,7 @@ export interface LandmarkBuild {
   /** Drawn by the shader of the fences. */ wires?: readonly WireRun[];
   /** Clear panes in front of rooms of the landmark's own, model space, see panes.ts. */ panes?: Geo;
   /** Baked sculptures: coarse ones are drawn at once, fine ones fetched when somebody comes near (src/world/visits.ts). */ statues?: StatueSet;
+  /** Glass that lets nobody through where steps or a terrace lead up to it: from x, z to x, z, lower and upper edge, world coordinates. tools/data/footholds.ts makes walls of them. */ shut?: number[][];
   /** Openings in the pavement, world coordinates: the model draws what is below, a ring in `solid` keeps people out. */ pits?: number[][];
 }
 
