@@ -559,3 +559,7 @@ Gateway at College Street:
 
 - 212 King Street West, the Union Building with the pub Elephant & Castle: see `places-king-212.md`.
 - 831 Dundas Street West, the bar Dundas Video as it was until December 2024: see `places-dundas-831.md`.
+
+## St. Lawrence Centre for the Arts
+
+Written for this project (`src/models/landmarks/arts-centre.ts`). Outline and heights from the City's 3-D massing of 2026 (Open Government Licence – Toronto); concrete, canopy, windows and signs after street pictures of April and August 2026, which were only looked at. The painting along Scott Street, the bills and what stands in the lobby are our own and stand in for the real ones.
