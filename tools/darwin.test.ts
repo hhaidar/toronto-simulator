@@ -84,6 +84,21 @@ test('walkers catch his eye and only a free passerby can pause for a picture', (
   expect(photos.every(i => i === 1)).toBeTrue();
 });
 
+test('he steps out of the way of whoever does not look down', () => {
+  const { c, s, p, step } = street(true);
+  c.date = date('2026-06-02'); p.count = 1; p.action.fill(ACT.Walk); p.flags[0] = PFLAG.Dog; p.y.fill(0.15); p.speed.fill(1.4);
+  let least = Infinity, clear = 0, walks = 0;
+  for (let k = 0; k < 60; k++) {
+    // straight along the pavement towards where he is now, from either side
+    const way = k % 2 ? 1 : -1, dx = way * front.tx, dz = way * front.tz; let near = Infinity;
+    p.yaw[0] = Math.atan2(-dx, -dz); p.x[0] = s.x[1]! - dx * 7 || front.x; p.z[0] = s.z[1]! - dz * 7 || front.z;
+    if (!s.kind[1]) { step(); continue; }
+    for (let j = 0; j < 300; j++) { p.x[0] = p.x[0]! + dx * 1.4 / 30; p.z[0] = p.z[0]! + dz * 1.4 / 30; step(); near = Math.min(near, Math.hypot(p.x[0]! - s.x[1]!, p.z[0]! - s.z[1]!)); }
+    walks++; least = Math.min(least, near); if (near > 0.45) clear++;
+  }
+  expect(least).toBeGreaterThan(0.25); expect(clear / walks).toBeGreaterThan(0.9);
+});
+
 test('the model, animation frames and baked coat are registered together', async () => {
   expect(ANIMALS.length).toBe(KINDS);
   const m = ANIMALS[BEAST.Darwin]!();

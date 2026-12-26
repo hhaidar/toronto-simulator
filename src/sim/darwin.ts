@@ -31,6 +31,7 @@ export class Darwin {
   private cooldown = 0;
   private watch = 0;
   private photo = 0;
+  private hurry = 0;
   private gaze = 0;
   private tx = 0;
   private tz = 0;
@@ -94,7 +95,7 @@ export class Darwin {
       return;
     }
     const turn = this.face(yawOf(dx, dz), dt);
-    const step = Math.min(left, (run ? 2.65 : 0.59) * dt * Math.max(0, Math.cos(turn)));
+    const step = Math.min(left, (run ? 2.65 : this.hurry > 0 ? 0.95 : 0.59) * dt * Math.max(0, Math.cos(turn)));
     this.put(s.x[i]! + dx * step / left, s.z[i]! + dz * step / left);
     s.dist[i] = s.dist[i]! + step;
   }
@@ -123,6 +124,23 @@ export class Darwin {
     if (who >= 0 && s.does[i] === D.Stand) { this.act(D.Peek, this.wait); s.dist[i] = 0.5; }
   }
 
+  /** Nobody looks down: whoever is about to walk over him, he takes a calm step out of their way, to the glass or towards the kerb. */
+  private dodge(p: PedState): void {
+    const s = this.s, i = this.i, f = this.front, x = s.x[i]!, z = s.z[i]!;
+    for (let j = 0; j < p.count; j++) {
+      const dx = x - p.x[j]!, dz = z - p.z[j]!, v = p.speed[j]!;
+      if (v < 0.2 || Math.abs(dx) > 4 || Math.abs(dz) > 4 || Math.abs(p.y[j]! - s.y[i]!) > 0.6) continue;
+      const hx = -Math.sin(p.yaw[j]!), hz = -Math.cos(p.yaw[j]!), ahead = dx * hx + dz * hz, side = dx * -hz + dz * hx;
+      if (ahead < -0.1 || ahead > 0.6 + v * 2.2 || Math.abs(side) > 0.5) continue;
+      // a step that leaves 0.6 m between them, to the side where he is already, or to the other where the glass or the kerb is in the way
+      for (const to of side < 0 ? [-0.6, 0.6] : [0.6, -0.6]) {
+        const tx = x - hz * (to - side), tz = z + hx * (to - side), out = (tx - f.door.x) * f.nx + (tz - f.door.z) * f.nz, along = (tx - f.door.x) * f.tx + (tz - f.door.z) * f.tz;
+        if (out < 0.36 || out > 2.3 || Math.abs(along) > this.range + 0.7) continue;
+        this.tx = tx; this.tz = tz; this.peer = false; this.hurry = 0.9; this.act(D.Walk, 0); return;
+      }
+    }
+  }
+
   update(dt: number, peds: PedState): void {
     const c = this.c, f = this.front, s = this.s, i = this.i;
     if (Math.abs(c.x - f.x) > 90 || Math.abs(c.z - f.z) > 90) { s.kind[i] = BEAST.None; return; }
@@ -146,7 +164,8 @@ export class Darwin {
       }
       return;
     }
-    if (action === D.Walk) { this.go(false, dt); return; }
+    if ((this.hurry -= dt) <= 0) this.dodge(peds);
+    if (s.does[i] === D.Walk) { this.go(false, dt); return; }
     if (action === D.Reach) this.face(yawOf(-f.nx, -f.nz), dt);
     this.passers(peds, dt);
     if (s.does[i] === D.Peek) {
