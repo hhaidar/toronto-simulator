@@ -162,6 +162,7 @@ class Interface implements Hud {
     window.addEventListener('mousedown', (e) => { if (this.photo && e.button === 0 && !api.state.drag && !api.state.touch.on) this.shoot(); }, on);
     window.addEventListener('mousemove', (e) => { if (api.state.drag && e.buttons & 1) this.dragged = true; }, on);
     window.addEventListener('click', () => { if (this.inside && this.over === 'none' && !this.photo && !api.state.locked && !api.state.touch.on && api.state.mode !== 'tour' && performance.now() - this.enteredAt > 400) api.enter(); }, on);
+    signal.addEventListener('abort', () => void api.state.touch.gyro.enable(false));
     answerBack(() => this.inside && api.state.touch.on, () => { if (!api.state.touch.on) return; if (this.over !== 'none') back(); else if (this.photo) api.setPhoto(false); else this.say('Once more to leave the city', performance.now(), 2600); }, signal);
     this.joined = true; this.resized = true; this.atlas.connect(api);
   }
@@ -192,6 +193,7 @@ class Interface implements Hud {
     if (this.sweep && now - this.sweepAt > 260) this.api.setHour((env.hour + this.sweep * dt * 2.6 + 24) % 24);
     this.watch(s, now, dt);
     const visible = this.inside && !this.photo && !this.fHidden.value, street = visible && this.over === 'none';
+    s.touch.gyro.play(touch && this.inside && !this.photo && this.over === 'none' ? s.mode : null);
     this.gauge.frame(s, dt, street); if (visible) {
       this.fQuiet.set(now > this.quietAt);
       if (touch) this.compass.frame(s.yaw); else { this.sign.step(dt); if (this.over !== 'map') this.dial.frame(s.x, s.z, s.yaw); }

@@ -87,7 +87,15 @@ export class Player {
   /** (at the wheel only after `wheel` has seen them) */ private settle(): void { if (this.loose.size) { for (const k of this.loose) this.keys.delete(k); this.loose.clear(); } }
   private step(dt: number): void {
     dt = Math.min(dt, 0.05); this.hum = (this.hum + dt) % 600; const T = this.touch; if (T) { this.lookX += T.lookX; this.lookY += T.lookY; T.lookX = T.lookY = 0; }
-    const sens = 0.0021, P = this.pad?.on ? this.pad : null; if (P) { this.lookX += (P.yaw * dt) / sens; this.lookY += (P.pitch * dt) / sens; } if (Math.abs(this.lookX) + Math.abs(this.lookY) > 1.5) this.idle = 0; this.sYaw -= this.lookX * sens; this.sPitch = Math.max(-1.45, Math.min(1.45, this.sPitch - this.lookY * sens)); this.lookX = this.lookY = 0;
+    const sens = 0.0021;
+    if (T?.on && T.gyro.status === 'on' && !this.frozen && (this.mode === 'walk' || this.mode === 'fly')) {
+      const g = T.gyro;
+      if (g.level) this.sPitch = 0;
+      this.lookX -= g.yaw / sens; this.lookY -= g.pitch / sens;
+      if (Math.abs(g.yaw) + Math.abs(g.pitch) > 0.005) T.looked = true;
+      g.yaw = g.pitch = 0; g.level = false;
+    }
+    const P = this.pad?.on ? this.pad : null; if (P) { this.lookX += (P.yaw * dt) / sens; this.lookY += (P.pitch * dt) / sens; } if (Math.abs(this.lookX) + Math.abs(this.lookY) > 1.5) this.idle = 0; this.sYaw -= this.lookX * sens; this.sPitch = Math.max(-1.45, Math.min(1.45, this.sPitch - this.lookY * sens)); this.lookX = this.lookY = 0;
     const k = 1 - Math.exp(-dt * 38); this.yaw += (this.sYaw - this.yaw) * k; this.pitch += (this.sPitch - this.pitch) * k; // takes the grain out of the mouse without feeling laggy
     if (this.mode === 'tour' || this.mode === 'drive') return;
     const K = this.keys, on = (a: string, b?: string) => (K.has(a) || (b !== undefined && K.has(b)) ? 1 : 0);
@@ -164,7 +172,7 @@ export class Player {
   /** Hands and feet, −1 to 1; `out` and `view` once for every time they are asked for. */
   wheel(): { right: number; ahead: number; hand: boolean; horn: boolean; out: boolean; view: boolean; soft: boolean } {
     const K = this.keys, T = this.touch, P = this.pad?.on ? this.pad : null, on = (a: string, b: string) => (K.has(a) || K.has(b) ? 1 : 0), key = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), foot = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), stop = this.frozen, once = (k: string) => { const had = K.has(k); K.delete(k); this.loose.delete(k); return had && !stop; };
-    const clip = (v: number) => (stop ? 0 : Math.max(-1, Math.min(1, v))), soft = !!T?.on || !!P, thumb = !!T?.on && once('Space'); const out = { right: clip(key + (T?.right ?? 0) + (P?.right ?? 0)), ahead: clip(foot + (T?.ahead ?? 0) + (P?.climb ?? 0)), hand: !stop && K.has('Space'), horn: !stop && (K.has('KeyQ') || (P?.down('l3') ?? 0) > 0.5), out: once('KeyE') || (thumb && !this.act()), view: once('KeyC') || !!P?.fresh.includes('r3'), soft: soft && !key && !foot }; this.settle(); return out;
+    const clip = (v: number) => (stop ? 0 : Math.max(-1, Math.min(1, v))), soft = !!T?.on || !!P, thumb = !!T?.on && once('Space'); const out = { right: clip(key + (T?.on ? T.gyro.right : 0) + (T?.right ?? 0) + (P?.right ?? 0)), ahead: clip(foot + (T?.ahead ?? 0) + (P?.climb ?? 0)), hand: !stop && K.has('Space'), horn: !stop && (K.has('KeyQ') || (P?.down('l3') ?? 0) > 0.5), out: once('KeyE') || (thumb && !this.act()), view: once('KeyC') || !!P?.fresh.includes('r3'), soft: soft && !key && !foot }; this.settle(); return out;
   }
   /** The head goes along with a vehicle that has turned by `by`, and after a moment looks that way again, `rate` a second. */
   ride(by: number, yaw: number, pitch: number, rate: number, dt: number): void { this.yaw += by; this.sYaw += by; if (!rate || (this.idle += dt) < 1.4) return; const k = 1 - Math.exp(-dt * rate); let a = yaw - this.sYaw; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI; this.sYaw += a * k; this.yaw += a * k; this.sPitch += (pitch - this.sPitch) * k; this.pitch += (pitch - this.pitch) * k; }
