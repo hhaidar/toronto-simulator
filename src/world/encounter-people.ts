@@ -23,7 +23,7 @@ export interface Show { /** what they look at */ see: V3; /** how likely clappin
 
 /** What the director asks of an encounter. */
 export interface Scene {
-  readonly name: string; readonly over: boolean; readonly crowd: Audience; readonly show: Show; /** Ground on which nobody else steps now: round whoever it is about and round the guards. Without it: round everybody in `cast`. */ readonly rooms?: readonly Room[]; /** Metres from the walker to where it happens. */ readonly near: number; /** Counts as met, however short they were near. */ readonly counts?: boolean;
+  readonly name: string; readonly over: boolean; readonly crowd: Audience; readonly show: Show; /** Ground on which nobody else steps now: round whoever it is about and round the guards. Without it: round everybody in `cast`. */ readonly rooms?: readonly Room[]; /** Metres from the walker to where it happens. */ readonly near: number; /** Whether it counts as met, if the scene knows that better than the time that the walker was near. */ readonly counts?: boolean;
   /** People of a certain look. */ readonly cast: readonly (readonly [id: number, look: Look])[];
   /** After the simulation's step. */ step(dt: number, eye: Eye, wet: boolean, motions: Motions): void;
   /** After the crowd has been placed. */ draw(): void;

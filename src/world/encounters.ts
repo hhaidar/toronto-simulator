@@ -70,7 +70,7 @@ export class Encounters {
     for (let k = A.all.length - 1; k >= 0; k--) {
       const o = A.all[k]!; if (!o.find(t)) { A.all.splice(k, 1); continue; } if (o.going) { if (a.over && t.ctx.hidden(o.x, o.z, NEAR, FAR)) t.folk.dismiss(o.i); else t.folk.release(o.i); A.all.splice(k, 1); continue; } o.move(t, a.show, Math.hypot(o.x - eye.x, o.z - eye.z) < CLOSE, this.motions);
     }
-    if (a.over && !A.all.length) { const met = a.counts || this.seen > 15; if (a.name === 'chair') { if (met) this.coin = 1; } else if (met) this.rest.set(a.name, this.time + AGAIN); this.act = null; t.folk.rooms = []; if (met) this.pause = this.time + PAUSE; this.wait = this.wish || (!met && this.time - this.came < 1.2) ? 0 : 20; this.let(); }
+    if (a.over && !A.all.length) { const met = a.counts ?? this.seen > 15; if (a.name === 'chair') { if (met) this.coin = 1; } else if (met) this.rest.set(a.name, this.time + AGAIN); this.act = null; t.folk.rooms = []; if (met) this.pause = this.time + PAUSE; this.wait = this.wish || (!met && this.time - this.came < 1.2) ? 0 : 20; this.let(); }
   }
   /** An arm's length round everybody whom it is about. */
   private about(t: Town, a: Scene): Room[] { const own = new Set(a.cast.map(([id]) => id)), F = t.folk; return a.cast.flatMap(([id]) => { const i = F.find(id, 0); return i < 0 ? [] : [{ x: F.x[i]!, z: F.z[i]!, r: 0.75, own }]; }); }
