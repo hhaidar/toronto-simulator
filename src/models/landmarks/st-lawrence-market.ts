@@ -21,7 +21,7 @@ const STONE = m('stone', [0.56, 0.52, 0.44], 0.88, { tex: 'limestone' }), JOINT 
 const GREEN = m('green', [0.075, 0.24, 0.19], 0.5, { coat: 0.2 }), SASH = m('sash', [0.15, 0.32, 0.26], 0.55), SKIRT = m('green.roof', [0.1, 0.34, 0.27], 0.55), PALE = m('green.pale', [0.5, 0.62, 0.49], 0.6);
 const ROOF = m('roof', [0.36, 0.31, 0.31], 0.6, { metal: 0.1, tex: 'metal_corrugated' }), BROWN = m('gable', [0.3, 0.245, 0.215], 0.65, { tex: 'metal_corrugated' }), RUST = m('vent', [0.27, 0.185, 0.165], 0.6);
 const RED = m('red', [0.36, 0.065, 0.06], 0.5, { coat: 0.2 }), BOARD = m('board', [0.055, 0.052, 0.05], 0.5), GOLD = m('gold', [0.82, 0.7, 0.42], 0.5, { emissive: [1, 0.82, 0.5], emit: 0.9, channel: Emit.Night }), YELLOW = m('yellow', [0.93, 0.8, 0.25], 0.5, { emissive: [1, 0.85, 0.3], emit: 0.5, channel: Emit.Night });
-const FRIEZE = m('frieze', [0.86, 0.85, 0.8], 0.55, { emissive: [1, 0.93, 0.8], emit: 0.75, channel: Emit.Night, noSnow: true }), BLACK = m('letter', [0.05, 0.05, 0.05], 0.5);
+const FRIEZE = m('frieze', [0.86, 0.85, 0.8], 0.55, { emissive: [1, 0.93, 0.8], emit: 0.75, channel: Emit.Night, noSnow: true }), BLACK = m('letter', [0.05, 0.05, 0.055], 0.5), FIELD = m('pediment', [0.66, 0.68, 0.61], 0.7), RELIEF = m('relief', [0.36, 0.44, 0.37], 0.65);
 const GLASS = m('glass', [0.105, 0.135, 0.13], 0.07, { glass: true, noSnow: true, emissive: [1, 0.77, 0.47], emit: 0.75, channel: Emit.Interior }), SKYLIGHT = m('glass.roof', [0.1, 0.13, 0.15], 0.12, { glass: true, noSnow: true, emissive: [1, 0.84, 0.6], emit: 0.45, channel: Emit.Interior });
 const VOID = m('void', [0.03, 0.03, 0.03], 0.95, { noSnow: true }), LAMP = m('lamp', [0.5, 0.5, 0.47], 0.4, { emissive: [1, 0.83, 0.58], emit: 7, channel: Emit.Night, noSnow: true }), DECK = m('deck', [0.55, 0.53, 0.49], 0.9, { tex: 'concrete' }), POST = m('concrete', [0.52, 0.5, 0.45], 0.9, { tex: 'concrete_wall' }), SAFETY = m('safety', [0.93, 0.66, 0.05], 0.6);
 const BLUE = m('bridge', [0.1, 0.27, 0.55], 0.45, { coat: 0.3 }), REDWAY = m('bridge.deck', [0.34, 0.11, 0.09], 0.85);
@@ -43,12 +43,15 @@ const BR = { x0: 24, x1: 48.02, z0: 10.7, z1: 13.7, y: 5.05, th: 0.32 };
 
 /** Wall of a flank (s = −1 west, 1 east) at |x| from z0 north to z1 south, and the place of a z on it. */
 const flankFace = (s: number, x: number, z0: number, z1: number) => (s < 0 ? Face.from(-x, z0, -x, z1) : Face.from(x, z1, x, z0)), along = (s: number, z: number, z0: number, z1: number) => (s < 0 ? z - z0 : z1 - z);
-const REST = 'LAWRENCE MARKET', SUP = 0.52, nameWidth = (cut: CutName, h: number, sx = 1) => lettersWidth(cut, 'S', h, 0, sx) + lettersWidth(cut, 'T', h * SUP, 0, sx) + 0.42 * h * sx + lettersWidth(cut, REST, h, 0.02, sx);
-/** The name with its small raised T, dots at both ends, centred on uc. */
-function name(g: Geo, f: Sheet, cut: CutName, uc: number, v: number, h: number, o: { depth?: number; d: number; dots?: number; sx?: number }): void {
-  const { depth = 0, d, dots, sx = 1 } = o, rest = REST, t = SUP, a = lettersWidth(cut, 'S', h, 0, sx), b = lettersWidth(cut, 'T', h * t, 0, sx), gap = 0.42 * h * sx, W = nameWidth(cut, h, sx); let u = uc - W / 2;
-  letters(g, f, cut, 'S', u, v, h, { depth, d, sx }); u += a + 0.02 * h; letters(g, f, cut, 'T', u, v + h * (1 - t), h * t, { depth, d, sx }); u += b + gap; letters(g, f, cut, rest, u, v, h, { depth, d, sx, track: 0.02 });
-  if (dots) for (const s of [-1, 1]) { const c = uc + s * (W / 2 + dots), r = h * 0.13, n = 8; for (let i = 1; i + 1 < n; i++) { const P = (k: number): V3 => f.p(c + Math.cos((k / n) * 2 * Math.PI) * r, v + h * 0.45 + Math.sin((k / n) * 2 * Math.PI) * r, d + depth); g.face3(P(0), P(i), P(i + 1)); } }
+const WORDS = ['LAWRENCE', 'MARKET'] as const, SUP = 0.52;
+/** `track`: air between the letters; `gap` after the T; `word`: between the other two; `sup`: height and typeface of the raised T. */
+interface Name { depth?: number; d: number; dots?: number; track?: number; gap?: number; word?: number; sup?: readonly [number, CutName] }
+const nameParts = (cut: CutName, h: number, { track = 0.02, gap = 0.42, word = 0.36, sup = [SUP, cut] }: Omit<Name, 'd'>, sx = 1) => ({ a: lettersWidth(cut, 'S', h, 0, sx), b: lettersWidth(sup[1], 'T', h * sup[0], 0, sx), c: WORDS.map((w) => lettersWidth(cut, w, h, track, sx)) as [number, number], word: word * h * sx, near: Math.max(0.02, track) * h, gap: gap * h * sx });
+/** The name with its small raised T, `wide` metres long and centred on uc; dots at both ends of some. */
+function name(g: Geo, f: Sheet, cut: CutName, uc: number, v: number, h: number, wide: number, o: Name): void {
+  const { depth = 0, d, dots, track = 0.02, sup = [SUP, cut] } = o, all = (sx: number) => { const p = nameParts(cut, h, o, sx); return p.a + p.b + p.c[0] + p.word + p.c[1] + p.near + p.gap; }, one = all(1), sx = 1 + (wide - one) / (all(2) - one), p = nameParts(cut, h, o, sx), t = sup[0]; let u = uc - wide / 2;
+  letters(g, f, cut, 'S', u, v, h, { depth, d, sx }); u += p.a + p.near; letters(g, f, sup[1], 'T', u, v + h * (1 - t), h * t, { depth, d, sx }); u += p.b + p.gap; WORDS.forEach((w, i) => { letters(g, f, cut, w, u, v, h, { depth, d, sx, track }); u += p.c[i]! + p.word; });
+  if (dots) for (const s of [-1, 1]) { const c = uc + s * (wide / 2 + dots), r = h * 0.13, n = 8; for (let i = 1; i + 1 < n; i++) { const P = (k: number): V3 => f.p(c + Math.cos((k / n) * 2 * Math.PI) * r, v + h * 0.45 + Math.sin((k / n) * 2 * Math.PI) * r, d + depth); g.face3(P(0), P(i), P(i + 1)); } }
 }
 /** Rowlock arch over an opening: brick band between the head of the window and t further out. */
 function rowlock(g: Geo, f: Face, uc: number, w: number, vs: number, rise: number, t: number, d: number, mat: number, n = 5): void {
@@ -124,7 +127,7 @@ function front(g: Geo, hi: boolean): void {
   for (const a of A) { const D = a.r > 2 ? 0.9 : 0.55, loop = arch(a.uc - a.r, 0.1, a.uc + a.r, a.vs, a.r, hi ? 10 : 4), q = f.sub(0, f.len, 0, -D); g.use(STONE); reveal(g, f, loop, 0, -D); g.use(pane('marketArches')); sheet(g, q, loop); if (!hi) continue;
     g.use(RED); const inn = inset(loop, 0.12); band(g, q, loop, inn, 0.08); const h = 2.55, e = a.r - 0.12, b = q.sub(a.uc - e, a.uc + e, 0.1, 0.02); doors(g, b, 0, 2 * e, h, a.r > 2 ? 4 : 2, { frame: RED, glass: pane('marketArches'), pull: L.brass, d: 0.02, rail: 0.13, panel: a.r > 2 ? 0.25 : 0.75 }); g.use(RED); slab(g, q, a.uc - e, h + 0.05, a.uc + e, h + 0.25, 0.02, 0.14, 'lr'); for (let i = 1; i < (a.r > 2 ? 6 : 4); i++) { const t = (Math.PI * i) / (a.r > 2 ? 6 : 4), y = h + 0.25, R = (() => { let k = 0.2; while (k < 4) { const u = Math.cos(t) * k, v = y + Math.sin(t) * k; if (v <= a.vs ? Math.abs(u) > e : Math.hypot(u, v - a.vs) > e) break; k += 0.05; } return k; })(); beam(g, q.p(a.uc + Math.cos(t) * 0.1, y, 0.05), q.p(a.uc + Math.cos(t) * R, y + Math.sin(t) * R, 0.05), 0.05, 0.05, [0, 0, 1], false); } }
   g.use(BUFF); for (const [a, b] of [[-7.7, -6.95], [-3.98, -3.2], [3.2, 3.98], [6.95, 7.7]] as const) { slab(g, f, c + a, 5.62, c + b, 13.7, 0, 0.12, 'tb'); if (hi) { g.use(STONE); for (const v of [9.25, 13.4]) slab(g, f, c + a - 0.07, v, c + b + 0.07, v + 0.32, 0, 0.2); g.use(BUFF); } } slab(g, f, c - 7.7, 13.72, c + 7.7, 14.35, 0, 0.14);
-  board(g, f, c - 7.7, 14.88, c + 7.7, 16.42, BOARD, CREAM, 0.12); g.use(GOLD); if (hi) name(g, f, 'slab', c, 15.24, 0.84, { d: 0.15, dots: 0.7, sx: 12.6 / nameWidth('slab', 0.84) });
+  board(g, f, c - 7.7, 14.88, c + 7.7, 16.42, BOARD, CREAM, 0.12); g.use(GOLD); if (hi) name(g, f, 'slab', c, 15.24, 0.84, 12.6, { d: 0.15, dots: 0.7 });
   for (const s of [-1, 1]) { const r = s > 0 ? Face.from(7.7, -51.5, 7.7, CZ) : Face.from(-7.7, CZ, -7.7, -51.5); g.use(BRICK); g.quad(r.p(0, 0.1), r.p(r.len, 0.1), r.p(r.len, 20.6), r.p(0, 20.6)); g.use(GREEN); beam(g, [s * 7.98, 20.52, -52.28], [0, 22.42, -52.28], 1.75, 0.26); }
   if (hi) { const p: V3 = [0, 5.75, CZ - 0.1], q: V3 = [0, 7.5, CZ - 2.2]; g.use(M.paintWhite); beam(g, p, q, 0.06, 0.06); flag(g, [0, 6.62, CZ - 1.12], [0.8, -0.6], 0.85, 'canada', [0, 0.64, -0.77], 0.5); }
   // brick wings under the curve of the roof
@@ -155,16 +158,20 @@ function pavilion(g: Geo, s: number, hi: boolean): void {
   // frieze with the name, cornice, pediment, its little roof running back into the big one
   const path = s < 0 ? [-19.2, zN - 0.04, -PX - 0.04, zN - 0.04, -PX - 0.04, zS + 0.04, -19.6, zS + 0.04] : [19.6, zS + 0.04, PX + 0.04, zS + 0.04, PX + 0.04, zN - 0.04, 19.2, zN - 0.04]; g.use(GREEN); sweep(g, path, false, [[0, 0], [0.07, 0], [0.07, 0.2], [0, 0.2]], 8.96); g.use(FRIEZE); sweep(g, path, false, [[0, 0], [0, 1.32]], 9.16, false); g.use(GREEN); sweep(g, path, false, hi ? PROFILE.cornice(0.62, 1.02) : [[0, 0], [0.6, 0.45], [0.6, 1.02], [0, 1.05]], 10.46);
   const [xa, xb] = s < 0 ? [-PX - 0.6, -19.2] : [19.2, PX + 0.6]; g.quad([xa, 11.47, zS + 0.1], [xb, 11.47, zS + 0.1], [xb, 11.47, zN - 0.1], [xa, 11.47, zN - 0.1]);
-  const F = flankFace(s, PX, zN, zS), h = 3.3, pc = U(-48.4), v0 = 11.5, rise = 2.75; g.use(hi ? GREEN : CREAM); sheet(g, F, [[pc - h, v0], [pc + h, v0], [pc, v0 + rise]], [], 0.04);
+  const F = flankFace(s, PX, zN, zS), h = 3.3, pc = U(-48.4), v0 = 11.5, rise = 2.75; g.use(FIELD); sheet(g, F, [[pc - h, v0], [pc + h, v0], [pc, v0 + rise]], [], 0.04);
   g.use(GREEN); for (const e of [-1, 1]) beam(g, F.p(pc + e * (h + 0.22), v0 + 0.04, 0.3), F.p(pc, v0 + rise + 0.2, 0.3), 0.7, 0.3, [0, 1, 0], false); g.use(ROOF); gableSlopes(g, F, pc - h, pc + h, v0 + 0.12, rise + 0.26, 0.62, -6.3, 0.2);
-  if (!hi) return; g.use(BLACK); name(g, F, 'slab', uc, 9.46, 0.74, { d: 0.06, sx: 7.5 / nameWidth('slab', 0.74) }); scrolls(g, F, pc, v0 + 0.08);
+  if (!hi) return; g.use(BLACK); name(g, F, 'black', U(-48.52), 9.39, 0.86, 7.6, { depth: 0.06, d: 0.045, track: 0.13, gap: 0.62, word: 0.62, sup: [0.62, 'slab'] }); scrolls(g, F, pc, v0 + 0.08);
 }
-/** Scrollwork of the pediment: a shield of strapwork in the middle, rolling tendrils to both sides. */
+/** Relief of the pediment: a fan over two linked rings in the middle, a double band that rolls away to both sides, spirals under it. */
 function scrolls(g: Geo, f: Face, uc: number, v0: number): void {
-  g.use(CREAM); const ribbon = (p: V2[], t: number) => { for (let i = 0; i + 1 < p.length; i++) { const a = p[i]!, b = p[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / l) * t, ny = ((b[0] - a[0]) / l) * t; g.quad(f.p(a[0] - nx, a[1] - ny, 0.09), f.p(b[0] - nx, b[1] - ny, 0.09), f.p(b[0] + nx, b[1] + ny, 0.09), f.p(a[0] + nx, a[1] + ny, 0.09)); } };
-  const curl = (cu: number, cv: number, r: number, s: number, a0: number, turns: number, n: number): V2[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + s * t * turns * 2 * Math.PI, q = r * (1 - 0.72 * t); return [cu + Math.cos(a) * q, cv + Math.sin(a) * q]; });
-  for (const s of [-1, 1]) { ribbon(curl(uc + s * 0.62, v0 + 0.62, 0.52, s, s > 0 ? Math.PI : 0, 1.15, 11), 0.05); ribbon(curl(uc + s * 1.5, v0 + 0.36, 0.3, -s, s > 0 ? Math.PI : 0, 1.05, 9), 0.045); ribbon(curl(uc + s * 0.42, v0 + 1.42, 0.3, s, s > 0 ? Math.PI * 1.2 : -0.2 * Math.PI, 1, 8), 0.04); ribbon([[uc + s * 1.8, v0 + 0.16], [uc + s * 2.15, v0 + 0.26], [uc + s * 2.6, v0 + 0.1]], 0.045); }
-  ribbon([[uc, v0 + 0.1], [uc, v0 + 2.05]], 0.07); ribbon(curl(uc, v0 + 0.95, 0.24, 1, 0, 1, 10).map((p, i, l) => (i === l.length - 1 ? l[0]! : [uc + Math.cos((i / 10) * 2 * Math.PI) * 0.24, v0 + 0.95 + Math.sin((i / 10) * 2 * Math.PI) * 0.3])), 0.05);
+  g.use(RELIEF); const ribbon = (p: V2[], t: number) => { for (let i = 0; i + 1 < p.length; i++) { const a = p[i]!, b = p[i + 1]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / l) * t, ny = ((b[0] - a[0]) / l) * t; g.quad(f.p(uc + a[0] - nx, v0 + a[1] - ny, 0.08), f.p(uc + b[0] - nx, v0 + b[1] - ny, 0.08), f.p(uc + b[0] + nx, v0 + b[1] + ny, 0.08), f.p(uc + a[0] + nx, v0 + a[1] + ny, 0.08)); } };
+  const bow = (cu: number, cv: number, ru: number, rv: number, a0: number, a1: number, n: number, shrink = 0): V2[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + (a1 - a0) * t, q = 1 - shrink * t; return [cu + Math.cos(a) * ru * q, cv + Math.sin(a) * rv * q]; });
+  ribbon([[-0.6, 1.34], ...bow(0, 1.36, 0.52, 0.5, Math.PI, 0, 10), [0.6, 1.34]], 0.035); ribbon([[-0.6, 1.34], [-0.2, 1.4], [0.2, 1.4], [0.6, 1.34]], 0.03); ribbon(bow(0, 1.5, 0.27, 0.22, Math.PI, 0, 7), 0.028); ribbon([[-0.27, 1.5], [0.27, 1.5]], 0.025);
+  for (const s of [-1, 1]) {
+    ribbon(bow(s * 0.09, 1.08, 0.17, 0.27, 0, 2 * Math.PI, 11), 0.026); const side = (p: V2[]): V2[] => p.map(([u, v]) => [s * u, v]);
+    ribbon(side([[0, 0.72], [0.4, 0.7], [0.62, 0.84], [0.74, 1.08], [0.95, 1.16], [1.3, 1.12], [1.65, 0.92], [1.95, 0.6], [2.25, 0.14]]), 0.034); ribbon(side([[0, 0.55], [0.5, 0.52], [0.76, 0.68], [0.9, 0.92], [1.2, 0.94], [1.52, 0.74], [1.75, 0.42], [1.86, 0.1]]), 0.03); ribbon(side([[2.05, 0.62], [2.35, 0.5], [2.6, 0.22]]), 0.03);
+    ribbon(side(bow(1.28, 0.42, 0.3, 0.3, -0.5 * Math.PI, 2.1 * Math.PI, 14, 0.75)), 0.03); ribbon(side(bow(0.5, 0.2, 0.26, 0.24, 0, Math.PI, 8)), 0.028); ribbon(side(bow(0.5, 0.2, 0.12, 0.11, 0, Math.PI, 5)), 0.024);
+  }
 }
 
 // ---- flanks and lake end ---------------------------------------------------------------------------------------------------------------------------
@@ -188,7 +195,7 @@ function lakeEnd(g: Geo, hi: boolean): void {
   // green lean-to over the wall, corrugated gable set back behind it, louvre and name
   g.use(SKIRT); const e = ZS + 1.2, yb = 11.35, P = (x: number, z: number, y: number): V3 => [x, y, z]; g.quad(P(-22.2, e, 9.9), P(22.2, e, 9.9), P(20.1, GABLE, yb), P(-20.1, GABLE, yb)); if (hi) { g.use(GREEN); for (let i = 0; i <= 28; i++) { const x = -21.4 + i * 1.5286, k = 20.1 / 22.2; beam(g, P(x, e - 0.02, 9.94), P(x * k, GABLE, yb + 0.03), 0.06, 0.05, [0, 1, 0], false); } }
   const b = Face.from(-25, GABLE, 25, GABLE), top: V2[] = [], n = hi ? 18 : 6; for (let i = 0; i <= n; i++) { const x = lerp(20.9, -20.9, i / n); top.push([25 + x, roofY(x) - 0.12]); } g.use(BROWN); sheet(g, b, [[25 - 20.9, 9.8], [25 + 20.9, 9.8], ...top]);
-  g.use(SKIRT); slab(g, b, 25 - 6.55, 12.55, 25 + 6.85, 14.12, 0, 0.08); g.use(YELLOW); if (hi) name(g, b, 'slab', 25.15, 12.88, 0.92, { d: 0.1, dots: 0.42, sx: 11.6 / nameWidth('slab', 0.92) }); g.use(VOID); slab(g, b, 25 - 14.35, 11.6, 25 - 13.45, 14.1, 0, 0.06); if (hi) { g.use(BROWN); for (let i = 0; i < 9; i++) slab(g, b, 25 - 14.35, 11.68 + i * 0.27, 25 - 13.45, 11.76 + i * 0.27, 0.06, 0.12, 'lr'); }
+  g.use(SKIRT); slab(g, b, 25 - 6.55, 12.55, 25 + 6.85, 14.12, 0, 0.08); g.use(YELLOW); if (hi) name(g, b, 'slab', 25.15, 12.88, 0.92, 11.6, { d: 0.1, dots: 0.42 }); g.use(VOID); slab(g, b, 25 - 14.35, 11.6, 25 - 13.45, 14.1, 0, 0.06); if (hi) { g.use(BROWN); for (let i = 0; i < 9; i++) slab(g, b, 25 - 14.35, 11.68 + i * 0.27, 25 - 13.45, 11.76 + i * 0.27, 0.06, 0.12, 'lr'); }
 }
 
 // ---- terrace ---------------------------------------------------------------------------------------------------------------------------------------

@@ -44,7 +44,7 @@ export const TOWERS: Tower[] = downtown([
   t('w176969075', { mull: 'thin', gloss: 4, spandrel: 0.3, plant: 'top' }),
   t('w367347131', { mull: 'flush', gloss: 5, spandrel: 0.2, crown: 'white' }, { glass: c(98, 124, 142) }),
   t('w680567507 w1551442415', { mull: 'flush', gloss: 4, spandrel: 0.25 }, { glass: TEAL, trim: c(120, 138, 146) }),
-  t('w686163960', { mull: 'thin', gloss: 3, spandrel: 0.4, grid: [1, 0], tone2: c(172, 180, 185) }, { glass: c(88, 108, 122) }),
+  t('w686163960', { mull: 'thin', gloss: 5, spandrel: 0.2, grid: [1, 0], tone2: c(228, 233, 235) }, { glass: c(112, 138, 154) }),
   t('w44076453', { mull: 'thin', gloss: 3, spandrel: 0.3, crown: 'white', plant: 'top' }, { glass: c(110, 140, 152) }),
   t('w44076451', { mull: 'thin', gloss: 4, spandrel: 0.25, crown: 'white' }, { glass: c(118, 150, 160) }),
   t('w25491342', { mull: 'normal', gloss: 4, spandrel: 0.2, fins: [0.18, 1], bal: 'corners', guard: 'clear', slab: 'white', deep: 1.4 }, { glass: c(82, 114, 132), trim: c(176, 184, 188) }),

@@ -16,12 +16,14 @@ import type { LandmarkDef } from './types.ts';
 
 const OX = -609.85, OZ = 329.35;
 
-/** Four barely different pours: each lift of the slip-form weathered to its own shade of tan. */
-const SLIP = [1, 0.985, 1.012, 0.994].map((k, i) => defineMaterial(`lm.cn.concrete${i}`, { color: [0.7 * k, 0.65 * k, 0.583 * k], rough: 0.92, tex: 'concrete_wall' }));
+/** Concrete of the shaft, grey with a touch of brown; every pour of the slip-form has weathered to its own shade. The first is the mean of all. */
+const RAW: V3 = [0.535, 0.497, 0.44], SLIP = [1, 0.97, 1.03, 0.985, 1.015, 0.945, 1.01, 0.99].map((k, i) => defineMaterial(`lm.cn.concrete${i}`, { color: [RAW[0] * k, RAW[1] * k, RAW[2] * k], rough: 0.94, tex: 'concrete_wall' }));
+/** Where work stopped, the seam is dark; patches where it was mended are paler; water has left long dark streaks. */
+const SEAM = defineMaterial('lm.cn.seam', { color: [0.37, 0.34, 0.3], rough: 0.95, tex: 'concrete_wall' }), MENDED = [1.16, 1.28, 0.84].map((k, i) => defineMaterial(`lm.cn.mended${i}`, { color: [RAW[0] * k, RAW[1] * k, RAW[2] * k * 1.02], rough: 0.95, tex: 'concrete' })), STREAK = defineMaterial('lm.cn.streak', { color: [RAW[0] * 0.8, RAW[1] * 0.79, RAW[2] * 0.77], rough: 0.95, tex: 'concrete_wall' });
 /** Surfaces that catch the programmable lights: a row of shades, brightest where the lamps stand. */
 const lit = (n: string, o: { color: V3; rough: number; tex?: 'concrete_wall' }, emits: number[]) => emits.map((emit, i) => defineMaterial(`lm.cn.${n}.lit${i}`, { ...o, emissive: [1, 1, 1], emit, channel: Emit.Led }));
 /** Core above the pod, floodlit from the roof below it. */
-const CORE = lit('core', { color: [0.7, 0.65, 0.583], rough: 0.92, tex: 'concrete_wall' }, [0.34, 0.27, 0.21, 0.165, 0.13, 0.1, 0.08, 0.065, 0.055, 0.05, 0.05, 0.055, 0.07]);
+const CORE = lit('core', { color: RAW, rough: 0.94, tex: 'concrete_wall' }, [0.34, 0.27, 0.21, 0.165, 0.13, 0.1, 0.08, 0.065, 0.055, 0.05, 0.05, 0.055, 0.07]);
 /** The white ring round the microwave dishes glows from its lower lip upwards. */
 const RADOME = lit('radome', { color: [0.91, 0.915, 0.91], rough: 0.5 }, [0.95, 0.78, 0.62, 0.48, 0.37, 0.28, 0.21, 0.16]), RADOME_SEAM = defineMaterial('lm.cn.radome.seam', { color: [0.78, 0.79, 0.79], rough: 0.6 });
 /** Ribbed aluminium of the bands, ribs a hand wide; the same in dark on the roof under the Edge Walk. */
@@ -29,7 +31,7 @@ const RIB = defineMaterial('lm.cn.rib', { color: [0.76, 0.765, 0.785], rough: 0.
 const RED = defineMaterial('lm.cn.red', { color: [0.62, 0.07, 0.11], rough: 0.5 });
 const MAST = lit('mast', { color: [0.89, 0.89, 0.885], rough: 0.5 }, [0.42, 0.3, 0.22]);
 /** Concrete rim of the lookout, its underside washed by lamps. */
-const RIM = lit('rim', { color: [0.7, 0.655, 0.585], rough: 0.88 }, [0.1, 0.32]);
+const RIM = lit('rim', { color: [0.56, 0.522, 0.465], rough: 0.88 }, [0.1, 0.32]);
 /** Grey panels between the white ring and the hole it leaves round the shaft; the ribbed wall inside the hole. */
 const UNDER = defineMaterial('lm.cn.under', { color: [0.55, 0.555, 0.565], rough: 0.6, metal: 0.15 }), INNER = defineMaterial('lm.cn.inner', { color: [0.27, 0.225, 0.2], rough: 0.8, tex: 'metal_corrugated', texSize: 5, noSnow: true });
 const MAST_GREY = defineMaterial('lm.cn.mast.grey', { color: [0.55, 0.56, 0.57], rough: 0.55 });
@@ -60,11 +62,11 @@ function outline(y: number): V2[] {
 
 function shaft(g: Geo, hi: boolean, panes: Geo): void {
   const rand = rng(1976), top = 341.6, ys: number[] = [0];
-  while (ys[ys.length - 1]! < top) ys.push(Math.min(top, ys[ys.length - 1]! + (hi ? 3.6 + rand() * 5.2 : 38)));
+  while (ys[ys.length - 1]! < top) ys.push(Math.min(top, ys[ys.length - 1]! + (hi ? 1.3 + rand() * rand() * 5.4 : 38)));
   const n = ys.length - 1;
   let prev = -1;
   for (let i = 0; i < n; i++) {
-    const a = outline(ys[i]!), b = outline(ys[i + 1]!); let k = Math.floor(rand() * 4); if (k === prev) k = (k + 1) % 4; prev = k; if (!hi) k = 0;
+    const a = outline(ys[i]!), b = outline(ys[i + 1]!); let k = Math.floor(rand() * 8); if (k === prev) k = (k + 1) % 8; prev = k; if (!hi) k = 0;
     for (let q = 0; q < 24; q++) {
       const j = (q + 1) % 24, side = q % 8; if (side === 6) continue; // lift glazing is built separately
       g.use(SLIP[k]!);
@@ -72,12 +74,20 @@ function shaft(g: Geo, hi: boolean, panes: Geo): void {
       g.quad([A[0], y0, A[1]], [B[0], y0, B[1]], [C[0], y1, C[1]], [D[0], y1, D[1]], [[0, y0], [w, y0], [w, y1], [0, y1]]);
     }
   }
+  if (hi) { // what time has left on it: seams all the way round, mended places, streaks below them
+    /** A flat piece on side q of the shaft from u0 to u1 (0..1 along it) and y0 to y1. */
+    const on = (q: number, u0: number, u1: number, y0: number, y1: number, d: number): void => { const a = outline(y0), b = outline(y1), j = (q + 1) % 24, A = a[q]!, B = a[j]!, C = b[j]!, D = b[q]!, w = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = (-(B[1] - A[1]) / w) * d, nz = ((B[0] - A[0]) / w) * d, P = (p: V2, e: V2, u: number, y: number): V3 => [p[0] + (e[0] - p[0]) * u + nx, y, p[1] + (e[1] - p[1]) * u + nz]; g.quad(P(A, B, u0, y0), P(A, B, u1, y0), P(D, C, u1, y1), P(D, C, u0, y1), [[u0 * w, y0], [u1 * w, y0], [u1 * w, y1], [u0 * w, y1]]); };
+    const flat = Array.from({ length: 24 }, (_, q) => q).filter((q) => q % 8 !== 6), wide = flat.filter((q) => q % 8 === 0 || q % 8 === 4 || q % 8 === 2);
+    g.use(SEAM); for (let y = 31; y < 330; y += 27 + rand() * 19) for (const q of flat) on(q, 0, 1, y, y + 0.09 + 0.08 * rand(), 0.012);
+    for (let i = 0; i < 150; i++) { const q = wide[Math.floor(rand() * wide.length)]!, y = 6 + 318 * rand() * (0.45 + 0.55 * rand()), l = q % 8 === 2 ? 5.3 : legReach(y) - 6, w = Math.min(0.5, (0.35 + 1.5 * rand() * rand()) / l), u = 0.04 + rand() * (0.92 - w); g.use(MENDED[Math.floor(rand() * 3)]!); on(q, u, u + w, y, y + 0.3 + 0.9 * rand(), 0.016); }
+    g.use(STREAK); for (let i = 0; i < 46; i++) { const q = wide[Math.floor(rand() * wide.length)]!, y = 12 + 300 * rand(), l = q % 8 === 2 ? 5.3 : legReach(y) - 6, w = Math.min(0.3, (0.12 + 0.5 * rand()) / l), u = 0.03 + rand() * (0.94 - w); on(q, u, u + w, y, y + 2.5 + 11 * rand() * rand(), 0.01); }
+  }
   // lift blocks: concrete piers either side of a strip of glass that is set back between them
   for (const a of LEGS) {
     const own = a === RIDE, m = (a - 60) * D2R, c = Math.cos(m), s = Math.sin(m), f = Face.from(c * 7.5 - s * 2.7, s * 7.5 + c * 2.7, c * 7.5 + s * 2.7, s * 7.5 - c * 2.7), IN = WELL.pier - 7.5, gl = f.sub(0, f.len, 0, IN), bay = new Bay(a - 60), leg = LEGS.indexOf(a);
-    const step = hi ? 49 : top; let k = 1;
+    const step = hi ? 4.9 : top; let k = 1;
     for (let y = 0; y < top - 1; y += step) {
-      const y1 = Math.min(top, y + step); g.use(SLIP[k++ % 4]!);
+      const y1 = Math.min(top, y + step); g.use(SLIP[hi ? (k++ * 5) % 8 : 0]!);
       g.quad(f.p(0, y), f.p(0.72, y), f.p(0.72, y1), f.p(0, y1)); g.quad(f.p(4.68, y), f.p(5.4, y), f.p(5.4, y1), f.p(4.68, y1));
       g.quad(f.p(0.72, y), f.p(0.72, y, IN), f.p(0.72, y1, IN), f.p(0.72, y1)); g.quad(f.p(4.68, y, IN), f.p(4.68, y), f.p(4.68, y1), f.p(4.68, y1, IN));
     }

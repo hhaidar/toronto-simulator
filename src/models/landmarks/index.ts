@@ -78,6 +78,7 @@ import { UOFT_CAMPUS } from './uoft-campus.ts';
 import { chesterHill } from './chester-hill.ts';
 import { downtown, onSheet } from '../../shared/sheets.ts';
 import { LIBERTY_METRO, PAI_HOUSE, TO_NE_HOUSE } from './grounds.ts';
+import { frontJohn } from './front-john.ts';
 import { loblaws } from './loblaws.ts';
 import { RING as LOBLAWS_RING } from './loblaws-plan.ts';
 
@@ -92,6 +93,6 @@ export const LANDMARKS: LandmarkDef[] = [...downtown([
   cnTower, towerSquare, rogersCentre, cityHall, nathanPhillipsSquare, squareLandings, oldCityHall, unionStation, ...UNION_PLATFORMS, royalYork, ...YONGE_STREET, flatiron, royThomsonHall,
   stJames, stMichaels, metropolitan, jarvisBaptist, stGeorgesGreek, firstLutheran, allSaints, ocad, arena, artGallery, aquarium, osgoode, stLawrenceMarket, stLawrenceHall, stLawrenceNorth, campbellHouse, universityAvenue,
   hockeyHall, roundhouse, railwayPark, locomotives, canadaLife, fourSeasons, royalAlexandra, princessOfWales, tiffLightbox, walkOfFame, queenSpadina,
-  queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
+  queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, frontJohn, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
   ...WEST_SIDE.filter((l) => l.x > WORLD.minX), ...BENTWAY,
 ]), ...onSheet('queenspark', [legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS]), ...onSheet('valley', [...WYNFORD, ...DON_MILLS, chesterHill])];

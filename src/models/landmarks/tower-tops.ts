@@ -27,6 +27,10 @@ export interface TowerTop {
 const T = {
   /** Underside of the roofs of ICE, lit from the deck below them. */ soffit: defineMaterial('lm.top.soffit', { color: [0.84, 0.85, 0.85], rough: 0.6, emissive: [1, 0.84, 0.62], emit: 0.5, channel: Emit.Night }),
   /** A line of light. */ line: defineMaterial('lm.top.line', { color: [0.92, 0.93, 0.93], rough: 0.4, emissive: [1, 0.96, 0.9], emit: 3.4, channel: Emit.Night }),
+  /** TD Terrace: thin light at every storey, green near the top, bright along the edges; what lies in the dark behind its terraces; the glass over its roof. */
+  storey: defineMaterial('lm.top.storey', { color: [0.9, 0.91, 0.91], rough: 0.45, emissive: [1, 0.92, 0.78], emit: 1.9, channel: Emit.Night }), green: defineMaterial('lm.top.green', { color: [0.86, 0.9, 0.87], rough: 0.45, emissive: [0.08, 1, 0.34], emit: 3, channel: Emit.Night }), edge: defineMaterial('lm.top.edge', { color: [0.92, 0.93, 0.93], rough: 0.4, emissive: [1, 0.9, 0.72], emit: 2.6, channel: Emit.Night }),
+  green2: defineMaterial('lm.top.green2', { color: [0.86, 0.9, 0.87], rough: 0.45, emissive: [0.08, 1, 0.34], emit: 1.1, channel: Emit.Night }), storey2: defineMaterial('lm.top.storey2', { color: [0.9, 0.91, 0.91], rough: 0.45, emissive: [1, 0.92, 0.78], emit: 0.8, channel: Emit.Night }),
+  recess: defineMaterial('lm.top.recess', { color: [0.045, 0.05, 0.055], rough: 0.35, noSnow: true, emissive: [1, 0.82, 0.58], emit: 0.012, channel: Emit.Night }), vault: defineMaterial('lm.top.vault', { color: [0.36, 0.42, 0.46], rough: 0.12, glass: true, emissive: [0.1, 1, 0.4], emit: 0.006, channel: Emit.Night }), band: defineMaterial('lm.top.band', { color: [0.87, 0.89, 0.9], rough: 0.42 }),
   /** Screens of glass with nothing behind them but the sky. */ screen: defineMaterial('lm.top.screen', { color: [0.42, 0.5, 0.52], rough: 0.06, glass: true, noSnow: true, emissive: [0.92, 0.96, 1], emit: 0.16, channel: Emit.Night }),
 };
 const WHITE = L.steelWhite;
@@ -84,19 +88,44 @@ function ice(g: Geo, lo: boolean): void {
     beacon(g, c[0]! - 4, y + 1.5, c[1]! - 4, 0.3);
   }
 }
-/** TD Terrace: a white edge follows the whole outline of the sail on its broad sides. */
+/** The four sides of TD Terrace at a height: x of the west and east wall, z of the north and south wall. Where the top curves, the side ends on the curve. */
+function sail(y: number): { w: number; e: number; n: number; s: number } {
+  const t = (y - 14) / 78, on = (from: number, to: number, step: 1 | -1): number => { for (let i = from; i !== to; i += step) { const [x0, y0] = TERRACE[i]!, [x1, y1] = TERRACE[i + step]!; if (y >= Math.min(y0, y1) && y <= Math.max(y0, y1) && y0 !== y1) return x0 + ((x1 - x0) * (y - y0)) / (y1 - y0); } return TERRACE[to]![0]; }, last = TERRACE.length - 1, [wx, wy] = TERRACE[0]!, [ex, ey] = TERRACE[last]!, peak = TERRACE.findIndex((p) => p[1] === 240);
+  return { w: y < 92 ? -364.9 - 3 * t : y < wy ? -367.9 + ((wx + 367.9) * (y - 92)) / (wy - 92) : on(0, peak, 1), e: y < 92 ? -303.2 + 2.8 * t : y < ey ? -300.4 + ((ex + 300.4) * (y - 92)) / (ey - 92) : on(last, peak + 1, -1), n: y < 92 ? 88.8 - 0.8 * t : terraceSide(y, false), s: y < 92 ? 132 + 0.7 * t : terraceSide(y, true) };
+}
+/** TD Terrace: white edges along its corners and over the curve of the top, a line of light at every storey, green in the highest quarter, two terraces cut into its west and its east side, and a lattice over the glass of the roof. */
 function terrace(g: Geo, lo: boolean): void {
-  const line: [number, number][] = [[-364.9, 14], [-367.9, 92], ...TERRACE.map(([x, y]): [number, number] => [x, y]), [-300.4, 92], [-303.2, 14]]; g.use(WHITE);
+  const S: V3 = [0, 0, 1], N: V3 = [0, 0, -1], out = 0.34, FLOORS = [...Array.from({ length: 19 }, (_, k) => 17.9 + k * 3.9), ...Array.from({ length: 37 }, (_, k) => 92 + k * 4.0014)].filter((y) => y > 27 && y < 239);
+  // edges: up the four corners and over the top
+  const line: [number, number][] = [[-364.9, 14], [-367.9, 92], ...TERRACE.map(([x, y]): [number, number] => [x, y]), [-300.4, 92], [-303.2, 14]];
   for (const south of [true, false]) for (let i = 1; i < line.length; i++) {
-    const [ax, ay] = line[i - 1]!, [bx, by] = line[i]!, z = (y: number) => (y < 92 ? (south ? 132 + ((y - 14) / 78) * 0.7 : 88.8 - ((y - 14) / 78) * 0.8) : terraceSide(y, south)), l = Math.hypot(bx - ax, by - ay), ix = ((by - ay) / l) * 0.5, iy = (-(bx - ax) / l) * 0.5; // (inwards: the outline runs clockwise as seen from the south)
-    const a: V3 = [ax + ix, ay + iy, z(ay)], b: V3 = [bx + ix, by + iy, z(by)]; bar(g, a, b, [0, 0, south ? 1 : -1], 1, 0.22, lo);
+    const [ax, ay] = line[i - 1]!, [bx, by] = line[i]!, z = (y: number) => (south ? sail(y).s : sail(y).n), l = Math.hypot(bx - ax, by - ay), nx = (-(by - ay) / l), ny = (bx - ax) / l, c = south ? 1 : -1; // (nx, ny: outwards)
+    const P = (x: number, y: number, k: number, d: number): V3 => [x + nx * k, y + ny * k, z(y) + c * d]; g.use(WHITE); bar(g, P(ax, ay, -0.3, 0), P(bx, by, -0.3, 0), south ? S : N, 0.7, 0.2, lo);
+    g.use(T.edge); bar(g, P(ax, ay, 0.05, 0.12), P(bx, by, 0.05, 0.12), south ? S : N, lo ? 0.34 : 0.16, 0.12, lo); bar(g, P(ax, ay, 0.02, -0.1), P(bx, by, 0.02, -0.1), [nx, ny, 0], lo ? 0.34 : 0.16, 0.12, lo);
+  }
+  // a line of light under every storey's white band; over the curve they run across it
+  const h = lo ? 0.3 : 0.13; for (const y of FLOORS) { const q = sail(y); const sides: [V3, V3, V3][] = [[[q.w, y, q.s], [q.e, y, q.s], S], [[q.e, y, q.n], [q.w, y, q.n], N], [[q.w, y, q.n], [q.w, y, q.s], [-1, 0, 0]], [[q.e, y, q.s], [q.e, y, q.n], [1, 0, 0]]]; for (const [a, b, n] of sides) { const P = (p: V3, v: number): V3 => [p[0] + n[0] * 0.02, y + v, p[2] + n[2] * 0.02]; g.use(T.band); bar(g, P(a, 0.5), P(b, 0.5), n, 1.05, out, lo); g.use(y > 186 ? (lo ? T.green2 : T.green) : lo ? T.storey2 : T.storey); bar(g, P(a, -0.06), P(b, -0.06), n, h, out + 0.02, true); } }
+  // terraces cut into the narrow sides, two storeys high: dark behind a frame, with a floor, a rail and a loop of light
+  for (const y of [100, 184]) for (const west of [true, false]) {
+    const q = sail(y + 4), x = (v: number, d: number): number => (west ? sail(v).w - d : sail(v).e + d), n: V3 = [west ? -1 : 1, 0, 0], z0 = q.n + 3.6, z1 = q.s - 3.6, [a, b] = west ? [z0, z1] : [z1, z0], P = (z: number, v: number, d: number): V3 => [x(v, d), v, z], s = Math.sign(b - a);
+    g.use(T.recess); g.quad(P(a, y, 0.3), P(b, y, 0.3), P(b, y + 8, 0.3), P(a, y + 8, 0.3)); g.use(WHITE); for (const v of [y, y + 8]) bar(g, P(a - s * 0.3, v, 0.28), P(b + s * 0.3, v, 0.28), n, 0.55, 0.3, lo); for (const z of [a, b]) bar(g, P(z, y, 0.28), P(z, y + 8, 0.28), n, 0.55, 0.3, lo);
+    g.use(T.edge); for (const v of [y + 0.42, y + 7.58]) bar(g, P(a + s * 0.42, v, 0.32), P(b - s * 0.42, v, 0.32), n, lo ? 0.3 : 0.16, 0.12, true); for (const z of [a + s * 0.42, b - s * 0.42]) bar(g, P(z, y + 0.42, 0.32), P(z, y + 7.58, 0.32), n, lo ? 0.3 : 0.16, 0.12, true); if (lo) continue;
+    g.use(L.alu); bar(g, P(a, y + 1.5, 0.31), P(b, y + 1.5, 0.31), n, 0.09, 0.08, true); bar(g, P(a, y + 4.1, 0.31), P(b, y + 4.1, 0.31), n, 0.35, 0.05, true); for (let k = 1; k < 9; k++) bar(g, P(a + ((b - a) * k) / 9, y + 0.2, 0.31), P(a + ((b - a) * k) / 9, y + 7.8, 0.31), n, 0.14, 0.05, true);
+  }
+  // the roof: a skin of glass over the curve, white bars across it and along it
+  const top = TERRACE.slice(0, lo ? -1 : TERRACE.length), up = (i: number): V3 => { const a = top[Math.max(0, i - 1)]!, b = top[Math.min(top.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l, 0]; };
+  for (let i = 1; i < top.length; i++) {
+    const [ax, ay] = top[i - 1]!, [bx, by] = top[i]!, l = Math.hypot(bx - ax, by - ay), n: V3 = [-(by - ay) / l, (bx - ax) / l, 0], A = up(i - 1), B = up(i), za = [sail(ay).n, sail(ay).s] as const, zb = [sail(by).n, sail(by).s] as const, P = (t: number, u: number, d: number): V3 => { const zn = za[0] + (zb[0] - za[0]) * t, zs = za[1] + (zb[1] - za[1]) * t; return [ax + (bx - ax) * t + (A[0] + (B[0] - A[0]) * t) * d, ay + (by - ay) * t + (A[1] + (B[1] - A[1]) * t) * d, zn + (zs - zn) * u]; };
+    g.use(T.vault); g.quad(P(0, 0, 0.12), P(0, 1, 0.12), P(1, 1, 0.12), P(1, 0, 0.12)); g.use(WHITE); const many = lo ? 7 : 14, rows = Math.max(1, Math.round(l / (lo ? 6 : 3)));
+    for (let k = 0; k <= rows; k++) { if (k === rows && i < top.length - 1) break; bar(g, P(k / rows, 0, 0.12), P(k / rows, 1, 0.12), n, lo ? 0.4 : 0.26, 0.1, lo); }
+    for (let k = 0; k < many; k++) for (let r = 0; r < rows; r++) { const f = (k + r) % 2, u0 = (k + f) / many, u1 = (k + 1 - f) / many; bar(g, P(r / rows, u0, 0.12), P((r + 1) / rows, u1, 0.12), n, lo ? 0.3 : 0.17, 0.08, true); }
   }
 }
 /** Ten York: an open crown of glass between white trusses, its top line falling to the east, with upright lines of light. */
 function tenYork(g: Geo, lo: boolean): void {
   const top = (x: number) => 224 - ((x + 236) / 49) * 6, line = [...TEN_YORK, TEN_YORK[0]!].map(([x, z]) => [x, z, top(x)] as const); screen(g, line, 216.4, lo, 3.1, 3.4); g.use(WHITE);
   for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1]!, [bx, bz] = line[i]!, l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 6.2), f = facing(ax, az, bx, bz); if (l < 7) continue;
-    for (let k = 0; k < n; k++) { const P = (t: number, h: number): V3 => { const x = ax + (bx - ax) * t; return [x, 216.6 + (top(x) - 217.2) * h, az + (bz - az) * t]; }; bar(g.use(WHITE), P(k / n, 0), P((k + 1) / n, 1), f, 0.2, 0.16, lo); bar(g, P((k + 1) / n, 0), P(k / n, 1), f, 0.2, 0.14, lo); bar(g.use(T.line), P((k + 0.5) / n, 0), P((k + 0.5) / n, 1), f, 0.14, 0.2, lo); } }
+    for (let k = 0; k < n; k++) { const P = (t: number, h: number): V3 => { const x = ax + (bx - ax) * t; return [x, 216.6 + (top(x) - 217.2) * h, az + (bz - az) * t]; }; bar(g.use(WHITE), P(k / n, 0), P((k + 1) / n, 1), f, 0.2, 0.16, lo); bar(g, P((k + 1) / n, 0), P(k / n, 1), f, 0.2, 0.14, lo); bar(g.use(T.edge), P((k + 0.5) / n, 0), P((k + 0.5) / n, 1), f, 0.26, 0.2, lo); } }
   // the two posts of the bow run up through all storeys
   g.use(WHITE); for (const [x, z] of [[-235.2, 622.5], [-234.8, 627.8]] as const) beam(g, [x, 21, z], [x, 225, z], 0.9, 0.9, [1, 0, 0], !lo); beacon(g, -235.2, 225, 622.5);
 }

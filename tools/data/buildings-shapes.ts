@@ -13,7 +13,7 @@ import { downtown } from '../../src/shared/sheets.ts';
 
 /** A corner of the plan and, where the wall over it leans or ends at a slope, the x, y, z where it ends. Order: north-west, south-west, south-east, north-east. */
 type Corner = readonly [number, number] | readonly [number, number, number, number, number];
-interface Piece extends Clothes {
+interface Piece extends Clothes { /** its own number where two towers of one house stand side by side: each wears its own lit crown */ seed?: number;
   ring: readonly Corner[]; y0: number; /** Pieces of one shaft share `y1`, or their storeys would not meet. */ y1: number;
   tier?: 1 | 2; /** nothing is scattered over its roof */ bare?: boolean;
 }
@@ -111,8 +111,8 @@ const SHAPES: readonly Shape[] = downtown([
     { ring: [[-434.9, 11.7], [-435.2, 72.1], [-402.1, 72.2], [-402.1, 69], [-398.3, 69], [-398.3, 15.1], [-401.8, 15.1], [-401.8, 11.7]], y0: 170.4, y1: 178.6 }, { ring: box(-398.3, 11.8, -392.3, 72.4), y0: 170.4, y1: 181, bare: true }, { ring: [[-397.3, 11.8, -396.3, 186.3, 11.8], [-397.3, 72.4, -396.3, 186.3, 72.4], [-392.3, 72.4, -395.7, 186.3, 72.4], [-392.3, 11.8, -395.7, 186.3, 11.8]], y0: 181, y1: 186.4, bare: true },
     { ring: box(-420.3, 40, -407, 55.6), y0: 178, y1: 181.4, tier: 2, look: LOUVRE },
   ] },
-  { name: 'Harbour Plaza East', osm: 'w301418957', at: [-18, 590, 18], from: 36, pieces: [{ ring: [[-26.5, 581.4], [-28.3, 589.6], [-24.8, 610.3], [0.1, 606.3], [-5, 574.1]], y0: 36, y1: 227.8, bare: true, name: 'Harbour Plaza' }, { ring: [[-24.8, 582.1], [-26.5, 588.5], [-23.5, 608.4], [-1.7, 604.9], [-5.9, 579.1]], y0: 227, y1: 233.8, tier: 2, look: DARK }] },
-  { name: 'Harbour Plaza West', osm: 'w301418957', at: [-57, 577, 18], from: 36, pieces: [{ ring: [[-74.5, 565.9], [-69.7, 596.2], [-48.6, 589.1], [-46.5, 580], [-50, 557.8]], y0: 36, y1: 218.2, bare: true, name: 'Harbour Plaza' }, { ring: [[-72.7, 566.5], [-68.8, 591.5], [-50.2, 588.5], [-48.3, 579.9], [-51, 563]], y0: 217.4, y1: 224.9, tier: 2, look: DARK }] },
+  { name: 'Harbour Plaza East', osm: 'w301418957', at: [-18, 590, 18], from: 36, pieces: [{ ring: [[-26.5, 581.4], [-28.3, 589.6], [-24.8, 610.3], [0.1, 606.3], [-5, 574.1]], y0: 36, y1: 227.8, bare: true, name: 'Harbour Plaza', skin: { crown: 'white' } }, { ring: [[-24.8, 582.1], [-26.5, 588.5], [-23.5, 608.4], [-1.7, 604.9], [-5.9, 579.1]], y0: 227, y1: 233.8, tier: 2, look: DARK }] },
+  { name: 'Harbour Plaza West', osm: 'w301418957', at: [-57, 577, 18], from: 36, pieces: [{ ring: [[-74.5, 565.9], [-69.7, 596.2], [-48.6, 589.1], [-46.5, 580], [-50, 557.8]], y0: 36, y1: 218.2, bare: true, seed: 50711, name: 'Harbour Plaza', skin: { crown: 'white' } }, { ring: [[-72.7, 566.5], [-68.8, 591.5], [-50.2, 588.5], [-48.3, 579.9], [-51, 563]], y0: 217.4, y1: 224.9, tier: 2, seed: 50711, look: DARK }] },
   // a glass ship: a stack of white balconies in the bow, and along either side a white wall of ribs that stops short of the top
   { name: 'Ten York', osm: 'w301418954', from: 21.75, pieces: [
     { ring: TEN_YORK, y0: 21.7, y1: 216.4, bare: true, skin: { bal: 'bands', walls: [1, 7], deep: 1.8, guard: 'white', grid: undefined, share: 0.1, crown: 'none' } },
@@ -140,7 +140,7 @@ export function reshape(file: BuildingsFile, keys: string[], log: (s: string) =>
     for (const i of mine) { const b = B[i]!; if (b.y0 < 0.5) { b.y1 = s.from; b.roof = 0; } else free.push(i); }
     for (const p of s.pieces) {
       const lean = p.ring.some((q) => q.length > 2), tier = p.tier ?? 1, look = { style: like.style, wall: like.wall, glass: like.glass, trim: like.trim, floorH: like.floorH, bayW: like.bayW, use: like.use, balcony: p.skin?.bal === 'none' ? 0 : Math.max(like.balcony, p.skin?.bal ? 1 : 0), ...p.look }, skin = { ...like.skin, ...p.skin };
-      const r: BuildingRec = { ...(tier < 2 && (p.name ?? like.name) ? { name: p.name ?? like.name! } : {}), osm: s.osm, outer: p.ring.flatMap((q) => [r2(q[0]), r2(q[1])]), y0: p.y0, y1: p.y1, ...look, groundH: 4, roof: 0, tier, seed: like.seed, frontage: [], ...(Object.keys(skin).length && tier < 2 ? { skin } : {}), ...(lean ? { crest: p.ring.flatMap((q) => (q.length > 2 ? [r2(q[2]!), r2(q[3]!), r2(q[4]!)] : [r2(q[0]), p.y1, r2(q[1])])) } : {}), ...(p.bare ? { bare: true as const } : {}) };
+      const r: BuildingRec = { ...(tier < 2 && (p.name ?? like.name) ? { name: p.name ?? like.name! } : {}), osm: s.osm, outer: p.ring.flatMap((q) => [r2(q[0]), r2(q[1])]), y0: p.y0, y1: p.y1, ...look, groundH: 4, roof: 0, tier, seed: p.seed ?? like.seed, frontage: [], ...(Object.keys(skin).length && tier < 2 ? { skin } : {}), ...(lean ? { crest: p.ring.flatMap((q) => (q.length > 2 ? [r2(q[2]!), r2(q[3]!), r2(q[4]!)] : [r2(q[0]), p.y1, r2(q[1])])) } : {}), ...(p.bare ? { bare: true as const } : {}) };
       const at = free.shift(); if (at === undefined) { B.push(r); keys.push(`${keys[mine[0]!]}+shape${made}`); } else B[at] = r; made++;
     }
     for (const i of free) gone.add(i);

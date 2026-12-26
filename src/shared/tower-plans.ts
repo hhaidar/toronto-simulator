@@ -21,7 +21,7 @@ export const flanked = (plan: Plan, at: readonly number[], w: number): [number, 
 });
 
 /** TD Terrace, Front Street: the line its top falls along from west to east, and where its south and north side stand at a height above 92 m, their widest place. */
-export const TERRACE: readonly (readonly [x: number, y: number])[] = [[-362.1, 236], [-360.2, 239.2], [-357.5, 240], [-352.5, 240], [-349, 238.3], [-316, 215], [-311.5, 210.6], [-308.4, 206], [-306.3, 201]];
+export const TERRACE: readonly (readonly [x: number, y: number])[] = [[-362.4, 232], [-361.4, 236.2], [-359.6, 238.8], [-356.6, 240], [-352.5, 240], [-346, 238], [-337.5, 233.6], [-329, 228.2], [-321.5, 222.2], [-315.6, 215.8], [-311.2, 208.8], [-308.2, 201], [-306.2, 192]];
 export const terraceSide = (y: number, south: boolean): number => r2(south ? 132.7 - (y - 92) * 0.0189 : 88 + (y - 92) * 0.0203);
 
 /** SkyTower: a barrel, widest at two thirds of its height. */
