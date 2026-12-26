@@ -16,9 +16,9 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   var o: VertexOutput; let batch = batches[input.instanceIndex]; let i = u32(input.aCorner.z); o.vQ = vec2f(0.0); o.vTree = 0u; o.vPixel = vec2f(1.0); o.position = vec4f(0.0, 0.0, -1.0, 1.0);
   if (i >= batch.y) { return o; }
   let id = batch.x + i; let t = tree(trees[id]); let ground = treeFoot(trees[id]); let kind = u32(t.w); let k = KIND[kind]; let c = vec3f(t.x, ground + t.z * k.z, t.y); let to = frame.camPos.xyz - c; let d = length(to); let flat_ = length(to.xz);
-  let near = select(uniform.reach, uniform.reachLow, isLow(kind)); let end = lastSeen(kind, t.z); let share = smoothstep(near * 0.86, near, flat_) * smoothstep(end, end * 0.8, flat_); if (share <= 0.0) { return o; }
+  let near = select(uniform.reach, uniform.reachLow, isLow(kind)); let end = lastSeen(kind, t.z); let share = smoothstep(near * CHANGE.x, near * CHANGE.y, flat_) * smoothstep(end, end * 0.8, flat_); if (share <= 0.0) { return o; }
   let v = to / d; let right = normalize(vec3f(v.z, 0.0, -v.x) + vec3f(1e-5, 0.0, 0.0)); let up = cross(v, right); let pixel = d * 2.0 * frame.camFwd.w * frame.res.w;
-  let half_ = vec2f(k.x * 1.22, max(k.y * 1.16, k.z)) * t.z + pixel; let q = input.aCorner.xy * half_;
+  let half_ = vec2f(k.x * 1.30, max(k.y * 1.24, k.z)) * t.z + pixel; let q = input.aCorner.xy * half_;
   o.position = frame.viewProj * onLand(c + right * q.x + up * q.y); o.vQ = q; o.vTree = id; o.vPixel = vec2f(pixel, share); return o;
 }
 //FRAGMENT
@@ -51,7 +51,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   // the nearest leaf mass along the line of sight; ragged at the rim, and the masses grow into each other
   var best = -1e9; var n = v; var at = vec3f(0.0); var rim = 0.0; var tone = vec4f(0.5);
   for (var i = 0u; i < MASSES; i++) {
-    let m = masses[shape + i] * t.z; let q = vec3f(m.x * cs.x - m.z * cs.y, m.y, m.x * cs.y + m.z * cs.x); let d = p - q; let b = dot(d, v); let e = d - b * v; let r2 = m.w * m.w; let s = r2 - dot(e, e); if (s <= 0.0) { continue; }
+    let m = masses[shape + i] * vec4f(1.0, 1.0, 1.0, 1.07) * t.z; let q = vec3f(m.x * cs.x - m.z * cs.y, m.y, m.x * cs.y + m.z * cs.x); let d = p - q; let b = dot(d, v); let e = d - b * v; let r2 = m.w * m.w; let s = r2 - dot(e, e); if (s <= 0.0) { continue; }
     let z = sqrt(s); let far = -b + z; if (far + 0.3 * m.w <= best) { continue; } let hp = p + v * far; let edge = s / r2; let g = leaves(hp + c, clump, fp, ww);
     let real = far + (g.y - 0.5) * 0.6 * m.w; if (real <= best || edge < 0.95 * g.x - 0.12) { continue; } best = real; at = hp; n = (e + v * z) / m.w; rim = edge; tone = g;
   }

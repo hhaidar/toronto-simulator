@@ -18,7 +18,7 @@ import { WILD_KINDS, wildCrown, WILD_WGSL } from './wildkinds.ts';
 
 const BATCH = 64;
 /** Detailed trees at most, how far out, and leaf sprays per mass. */
-const NEAREST = 420, REACH = 115, SPRAYS = 9;
+const NEAREST = VALLEY ? 540 : 420, REACH = VALLEY ? 100 : 115, SPRAYS = 9;
 /** In the Don Valley bushes and grass have a place of their own among the detailed ones, and end where nobody sees them any more. */
 const LOWEST = VALLEY ? 520 : 0, REACH_LOW = 48, SEEN_LOW = 900;
 /** Leaf masses per crown, crowns per kind of tree. */
@@ -54,7 +54,7 @@ export const WOOD_WGSL = (VALLEY ? wildSrc : woodSrc).replaceAll('/*SIZES*/', si
 export class Wood {
   /** All plain trees in one draw; the detailed ones in another. */ readonly plain: pc.MeshInstance; readonly near: pc.MeshInstance;
   private readonly groves: Grove[]; /** first tree and number of trees of every batch to draw */ private readonly batches: Uint32Array; private readonly batchBuf: pc.StorageBuffer; private readonly order: { d: number; g: Grove }[]; private readonly shown: { d: number; g: Grove }[] = [];
-  private readonly trees: Float32Array; private readonly list = new Uint32Array(NEAREST + LOWEST); private readonly picked: pc.StorageBuffer; private readonly last = [1e9, 1e9, 1e9];
+  private readonly trees: Float32Array; private readonly list = new Uint32Array(NEAREST + LOWEST); private readonly picked: pc.StorageBuffer; private readonly last = [1e9, 1e9, 1e9]; /** How far the detailed ones reach now. */ private readonly now = [0, 0];
   constructor(device: pc.GraphicsDevice, maps: LandMaps, frame: pc.StorageBuffer, noise: pc.Texture) {
     const mat = wgslMaterial('Wood', WOOD_WGSL, { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE });
     const bind: Record<string, unknown> = { frame, trees: storage(device, maps.trees), masses: storage(device, crowns()), leafNoise: noise }; for (const k in bind) mat.setParameter(k, bind[k] as any);
@@ -74,12 +74,13 @@ export class Wood {
       for (let i = 0; i < g.count; i += BATCH) { B[n * 2] = g.first + i; B[n++ * 2 + 1] = Math.min(BATCH, g.count - i); }
     }
     this.plain.visible = n > 0; this.plain.instancingCount = n; if (n) upload(this.batchBuf, B, 0, n * 2);
-    if (Math.hypot(cam.x - this.last[0]!, cam.y - this.last[1]!, cam.z - this.last[2]!) < 4) return; [cam.x, cam.y, cam.z].forEach((v, i) => { this.last[i] = v; });
+    const gone = Math.hypot(cam.x - this.last[0]!, cam.y - this.last[1]!, cam.z - this.last[2]!); if (gone < 4) return; [cam.x, cam.y, cam.z].forEach((v, i) => { this.last[i] = v; });
     const t = this.trees; let m = 0; const pick = (low: boolean, most: number, R: number): number => {
       const found: [number, number][] = []; if (cam.y < REACH) for (const g of this.groves) if (!!g.low === low && far(g) < R + 4) for (let i = g.first; i < g.first + g.count; i++) { const d = Math.hypot(t[i * 4]! - cam.x, t[i * 4 + 1]! - cam.z); if (d < R + 4) found.push([d, i]); }
       found.sort((a, b) => a[0] - b[0]); const n = Math.min(found.length, most); for (let i = 0; i < n; i++) this.list[m++] = found[i]![1]; return (found.length > most ? found[most - 1]![0] - 4 : cam.y < REACH ? R : 0) || 1;
     };
-    const reach = pick(false, NEAREST, REACH), low = LOWEST ? pick(true, LOWEST, REACH_LOW) : 0;
+    // where fewer stand again the line goes out as slowly as one walks away from it, or a whole slope would change at once
+    const calm = (k: number, R: number): number => (this.now[k] = gone > 60 ? R : Math.min(R, this.now[k]! + gone * 0.4)), reach = calm(0, pick(false, NEAREST, REACH)), low = LOWEST ? calm(1, pick(true, LOWEST, REACH_LOW)) : 0;
     if (m) upload(this.picked, this.list); this.near.visible = m > 0; this.near.instancingCount = m; for (const q of [this.near, this.plain]) { q.setParameter('reach', reach); if (LOWEST) q.setParameter('reachLow', low); }
   }
 }

@@ -23,6 +23,8 @@ const TUFTS: u32 = 13u;
 fn isLow(kind: u32) -> bool { return kind == 4u || kind > 5u; }
 /** Beyond so many metres nobody sees a plant of that height any more. */
 fn lastSeen(kind: u32, h: f32) -> f32 { if (!isLow(kind)) { return 1e6; } return select(900.0 * clamp(h / 3.0, 0.45, 1.0), 190.0, kind == 7u); }
+/** The detailed plant is there as a whole before the plain one begins to go, so that nobody looks through a tree while the two change places: from this share of the way on the plain one is all there, and only then the detailed one goes. */
+const CHANGE: vec2f = vec2f(0.60, 0.80);
 /** Every plant has a number of its own, 0..1, for its shape and its green. */
 fn plantHue(p: vec2f, rnd: f32) -> f32 { return hash1(hashU2(bitcast<u32>(i32(floor(p.x * 4.0))), bitcast<u32>(i32(floor(p.y * 4.0)))), u32(rnd * 64.0)); }
 fn wildColour(h: f32, kind: u32, season: u32) -> vec3f {

@@ -13,14 +13,15 @@ varying vUv: vec2f;                        // −1..1 on the card
 varying vW: vec3f;
 varying @interpolate(flat, either) vN: vec3f;
 varying @interpolate(flat, either) vA: vec4f; // plant colour, card seed, share in the blend, 0 leaves 1 wood 2 twigs 3 grass
-varying @interpolate(flat, either) vB: vec4f; // light from the sun, shade, kind, half size in metres
+varying @interpolate(flat, either) vB: vec4f; // light from the sun, shade (leaves: how squarely their mass is seen there), kind, half size in metres
+varying @interpolate(flat, either) vC: vec4f; // middle of the crown, height of the plant
 fn turned(m: vec3f, a: vec2f) -> vec3f { return vec3f(m.x * a.x - m.z * a.y, m.y, m.x * a.y + m.z * a.x); }
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var o: VertexOutput; let id = nearest[input.instanceIndex]; let t = tree(trees[id]); let h = t.z; let kind = u32(t.w); let k = KIND[kind]; let rnd = fract(t.w); let hue = plantHue(trees[id].xy, rnd); let turn = rnd * 97.0 + hue * 31.0; let cs = vec2f(cos(turn), sin(turn)); let shape = (kind * SHAPES + u32(hue * 61.0) % SHAPES) * MASSES;
-  let foot = vec3f(t.x, treeFoot(trees[id]), t.y); let c = foot + vec3f(0.0, k.z * h, 0.0); let q = u32(input.aCorner.z); let seed = hashU2(id, q); let bare = frame.misc.z > 2.5 && kind != 2u; let near = select(uniform.reach, uniform.reachLow, isLow(kind)); let share = 1.0 - smoothstep(near * 0.86, near, distance(frame.camPos.xz, foot.xz));
+  let foot = vec3f(t.x, treeFoot(trees[id]), t.y); let c = foot + vec3f(0.0, k.z * h, 0.0); let q = u32(input.aCorner.z); let seed = hashU2(id, q); let bare = frame.misc.z > 2.5 && kind != 2u; let near = select(uniform.reach, uniform.reachLow, isLow(kind)); let share = 1.0 - smoothstep(near * CHANGE.y, near, distance(frame.camPos.xz, foot.xz));
   let sway = vec3f(cos(frame.wx1.w), 0.0, sin(frame.wx1.w)) * frame.wx1.z * (0.6 + 0.4 * sin(frame.camPos.w * 1.7 + turn));
-  var w = vec3f(0.0); o.vUv = input.aCorner.xy; o.vA = vec4f(hue, hash1(seed, 9u), share, 1.0); o.vB = vec4f(0.7, 0.8, f32(kind), 0.1); o.vN = vec3f(0.0, 1.0, 0.0);
+  var w = vec3f(0.0); o.vC = vec4f(c, h); o.vUv = input.aCorner.xy; o.vA = vec4f(hue, hash1(seed, 9u), share, 1.0); o.vB = vec4f(0.7, 0.8, f32(kind), 0.1); o.vN = vec3f(0.0, 1.0, 0.0);
   if (share <= 0.0 || (kind == 7u && q >= TUFTS)) { o.position = vec4f(0.0, 0.0, -1.0, 1.0); o.vW = foot; return o; }
   if (kind == 7u) { let f = TAU * hash1(seed, 1u); let side = vec3f(cos(f), 0.0, sin(f)); let out_ = vec3f(-side.z, 0.0, side.x) * (2.0 * hash1(seed, 2u) - 1.0); let e = input.aCorner.y * 0.5 + 0.5; let tall = h * (0.72 + 0.34 * hash1(seed, 3u)); let wide = 0.42 * h * (0.7 + 0.5 * hash1(seed, 4u));
     w = foot + out_ * 0.55 * h + side * (input.aCorner.x * wide + (hash1(seed, 5u) - 0.5) * 0.7 * h) + vec3f(0.0, tall * e - 0.04, 0.0) + (out_ * 0.35 * h + sway * 0.035 * h) * e * e; o.vA = vec4f(rnd, hash1(seed, 9u), share, 3.0); o.vB = vec4f(0.55 + 0.45 * e, 0.45 + 0.55 * e, hue, wide); o.vN = normalize(vec3f(0.0, 1.0, 0.0) + normalize(frame.camPos.xyz - foot) * 0.6); o.vW = w; o.position = frame.viewProj * onLand(w); return o; }
@@ -33,10 +34,9 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
     let half_ = max(mix(ra, rb, e), 0.6 * px); w = mix(a, b, e) + side * input.aCorner.x * half_; o.vN = normalize(v + vec3f(0.0, 0.3, 0.0)); o.vB = vec4f(0.6, mix(0.45, 0.9, e), f32(kind), length(axis) * 0.5);
   } else {
     let i = q - MASSES - 1u; let m = masses[shape + i % MASSES] * h; let g = turned(m.xyz, cs); let z = 1.0 - 2.0 * (f32(i / MASSES) + hash1(seed, 1u)) / f32(SPRAYS); let f = TAU * (f32(i) * 0.618034 + 0.3 * hash1(seed, 2u)); let dir = vec3f(sqrt(max(0.0, 1.0 - z * z)) * cos(f), z, sqrt(max(0.0, 1.0 - z * z)) * sin(f));
-    let at = g + dir * m.w * (0.66 + 0.4 * hash1(seed, 3u)); let size = m.w * (0.46 + 0.24 * hash1(seed, 4u)); let v = normalize(frame.camPos.xyz - c - at); let lean = normalize(v + dir * 0.55); let r0 = normalize(cross(vec3f(0.0, 1.0, 0.0), lean) + vec3f(1e-4, 0.0, 0.0)); let u0 = cross(lean, r0); let s = TAU * hash1(seed, 6u);
+    let at = g + dir * m.w * (0.54 + 0.32 * hash1(seed, 3u)); let size = m.w * (0.42 + 0.20 * hash1(seed, 4u)); let v = normalize(frame.camPos.xyz - c - at); let lean = normalize(v + dir * 0.55); let r0 = normalize(cross(vec3f(0.0, 1.0, 0.0), lean) + vec3f(1e-4, 0.0, 0.0)); let u0 = cross(lean, r0); let s = TAU * hash1(seed, 6u);
     let r = r0 * cos(s) + u0 * sin(s); let u = u0 * cos(s) - r0 * sin(s); w = c + at + (r * input.aCorner.x + u * input.aCorner.y) * size + sway * 0.006 * h * (0.4 + at.y / h) * (0.7 + 0.6 * hash1(seed, 7u));
-    let toward = dot(at, frame.keyDir.xyz) / (max(k.x, k.y) * h); o.vN = normalize(dir + normalize(at + vec3f(0.0, 0.2 * h, 0.0)) * 0.8); o.vA.w = 0.0;
-    o.vB = vec4f(smoothstep(-0.55, 0.5, toward + 0.5 * (hash1(seed, 8u) - 0.5)), mix(0.35, 1.0, smoothstep(-1.0, 0.5, at.y / (k.y * h))) * mix(0.55, 1.0, sat(length(at) / (max(k.x, k.y) * h) * 1.3)), f32(kind), size);
+    o.vN = dir; o.vA.w = 0.0; o.vB = vec4f(1.0, sq(sat(dot(dir, v) + 0.25)), f32(kind), size);
   }
   o.vW = w; o.position = frame.viewProj * onLand(w); return o;
 }
@@ -50,6 +50,12 @@ varying vW: vec3f;
 varying @interpolate(flat, either) vN: vec3f;
 varying @interpolate(flat, either) vA: vec4f;
 varying @interpolate(flat, either) vB: vec4f;
+varying @interpolate(flat, either) vC: vec4f;
+/** The same pattern as on the plain plant (wild.wgsl), at the same places: that is what makes the two look alike where one takes over from the other. */
+fn leaves(p: vec3f, scale: f32, fp: f32, w: vec3f) -> vec4f {
+  let l = log2(max(fp * scale * 190.0, 1.0)); let q = p * scale; var s = textureSampleLevel(leafNoise, leafNoiseSampler, q.xy, l) * w.z + textureSampleLevel(leafNoise, leafNoiseSampler, q.zy + 0.37, l) * w.x;
+  if (w.y > 0.1) { s += textureSampleLevel(leafNoise, leafNoiseSampler, q.xz + 0.71, l) * w.y; } else { s /= 1.0 - w.y; } return clamp((s - 0.5) * 1.45 + 0.5, vec4f(0.0), vec4f(1.0));
+}
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let part = input.vA.w; let season = u32(frame.misc.z + 0.5); let dither = noise1(vec2u(input.position.xy), frame.count.x, u32(input.vA.y * 255.0)); if (dither > input.vA.z) { discard; }
@@ -61,13 +67,18 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     var cover = sat(stem / px * 2.0) * smoothstep(px, 0.0, x * 0.42 - stem); if (x < reach) { cover = max(cover, sat(0.0065 / px) * smoothstep(px, 0.0, shoot - 0.0045)); cover = max(cover, 0.7 * sat(0.0045 / px) * smoothstep(px, 0.0, fine - 0.002) * smoothstep(0.05, 0.3, x)); }
     if (fract(dither / max(input.vA.z, 1e-3) * 7.13) > cover) { discard; } s.albedo = wildColour(rnd, 0u, 3u); s.sun = 0.85; s.ao = 0.9;
   } else if (part < 0.5) { // a spray of leaves
-    let grid = max(select(7.0, 9.0, kind == 2u), input.vB.w / 0.145); let q = uv * grid + input.vA.y * 31.0; var hit = 0.0; var shade = 0.0; let small = input.vB.w / grid;
-    if (fp < small * 0.75) {
-      for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { let g = floor(q) + vec2f(f32(i), f32(j)); let h = hashU2(bitcast<u32>(i32(g.x)), bitcast<u32>(i32(g.y))); let a = TAU * hash1(h, 1u); let d = q - g - vec2f(0.15 + 0.7 * hash1(h, 2u), 0.15 + 0.7 * hash1(h, 3u)); let e = vec2f(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
-        let mid = (g + 0.5 - input.vA.y * 31.0) / grid; if (length(mid) > 0.93 - 0.35 * hash1(h, 4u)) { continue; } let slim = select(0.42, 0.13, kind == 2u || kind == 1u); if (abs(e.y) < slim * (1.0 - sq(e.x / 0.78)) && abs(e.x) < 0.78 && hash1(h, 5u) >= hit * 0.999) { hit = hash1(h, 5u) + 0.001; shade = 0.75 + 0.5 * hash1(h, 6u) + 0.25 * e.y / slim; } } }
-      if (hit <= 0.0) { discard; }
-    } else { if (length(uv) + 0.5 * grain(input.vW, 0.25, fp) > 1.08) { discard; } shade = 0.6 + 0.8 * grain(input.vW, 0.33, fp); }
-    s.cls = CLS_LEAF; s.rough = 0.62; let tone = 0.55 * grain(input.vW, 0.12, fp) + 0.45 * input.vA.y; s.albedo = wildColour(rnd, kind, season) * shade * (0.55 + 0.8 * tone) * mix(vec3f(0.86, 0.90, 0.95), vec3f(1.16, 1.10, 0.92), sat(1.6 * tone - 0.3)); s.n = normalize(input.vN + (vec3f(hash1(u32(hit * 65535.0), 1u), hash1(u32(hit * 65535.0), 2u), hash1(u32(hit * 65535.0), 3u)) - 0.5) * 0.9); s.ao *= mix(0.7, 1.0, length(uv));
+    let C = input.vC.xyz; let h = input.vC.w; let k = KIND[kind]; let at = input.vW - C; var ww = normalize(frame.camPos.xyz - C); ww *= ww; ww *= ww; ww /= ww.x + ww.y + ww.z; let clump = select(0.15, 0.42, isLow(kind)) * (0.85 + 0.3 * rnd); let tone = leaves(input.vW, clump, fp, ww);
+    if (1.0 - dot(uv, uv) < 0.85 * tone.y - 0.16) { discard; } // ragged at the rim
+    let grid = max(select(7.0, 9.0, kind == 2u), input.vB.w / 0.145); let q = uv * grid + input.vA.y * 31.0; let small = input.vB.w / grid; let whole = smoothstep(small * 0.45, small * 0.75, fp); var shade = 1.0; var hit = 0.0; // from where a leaf is a pixel on it is a surface with a pattern
+    if (whole < 1.0) {
+      for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { let g = floor(q) + vec2f(f32(i), f32(j)); let hh = hashU2(bitcast<u32>(i32(g.x)), bitcast<u32>(i32(g.y))); let a = TAU * hash1(hh, 1u); let d = q - g - vec2f(0.15 + 0.7 * hash1(hh, 2u), 0.15 + 0.7 * hash1(hh, 3u)); let e = vec2f(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
+        let mid = (g + 0.5 - input.vA.y * 31.0) / grid; if (length(mid) > 0.93 - 0.35 * hash1(hh, 4u)) { continue; } let slim = select(0.42, 0.13, kind == 2u || kind == 1u); if (abs(e.y) < slim * (1.0 - sq(e.x / 0.78)) && abs(e.x) < 0.78 && hash1(hh, 5u) >= hit * 0.999) { hit = hash1(hh, 5u) + 0.001; shade = 0.75 + 0.5 * hash1(hh, 6u) + 0.25 * e.y / slim; } } }
+      if (hit <= 0.0) { if (fract(dither / max(input.vA.z, 1e-3) * 7.13) >= whole) { discard; } } shade = mix(shade, 1.0, whole);
+    }
+    // from here on as on the plain plant: colour, the side away from the sun, the underside, the gaps between the masses
+    let fine = leaves(input.vW, clump * 4.3, fp, ww); let tip = sat(0.55 * tone.x + 0.45 * tone.y); s.cls = CLS_LEAF; s.rough = mix(0.62, 0.85, whole); s.n = normalize(input.vN + (tone.yzw - 0.5) * 1.5 + (fine.xyz - 0.5) * 0.9 + (vec3f(hash1(u32(hit * 65535.0), 1u), hash1(u32(hit * 65535.0), 2u), hash1(u32(hit * 65535.0), 3u)) - 0.5) * 0.7 * (1.0 - whole));
+    s.albedo = wildColour(rnd, kind, season) * shade * (0.5 + 0.75 * tone.x + 0.5 * (fine.x - 0.5) + 0.35 * (fine.w - 0.5)) * mix(vec3f(0.86, 0.90, 0.95), vec3f(1.16, 1.10, 0.92), sat(1.6 * tip - 0.3));
+    s.sun = smoothstep(-0.55, 0.45, dot(at, L) / (max(k.x, k.y) * h) + (tone.x - 0.5) * 0.9 + (fine.x - 0.5) * 0.3); s.ao = mix(0.26, 1.0, smoothstep(-1.05, 0.45, at.y / (k.y * h))) * mix(0.42, 1.0, smoothstep(0.03, 0.55, input.vB.y)) * (0.45 + 0.85 * tone.x) * (0.8 + 0.4 * fine.z);
   } else { let v = normalize(frame.camPos.xyz - input.vW); s.n = normalize(input.vN + normalize(cross(input.vN, vec3f(0.0, 1.0, 0.0)) + vec3f(1e-4)) * -uv.x * 0.9); s.albedo *= 0.7 + 0.6 * grain(input.vW * vec3f(1.0, 0.25, 1.0), 0.6, fp); }
-  gKeep = 0.6; s = applyWeather(s, input.vW, s.n, 1.0, fp); return writeSurf(s, s.n, velocityOf(input.vW, input.vW));
+  gKeep = 0.7; s = applyWeather(s, input.vW, s.n, 1.0, fp); return writeSurf(s, s.n, velocityOf(input.vW, input.vW));
 }
