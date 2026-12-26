@@ -182,7 +182,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var ll = vec3f(0.0); var top = vec3f(0.0); var topL = vec4f(0.0); // the strongest of them, with its direction and distance
   let oneSided = cls == 0u || cls == 2u || cls == 3u || cls == 4u;
 #ifdef CARS
-  let beside = N.y > 0.6 && vz < 60.0 && nearCar(P.xz); // there every lamp throws its own shadow: if only the strongest did, two lamps of the same strength would share the pixels among them like a swarm of dots
+  let painted = cls == 3u && isCarPaint(metal); // the hood of a low car is not the ground below it
+  let beside = N.y > 0.6 && !painted && vz < 60.0 && nearCar(P.xz); // there every lamp throws its own shadow: if only the strongest did, two lamps of the same strength would share the pixels among them like a swarm of dots
 #endif
   let cell = lampCell(P.xz);
   if (cell >= 0 && frame.sunDir.w > 0.01) {
@@ -230,7 +231,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   var sky = 1.0;
 #ifdef CARS
-  let flat_ = N.y > 0.6 && vz < 115.0; // vehicles press their mark into the ground under any sky
+  let flat_ = N.y > 0.6 && !painted && vz < 115.0; // vehicles press their mark into the ground under any sky
   if (flat_ || (P.y < 0.5 && frame.sunDir.w > 0.01)) { let k = belowCars(P); ll *= 1.0 - 0.93 * k.x; if (flat_) { sky = mix(k.y, 1.0, smoothstep(85.0, 115.0, vz)); u.gi *= sky; ll *= mix(1.0, sky, 0.5); } }
 #endif
 #endif
