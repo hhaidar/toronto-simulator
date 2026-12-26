@@ -67,11 +67,16 @@ fn litChance(use_: u32, hour: f32) -> f32 {
   if (use_ == 1u || use_ == 2u) { // homes: evening peak, small hours dark, some lights at dawn
     let eve = smoothstep(16.0, 19.5, h) * (1.0 - smoothstep(22.3, 24.6, h));
     let morn = smoothstep(5.5, 7.5, h) * (1.0 - smoothstep(8.5, 11.0, h));
-    return 0.07 + 0.42 * eve + 0.25 * morn + 0.08 * f32(h < 1.5);
+    return 0.05 + 0.27 * eve + 0.17 * morn + 0.07 * f32(h < 1.5);
   }
   let day = smoothstep(6.0, 8.5, h) * (1.0 - smoothstep(17.0, 21.5, h));
   let late = (1.0 - smoothstep(20.0, 25.0, h)) * smoothstep(17.0, 20.0, h);
   return 0.12 + 0.72 * day + 0.3 * late;
+}
+/** How this house and this storey differ from the average: in some houses many are at home, in others hardly anybody. In the evening an office tower has storeys with every light on, some with a few people at work, and dark ones. */
+fn litShare(use_: u32, hour: f32, seed: u32, floor_: u32) -> f32 {
+  let house = hash1(seed, 57u); if (use_ == 1u || use_ == 2u) { return 0.4 + 1.05 * house; } let bias = hash1(hashU2(seed, floor_), 5u); let day = select(0.25, 1.35, bias > 0.45); if (use_ != 0u) { return 1.0; }
+  let eve = max(smoothstep(17.0, 20.0, hour), 1.0 - smoothstep(5.5, 7.5, hour)); let many = 0.62 + 0.3 * house; return mix(day, select(select(0.1, 0.85, bias > 0.4), 2.7, bias > many), eve);
 }
 /** Micro-tilt of individual panes plus slow roller-wave distortion: this is what makes glass towers look real. */
 fn paneNormal(seed: u32, p: vec2f, amt: f32) -> vec3f {
@@ -466,8 +471,7 @@ fn wallSurf(wid: u32, u: f32, y: f32, d: vec3f, L: vec3f, dx: vec2f, dy: vec2f, 
   if (use_ == 1u && bw < 4.5) { let flat_ = floor(bi / 3.0); let j = bi - flat_ * 3.0; let turned = f32((u32(flat_) + wid) & 1u); let living = abs(j - 0.5 - turned) < 1.0; r0 = flat_ * 3.0 + select(2.0 - 2.0 * turned, turned, living); k = select(1.0, min(2.0, nb - r0), living); ri = flat_ * 2.0 + f32(living); used = select(0.72, 1.2, living); }
   let rw = bw * k;
   let sr = hashU3(seed ^ (W.b << 4u), u32(ri) + wid * 977u, u32(fi) + 1u);
-  let floorBias = hash1(hashU2(seed, u32(fi)), 5u); // whole floors go dark together in offices
-  let chance = litChance(use_, frame.misc.y) * select(used, select(0.25, 1.35, floorBias > 0.45), use_ == 0u);
+  let chance = litChance(use_, frame.misc.y) * litShare(use_, frame.misc.y, seed, u32(fi)) * select(used, 1.0, use_ == 0u);
   let lit = select(0.0, 1.0, hash1(sr, 3u) < chance);
   let cell = select(ROOM_OFFICES, ROOM_HOMES, use_ == 1u || use_ == 2u) + (sr >> 9u) % 4u;
   let q = vec2f((u + d.x * t - r0 * bw) / rw - 0.5, (v + d.y * t) / F - 0.5);

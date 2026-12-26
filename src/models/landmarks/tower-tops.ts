@@ -118,7 +118,7 @@ function terrace(g: Geo, lo: boolean): void {
 function tenYork(g: Geo, lo: boolean): void {
   const top = (x: number) => 224 - ((x + 236) / 49) * 6, line = [...TEN_YORK, TEN_YORK[0]!].map(([x, z]) => [x, z, top(x)] as const); screen(g, line, 216.4, lo, 3.1, 3.4); g.use(WHITE);
   for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1]!, [bx, bz] = line[i]!, l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 6.2), f = facing(ax, az, bx, bz); if (l < 7) continue;
-    for (let k = 0; k < n; k++) { const P = (t: number, h: number): V3 => { const x = ax + (bx - ax) * t; return [x, 216.6 + (top(x) - 217.2) * h, az + (bz - az) * t]; }; bar(g.use(WHITE), P(k / n, 0), P((k + 1) / n, 1), f, 0.2, 0.16, lo); bar(g, P((k + 1) / n, 0), P(k / n, 1), f, 0.2, 0.14, lo); bar(g.use(T.line), P((k + 0.5) / n, 0), P((k + 0.5) / n, 1), f, 0.14, 0.2, lo); } }
+    for (let k = 0; k < n; k++) { const P = (t: number, h: number): V3 => { const x = ax + (bx - ax) * t; return [x, 216.6 + (top(x) - 217.2) * h, az + (bz - az) * t]; }; bar(g.use(WHITE), P(k / n, 0), P((k + 1) / n, 1), f, 0.2, 0.16, lo); bar(g, P((k + 1) / n, 0), P(k / n, 1), f, 0.2, 0.14, lo); bar(g.use(T.edge), P((k + 0.5) / n, 0), P((k + 0.5) / n, 1), f, 0.26, 0.2, lo); } }
   // the two posts of the bow run up through all storeys
   g.use(WHITE); for (const [x, z] of [[-235.2, 622.5], [-234.8, 627.8]] as const) beam(g, [x, 21, z], [x, 225, z], 0.9, 0.9, [1, 0, 0], !lo); beacon(g, -235.2, 225, 622.5);
 }
