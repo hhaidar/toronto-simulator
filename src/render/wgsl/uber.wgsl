@@ -364,6 +364,29 @@ fn emitGain(ch: u32, I: Inst, phase: f32) -> f32 {
     default: { return 1.0; }
   }
 }
+/** The light of a lit place behind glass along one ray, about 0.45 on average. d: the way the eye looks, n: out of the glass, fp: metres a pixel covers there. A strong glow is a hall: storeys of
+ *  4.6 m, 5.5 m deep, with a panelled wall, lamps in the ceiling, columns and things that stand about; anything weaker is a room of which one sees that some of it is lighter than the rest. */
+fn hallAt(w: vec3f, n: vec3f, d: vec3f, fp: f32, hall: bool) -> vec3f {
+  let t = normalize(vec3f(n.z, 0.0, -n.x)); let e = vec3f(dot(d, t), d.y, max(-dot(d, n), 0.06)); let u = dot(w, t); let far = smoothstep(0.12, 0.7, fp);
+  if (!hall) { // stretches of wall, shelves and doorways at the back, and here and there a lamp that hangs in front of them
+    let k = 3.1 / e.z; let q = vec2f(u + e.x * k + dot(w, n) * 0.31, w.y + e.y * k); let wide = fp * (1.0 + 0.12 * k); let i = floor(q.x / 1.7); let r = hash1(u32(i32(i) + 4096), 11u); let r2 = hash1(u32(i32(i) + 4097), 11u); let f = fract(q.x / 1.7) * 1.7;
+    let a = mix(0.3 + 0.55 * r, 0.3 + 0.55 * r2, smoothstep(1.7 - 0.5 * r2 - wide, 1.7 - 0.5 * r2 + wide, f)); let shelf = step(0.7, r) * smoothstep(0.03 + wide, 0.03, abs(fract(q.y / 0.42) - 0.5) * 0.42) * smoothstep(0.1, 0.03, wide);
+    let kl = 1.7 / e.z; let l = vec2f(u + e.x * kl, w.y + e.y * kl) / vec2f(3.4, 3.6); let c = floor(l); let o = (l - c - vec2f(0.3 + 0.4 * hash1(u32(i32(c.x) + 4096), 5u), 0.62)) * vec2f(3.4, 3.6); let glow = 2.6 * exp(-dot(o, o) * 26.0) + 0.3 * exp(-dot(o, o) * 1.6);
+    return mix(vec3f(1.0, 0.94, 0.86) * (a * (1.0 - 0.45 * shelf)) + glow, vec3f(0.62), far); }
+  let H = 4.6; let foot = floor((w.y + 0.2) / H) * H - 0.2; let y = w.y - foot; let side = select(y, H - y, e.y > 0.0); let kz = 5.5 / e.z; let ky = side / max(abs(e.y), 1e-3); let k = min(kz, ky); let p = vec3f(u + e.x * k, y + e.y * k, e.z * k);
+  let store = u32(i32(foot * 3.0) + 900); let wide = fp * (1.0 + 0.12 * k); var c = 0.0; var tint = vec3f(1.0);
+  if (kz < ky) { // the wall at the back, washed by the lamps above it
+    let i = floor(p.x / 3.2); let f = abs(fract(p.x / 3.2) - 0.5) * 3.2; let r = hash1(u32(i32(i) + 4096), store); c = (0.16 + 0.44 * sq(p.y / H)) * (0.7 + 0.6 * r); tint = mix(vec3f(1.0), vec3f(1.12, 0.8, 0.52), step(0.62, fract(r * 5.7)));
+    let door = smoothstep(wide, -wide, f - 0.95) * smoothstep(wide, -wide, p.y - 2.5); c *= 1.0 - 0.62 * door * step(0.55, r) - 0.12 * smoothstep(1.56 - wide, 1.6, f);
+    let art = smoothstep(wide, -wide, f - 0.8) * smoothstep(wide, -wide, abs(p.y - 2.0) - 0.6); c *= 1.0 + 0.7 * art * step(r, 0.3);
+  } else if (e.y > 0.0) { // lamps in rows
+    let g = abs(fract(vec2f(p.x / 1.8, p.z / 1.8)) - 0.5) * 1.8; let soft = wide / max(e.y, 0.12); let lamp = mix(smoothstep(0.16 + soft, 0.16 - min(soft, 0.12), length(g)), 0.025, smoothstep(0.25, 0.9, soft)); c = 0.26 + 5.0 * lamp;
+  } else { c = 0.13 + 0.14 * smoothstep(5.5, 0.5, p.z); }
+  let kc = 1.9 / e.z; let cu = u + e.x * kc; let cy = y + e.y * kc; if (kc < k) { let q = abs(fract(cu / 5.8 + 0.31) - 0.5) * 5.8; let on = smoothstep(wide, -wide, q - 0.26); c = mix(c, 0.2 + 0.2 * smoothstep(0.0, 4.0, cy), on); tint = mix(tint, vec3f(1.0), on); }
+  let kf = 3.3 / e.z; let fy = y + e.y * kf; if (kf < k && fy < 1.7) { let fu = (u + e.x * kf) / 1.5; let r = hash1(u32(i32(floor(fu)) + 8192), store); let q = abs(fract(fu) - 0.5) * 1.5; let high = select(0.0, 0.7 + 1.0 * fract(r * 7.3), r > 0.42);
+    c = mix(c, 0.05 + 0.1 * fract(r * 13.0), smoothstep(wide, -wide, q - 0.2 - 0.42 * fract(r * 3.7)) * smoothstep(wide, -wide, fy - high)); }
+  return mix(tint * c, vec3f(0.42), far);
+}
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
 #if defined(SOME) || defined(CUTOUT)
@@ -427,6 +450,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     else
 #endif
     { var run = vec3f(1.0); if (ch == 1u && uv.y < -511.0) { run = chasing(uv.x, uv.y, frame.camPos.w, abs(dx.x) + abs(dy.x)); }
+      if (ch == 11u && !rides && (m.flags & 2u) != 0u && abs(n.y) < 0.4 && frame.sunDir.w > 0.02) { run = hallAt(w, n, -toCam / dist, fp, emis.x > 1.3); }
       s.emissive += emis * lit * run * gLit * emitGain(ch, I, select(0.0, 0.5, emis.z > emis.x)) * select(1.0, mix(1.0, 0.1, min(1.0, 1.6 * frame.sunDir.w)), ch == 0u && (m.flags & 32u) != 0u); } // (up in the CN Tower the lamps are turned down at night, for the view)
   }
   s.n = n; gKeep = select(gShed, 0.0, (m.flags & 16u) != 0u); if ((m.flags & 96u) == 0u) { s = applyWeather(s, w, n, max(sat(0.7 + n.y) * gOpen, 0.8 * gDrip), fp); } // (32, 64: it is indoors)
