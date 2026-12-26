@@ -1,7 +1,7 @@
 /** Where the rare figures of world/encounters.ts turn up. Metres, x to the east, z to the south; `yaw` 0 looks north, a quarter turn more looks west. */
 /** x, z, and metres above the pavement. */ export type Tread = readonly [x: number, z: number, high: number];
 export interface EncounterPlace {
-  act: 'strong' | 'star' | 'premier' | 'mayor'; /** sheet of the map (shared/sheets.ts), if it is not downtown */ sheet?: string; /** where the one stands whom all this is about, and which way they look */ x: number; z: number; yaw: number;
+  act: 'strong' | 'star' | 'premier' | 'mayor' | 'chair'; /** sheet of the map (shared/sheets.ts), if it is not downtown */ sheet?: string; /** where the one stands whom all this is about, and which way they look */ x: number; z: number; yaw: number;
   /** hours of the day between which it may begin */ from: number; till: number; /** on how many of the parts of a day, if not as often as the others of its kind (encounters.ts) */ odds?: number;
   /** the star and the premier: the door that they come out of, and where their car stands at the kerb (its middle and which way it points) */ door?: readonly [x: number, z: number]; car?: readonly [x: number, z: number, yaw: number];
   /** instead of `door`, where the simulation knows neither door nor kerb: out of the house, from behind the wall to where they stand and wave, then down to the pavement; and the drive that the car takes, up to where it waits for a gap in the street, before the path of those who walk along it */ steps?: { out: readonly Tread[]; down: readonly Tread[] }; drive?: readonly (readonly [x: number, z: number])[];
@@ -56,6 +56,8 @@ export const ENCOUNTER_PLACES: readonly EncounterPlace[] = [
   { act: 'premier', sheet: 'queenspark', x: -7.25, z: 781.6, yaw: 3.14, from: 8.5, till: 17.5, odds: 0.35 /* one arrives right before it */, car: [3.4, 793.1, 1.571],
     steps: { out: [[-5.55, 763.6, 1.96], [-7.42, 763.9, 1.96], [-7.41, 766.7, 1.96], [-7.39, 768.5, 0.85], [-7.33, 773.3, 0.85], [-7.32, 773.9, 0.56], [-7.3, 775.6, 0.56]], down: [[-7.27, 777.3, 0.56], [-7.26, 778.9, 0]] },
     drive: [[-12, 794.6], [-28, 798.8], [-37, 800], [-47, 803], [-55, 805], [-63, 808.6], [-69, 811.2], [-74.6, 814.4]] },
+  // the chair, on the pavement below the southern tower of Maple Leaf Square, at the corner of York Street and Lake Shore Boulevard (new places go to the end: whose day it is hangs on the number in this list, see `today` in encounters.ts)
+  { act: 'chair', x: -147, z: 536.8, yaw: 0, from: 9, till: 23.5 },
 ];
 /** Frames of the clip `press` in which the arms are straight again: whoever claps along claps then (tools/encounters/moves.ts checks it). */
 export const PRESS_TOPS: readonly number[] = [31, 67, 101, 149];

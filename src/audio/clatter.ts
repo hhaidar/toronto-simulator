@@ -2,7 +2,8 @@
  * What it sounds like when a car sends something light flying: thin metal that rings, hollow plastic, wood and chairs, bags. Worked out like the engines in drive.ts: the blow is a few
  * resonances of the thing that die away, then it lands and hits the ground a few times more, softer and closer together.
  */
-import { lowpass, type Desk } from './desk.ts';
+import { cornerGain, cornerTone, SOUND } from './acoustics.ts';
+import { falloff, lowpass, type Desk, type Head } from './desk.ts';
 
 export type Din = 'clank' | 'hollow' | 'rattle' | 'soft';
 /** `tones`: Hz and seconds until each has died away; `noise`: how much of the blow is noise, how long and how dull that is; `again`: how often it hits the ground, and in how many seconds. */
@@ -27,9 +28,16 @@ function work(s: Shape, rnd: () => number): AudioBuffer {
 export class Clatter {
   private readonly takes = new Map<Din, AudioBuffer[]>(); private playing = 0; private last = -1;
   constructor(private readonly desk: Desk) {}
+  private take(kind: Din): AudioBuffer { const r = this.desk.rnd; let l = this.takes.get(kind); if (!l) this.takes.set(kind, (l = [])); let k = Math.floor(r() * TAKES); if (k === this.last) k = (k + 1) % TAKES; this.last = k; return (l[k] ??= work(SHAPES[kind], r)); }
   hit(kind: Din, hard: number): void {
-    const d = this.desk, c = d.ctx, r = d.rnd; if (this.playing >= MOST) return; let l = this.takes.get(kind); if (!l) this.takes.set(kind, (l = [])); let k = Math.floor(r() * TAKES); if (k === this.last) k = (k + 1) % TAKES; this.last = k; const b = (l[k] ??= work(SHAPES[kind], r));
+    const d = this.desk, c = d.ctx, r = d.rnd; if (this.playing >= MOST) return; const b = this.take(kind);
     const s = c.createBufferSource(), g = c.createGain(), f = lowpass(c, 1400 + 8500 * hard); s.buffer = b; s.playbackRate.value = (1.06 - 0.16 * hard) * (0.95 + 0.1 * r()); g.gain.value = LEVEL[kind] * (0.1 + 0.9 * hard); s.connect(f).connect(g).connect(d.bus.steps); this.playing++; s.onended = () => { this.playing--; s.disconnect(); f.disconnect(); g.disconnect(); }; s.start(d.now);
+  }
+  /** The same at a point of the city, heard from the street; `extra`: metres of detour round a corner. */
+  hitAt(kind: Din, hard: number, head: Head, x: number, z: number, extra: number): void {
+    const d = this.desk, c = d.ctx, r = d.rnd; head.at(x, z, 0.4); const far = head.d + extra, gain = LEVEL[kind] * (0.1 + 0.9 * hard) * falloff(far, 13) * cornerGain(extra) * d.open; if (this.playing >= MOST || far > 320 || gain < 1e-3) return;
+    const s = c.createBufferSource(), g = c.createGain(), f = lowpass(c, Math.min(1400 + 8500 * hard, head.tone, cornerTone(extra))), p = c.createStereoPanner(), e = c.createGain(); s.buffer = this.take(kind); s.playbackRate.value = (1.06 - 0.16 * hard) * (0.95 + 0.1 * r()); g.gain.value = gain; p.pan.value = Math.max(-1, Math.min(1, head.pan)); e.gain.value = 0.35;
+    s.connect(f).connect(g).connect(p).connect(d.bus.events); g.connect(e).connect(d.echo); this.playing++; s.onended = () => { this.playing--; for (const n of [s, f, g, p, e]) n.disconnect(); }; s.start(d.now + far / SOUND);
   }
 }
 /** Thin metal carries farther than a bag. */
