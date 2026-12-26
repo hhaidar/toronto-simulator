@@ -216,6 +216,12 @@ Guessed: the height of the hill at the canoe (beside the plaza it follows from t
 ### 277 Front Street West: the tower at John Street over The Pint
 Drawn after street pictures of September 2014 and August 2026 (looked at, nothing taken over): the overhang on its slanting piers, ribbons of dark glass between bands of concrete, the pointed glass canopy at the corner, the glass roof that runs south, steps and planted wall, the way into the garage, the red signs. Heights from the City's 3-D models. The garage is only an opening.
 
+### Metro Toronto Convention Centre: the front along Front Street
+Written for this project (`src/models/landmarks/convention-front.ts`). Steps, slopes and heights from the City's 3-D massing of 2026 (Open Government Licence – Toronto); the hanging boxes, the band of folded concrete, columns, doors, planters, the pair of screens and the lattice beams behind the glass after street pictures of August 2026, which were only looked at. Guessed: everything behind the glass that cannot be seen from the sidewalk, and what stands on posters and screens, which is our own.
+
+### 160 Front Street West: the tower with the curved top
+Its outline narrows upwards along a curve taken from the City's 3-D massing of 2026; the white bands, the terraces cut into its sides, the glass roof and the lines of light at every storey after the engineers' and architects' own descriptions (https://www.structuremag.org/article/structural-solutions-behind-td-terrace/, https://www.rjc.ca/project-details/160-front-street-west.html) and night pictures on Wikimedia Commons, only looked at.
+
 ### The Bentway: walk, skate trail and Staging Grounds below the Gardiner
 
 The models are written for this project (`src/models/landmarks/bentway.ts`), the plan in `src/shared/bentway-ground.ts`. Nothing of the photographs is in them; they were looked at, and places, widths and heights were measured in them beside the pillars.
