@@ -3,7 +3,9 @@
  * boardwalks come from OpenStreetMap. Every class at kerb height is cut out of the ones below it, so nothing overlaps:
  * pool > boardwalk > plaza > grass > lot > sidewalk.
  */
+import { INLAND, VALLEY } from '../../src/shared/valley.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { corePaths } from '../lib/core.ts';
 import { HEADS } from '../../src/shared/slips.ts';
 import type { BuildingsFile, Poly } from '../../src/shared/city-types.ts';
 import { CUT_H, DIVE, DIVE_LINES, GATE_X, OPEN_X, RAIL_H, VIADUCT_X, bedAt, bedLines, diveAt, diving } from '../../src/shared/rail.ts';
@@ -81,7 +83,7 @@ export interface Ground {
   /** Empty building sites, part of `lot`; one set each. */ sites: Paths[];
 }
 
-const box = (m: number): Paths => rect(WORLD.minX - m, WORLD.minZ - m, WORLD.maxX + m, WORLD.maxZ + m);
+const box = corePaths;
 
 /** Kerb-to-kerb surface: the survey, plus what aerial photography could not see (Lake Shore under the Gardiner). */
 export function carriageway(o: Osm, net: Network, sv: Survey, tr: Tracks, buildings: Paths): { road: Paths; row: Paths } {
@@ -97,7 +99,7 @@ export function carriageway(o: Osm, net: Network, sv: Survey, tr: Tracks, buildi
     if (e.elevated) { // the foot of a ramp lies on the ground
       let run: Line = [];
       e.elev!.forEach((v, k) => {
-        const x = e.pts[k * 2]!, z = e.pts[k * 2 + 1]!, on = v < 1.1;
+        const x = e.pts[k * 2]!, z = e.pts[k * 2 + 1]!, on = VALLEY ? Math.abs(v) < 0.12 : v < 1.1;
         if (on) run.push(x, z);
         // once it is on the surveyed street there is nothing to add
         if (on && known.inside(x, z) && run.length > 2 && known.inside(run[run.length - 4]!, run[run.length - 3]!)) run = run.length === 4 ? [x, z] : (extra.push(buffer([run.slice(0, -2)], e.width / 2, 'butt')), [x, z]);
@@ -135,6 +137,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const farLand = tidy(opening(diff(big, sea), 4), 3, 900), water = diff(big, farLand, near), farWater = inter(water, offset(opening(water, 2), 2.5, 'miter')); // (without slivers along the frame)
   const heads = polySet(HEADS.map(([x0, z0, x1, z1]) => [[x0, z0, x1, z0, x1, z1 + 1, x0, z1 + 1]])); // decks over the heads of the slips are no land (shared/slips.ts)
   let lake = dropSmall(closing(union(slips, AROUND.own ? farWater : [], heads), 0.3, 'miter'), 30, 12); // (a sheet inland gets all that lies around it from tools/data/harbour.ts)
+  const inland = VALLEY ? diff(lake, rect(-HZ, INLAND, HZ, 9000)) : []; if (VALLEY) lake = diff(lake, inland); // (rivers and ponds of the valley: tools/valley/ponds.ts)
   const land = union(diff(near, lake), road, cyclePaths(o, true)); // Queens Quay and the trail beside it bridge the heads of the slips
 
   // --- narrow land sticking out into the harbour is a pier or a dock, not pavement
@@ -154,8 +157,8 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
 
   // --- cycle paths, and building sites that nothing stands on yet (their fence leaves people a pavement)
   const trail = dropSmall(tidy(opening(diff(inter(cyclePaths(o), land), offset(road, 0.6), boardwalk, buildings), 0.75), 0.04), 30, 0.5);
-  const sites = areas(o, (t) => t.landuse === 'construction' && !below(t)).flatMap((a) => {
-    const free = tidy(opening(diff(inter(a.set, land), offset(road, 3.4), offset(buildings, 0.8), offset(trail, 1.5), boardwalk), 4, 'miter'), 0.35, 260);
+  const keep = [offset(road, 3.4), offset(buildings, 0.8), offset(trail, 1.5), boardwalk].flat(), sites = areas(o, (t) => t.landuse === 'construction' && !below(t)).flatMap((a) => {
+    const free = tidy(opening(diff(inter(a.set, land), keep), 4, 'miter'), 0.35, 260);
     return setArea(free) > setArea(a.set) * 0.45 ? pieces(free).filter((p) => setArea(p) > 260) : [];
   });
   const fixed = union(trail, ...sites);
@@ -186,6 +189,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const laid = union(greenSet, polySet(LAWNS.map((l) => [l]))), onIsle = diff(inter(laid, isles), offset(walled, 0.35, 'miter'), offset(road, 0.5), boardwalk, pool, buildings, fixed), deep = offset(onIsle, -0.6, 'miter');
   const through = deep.length ? paths.flat().filter((l) => setArea(inter(buffer([l], 0.05), deep)) > 0.15) : [];
   let grass = diff(union(laid, diff(union(...lawns), plaza0)), isles, pathSet, road, offset(road, 0.25), boardwalk, pool, buildings, fixed);
+  if (VALLEY) grass = union(grass, diff(inland, road, plaza0, buildings, boardwalk, pool));
   grass = dropSmall(tidy(opening(inter(grass, land), 0.35), 0.07), 4, 1.5);
   grass = union(grass, dropSmall(tidy(diff(onIsle, buffer(through, 1.1)), 0.04), 4, 1.5), walled);
 

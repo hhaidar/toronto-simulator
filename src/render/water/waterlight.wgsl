@@ -7,6 +7,9 @@
 #include "facade"
 #include "hit"
 #include "shore"
+#ifdef WOODS
+#include "canopy"
+#endif
 // Light of the lake: sky, city and sun mirrored by the waves, and the green that comes back from below. Runs at full internal
 // resolution for the pixels that lake.wgsl has marked, and adds to the lit image.
 var gbA: texture_2d<f32>;
@@ -69,6 +72,15 @@ fn acrossTheWater(ro: vec3f, rd: vec3f, shore: f32) -> vec4f {
   }
   return vec4f(0.0);
 }
+#ifdef WOODS
+/** The same for the Don, which lies between wooded banks: what the camera sees, a bridge or a building, the crowns of the trees, and near the horizon the side of the valley. Without `rays` (the 60 fps preset of phones) bridges and buildings only show where the camera sees them; the crowns come from their map either way. */
+fn overTheRiver(ro: vec3f, rd: vec3f, sky: vec3f, pixel: f32, spread: f32, jit: f32, rays: bool) -> vec3f {
+  var h = Hit(select(100.0, 900.0, rays), NO_HIT, vec2f(0.0)); if (rays) { h = traceClosest(ro, rd, 900.0); } let tree = crownAhead(ro, rd, min(h.t, 260.0), jit); let reach = min(h.t + 0.5, select(300.0, tree + 9.0, tree > 0.0)); var s: vec4f;
+  if (onScreen(ro, rd, reach, jit, &s) && u32(textureLoad(gbA, vec2i(s.xy * frame.res.xy), 0).a * 255.0 + 0.5) != 4u) { let c = lastFrame(worldAt(s.xy, s.z)); if (c.a > 0.0) { return min(c.rgb, vec3f(24.0)) - sky; } }
+  if (tree > 0.0) { return crownLight(ro + rd * tree) - sky; } if (h.prim != NO_HIT) { return min(shadeRay(h, ro, rd, pixel + spread * 0.7, jit), vec3f(8.0)) - sky; }
+  return (crownLight(ro + rd * 40.0) - sky) * smoothstep(0.17, 0.08, rd.y);
+}
+#endif
 /** What stands between the water and the sky along rd; rgb − sky, or nothing. `spread` = half-angle this one ray stands for. */
 fn inTheWay(ro: vec3f, rd: vec3f, sky: vec3f, pixel: f32, spread: f32, jit: f32, shore: f32) -> vec3f {
   var h = Hit(3500.0, NO_HIT, vec2f(0.0)); if (meetsCity(ro.xz, rd, shore)) { h = traceClosest(ro, rd, 3500.0); } var s: vec4f;
@@ -103,8 +115,11 @@ fn water(px: vec2i, gn: vec4f) -> Water {
   fm /= f32(count); c /= f32(count); var traced = vec3f(0.0);
   // Keep nearby signs in reflecting pools using only the depth and colour
   // already on screen. Open water still mirrors the sky, sun and moon.
-  let lake = textureLoad(gbV, px, 0).w > 0.5;
-  if ((frame.count.y & 16u) == 0u || (frame.count.y & 1u) != 0u) {
+  let lake = textureLoad(gbV, px, 0).w > 0.5; let rays = (frame.count.y & 16u) == 0u || (frame.count.y & 1u) != 0u;
+#ifdef WOODS
+  if (!lake) { traced = overTheRiver(ro, rd, sky, pixel, sd, seed.y, rays) * fm; } else
+#endif
+  if (rays) {
     traced = inTheWay(ro, rd, sky, pixel, sd, seed.y, shore) * fm;
   } else if (!lake) {
     var hit: vec4f;

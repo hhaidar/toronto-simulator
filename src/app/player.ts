@@ -2,6 +2,7 @@
 import type * as pc from 'playcanvas';
 import type { HoldKey, MoveMode } from '../ui/api.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { VALLEY, valleyAt } from '../shared/valley.ts';
 import type { Footing, Ledge } from './collide.ts';
 import type { Carrier } from '../world/relief.ts';
 import type { Pad } from './pad.ts';
@@ -66,6 +67,11 @@ export class Player {
     this.vx = this.vz = this.vy = 0; this.feet = there > -Infinity ? there : this.col.floor(x, z, Math.max(0, this.col.ground(x, z)), STEP); /* where the pavement is open: the floor down there */ this.air = this.inside = false; this.y = this.feet; this.on = this.up = null; this.mx = this.mz = this.lost = 0;
   }
 
+  /** Keys that are held down. */ get pressed(): readonly string[] { return [...this.keys].filter((k) => !this.loose.has(k)); }
+  set pressed(l: readonly string[]) { this.loose.clear(); this.keys.clear(); for (const k of l) this.keys.add(k); }
+  /** Looks there, and on foot goes on with this speed, metres a second forwards and to the right. */
+  go(yaw: number, pitch: number, [ahead, right]: readonly [number, number] = [0, 0]): void { this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; if (this.mode !== 'walk') return; const s = Math.sin(yaw), c = Math.cos(yaw); this.vx = -s * ahead + c * right; this.vz = -c * ahead - s * right; }
+  get stride(): [ahead: number, right: number] { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [-s * this.vx - c * this.vz, c * this.vx - s * this.vz]; }
   /** Put the walker somewhere exact; they go on looking where they look. */
   set(x: number, feet: number, z: number): void { this.x = x; this.y = this.feet = feet; this.z = z; this.vx = this.vy = this.vz = this.mx = this.mz = 0; this.on = this.up = null; this.air = this.inside = false; }
   /** Moves the walker a little, also inside a vehicle. */
@@ -97,10 +103,10 @@ export class Player {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fx = -s, fz = -c, rx = c, rz = -s;
 
     if (this.mode === 'fly') {
-      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), alt = Math.max(0, this.y - 2), max = (this.running ? 70 : 16) * (0.6 + Math.min(1.6, alt / 90)), up = this.frozen ? 0 : Math.max(-1, Math.min(1, on('KeyE', 'Space') - on('KeyQ') + (P ? P.climb : 0)));
+      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), low = VALLEY ? Math.min(0, valleyAt(this.x, this.z)) : 0, alt = Math.max(0, this.y - low - 2), max = (this.running ? 70 : 16) * (0.6 + Math.min(1.6, alt / 90)), up = this.frozen ? 0 : Math.max(-1, Math.min(1, on('KeyE', 'Space') - on('KeyQ') + (P ? P.climb : 0)));
       const tx = (fx * cp * iz + rx * ix) * max, tz = (fz * cp * iz + rz * ix) * max, ty = (sp * iz + up) * max, a = 1 - Math.exp(-dt * 3.2);
       this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a; this.vy += (ty - this.vy) * a;
-      this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(0.6, Math.min(900, this.y + this.vy * dt));
+      this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(low + 0.6, Math.min(900, this.y + this.vy * dt));
       this.x = Math.max(WORLD.minX - 1820, Math.min(WORLD.maxX + 1820, this.x)); this.z = Math.max(WORLD.minZ - 1800, Math.min(WORLD.maxZ + 2240, this.z)); this.speed = Math.hypot(this.vx, this.vz); this.eye = 0; this.bob = 0;
       return;
     }

@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import type { BuildingsFile, Poly, RoadEdge, StreetsFile } from '../../src/shared/city-types.ts';
 import { AVENUE } from '../../src/models/landmarks/beds.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { inCore } from '../../src/shared/core.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { insideAny } from '../../src/world/rings.ts';
 import { flags } from '../lib/browser.ts';
 import { GONE, stalls } from './gone.ts';
@@ -64,12 +66,16 @@ export async function bake(log: (s: string) => void = () => {}, built?: Building
   // streetcars run where a two-way street has tracks along its middle; a few one-way streets have rails, but no service
   for (const e of g.edges) if (!e.elevated) { e.tram = e.back > 0 && trackCover(e.pts, tr.tram, 3.2) > 0.6; e.rails = e.tram || trackCover(e.pts, tr.tram, 5) > 0.15; }
   const net = measure(g, sv, trackMiddle(tr.tram), trackBeside(tr.tram), crossingLines(osm));
-  ownTracks(net, osm.ways.filter((w) => w.tags.highway === 'cycleway').map((w) => wayLine(osm, w)).filter((l) => l.length >= 4)); furnish(net); reservations(net, tr.tram); const bents = (await city('bridge')).filter((b) => /Bent/.test(b.props.STR_USE ?? '')).map((b) => ({ id: b.props.STR_ID ?? '', x: b.pts![0]![0]!, z: b.pts![0]![1]! })); align(net, sv, bents, new Set(osm.ways.filter((w) => w.tags.bridge === 'yes').map((w) => w.id))); elevations(net, sv, bents); lap('graph');
-  const land = ground(osm, net, sv, tr, built ? walls(built) : []), laid = decks(net, sv, tr, built ? union(walls({ ...built, buildings: built.buildings.filter((b) => !insideAny(clear, b.outer)) }), solid) : solid); await layLand(); const dk = LAND_FINE ? tracksOver({ decks: laid, rail: tr.rail, edges: net.edges }).decks : laid, hole = openCut(dk); for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool'] as const) { land[k] = dropSmall(diff(land[k], hole), 0.02); if (pits.length && k !== 'road') land[k] = diff(land[k], pits); } lap('ground');
+  ownTracks(net, osm.ways.filter((w) => w.tags.highway === 'cycleway').map((w) => wayLine(osm, w)).filter((l) => l.length >= 4)); furnish(net); reservations(net, tr.tram); const bents = (await city('bridge')).filter((b) => /Bent/.test(b.props.STR_USE ?? '')).map((b) => ({ id: b.props.STR_ID ?? '', x: b.pts![0]![0]!, z: b.pts![0]![1]! })); const low = VALLEY ? await (await import('../valley/roads.ts')).lowRoads(net, sv, osm, log) : null; if (low) { tr.rail = tr.low = []; tr.tram = tr.tram.filter((l) => l.length > 4 && l.every((v, i) => !(i & 1) || v > 1600)); } /* (north of the Danforth only sheds and old loops) */ else { align(net, sv, bents, new Set(osm.ways.filter((w) => w.tags.bridge === 'yes').map((w) => w.id))); elevations(net, sv, bents); } lap('graph');
+  const land = ground(osm, net, sv, tr, built ? walls(built) : []), laid = low ? low.decks : decks(net, sv, tr, built ? union(walls({ ...built, buildings: built.buildings.filter((b) => !insideAny(clear, b.outer)) }), solid) : solid); await layLand(); const dk = LAND_FINE ? tracksOver({ decks: laid, rail: tr.rail, edges: net.edges }).decks : laid, hole = openCut(dk); for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool'] as const) { land[k] = dropSmall(diff(land[k], hole), 0.02); if (pits.length && k !== 'road') land[k] = diff(land[k], pits); } if (low) { (await import('../valley/lawns.ts')).lawns(land, sv, osm, built, log); (await import('../valley/roads.ts')).makeRoom(land, low); } lap('ground');
   const roadF = new Field(land.road); clearParking(net, roadF); const walks = crosswalks(net, roadF, (ei, end) => yields(net, ei, end)), marks = paint(net, new Field(offset(land.road, -0.35)), walks); lap('paint');
   // real stairs take the place of the closed ones around them
   const real = realStairs(), stairs = [...subwayStairs(osm, net, land, walks).filter((q) => !real.some((r) => Math.hypot(r.x - q.x, r.z - q.z) < 45)), ...real], walk = walkNetwork(osm, net, land, dk, sv.lane, walks, stairs, union(solid, polySet(AVENUE.map((p) => [p.ring])))); lap('walk'); // (nobody walks through the low beds of University Avenue either)
-  const put = await place(osm, net, land, walk, dk, tr.tram, walks, { stairs, landmarks: union(solid, bare, ...real.map(apron)), ...(built ? { built } : {}) }); lap('placement');
+  const put = await place(osm, net, land, walk, dk, tr.tram, walks, { stairs, landmarks: union(solid, bare, ...real.map(apron)), ...(built ? { built } : {}) });
+  if (low) { // down in the valley the ground has its own trees and paths; what the streets bring stays on their level
+    const on = (x: number, z: number): boolean => !low.open.inside(x, z); put.furniture = put.furniture.filter((q) => on(q[1], q[2])); put.lamps = put.lamps.filter((q) => on(q[0], q[1])); put.trees = put.trees.filter((q) => on(q[0], q[1]));
+    walk.edges = walk.edges.filter((e) => { const p = walk.nodes[e.a]!, q = walk.nodes[e.b]!, k = Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 1.5)); for (let i = 0; i <= k; i++) if (!on(p.x + ((q.x - p.x) * i) / k, p.z + ((q.z - p.z) * i) / k)) return false; return true; }); (await import('../valley/roads.ts')).pruned(walk);
+  } lap('placement');
 
   // nothing stands or walks in the water: the shore of the map and that of its other sources differ by a metre or two, and the hoarding on the islands goes along it
   { const wet = new Field(offset(union(land.lake, land.pool), 0.3)), dry = (x: number, z: number): boolean => !wet.inside(x, z), n = put.furniture.length + put.lamps.length + put.trees.length, w = walk.edges.length; land.lot = dropSmall(diff(land.lot, land.lake), 0.02);
@@ -85,9 +91,9 @@ export async function bake(log: (s: string) => void = () => {}, built?: Building
   }));
   const nodes = net.nodes.map((n) => ({ x: r2(n.x), z: r2(n.z), signal: n.signal, edges: n.edges }));
   // ramps that leave an expressway, with the number and the names that the map gives them, and where a ramp parts into two (no number, but a place further on that tells which is which)
-  const fast = new Set(osm.ways.filter((w) => w.tags.highway === 'motorway').flatMap((w) => w.refs)), exits = osm.ways.flatMap((w): NonNullable<StreetsFile['exits']> => { const t = w.tags, to = t.destination ?? t['destination:street']; if (t.highway !== 'motorway_link' || !t['junction:ref'] || !to || !fast.has(w.refs[0]!)) return []; const l = wayLine(osm, w); return l.length >= 4 && l[0]! > WORLD.minX - REACH && l[0]! < WORLD.maxX + REACH && l[1]! > WORLD.minZ && l[1]! < WORLD.maxZ ? [[r2(l[0]!), r2(l[1]!), t['junction:ref'], to]] : []; });
+  const fast = new Set(osm.ways.filter((w) => w.tags.highway === 'motorway').flatMap((w) => w.refs)), exits = osm.ways.flatMap((w): NonNullable<StreetsFile['exits']> => { const t = w.tags, to = t.destination ?? t['destination:street']; if (t.highway !== 'motorway_link' || !t['junction:ref'] || !to || !fast.has(w.refs[0]!)) return []; const l = wayLine(osm, w); return l.length >= 4 && l[0]! > WORLD.minX - REACH && l[0]! < WORLD.maxX + REACH && l[1]! > WORLD.minZ && l[1]! < WORLD.maxZ && inCore(l[0]!, l[1]!, REACH) ? [[r2(l[0]!), r2(l[1]!), t['junction:ref'], to]] : []; });
   const links = osm.ways.filter((w) => w.tags.highway === 'motorway_link'), starts = new Map<number, number>(), stops = new Set(links.map((w) => w.refs[w.refs.length - 1]!)); for (const w of links) starts.set(w.refs[0]!, (starts.get(w.refs[0]!) ?? 0) + 1);
-  for (const w of links) { const to = w.tags.destination ?? w.tags['destination:street'], n = w.refs[0]!; if (!to || fast.has(n) || starts.get(n)! < 2 || !stops.has(n)) continue; const l = wayLine(osm, w); if (l.length < 4 || l[0]! < WORLD.minX || l[0]! > WORLD.maxX || l[1]! < WORLD.minZ || l[1]! > WORLD.maxZ) continue; const p = pointAt(l, Math.min(45, lineLen(l) * 0.8)); exits.push([r2(l[0]!), r2(l[1]!), '', to, r2(p.x), r2(p.z)]); }
+  for (const w of links) { const to = w.tags.destination ?? w.tags['destination:street'], n = w.refs[0]!; if (!to || fast.has(n) || starts.get(n)! < 2 || !stops.has(n)) continue; const l = wayLine(osm, w); if (l.length < 4 || l[0]! < WORLD.minX || l[0]! > WORLD.maxX || l[1]! < WORLD.minZ || l[1]! > WORLD.maxZ || !inCore(l[0]!, l[1]!)) continue; const p = pointAt(l, Math.min(45, lineLen(l) * 0.8)); exits.push([r2(l[0]!), r2(l[1]!), '', to, r2(p.x), r2(p.z)]); }
   const file: StreetsFile & Extras = {
     version: 1,
     attribution: 'Streets © OpenStreetMap contributors (ODbL). Contains information licensed under the Open Government Licence – Toronto.',
@@ -103,8 +109,10 @@ export async function bake(log: (s: string) => void = () => {}, built?: Building
     furniture: put.furniture.map(([k, x, z, y]) => [k, r2(x), r2(z), r2(y)]), stops: put.stops.map((s) => ({ ...s, x: r2(s.x), z: r2(s.z), yaw: r2(s.yaw) })),
     exits, flags: put.flags, stalls: parks.places.map(([x, z, y]) => [r2(x), r2(z), r2(y)]),
     sand: polys(sand, 4), sites: land.sites.flatMap((q) => polys(q, 200)), trails: trails(osm, roadF, WORLD.maxX + REACH),
+    ...(low ? low.fittings : {}),
     streetNames: [...new Set(edges.map((e) => e.name).filter(Boolean))].sort(),
   };
+  if (low) (await import('../valley/roads.ts')).mended(file, low.mask);
   return { file, net };
 }
 
@@ -112,7 +120,7 @@ if (import.meta.main) {
   const { f } = flags(), out = baked('streets.json'), tmp = `${out}.${process.pid}.tmp`;
   const bp = baked('buildings.json'), built = existsSync(bp) ? (JSON.parse(readFileSync(bp, 'utf8')) as BuildingsFile) : undefined;
   const pits = await sunk(), { solid, bare, clear } = await landmarks(), { file } = await bake((s) => console.log(' ', s), built, solid, pits, bare, clear), text = JSON.stringify(file);
-  const v = validate(JSON.parse(text) as StreetsFile, built, 6, pits);
+  const v = validate(JSON.parse(text) as StreetsFile, built, 6, VALLEY ? await (await import('../valley/mesh.ts')).valleyMask() : pits);
   console.log(v.stats, `${(text.length / 1048576).toFixed(2)} MB`);
   for (const w of v.warnings) console.log('  warning', w);
   for (const e of v.errors) console.log('  ERROR', e);

@@ -17,6 +17,9 @@ var before: texture_2d<f32>; // what this pass wrote in the last frame
 var sm0: texture_depth_2d;
 var sm1: texture_depth_2d;
 var outTex: texture_storage_2d<rgba16float, write>;
+#ifdef WOODS
+#include "canopy"
+#endif
 /** On the land as it lies, not on the flat world. */
 fn seenAt(uv: vec2f, z: f32) -> vec3f { let h = frame.invViewProj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0); return h.xyz / h.w; }
 fn smDepth(c: u32, q: vec2i) -> f32 { if (c == 0u) { return textureLoad(sm0, q, 0); } return textureLoad(sm1, q, 0); }
@@ -107,6 +110,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let a = cascade(0u, P, N, rot, max(nl, 0.0)); var b = vec2f(1.0, 0.0); if (!nearOnly && a.y < 1.0) { b = cascade(1u, P, N, rot, max(nl, 0.0)); }
     vis = mix(mix(1.0, b.x, b.y), a.x, a.y);
   }
+#ifdef WOODS
+  if (vis > 0.0) { vis *= throughLeaves(P + N * 0.2, L, id.xy, select(0.2, 5.0, leaf)); if (vis < 0.015) { vis = 0.0; } }
+#endif
   if (vis > 0.0 && dist < select(70.0, 20.0, nearOnly) && !leaf) { vis *= contact(seen, land.yz, N, L, vz, u.x); }
   if (vis > 0.0) {
     // skip rays where the swept height field is unambiguous

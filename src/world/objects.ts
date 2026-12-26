@@ -40,9 +40,9 @@ export interface Placement { x: number; y: number; z: number; yaw: number; /** o
 
 /** Two levels share a thing from this much before their distance to this much behind it; it comes up over this share of its whole reach, or this many metres. */
 /** Phones hold what can be seen from so many metres around the visitor, and look again after half of them. */ const AROUND = 90;
-const BLEND = 0.06, RISE = 0.14, RISE_MAX = 60;
+const BLEND = 0.06, RISE = 0.14, RISE_MAX = 60; /** The same share where something else stands for it farther out: whoever drives past at 100 km/h should not see the two change places. */ export const CHANGE = 0.34;
 /** How much there is of something with radius R that comes up at the edge of sight: 1 = all of it. */
-export const coming = (reach: number, R: number, dist: number): number => Math.min(1, (reach + R - dist) / Math.min(reach * RISE, RISE_MAX));
+export const coming = (reach: number, R: number, dist: number, rise = RISE): number => Math.min(1, (reach + R - dist) / Math.min(reach * rise, RISE_MAX));
 
 const PART_KIND = { wheel: 0, steer: 1, spin: 2, rigid: 3, jet: 4, swing: 5, roll: 6, door: 7, hang: 8, skirt: 9, hand: 10, lift: 11, wipe: 12, slew: 13, fall: 14, /** src/models/ride.ts */ ride: 15, blade: 16 } as const;
 /** How far a wiper goes stands behind the point: a quarter of what is missing to 2. */ const kindOf = (p: PartDef): number => PART_KIND[p.kind] + (p.kind === 'wipe' || p.kind === 'blade' ? 0.5 - (p.turn ?? 1) / 4 : 0);
@@ -294,7 +294,7 @@ export class Objects {
             else { let out = false; for (let p = 0; p < 20; p += 4) if (planes[p]! * x + planes[p + 1]! * y + planes[p + 2]! * z + planes[p + 3]! < -R) { out = !(this.u[o + 13]! & LOOSE) || planes[p]! * x + planes[p + 1]! * y + planes[p + 2]! * z + planes[p + 3]! < -R - m.cy * 2; if (out) break; } if (out) continue; } // (the middle of what lies on its side is not above its origin)
             const dy = y - cam.y, d = Math.max(0, Math.sqrt(d2 + dy * dy) - R * 0.5) * lodScale / Math.max(s, 0.5);
             let l = 0; while (l < last && d > m.lodDist[l]!) l++;
-            let up = coming(maxD, R, Math.sqrt(d2)) * (fixed ? 1 : this.there[i - this.dynStart]!); if (given && !fixed) for (const g of this.giving) if ((x - g.x) ** 2 + (z - g.z) ** 2 < 0.3) up *= g.share;
+            let up = coming(maxD, R, Math.sqrt(d2), m.standIn ? CHANGE : RISE) * (fixed ? 1 : this.there[i - this.dynStart]!); if (given && !fixed) for (const g of this.giving) if ((x - g.x) ** 2 + (z - g.z) ** 2 < 0.3) up *= g.share;
             if (all > L && !fixed && i === this.best.slot) { const k = this.best.share; put(some(i, k, false), L, k < 1); put(some(i, k, true), l, true); continue; }
             if (view === 1 || !m.blends) { if (up > 0) put(i, first + l, false); continue; }
             if (up < 1) { put(some(i, up, false), first + l, true); continue; }

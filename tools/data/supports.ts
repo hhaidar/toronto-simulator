@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import type { BuildingRec } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
 import { CURB_H, worldGrid } from '../../src/shared/geo-ref.ts';
+import { setLand, type RiseFile } from '../../src/shared/rise.ts';
+import { VALLEY, valleyAt } from '../../src/shared/valley.ts';
 import { inRing } from '../../src/world/rings.ts';
 import { POST, type Pillar, type Rod } from '../../src/world/supports-types.ts';
 import { flags } from '../lib/browser.ts';
@@ -144,6 +146,9 @@ function mayStand(x: number, z: number, r: number, floor: number): boolean {
   return paths.near(x, z, r + 0.5).d >= r + 0.5 && !doorNear(x, z, r + 1.05) && site.clear(x, z, r + 0.15);
 }
 const bright = (c: readonly number[]): number => c[0]! * 0.3 + c[1]! * 0.59 + c[2]! * 0.11, warm = (c: readonly number[]): number => c[0]! - c[2]!;
+if (VALLEY) setLand((await Bun.file(baked('rise.json')).json()) as RiseFile);
+/** Where a column that stands on the ground begins: at the sidewalk, or on this sheet where the valley lies deeper, a little below its lowest side. */
+const stands = (x: number, z: number, r: number): number => { const y = VALLEY ? Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, c]) => valleyAt(x + a!, z + c!))) : 0; return y < 0 ? y - 0.3 : CURB_H; };
 /** Material of the columns: steel in the colour of the window frames under thin roofs, otherwise what the building itself is made of. */
 function material(b: BuildingRec, thin: boolean): number {
   const w = bright(b.wall), t = bright(b.trim); if (thin || b.style === FacadeStyle.SteelGridDark) return t > 165 ? POST.SteelWhite : t > 90 ? POST.Steel : POST.SteelDark;
@@ -162,7 +167,7 @@ for (const b of all.sort(low)) {
   const R = thin ? (b.y0 > 7.5 || far > 9 ? 0.2 : b.y0 > 5 || far > 6 ? 0.15 : 0.11) : Math.min(0.72, 0.27 + 0.011 * Math.min(60, thick) + 0.012 * Math.min(12, b.y0)), step = thin ? (far > 6 ? 6.4 : 5.2) : thick > 25 ? 8.2 : 7;
   /** Where it should stand, or as near as possible: along the edge, then inwards. `gap`: least distance to the other columns of this part. */
   const add = (x: number, z: number, nx: number, nz: number, slide: number, tx: number, tz: number, gap: number): boolean => {
-    for (const inw of [0, 0.6, 1.3, 2.1]) for (const s of [0, 0.6, -0.6, 1.3, -1.3, 2.1, -2.1]) { if (Math.abs(s) > slide) continue; const X = x + tx * s + nx * inw, Z = z + tz * s + nz * inw, k = cell(X, Z); if (!set.has(k) || plan.posts.some((q) => Math.hypot(q[0] - X, q[1] - Z) < gap) || !mayStand(X, Z, R, top[k]!)) continue; const c: Pillar = [r2(X), r2(Z), r2(R), top[k]! > 0.5 || top[k]! < -0.3 ? r2(top[k]!) : r2(CURB_H), r2(b.y0), kind, yaw]; plan.posts.push(c); columns.push(c); return true; }
+    for (const inw of [0, 0.6, 1.3, 2.1]) for (const s of [0, 0.6, -0.6, 1.3, -1.3, 2.1, -2.1]) { if (Math.abs(s) > slide) continue; const X = x + tx * s + nx * inw, Z = z + tz * s + nz * inw, k = cell(X, Z); if (!set.has(k) || plan.posts.some((q) => Math.hypot(q[0] - X, q[1] - Z) < gap) || !mayStand(X, Z, R, top[k]!)) continue; const c: Pillar = [r2(X), r2(Z), r2(R), top[k]! > 0.5 || top[k]! < -0.3 ? r2(top[k]!) : r2(stands(X, Z, R)), r2(b.y0), kind, yaw]; plan.posts.push(c); columns.push(c); return true; }
     return false;
   };
   // along the free edge: the corners first, then even steps between them
@@ -191,7 +196,7 @@ for (const b of all.sort(low)) {
 const floorAt = cutFloor(streets), piers: Pillar[] = [], down = diving(streets), dive = Field.lines(streets.rail.filter((_, i) => down[i])), BESIDE = 0.42 + DIVE.half + 0.4; // (and none in the walls of the fly-under's trench)
 /** Beside the roads that pass below as well: how much room is left between a place and their parapets. */
 const sunkRoads = streets.edges.filter((e) => e.elev?.some((v) => v < -1)), beside = (x: number, z: number): number => { let d = 99; for (const e of sunkRoads) for (let i = 2; i < e.pts.length; i += 2) { const ax = e.pts[i - 2]!, az = e.pts[i - 1]!, dx = e.pts[i]! - ax, dz = e.pts[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t) - e.width / 2 - 0.65); } return d; };
-for (const d of streets.decks) if (d.kind === 'bridge') {
+for (const d of streets.decks) if (d.kind === 'bridge' && !VALLEY) { // (the bridges of the Don Valley have theirs from tools/valley/furnish.ts)
   const o = d.poly.outer, [ax, az, bx, bz] = bounds(o), cx = (ax + bx) / 2, cz = (az + bz) / 2, R = 0.42, need = R + 1.95; let ux = 1, uz = 0, best = Infinity;
   for (const l of streets.rail) for (let i = 2; i < l.length; i += 2) { const q = Math.hypot((l[i]! + l[i - 2]!) / 2 - cx, (l[i + 1]! + l[i - 1]!) / 2 - cz); if (q < best && Math.abs(l[i]! - l[i - 2]!) > 0.5) { best = q; [ux, uz] = unit(l[i]! - l[i - 2]!, l[i + 1]! - l[i - 1]!); if (ux < 0) { ux = -ux; uz = -uz; } } }
   const at = (s: number, v: number): [number, number] => [cx + ux * s - uz * v, cz + uz * s + ux * v], long = Math.hypot(bx - ax, bz - az) / 2, room = (s: number, v: number): boolean => { const [x, z] = at(s, v); return inRing(o, x, z) && rail.near(x, z, need).d >= need && beside(x, z) > R + 0.25 && (diveAt(x) < 0.05 || dive.near(x, z, BESIDE).d >= BESIDE); }; let last = -Infinity, rows = 0;

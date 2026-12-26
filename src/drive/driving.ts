@@ -12,6 +12,7 @@ import { CABINS, type Cabin, type CabinKind } from '../models/vehicles/kit/cabin
 import { VEHICLE_IDS } from '../models/vehicles/index.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
+import { VALLEY } from '../shared/valley.ts';
 import type { Ridden } from '../ui/api.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Own, Owned } from '../sim/own.ts';
@@ -48,6 +49,8 @@ export interface Dash { name: string; bike: boolean; kmh: number; gear: string; 
 export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }
 type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
 const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as CabinKind; return id in CABINS ? id : 'sedan'; };
+
+/** Where a vehicle is, in Motion and in what is made from it. */ const PLACE = new Set(['x', 'y', 'z', 'yaw', 'yF', 'yR']);
 
 export class Driving {
   own: Own | null = null; motion: Car | Bike | null = null; /** Eyes in the driver's seat, or behind the vehicle, where everybody begins. */ seat = false;
@@ -110,6 +113,11 @@ export class Driving {
     let x = p.x, z = p.z; for (const t of [0, -7, 7, -14, 14, -21, 21]) if (!taken(p.x - sn * t, p.z - c * t)) { x = p.x - sn * t; z = p.z - c * t; break; }
     const yaw = p.yaw; this.seat = r.seat; this.enter({ name: r.name, bike: !!r.bike, kind: r.bike, type: r.type, take: () => s.own.add(r.type, x, C.level(x, z, p.feet), z, yaw, r.tint) }); this.left = 0; this.door = 0; if (this.own) (this.own as Own).flags = 0; this.knocks.length = 0; this.city.cut();
   }
+  /** How it moves, but not where it is: a vehicle that goes on over the edge of the map keeps its speed, its gear and its lean (app/onward.ts). */
+  get pace(): object { return Object.fromEntries(Object.entries(this.motion ?? {}).filter(([k, v]) => (typeof v === 'number' || typeof v === 'boolean') && !PLACE.has(k))); }
+  /** To be set after `resume` with the same kind of vehicle. */
+  roll(pace: object): void { if (!this.motion) return; Object.assign(this.motion, pace); this.far = this.back() + this.motion.speed * 0.035; }
+  /** It will be needed soon. */ expect(r: Ridden): void { if (!r.bike && CARS[r.type]) this.prepare(r.type); }
   /** Circles all around the outline that stand for it when it meets something. */
   private frame(length: number, width: number): void {
     const r = (this.r = Math.min(0.5, width * 0.27)), hl = length / 2 - r, hw = width / 2 - r, n = Math.ceil((2 * hl) / 0.95), out: number[] = []; for (let i = 0; i <= n; i++) { const a = -hl + (2 * hl * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;
@@ -160,10 +168,10 @@ export class Driving {
     u.front = (fl + fr) / 2; u.rear = (rl + rr) / 2; u.tilt = w ? Math.atan2((fl + rl - fr - rr) / 2, 2 * w) : 0; const k = Math.abs(y) > 0.4 && C.sky?.up(x0, z0, y) ? K.Road : C.surface(x0, z0), soft = k === K.Grass ? 0.62 : k === K.Sand ? 0.5 : k === K.Board || k === K.Deck ? 0.85 : 1, wet = Math.min(1, Math.max(env.wet, env.rain));
     u.grip = soft * (1 - 0.34 * wet) * (1 - 0.58 * env.snowCover) * (env.temperature < -1 && wet > 0.3 ? 0.7 : 1); u.drag = (k === K.Grass ? 0.05 : k === K.Sand ? 0.16 : 0) + 0.02 * env.snowCover; u.rough = k === K.Road ? 0.06 : k === K.Track ? 0.3 : k === K.Grass ? 0.7 : k === K.Sand ? 0.5 : 0.16;
   }
-  /** Water, the railway in its cut, and the end of the world. */
+  /** Water, the railway in its cut, a ledge (in the Don Valley the ground itself lies deep), and the end of the world. */
   private offLimits(): boolean {
     const m = this.motion!, C = this.city.collider, s = Math.sin(m.yaw), c = Math.cos(m.yaw), x0 = m instanceof Car ? m.mx : m.x, z0 = m instanceof Car ? m.mz : m.z, D = this.discs, way = m.u < 0 ? -1 : 1;
-    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, r = D[i + 1]!; if (f * way < 0) continue; const x = x0 - s * f + c * r, z = z0 - c * f - s * r, up = C.sky?.up(x, z, m.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && C.ground(x, z) < -1) || x < WORLD.minX + 9 || x > WORLD.maxX - 9 || z < WORLD.minZ + 9 || z > WORLD.maxZ - 9) return true; } return false;
+    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, r = D[i + 1]!; if (f * way < 0) continue; const x = x0 - s * f + c * r, z = z0 - c * f - s * r, up = C.sky?.up(x, z, m.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && (VALLEY ? C.level(x, z, m.y) < m.y - 1.4 : C.ground(x, z) < -1)) || x < WORLD.minX + 9 || x > WORLD.maxX - 9 || z < WORLD.minZ + 9 || z > WORLD.maxZ - 9) return true; } return false;
   }
   /** Walls, posts, trees, furniture and other vehicles. */
   private meet(h: number): void {

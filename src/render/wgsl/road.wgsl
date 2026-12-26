@@ -75,13 +75,13 @@ fn deckAt(p: vec2f, y: f32) -> Deck {
   let at = vec2i(floor((p - DECK_AT) / DECK_CELL)); if (at.x < 0 || at.y < 0 || at.x >= DECK_W || at.y >= DECK_H) { return D; }
   let cell = segCells[arrayLength(&segCells) - u32(DECK_W * DECK_H) + u32(at.y * DECK_W + at.x)]; var best = 5.0;
   for (var i = 0u; i < cell.y; i++) {
-    let g = segs[segIdx[cell.x + i]]; if (abs(f32((g.info >> 9u) & 127u) * 0.25 - 8.0 - y) > 1.4) { continue; }
+    let g = segs[segIdx[cell.x + i]]; if (abs(f32((g.info >> 9u) & 127u) * DECK_STEP - DECK_LOW - y) > 1.4) { continue; }
     let ab = g.b - g.a; let L = max(length(ab), 1e-3); let d = ab / L; let ap = p - g.a; let t = dot(ap, d); let s = dot(ap, vec2f(-d.y, d.x));
     if ((g.info & 1u) == 1u) { if (t > 0.0 && t < L && abs(s) < abs(D.j)) { D.j = s; D.bent = g.info >> 16u; } continue; }
     let past = max(max(-t, t - L), 0.0); if (past > 0.4 + 0.22 * abs(s)) { continue; } // (on the outer side of a bend two stretches gape)
     let q = abs(s) - g.half_ + 0.5 * past; if (q < best) { best = q; D.r.s = s; D.r.half_ = g.half_; D.r.t = g.t0 + t; D.r.info = g.info & 0xffu; D.r.seg = g.info >> 16u; D.r.dir = d; }
   }
-  if (abs(D.j) > 13.0) { let k = floor(D.r.t / 21.0 + 0.5); D.j = D.r.t - 21.0 * k; D.bent = 900u + u32(i32(k) + 64); } // (in the cut and on short ramps no bent is near)
+  if (DECK_JOINTS && abs(D.j) > 13.0) { let k = floor(D.r.t / 21.0 + 0.5); D.j = D.r.t - 21.0 * k; D.bent = 900u + u32(i32(k) + 64); } // (in the cut and on short ramps no bent is near)
   return D;
 }
 /** What crosses the deck above a bent. x = steel edges, y = the open gap between them, z = the strip that was cut out and filled again on both sides, w = how that strip looks: 0 pale concrete, 1 black asphalt. */
@@ -98,8 +98,8 @@ fn jointAt(D: Deck, p: vec2f, fp: f32) -> vec4f {
 fn deckWear(s0: Surf, p: vec2f, dx: vec2f, dy: vec2f, D: Deck, fp: f32) -> Surf {
   var s = s0; let r = D.r; if (r.half_ > 500.0) { return s; } let near = smoothstep(0.03, 0.006, fp); let x = D.j; let e = r.half_ - abs(r.s); let rim = e <= 2.1; let seams = abs(x) < 3.8;
   // what fell out was filled with a shovel and rolled over by whoever came next
-  let c = floor(vec2f(r.t / 8.5, (r.s + 40.0) / 2.6)); let h = hashU3(u32(i32(c.x) + 8192), u32(i32(c.y)), r.seg ^ 0x5a5u); let shovel = uf(h) < 0.13 * D.old && fp < 0.25;
-  let b = floor(r.t / 38.0); let B = hashU3(u32(i32(b) + 4096), r.seg, 77u); let skid = uf(B) < 0.42 && fp < 0.5; if (!(rim || seams || shovel || skid)) { return s; } // most of a lane is just asphalt
+  let c = floor(vec2f(r.t / 8.5, (r.s + 40.0) / 2.6)); let h = hashU3(u32(i32(c.x) + 8192), u32(i32(c.y)), r.seg ^ 0x5a5u); let shovel = uf(h) < select(0.13, 0.03, PARKWAY) * D.old && fp < 0.25;
+  let b = floor(r.t / 38.0); let B = hashU3(u32(i32(b) + 4096), r.seg, 77u); let skid = uf(B) < select(0.42, 0.10, PARKWAY) && fp < 0.5; if (!(rim || seams || shovel || skid)) { return s; } // most of a lane is just asphalt
   var mid = 0.5; if (rim || seams || shovel) { mid = vnoise(p * 2.9); } var grain = 0.5; if (near > 0.0) { grain = mix(0.5, vnoise(p * 43.0), near); }
   if (shovel) {
     let o = vec2f(r.t, r.s + 40.0) - (c + vec2f(0.2 + 0.6 * hash1(h, 1u), 0.35 + 0.3 * hash1(h, 2u))) * vec2f(8.5, 2.6); let R = vec2f(0.3 + 0.75 * hash1(h, 3u), 0.18 + 0.34 * hash1(h, 4u)); let bend = vec2f(vnoise(p * 1.9 + 11.0), vnoise(p * 2.3 + 47.0)) - 0.5; let d = (length((o + bend * vec2f(0.9, 0.45)) / R) - 1.0) * R.y + (mid - 0.5) * 0.30 + (vnoise(p * 11.0) - 0.5) * 0.11;
@@ -207,6 +207,7 @@ fn asphalt(p: vec2f, dx: vec2f, dy: vec2f, r: RoadAt, wear: vec2f, fp: f32) -> S
   s.albedo *= 1.0 - 0.24 * wear.x; s.rough -= 0.14 * wear.x; let drip = wear.y * smoothstep(0.42, 0.8, fbm2(p * vec2f(0.8, 0.8) + 3.0)); s.albedo *= 1.0 - 0.5 * drip; s.rough -= 0.2 * drip;
   return s;
 }
+#include "parkway"
 /** Front Street before Union Station is one floor of grey stone from the hotel to the columns, York Street to Bay (src/models/landmarks/front-street.ts). */
 fn frontStreet(p: vec2f) -> bool { return DOWNTOWN && p.x > -156.0 && p.x < 100.0 && p.y > 133.0 && p.y < 183.0; }
 /** Its carriageway: setts of 30 by 15 cm, a little darker where the wheels run. */
@@ -534,12 +535,20 @@ fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
   let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN));
   if (TENDED.z > 0.0) { bare *= smoothstep(0.95, 1.1, length((p - TENDED.xy) / max(TENDED.zw, vec2f(1.0)))); } return vec4f(c, bare);
 }
+/** The slopes and the floor of the Don Valley are nobody's lawn: rough grass that yellows in the sun, below the trees old leaves, earth and what grows in the shade. e.y < 0: that far under the trees. */
+var<private> gWild: bool = false;
+fn wildAt(p: vec2f, e: vec2f) -> vec4f {
+  let a = fbm2(p * 0.031 + 7.0); let b = fbm2(p * 0.17 + 3.0); let c = vnoise(p * 1.1); let dry = select(0.35, 0.8, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0));
+  var open = mix(vec3f(0.050, 0.065, 0.019), vec3f(0.150, 0.128, 0.054), sat(dry * (1.4 * a + 0.8 * b - 0.36))); let tuft = fbm2(p * 0.62 + 19.0); open = mix(open, vec3f(0.030, 0.050, 0.015), smoothstep(0.46, 0.66, b) * 0.8) * (0.52 + 0.85 * c) * (0.76 + 0.44 * smoothstep(0.28, 0.72, tuft));
+  let shade = smoothstep(0.9, -1.1, e.y + 3.2 * (b - 0.5) + 1.2 * (c - 0.5)); let green = smoothstep(0.46, 0.62, fbm2(p * 0.42 + 50.0));
+  let floor_ = mix(vec3f(0.062, 0.048, 0.030), vec3f(0.032, 0.050, 0.017), select(0.45 + 0.5 * green, 0.0, frame.misc.z > 2.5)) * (0.66 + 0.66 * c); return vec4f(mix(open, floor_, shade), shade * (1.0 - 0.8 * green));
+}
 fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let p = w.xz; var s: Surf; var r = RoadAt(0.0, 1e3, 0.0, 1e3, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3); var wear = vec2f(0.0); var keep = 1.0; var flat_ = 0.10; var camber = vec2f(0.0);
   var e = vec2f(10.0); if (k < 7u) { e = edgeAt(p); } let island = k < 2u && d.y < -9e3; if (island && k == 0u) { e.x = -d.x; } // islands in the road (src/world/islands.ts): the exact distance around them, plain paving on them
   // The compiler writes a function out in full wherever it is called. So whatever several kinds of ground have in common is called once, here and after the switch.
   if (k == 0u) { r = roadAt(p); wear = wheelWear(r); } else if (k == 7u) { r = gDeck.r; /* (whoever draws the deck has asked deckAt) */ if (r.half_ < 500.0) { wear = wheelWear(r); e.x = abs(r.s) - r.half_ - 0.25; } }
-  if (k == 0u && frontStreet(p)) { s = setts(p, dx, dy, wear, fp); } else if (k == 0u || k == 4u || k == 7u) { s = asphalt(p, dx, dy, r, wear, fp); }
+  if (k == 0u && frontStreet(p)) { s = setts(p, dx, dy, wear, fp); } else if (PARKWAY && k == 7u && r.half_ < 500.0) { s = parkwayRoad(p, dx, dy, r, wear, fp); } else if (k == 0u || k == 4u || k == 7u) { s = asphalt(p, dx, dy, r, wear, fp); }
   let stony = d.y > 0.5; var loose: Loose; loose.on = 1.0; if (k == 15u) { if (stony) { loose = gravelSurf(p, d, dx, dy, fp); } else { loose = sandSurf(p, d, dx, dy, fp); } }
   if (k == 1u || k == 6u || loose.on < 0.999) { s = walkSurf(p, dx, dy, select(vec2f(select(e.x, 10.0, island), e.y), vec2f(10.0), k == 15u), fp); }
   var litter = 0.0; var strewn = e; // leaves: how many, and where they gather
@@ -570,9 +579,9 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
         let style = u32(d.x + 0.25); let rim = style == 9u; gTurn = select(vec2f(cos(d.y), sin(d.y)), vec2f(1.0, 0.0), rim); s = bentwaySurf(style, p, turn(p, gTurn), select((d.x - f32(style)) * 100.0, d.y, rim), turn(dx, gTurn), turn(dy, gTurn), fp); if (rim && frame.misc.z > 2.5) { gKeep = 0.0; return s; }
         s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); if (style != 11u) { s = soil(s, p, vec2f(10.0), fp); } s = fallen(s, p, vec2f(10.0), 0.12, fp); let tn = s.n; s.n = normalize(vec3f(tn.x, tn.z, -tn.y)); if (style == 7u && openSquare(p) > 0.5) { s = snowOn(s, k, p, r, wear, e, fp); } gKeep = 0.0; return s; }
       gTurn = vec2f(cos(d.y), sin(d.y)); let qd = quayside(p); if (stationSquare(p)) { gTurn = vec2f(1.0, 0.0); s = stationSurf(p, dx, dy, fp); } else if (qd > 2.5 && qd < 17.5) { gTurn = vec2f(1.0, 0.0); s = quaySetts(p, dx, dy, true, fp); } else { let q = turn(p, gTurn); s = plazaSurf(select(u32(d.x + 0.5), 2u, d.x > 5.5 && p.x > -1052.0), q, turn(dx, gTurn), turn(dy, gTurn), fp); } s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); s = soil(kerbStone(s, p, dx, dy, e.x, fp), p, vec2f(max(e.x, 0.4), e.y), fp); litter = 1.0; }
-    case 3u: { let g = dig(T_grass, p, 0.06, fp); let t = pbr(T_grass, g.xy, dx, dy, 0.0); let u = pbr(T_soil, p, dx, dy, 0.0); let c = lawnAt(p, e); let bare = c.w;
+    case 3u: { let g = dig(T_grass, p, 0.06, fp); let t = pbr(T_grass, g.xy, dx, dy, 0.0); let u = pbr(T_soil, p, dx, dy, 0.0); var c: vec4f; if (gWild) { c = wildAt(p, e); } else { c = lawnAt(p, e); } let bare = select(c.w, 0.0, gWild);
       let k1 = vnoised(p * 3.3 + 5.0); let k2 = vnoised(p * 9.7); let soft = smoothstep(0.12, 0.03, fp); let clump = k1.x * 0.55 + k2.x * 0.45; // grass grows in cushions
-      s = Surf(mix(c.rgb * t.tint * (0.62 + 0.76 * mix(0.5, clump, soft)) * (1.0 - 0.55 * smoothstep(0.5, 0.15, t.h) * smoothstep(0.03, 0.008, fp)), vec3f(0.09, 0.066, 0.045) * u.tint, bare), 0.9, vec3f(t.n * 1.8 - lean(k1.yz * 0.20 + k2.yz * 0.30) * soft * (1.0 - bare), 1.0), 0.0, vec3f(0.0), CLS_STD, mix(g.z, 1.0, bare), t.ao * mix(1.0, 0.55 + 0.6 * clump, soft * (1.0 - bare))); flat_ = 0.3; gFilm = 0.45 * bare;
+      s = Surf(mix(c.rgb * t.tint * (0.62 + 0.76 * mix(0.5, clump, soft)) * (1.0 - 0.55 * smoothstep(0.5, 0.15, t.h) * smoothstep(0.03, 0.008, fp)), vec3f(0.09, 0.066, 0.045) * u.tint, bare), 0.9, vec3f(t.n * 1.8 - lean(k1.yz * 0.20 + k2.yz * 0.30) * soft * (1.0 - bare), 1.0), 0.0, vec3f(0.0), CLS_STD, mix(g.z, 1.0, bare), t.ao * mix(1.0, 0.55 + 0.6 * clump, soft * (1.0 - bare))); flat_ = 0.3; gFilm = 0.45 * bare; if (gWild) { s.albedo = mix(s.albedo, c.rgb * u.tint * (0.6 + 0.8 * clump), c.w * 0.8); }
       let f = floor(p * 5.0); let fh = hashU2(u32(i32(f.x) + 9000), u32(i32(f.y) + 9000)); if (fp < 0.03 && frame.misc.z < 1.5 && uf(fh) < 0.05 * smoothstep(0.4, 0.7, vnoise(p * 0.4))) { let o = length(p * 5.0 - f - vec2f(0.2 + 0.6 * hash1(fh, 1u), 0.2 + 0.6 * hash1(fh, 2u))); s.albedo = mix(s.albedo, select(vec3f(0.62, 0.42, 0.02), vec3f(0.6, 0.6, 0.55), hash1(fh, 3u) > 0.6), smoothstep(0.075, 0.05, o + 0.02 * vnoise(p * 160.0))); } // dandelions and daisies
       litter = 1.3; }
     case 4u: { strewn = vec2f(10.0, e.y); s = soil(s, p, strewn, fp); litter = 0.6; }
@@ -585,6 +594,11 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
     }
     case 13u: { s = trackSurf(p, d, dx, dy, fp); flat_ = 0.6; keep = gKeep; }
     case 9u: { let tt = frame.camPos.w;
+      if (gWild) { // the Don: shallow and brown, d = metres down the river and across it
+        let q = d; let quick = 0.62; let near = 1.0 - smoothstep(0.03, 0.3, fp);
+        let a = vnoised(q * vec2f(0.5, 1.1) - vec2f(tt * quick, 0.0)); let b = vnoised(q * vec2f(1.7, 3.1) - vec2f(tt * quick * 2.1, 7.0)); let n = (a.yz * 0.011 + b.yz * 0.013 * near) + ringsAt(p, tt, frame.wx0.x) * 0.12 * near; let w2 = n;
+        s = Surf(vec3f(0.0), 0.7, vec3f(0.0, 1.0, 0.0), 0.0002, (frame.ambUp.rgb + frame.keyCol.rgb * max(frame.keyDir.y, 0.0) * 0.2) * mix(vec3f(0.058, 0.050, 0.027), vec3f(0.040, 0.042, 0.023), fbm2(p * 0.04)), CLS_WATER, 0.0, 0.0); s.n = normalize(vec3f(-w2.x, 1.0, -w2.y)); return s;
+      }
       if (frame.misc.z > 2.5) { // winter: the rink
         s = iceSurf(p, 9.0, fp); gKeep = 0.26 * fbm2(p * 0.35); return s;
       }

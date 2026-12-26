@@ -4,6 +4,7 @@
  * Everything but the page itself and what is found by name from outside goes to dist/f/ under a name with a mark made of its content. The host
  * tells browsers to keep those files for good, so a second visit asks for the page and nothing else, and whatever has changed comes under a new name.
  */
+import { complete, type PeopleManifest } from '../src/world/people-assets.ts';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -16,6 +17,7 @@ import { belongs, BUNDLES, nameOf, tie } from '../src/shared/bundle.ts';
 import { openColumns, packColumns } from '../src/shared/columns.ts';
 import { EARLY, FIRST, PLAN, SOONER } from '../src/app/first.ts';
 import { bundle } from './lib/bundle.ts';
+import { densePeople } from './lib/person.ts';
 import { ROOMS, roomsOf, smallCopy, SQUARES, squaresOf, TWICE } from './lib/small.ts';
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'dist'), PUB = join(ROOT, 'public');
@@ -33,6 +35,8 @@ for (const f of Object.keys(files).filter((f) => /^data\/.*\.json$/.test(f) && s
   const value = JSON.parse(readFileSync(join(PUB, f), 'utf8')) as unknown, b = packColumns(value), name = `packed/${f.replace(/json$/, 'bin')}`; if (!isDeepStrictEqual(atOnce(openColumns(b)), value)) { console.warn(`${f} is only there as JSON`); continue; }
   const small = gzipSync(b, { level: 9 }); files[name] = mark(small); await Bun.write(join(OUT, marked(name, files[name]!)), small);
 }
+// people a quarter smaller (src/world/people-pack.ts); they are the largest part of what the first picture waits for
+{ const dir = 'assets/people/'; for (const [bin, b] of densePeople(complete(JSON.parse(readFileSync(join(PUB, dir, 'people.json'), 'utf8')) as PeopleManifest), (f) => readFileSync(join(PUB, dir, f)))) { const name = dir + bin; rmSync(join(OUT, marked(name, files[name]!))); files[name] = mark(b); await Bun.write(join(OUT, marked(name, files[name]!)), b); } }
 await Promise.all(Object.keys(files).filter((f) => TWICE.test(f)).map(async (f) => { const small = await smallCopy(join(PUB, f), files[f]!), name = `small/${f}`; files[name] = mark(small); await Bun.write(join(OUT, marked(name, files[name]!)), small); }));
 // pages that are asked for in pieces: one mark for all pieces of a page, and behind it, a bit for each, which of them there are (cutOf in src/shared/at.ts)
 for (const f of Object.keys(files).filter((f) => SQUARES.test(f) || ROOMS.test(f)).sort()) {

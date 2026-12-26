@@ -14,6 +14,7 @@ import { washed } from '../sim/rare.ts';
 import { DIMS, LIGHT, VT, type VehicleState } from '../sim/types.ts';
 import { CONN } from '../sim/lanes.ts';
 import { LAKE_Y } from '../shared/geo-ref.ts';
+import { INLAND, VALLEY } from '../shared/valley.ts';
 import { VM } from '../models/vehicles/kit/mats.ts';
 import type { PackedVehicle } from '../workers/build.ts';
 import placeSrc from '../render/wgsl/farplace.wgsl' with { type: 'text' };
@@ -37,7 +38,7 @@ const SOLID = [VT.Van, VT.BoxTruck, VT.Ambulance, VT.FireEngine], ROOMY = [VT.Bu
 const list = (v: number[]): string => v.map((n) => n.toFixed(3)).join(', ');
 registerChunk('far', `
 const FAR_BOXES: u32 = ${BOXES}u; const FAR_SHADES: u32 = ${SHADES}u; const FAR_POOLS: u32 = ${POOLS}u; const FAR_SPARKS: u32 = ${SPARKS}u; const FAR_LIST: u32 = ${LIST}u;
-const FAR_SOLID: u32 = ${bits(SOLID)}; const FAR_ROOMY: u32 = ${bits(ROOMY)}; const LAKE_LEVEL: f32 = ${LAKE_Y.toFixed(2)};
+const FAR_SOLID: u32 = ${bits(SOLID)}; const FAR_ROOMY: u32 = ${bits(ROOMY)}; const LAKE_LEVEL: f32 = ${LAKE_Y.toFixed(2)}; const LAKE_FROM: f32 = ${VALLEY ? INLAND.toFixed(1) : '-1e9'};
 /** Per type: length, front bumper to front axle, axle to axle, width. */ const FAR_DIM = array<vec4f, ${TYPES}>(${Array.from({ length: TYPES }, (_, t) => { const d = SIZE(t); return `vec4f(${list([d.length, d.overhang, d.wheelbase, d.width])})`; }).join(', ')});
 /** Per type: half the width, belt line, roof, front of the cabin. */ const FAR_HIGH = array<vec4f, ${TYPES}>(${Array.from({ length: TYPES }, (_, t) => `vec4f(${list([...(HIGH[t] ?? [0.9, 1, 1.5, -1])])})`).join(', ')});
 /** Middle of a vehicle on the road, now and in the last frame. kind: type (5 bits), colour (6), braking, left, right, taxi sign; of the detailed simulation: lamps on, and that it is one of those. */ struct Pose { p: vec3f, yaw: f32, q: vec3f, qyaw: f32, v: f32, pitch: f32, kind: u32, seed: f32 }

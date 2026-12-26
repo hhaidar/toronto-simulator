@@ -142,6 +142,14 @@ const TABLE: Known[] = [
   k('w59259490', 'campus', c(174, 166, 152), undefined, undefined, { look: { style: 6 } }), curtain('w238264282', c(110, 140, 154), { h: 205, look: { use: 1, floorH: 3.05, balcony: 0.22 } }, c(190, 200, 204)),
   condo('w483341399', c(112, 128, 134), 0.3, { h: 204, low: { below: 40, arch: 'classic', look: { wall: c(196, 182, 154) } } }, c(196, 194, 188)), k('w33406514 w33406436', 'mid_brick', c(144, 90, 70)), k('w231770361', 'mid_brick', c(152, 106, 84)),
   condo('w475483985', c(98, 114, 124), 0.45, { h: 177 }, WHITE, WHITE), k('w672184849', 'classic', c(206, 192, 162)),
+  // ------------------------------------------------------------------------------------------- the sheet of the Don Valley
+  // River Street: the tower of red-brown frames at Dundas, dark brick at King; the hospital above the parkway; the bank with the columns at Broadview and Danforth
+  k('w1103042371', 'office_stone', c(104, 66, 58), c(62, 70, 78), c(54, 50, 50), { look: { use: 1, floorH: 3, groundH: 5.4, bayW: 3.3, balcony: 0.12 } }),
+  k('w229484871', 'mid_brick', c(88, 70, 63), c(70, 78, 82), c(52, 50, 50), { look: { bayW: 2.6, balcony: 0.12 } }),
+  k('w228919634', 'office_stone', c(202, 206, 209), c(72, 84, 94), c(120, 126, 130), { look: { use: 4, floorH: 4.6, groundH: 5.4, bayW: 2.2 } }),
+  k('w105805331', 'classic', c(208, 193, 160), c(60, 58, 54), c(216, 204, 176), hall(5.2, 5.6, 2.5, 3)),
+  // Eglinton and Don Mills: the block of folded glass, and the station's wedge of glass in a white frame
+  curtain('w1418991792', c(140, 162, 176), { look: { style: 0, floorH: 4.1, bayW: 1.8 } }, c(204, 212, 216)), k('w1312355645', 'office_glass', c(228, 231, 230), c(128, 166, 170), WHITE, { look: { use: 5, floorH: 8, groundH: 8, bayW: 2.2 } }),
 ];
 
 /** Towers newer than their map outline: anything taller than `above` metres near the spot. */

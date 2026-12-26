@@ -17,7 +17,7 @@ import { whereabouts } from '../render/late.ts';
 import { lakeSeen, LightPass, waterLight } from '../render/water/index.ts';
 import { HOMES_WGSL } from '../render/water/homes.ts';
 import { WOOD_WGSL, WOODNEAR_WGSL } from '../render/water/wood.ts';
-import { breathe } from '../shared/breathe.ts';
+import { aside } from '../shared/breathe.ts';
 import { FARTREE_WGSL } from '../world/fartrees.ts';
 import '../world/fartraffic.ts';
 import { GRIME_DRAW } from '../world/grime.ts';
@@ -108,5 +108,5 @@ export async function castAhead(app: pc.AppBase, camera: pc.CameraComponent, r: 
     const pass = new LightPass(device), { vertexWGSL, fragmentWGSL } = waterLight(); fill(`${vertexWGSL}\n${fragmentWGSL}`, (n, v) => { lend(n); device.scope.resolve(n).setValue(v); });
     pass.init(new pc.RenderTarget({ name: 'stand-in', colorBuffer: new pc.Texture(device, { name: 'stand-in', width: 4, height: 4, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false } as any), depth: false } as any)); pass.precompile();
   };
-  r.stage(); try { if (!LEAN) for (const n in KERNELS) kernelAhead(device, n, KERNELS[n]!); for (const p of parts(rooms)) { await breathe(); if (p.late) later(() => ask(p), 1, p.name); else ask(p); } if (lakeSeen(whereabouts())) sea(); else later(sea, 1, 'WaterLight'); } catch (err) { console.warn('programs are compiled when the city stands:', err); } finally { r.strike(); for (const [n, had] of lent) device.scope.resolve(n).setValue(had); }
+  r.stage(); try { if (!LEAN) for (const n in KERNELS) { await aside(); kernelAhead(device, n, KERNELS[n]!); } for (const p of parts(rooms)) { await aside(); if (p.late) later(() => ask(p), 1, p.name); else ask(p); } if (lakeSeen(whereabouts())) sea(); else later(sea, 1, 'WaterLight'); } catch (err) { console.warn('programs are compiled when the city stands:', err); } finally { r.strike(); for (const [n, had] of lent) device.scope.resolve(n).setValue(had); }
 }

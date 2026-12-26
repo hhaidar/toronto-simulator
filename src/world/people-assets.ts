@@ -44,6 +44,7 @@
 import { ask } from '../shared/ask.ts';
 import { LEAN } from '../shared/device.ts';
 import { bend, type Figure, type Joints } from './figures.ts';
+import { DENSE, openPerson } from './people-pack.ts';
 
 export interface PeopleLod { vertexCount: number; indexCount: number; positions: Float32Array; normals: Float32Array; uvs: Float32Array; joints: Uint8Array /*4*/; weights: Uint8Array /*4, sum 255*/; indices: Uint32Array }
 export interface PeopleClip { name: string; frames: number; fps: number; loop: boolean; /** metres travelled per loop, 0 if in place */ stride: number }
@@ -203,7 +204,7 @@ async function decodePerson(m: PeopleManifest, p: PersonRecord, file: ArrayBuffe
   let frames = 0;
   if (!p.moves) for (const c of m.clips) { clipOffset.push(frames); frames += c.frames; }
   const nodes = m.boneNames.length + 1, L = personLayout(p.lods, frames, nodes);
-  const h = new Uint8Array(file, 0, 2), buf = h[0] === 0x1f && h[1] === 0x8b ? unsqueeze(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), L, frames, nodes) : file;
+  const h = new Uint8Array(file, 0, 2); let buf = file; if (h[0] === 0x1f && h[1] === 0x8b) { const b = await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); buf = new DataView(b).getUint32(0, true) === DENSE ? openPerson(b, L, p.lods, frames, nodes, new Set(clipOffset)) : unsqueeze(b, L, frames, nodes); }
   if (buf.byteLength !== L.size) throw new Error(`people: ${p.bin} is ${buf.byteLength} bytes, expected ${L.size}`);
   const lods = p.lods.map((l, k): PeopleLod => {
     const s = L.meshes[k]!, n = l.vertices;

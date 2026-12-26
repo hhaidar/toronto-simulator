@@ -3,11 +3,14 @@ import * as pc from 'playcanvas';
 import { computeAhead } from '../render/ahead.ts';
 import { floatMaps } from '../render/floatmap.ts';
 import { preprocessOnce } from '../render/preprocess.ts';
+import { waiting } from '../shared/behind.ts';
 import { sweep } from '../shared/room.ts';
 
 export class NoWebGpu extends Error {}
+/** A city behind another one (app/onward.ts): `dozing` it goes on every now and then without a picture, so that what is still on the way finds its place; `asleep` it stands still. */ export type Rest = 'awake' | 'dozing' | 'asleep';
+/** Dozing: every so many refreshes of the screen. */ const DOZE = 4;
 
-export interface Engine { /** Maker and family of the graphics chip, as far as the browser tells. */ chip: { vendor: string; kind: string }; app: pc.AppBase; device: pc.GraphicsDevice; camera: pc.Entity; /** Waits until all compute programs are compiled. Before the first frame. */ compiled(): Promise<void>; /** Cap the number of output pixels. */ setPixels(max: number): void; /** Draw only every n-th refresh of the screen. */ setDivisor(n: number): void; /** When the screen refreshes for the frame in work (ms). Steadier than the moment the script gets to run. */ stamp(): number }
+export interface Engine { /** Maker and family of the graphics chip, as far as the browser tells. */ chip: { vendor: string; kind: string }; app: pc.AppBase; device: pc.GraphicsDevice; camera: pc.Entity; /** Waits until all compute programs are compiled. Before the first frame. */ compiled(): Promise<void>; /** Cap the number of output pixels. */ setPixels(max: number): void; /** Draw only every n-th refresh of the screen. */ setDivisor(n: number): void; setRest(r: Rest): void; /** When the screen refreshes for the frame in work (ms). Steadier than the moment the script gets to run. */ stamp(): number }
 
 /** Degrees from the bottom of the picture to the top; on a phone or a tablet also the least and the most from its left to its right. */
 const SIGHT = 62, SLIT = 42, WIDE = 92;
@@ -15,7 +18,7 @@ const SIGHT = 62, SLIT = 42, WIDE = 92;
 export const sight = (touch: boolean): number => { const up = (across: number) => (Math.atan((Math.tan((across * Math.PI) / 360) * innerHeight) / Math.max(1, innerWidth)) * 360) / Math.PI; return touch ? Math.max(up(SLIT), Math.min(up(WIDE), SIGHT)) : SIGHT; };
 
 export async function createEngine(canvas: HTMLCanvasElement, maxPixels: number): Promise<Engine> {
-  const asked = (navigator as { gpu?: GPU }).gpu?.requestAdapter({ powerPreference: 'high-performance' }); sweep(); // after a reload the answer takes 50 to 200 ms: the chip has to let go of the old page's pictures first
+  const asked = (navigator as { gpu?: GPU }).gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!waiting()) sweep(); // (somebody is looking at the city before this one) after a reload the answer takes 50 to 200 ms: the chip has to let go of the old page's pictures first
   const adapter = await asked, info = adapter?.info;
   if (!adapter) throw new NoWebGpu('This browser has no WebGPU adapter');
   preprocessOnce();
@@ -39,9 +42,9 @@ export async function createEngine(canvas: HTMLCanvasElement, maxPixels: number)
   const fit = () => { setResolution(device, maxPixels); app.resizeCanvas(); camera.camera!.fov = sight(touch); };
   let stale = false; window.addEventListener('resize', () => { stale = true; }); // a new size empties the canvas, so it waits for the next frame
   // skipped refreshes cost nothing: neither the city nor the picture moves on
-  let divisor = 1, beat = 0, stamp = 0; const tick = app.tick; app.tick = (t?: number, xr?: unknown) => { stamp = t ?? performance.now(); if (stale) { stale = false; fit(); } else if (divisor > 1 && ++beat % divisor) { (app as unknown as { requestAnimationFrame(): void }).requestAnimationFrame(); return; } (tick as (t?: number, xr?: unknown) => void)(t, xr); };
+  let divisor = 1, beat = 0, stamp = 0, rest: Rest = 'awake', halted = false; const again = () => (app as unknown as { requestAnimationFrame(): void }).requestAnimationFrame(); const tick = app.tick; app.tick = (t?: number, xr?: unknown) => { stamp = t ?? performance.now(); if (rest === 'asleep') { halted = true; return; } if (rest === 'dozing' && ++beat % DOZE) { again(); return; } if (stale) { stale = false; fit(); } else if (divisor > 1 && ++beat % divisor) { again(); return; } (tick as (t?: number, xr?: unknown) => void)(t, xr); };
   const chip = { vendor: info?.vendor ?? '', kind: `${info?.architecture ?? ''} ${info?.description ?? ''}${(info as { isFallbackAdapter?: boolean } | undefined)?.isFallbackAdapter ? ' software' : ''}` };
-  return { chip, app, device, camera, compiled, stamp: () => stamp, setDivisor: (n) => { divisor = n; }, setPixels: (m) => { if (m !== maxPixels) { maxPixels = m; fit(); } } };
+  return { chip, app, device, camera, compiled, stamp: () => stamp, setDivisor: (n) => { divisor = n; }, setRest: (r) => { rest = r; app.autoRender = r === 'awake'; if (halted && r !== 'asleep') { halted = false; again(); } }, setPixels: (m) => { if (m !== maxPixels) { maxPixels = m; fit(); } } };
 }
 
 /** The canvas has the pixels of the screen, up to a limit; how many of them are really worked out is up to the renderer. */

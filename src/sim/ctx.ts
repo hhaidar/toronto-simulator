@@ -1,6 +1,7 @@
 /** Things every part of the simulation needs each frame: clock, weather, camera, what can be seen, event list. */
 import type { StreetsFile } from '../shared/city-types.ts';
 import type { EnvState } from '../shared/env.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { weekdayOf } from '../shared/calendar.ts';
 import { rush, tide } from './demand.ts';
 import { Mask, clamp01, hypot, smooth } from './util.ts';
@@ -23,16 +24,17 @@ export class Ctx {
   /** Player on foot, and whether that is up on the expressway or a ramp. */ px = 1e9; pz = 1e9; playerOn = false; playerHigh = false;
   readonly events: SimEvent[] = [];
   private readonly pool: SimEvent[] = [];
-  private readonly open: Mask;
+  /** What one can look through, or in the Don Valley what one cannot. */ private readonly open: Mask; private readonly clear: boolean = true;
   readonly road: Mask;
 
-  constructor(s: StreetsFile, road: Mask) {
-    this.road = road;
+  constructor(s: StreetsFile, road: Mask, solid: readonly number[][] = []) {
+    this.road = road; for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 });
+    // Along the parkway there are no blocks, but slopes and woods that nobody has drawn an outline of: only buildings hide anything there.
+    if (VALLEY && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); this.clear = false; return; }
     // Streets, squares, parks and water are open to view; the inside of a block is assumed to be built up.
     const m = (this.open = new Mask(2));
     for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p);
     m.grow(3);
-    for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 });
   }
 
   begin(dt: number, cam: SimCamera, env: EnvState): void {
@@ -66,9 +68,9 @@ export class Ctx {
   /** Rough line of sight along the street space. */
   private blocked(x: number, z: number, d: number): boolean {
     if (this.y > 14) return false;
-    const n = Math.floor(d / 4), sx = (x - this.x) / n, sz = (z - this.z) / n;
+    const n = Math.floor(d / 4), clear = this.clear, sx = (x - this.x) / n, sz = (z - this.z) / n;
     let run = 0;
-    for (let i = 1; i < n; i++) { if (this.open.at(this.x + sx * i, this.z + sz * i)) run = 0; else if (++run >= 4) return true; }
+    for (let i = 1; i < n; i++) { if (this.open.at(this.x + sx * i, this.z + sz * i) === clear) run = 0; else if (++run >= 4) return true; }
     return false;
   }
   /** Is there an open view between the camera and a point (ignoring where the camera is turned)? */

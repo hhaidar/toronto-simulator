@@ -7,6 +7,7 @@
  */
 const D = Math.PI / 180;
 export const AXIS = { x: -609.85, z: 329.35 } as const;
+/** Metres above the sea of the ground at its foot, for the maps that only see it from afar. */ export const CN_GROUND = 81.4;
 /** The lifts that carry visitors run in the notch that looks east-south-east, over the harbour and the towers of the banks: its bearing, the way out of it, the way to the right of somebody who faces it. */
 export const NOTCH = 30, OUT = [Math.cos(NOTCH * D), Math.sin(NOTCH * D)] as const, RIGHT = [Math.sin(NOTCH * D), -Math.cos(NOTCH * D)] as const;
 export const toRT = (x: number, z: number): [R: number, T: number] => { const a = x - AXIS.x, b = z - AXIS.z; return [a * OUT[0] + b * OUT[1], a * RIGHT[0] + b * RIGHT[1]]; };

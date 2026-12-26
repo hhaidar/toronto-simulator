@@ -294,6 +294,14 @@
 .is-start .th-choice { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .is-start .th-choice > * { flex: none; }
 .is-start .th-lens { flex: 0 1 calc(var(--u) * 25); height: auto; min-height: 0; }
+@media (max-height: 940px) { .is-start .th-farther { display: none; } } /* every part of the city has its button at the top; the rows of a third one only where the picture keeps its place */
+/* in a low window the picture goes first; if that is not enough, the list of places scrolls instead of running into the button */
+@media (min-aspect-ratio: 1/1) and (min-height: 501px) {
+  .is-start .th-sights { flex: 0 1 auto; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .is-start .th-sights button:focus-visible { outline-offset: calc(var(--u) * -.16); }
+  .is-start .th-choice { flex: 1 0 auto; }
+  .is-start .th-lens { flex: 1 1 0; max-height: calc(var(--u) * 25); }
+}
 
 /* out of the start screen: the city opens over the map (lens.ts), which stays until it is covered, or one would look into the dark behind it */
 .is-leaving { pointer-events: none; }

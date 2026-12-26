@@ -25,8 +25,8 @@ export const isHallway = (m: Mat) => m.name.startsWith('lm.in.');
 
 /** Number of materials the GPU knows. Anything defined later would read past the table. */
 export let uploadedMats = Infinity;
-/** The table has room for so many, 192 KB; the city with its subway has a little over 2050. Models that a worker is still building when it goes to the GPU bring materials that nobody knows yet, and those are written into the same buffer later. */
-export const MAT_ROWS = 4096;
+/** The table has room for so many, 288 KB; with the landmarks of all maps it takes a little over 4100. What does not fit leaves the streets without wires, bins and gardens (extras.ts), so keep some to spare. Models that a worker is still building when it goes to the GPU bring materials that nobody knows yet, and those are written into the same buffer later. */
+export const MAT_ROWS = 6144;
 export function buildMatTable(): ArrayBuffer {
   const t = materialTable(), b = new ArrayBuffer(Math.max(MAT_ROWS, t.length) * 48); uploadedMats = t.length; const f = new Float32Array(b), i = new Int32Array(b), u = new Uint32Array(b);
   t.forEach((m, k) => {

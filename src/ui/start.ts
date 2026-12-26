@@ -1,4 +1,5 @@
 /** What stands there instead of the city when it cannot be shown: the name, what is the matter, and beside it a picture that was taken in the city. Needs no engine and no data. */
+import { page } from '../shared/behind.ts';
 import { at } from '../shared/at.ts';
 import { DEVICE, LEAN } from '../shared/device.ts';
 import { el, svg } from './dom.ts';
@@ -35,6 +36,6 @@ export function unsupportedPage(off: boolean): HTMLElement {
 
 /** When the browser is fine and loading went wrong anyway. */
 export function failedPage(reason: string): HTMLElement {
-  const again = el('button', 'th-go th-again', { type: 'button' }, el('b', '', null, 'Reload the page')); again.addEventListener('click', () => location.reload());
+  const again = el('button', 'th-go th-again', { type: 'button' }, el('b', '', null, 'Reload the page')); again.addEventListener('click', () => page().location.reload());
   return instead('The city couldn’t be loaded.', el('p', '', null, reason), again);
 }

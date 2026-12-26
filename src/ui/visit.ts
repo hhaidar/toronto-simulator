@@ -1,5 +1,6 @@
 /** What this browser remembers of earlier visits. It never leaves the browser, and a private window simply forgets it. */
 import type { HudState, Stand } from './api.ts';
+import { waiting } from '../shared/behind.ts';
 import { AREA } from './areas.ts';
 
 export const recall = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -15,7 +16,7 @@ export function lastVisit(): Stand | null {
  * begins: a window calls its listeners in the order in which they came, and the one that empties the whole page when it goes (whenGone in room.ts) must not come first.
  */
 export function keepVisit(signal: AbortSignal): (walk: HudState) => void {
-  let s: HudState | null = null; const note = () => { if (s?.mode === 'walk' || (s?.mode === 'drive' && s.y < 3)) remember(LAST, JSON.stringify({ x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), deck: s.y > HIGH || undefined })); };
+  let s: HudState | null = null; const note = () => { if (waiting()) return; if (s?.mode === 'walk' || (s?.mode === 'drive' && s.y < 3)) remember(LAST, JSON.stringify({ x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +s.yaw.toFixed(3), deck: s.y > HIGH || undefined })); };
   const timer = setInterval(note, EVERY); signal.addEventListener('abort', () => clearInterval(timer)); window.addEventListener('pagehide', note, { signal }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') note(); }, { signal });
   return (walk) => { s = walk; };
 }

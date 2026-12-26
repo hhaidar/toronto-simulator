@@ -2,6 +2,7 @@
  * One plan for two moments. Before the walk it asks where to begin: any point of the city, found by clicking, by name, by chance, or because one was there last time.
  * During the walk (M) the same plan shows where one is and takes one elsewhere. Beside it stands one card, or on a phone a bar at the top and a sheet at the bottom.
  */
+import { framed } from '../shared/behind.ts';
 import { bestOn } from './start.ts';
 import { Season } from '../shared/env.ts';
 import { aloft, type HudState, type Place, type SimApi, type Stand } from './api.ts';
@@ -113,7 +114,7 @@ export class Atlas {
     if (far) { if (how !== 'quiet') this.act.tell(this.go.textContent ?? ''); return; } if (how === 'list') this.plan.fly(s.x, s.z, this.start ? 0 : 0.55); else if (how === 'plan') this.plan.reveal(s.x, s.z); if (how !== 'quiet') this.act.tell(`${this.go.textContent ?? ''}`); if (this.start) this.send();
   }
   /** The city goes there already, so that the window shows it. Not for every stop on the way through a list. */
-  private send(): void { const a = this.api, t = this.chosen; if (!a || !t || !this.start || this.far) return; const s = t.stand, l = this.there; if (l && l.x === s.x && l.z === s.z && l.yaw === s.yaw && l.y === s.y && l.pitch === s.pitch) return; this.there = s; clearTimeout(this.sent); if (!a.state.ready) { a.travel(t.stand); return; } this.lens.show(false); this.sent = window.setTimeout(() => { a.travel(t.stand); this.sent = window.setTimeout(() => { this.sent = 0; }, 170); }, 90); }
+  private send(): void { const a = this.api, t = this.chosen; if (framed /* (whoever comes from the city in front of this one knows where to) */ || !a || !t || !this.start || this.far) return; const s = t.stand, l = this.there; if (l && l.x === s.x && l.z === s.z && l.yaw === s.yaw && l.y === s.y && l.pitch === s.pitch) return; this.there = s; clearTimeout(this.sent); if (!a.state.ready) { a.travel(t.stand); return; } this.lens.show(false); this.sent = window.setTimeout(() => { a.travel(t.stand); this.sent = window.setTimeout(() => { this.sent = 0; }, 170); }, 90); }
 
   /** Where the city stands already. */ private there: Stand | null = null; /** What is chosen lies in another part of the city. */ private far: Place | null = null;
 
@@ -172,7 +173,7 @@ export class Atlas {
     const few = this.places.filter((p) => p.first).sort((a, b) => +!!(a as Stand).deck - +!!(b as Stand).deck), some = few.length ? [...new Set([this.places[0]!, ...few])] : this.places.slice(0, FEW), rest = !this.start && this.places.length > some.length, list = rest && this.every ? this.places : some;
     const key = `${list.length}${rest}`; if (this.listed === key) return; this.listed = key; const row = (p: Place) => { const n = this.places.indexOf(p) + 1, b = el('button', '', { type: 'button', title: p.blurb, 'data-id': p.id, 'aria-current': this.chosen?.id === p.id ? 'true' : null }, el('i', '', { 'aria-hidden': 'true' }, n > 0 && n < 10 ? String(n) : ''), el('span', '', null, p.name)); b.addEventListener('click', () => this.toPlace(p, 'list')); return el('li', p.name.length > 22 ? 'is-wide' : '', null, b); };
     /** An empty cell where the last row is half full, or something from under the next heading moves up into it. */ const even = (l: readonly HTMLElement[]) => (l.filter((e) => !e.classList.contains('is-wide')).length % 2 ? [...l, el('li', 'th-far', { 'aria-hidden': 'true' }, el('span'))] : l), far = this.beyond.length > 0;
-    this.list.replaceChildren(...(far ? even(list.map(row)) : list.map(row))); for (const a of AREAS) { const l = this.beyond.filter((p) => p.sheet === a.id), some = l.filter((p, i) => !i || p.first || (rest && this.every)); if (l.length) this.list.append(el('li', 'is-wide th-part th-far', null, el('span', '', null, a.name)), ...even(some.map((p) => { const r = row(p); r.classList.add('th-far'); return r; }))); } if (!rest) return;
+    this.list.replaceChildren(...(far ? even(list.map(row)) : list.map(row))); let parts = 0; for (const a of AREAS) { const l = this.beyond.filter((p) => p.sheet === a.id), some = l.filter((p, i) => !i || p.first || (rest && this.every)); if (!l.length) continue; const rows = [el('li', 'is-wide th-part th-far', null, el('span', '', null, a.name)), ...even(some.map((p) => { const r = row(p); r.classList.add('th-far'); return r; }))]; if (parts++) for (const r of rows) r.classList.add('th-farther'); this.list.append(...rows); } if (!rest) return;
     const more = el('button', 'th-more', { type: 'button', 'aria-expanded': String(this.every) }, el('span', '', null, this.every ? 'Fewer places' : `All ${this.places.length + this.beyond.length} places`)); more.addEventListener('click', () => { this.every = !this.every; this.fill(); (this.list.lastElementChild!.firstElementChild as HTMLElement).focus({ preventScroll: true }); }); this.list.append(el('li', 'is-wide', null, more));
   }
   /** All places, not only a few. */ private every = false;

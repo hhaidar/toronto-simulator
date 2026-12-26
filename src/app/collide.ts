@@ -1,13 +1,15 @@
 /** What stops the walker and what carries them: building outlines, landmark footprints, the edge of the lake, and street furniture and vehicles, which have heights. */
 import { CURB_H, WORLD, worldGrid } from '../shared/geo-ref.ts';
-import type { BuildingRec } from '../shared/city-types.ts';
+import { FacadeStyle, type BuildingRec } from '../shared/city-types.ts';
 import type { Footholds } from '../world/footholds.ts';
 import { K } from '../world/ground.ts';
 import { pushOut, topOf, type Block, type Carrier, type Relief, type Storey } from '../world/relief.ts';
 import { landAt } from '../shared/land.ts';
+import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import type { Skyway } from './skyway.ts';
 
 const { cell: CELL, w: N, h: H } = worldGrid(8);
+const put = (m: Map<number, number[]>, c: number, id: number): void => { const l = m.get(c); if (l) l.push(id); else m.set(c, [id]); };
 /** Radius of a foot. */ const FOOT = 0.12;
 /** Somebody whose feet are this far below the ground, and on nothing that belongs to a landmark, is in the subway: nothing of the street is in the way, and the ground is a ceiling. */ const DEEP = 0.6;
 /** Where somebody stands who has pulled themselves up. */
@@ -21,8 +23,7 @@ export class Collider {
   private circ: number[] = []; // x z r
   /** Which of them stand for a landmark: where its steps, terraces and low walls can be got onto, `holds` knows better. */ private readonly segMark: boolean[] = []; private readonly circMark: boolean[] = [];
   /** Steps, decks and low walls of the landmarks; fetched when the city has opened. */ holds: Footholds | null = null;
-  private segCell: number[][] = Array.from({ length: N * H }, () => []);
-  private circCell: number[][] = Array.from({ length: N * H }, () => []);
+  /** Per cell of the grid, only where there is anything. */ private readonly segCell = new Map<number, number[]>(); private readonly circCell = new Map<number, number[]>();
   private blocks: Block[] = []; private blockCell = new Map<number, number[]>();
   /** Vehicles close to the walker, new in every frame. */ readonly movers: Block[] = [];
   /** Other floors and walls, see relief.ts. */ readonly storeys: Storey[] = [];
@@ -50,14 +51,18 @@ export class Collider {
       const j = (i + 1) % n, x0 = r[i * 2]!, z0 = r[i * 2 + 1]!, x1 = r[j * 2]!, z1 = r[j * 2 + 1]!;
       if (Math.hypot(x1 - x0, z1 - z0) < 0.02) continue;
       const id = this.seg.length / 4; this.seg.push(x0, z0, x1, z1); this.segMark.push(mark);
-      this.span(x0, z0, x1, z1, 0.8, (c) => this.segCell[c]!.push(id));
+      this.span(x0, z0, x1, z1, 0.8, (c) => put(this.segCell, c, id));
     }
   }
-  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && b.y1 > 0.6) this.ring(b.outer); }
+  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (VALLEY && b.y0 < -1 && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
   circle(x: number, z: number, r: number, mark = false): void {
     if (r <= 0) return;
-    const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => this.circCell[c]!.push(id));
+    const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => put(this.circCell, c, id));
   }
+
+  /** A pier below a street bridge: it stops those who are down there, not those on the bridge. */
+  pier(x: number, z: number, r: number): void { this.piers.add(this.circ.length / 3); this.circle(x, z, r); }
+  private readonly piers = new Set<number>();
 
   /** Where the list stands now, and a way to take what was added between two such marks out of the world and back (patios in winter). */
   mark(): [number, number] { return [this.circ.length / 3, this.blocks.length]; }
@@ -72,13 +77,13 @@ export class Collider {
   private calm = false;
   /** Is there anything within r of that point that a car without a visitor cannot drive through or over? Other vehicles do not count. `y`: height of the road it is on. */
   bars(x: number, z: number, r: number, y = 0): boolean {
-    const up = y > 0.25 && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
+    const up = (y > 0.25 || (VALLEY && y < -0.25)) && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
     this.calm = true; const [a, b] = up ? this.move(x, z, 0, 0, r, y + 0.3, y) : this.move(x, z, 0, 0, r); this.calm = false; return Math.hypot(a - x, b - z) > 0.04;
   }
   mover(id: number): Carrier | undefined { return this.movers.find((m) => m.id === id) ?? this.storeys.reduce<Carrier | undefined>((a, s) => a ?? s.mover?.(id), undefined); }
   /** Highest place that a foot at height `feet` gets onto with a step: the ground, a landmark, street furniture, a vehicle (then it is in `on`), a floor of the subway. -Infinity: there is nothing below, nobody may go there. */
   floor(x: number, z: number, feet: number, step: number): number {
-    const p = this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
+    const p = this.valleyFloor(x, z, feet) ?? this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
     if (!deep) { this.each(x, z, (b) => { const y = topOf(b, x, z, FOOT, feet + step); if (y > g + 0.01) { g = y; this.on = b.id === undefined ? null : b; this.raised = b.id === undefined; } }); if (!this.on && !this.raised && this.pit(x, z)) g = -Infinity; }
     for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; return up <= feet + step && (up > g || (up < 0 && this.sky!.sunk)) ? up : g; // (where the expressway goes down into its cut there is no pavement above it)
   }
@@ -103,7 +108,9 @@ export class Collider {
   /** Feet height of the surface under a point. */
   ground(x: number, z: number): number { if (this.holds?.hole(x, z)) return -9; const k = this.kindAt(x, z); return k === K.Road ? 0 : k === K.Outer ? CURB_H - 0.05 : CURB_H + landAt(x, z); }
   /** The same for somebody whose feet are at that height: up on a ramp or the expressway it is the road there. */
-  level(x: number, z: number, feet: number): number { const h = this.sky?.at(x, z, feet) ?? NaN; return h === h ? h : this.ground(x, z); }
+  level(x: number, z: number, feet: number): number { const h = this.sky?.at(x, z, feet) ?? NaN; return h === h ? h : this.valleyFloor(x, z, feet) ?? this.ground(x, z); }
+  /** The ground of the valley below a street bridge, for somebody who is down there. */
+  private valleyFloor(x: number, z: number, feet: number): number | null { if (!VALLEY || feet > -1.2 || !spanned(x, z)) return null; const y = valleyAt(x, z); return y < -1.2 ? CURB_H + y : null; }
   surface(x: number, z: number): number { return this.kindAt(x, z); }
   /** Water, the railway in its cut, the end of the world. */
   private wet(x: number, z: number): boolean { const k = this.kindAt(x, z); return k === K.Quay || k === K.Outer || k === K.Ballast; }
@@ -111,7 +118,7 @@ export class Collider {
   /** Does the straight way from one place to the other lead into an outline, however thin what it goes around? Then the way out of it, else null. `move` alone would push something small out on the far side. */
   crosses(x0: number, z0: number, x1: number, z1: number, feet: number): [number, number] | null {
     if (this.sky?.up(x0, z0, feet)) return null; let out: [number, number] | null = null;
-    this.span(x0, z0, x1, z1, 0.05, (c) => { for (const i of this.segCell[c] ?? []) {
+    this.span(x0, z0, x1, z1, 0.05, (c) => { for (const i of this.segCell.get(c) ?? []) {
       const g = this.seg, o = i * 4, ax = g[o]!, az = g[o + 1]!, ex = g[o + 2]! - ax, ez = g[o + 3]! - az, a = (x0 - ax) * -ez + (z0 - az) * ex, b = (x1 - ax) * -ez + (z1 - az) * ex; if (a < 0 || b >= 0) continue;
       const k = a / (a - b), X = x0 + (x1 - x0) * k, Z = z0 + (z1 - z0) * k, l2 = ex * ex + ez * ez, t = ((X - ax) * ex + (Z - az) * ez) / l2; if (t < 0 || t > 1 || (this.segMark[i] && this.holds?.open(X, Z))) continue; const l = Math.sqrt(l2); out = [-ez / l, ex / l];
     } }); return out;
@@ -123,7 +130,7 @@ export class Collider {
       let nx = x + dx, nz = z + dz; /** Up on the expressway nothing that stands on the ground is in the way. */ const up = this.sky?.up(x, z, feet) ?? false;
       for (let it = 0; it < 3; it++) {
         const c = under || up ? -1 : Math.floor((nx - WORLD.minX) / CELL) + N * Math.floor((nz - WORLD.minZ) / CELL); let hit = false;
-        for (const i of this.segCell[c] ?? []) {
+        for (const i of this.segCell.get(c) ?? []) {
           const o = i * 4, x0 = this.seg[o]!, z0 = this.seg[o + 1]!, ex = this.seg[o + 2]! - x0, ez = this.seg[o + 3]! - z0, l2 = ex * ex + ez * ez;
           const t = Math.max(0, Math.min(1, ((nx - x0) * ex + (nz - z0) * ez) / l2)), px = nx - x0 - t * ex, pz = nz - z0 - t * ez, d = Math.hypot(px, pz);
           const side = (nx - x0) * -ez + (nz - z0) * ex, l = Math.sqrt(l2); // > 0 outside
@@ -134,7 +141,8 @@ export class Collider {
           else if (d < r && d > 1e-6 && (side >= 0 || t === 0 || t === 1)) { nx += (px / d) * (r - d); nz += (pz / d) * (r - d); hit = true; }
         }
         if (up && this.sky!.push(nx, nz, r, feet, this.way)) { nx += this.way[0]; nz += this.way[1]; hit = true; }
-        if (!deep && !under && !up) for (const i of this.circCell[c] ?? []) {
+        if ((!deep || this.piers.size) && !under && !up) for (const i of this.circCell.get(c) ?? []) {
+          if (this.piers.size && this.piers.has(i) ? feet > -1.2 : deep) continue;
           const o = i * 3, px = nx - this.circ[o]!, pz = nz - this.circ[o + 1]!, d = Math.hypot(px, pz), R = r + this.circ[o + 2]!;
           if (d < R && d > 1e-6 && !(this.circMark[i] && this.holds?.open(this.circ[o]!, this.circ[o + 1]!))) { nx += (px / d) * (R - d); nz += (pz / d) * (R - d); hit = true; }
         }

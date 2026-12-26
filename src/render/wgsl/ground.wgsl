@@ -61,15 +61,21 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let sky = select(select(1.0, 0.3, gBehindFace > 0.0), 0.0, k == K_UNDER); s = applyWeather(s, w, s.n, sky, fp); let q = w - gEye * gBehindFace; return writeSurf(s, s.n, velocityOf(q, q));
   }
   let sloped = fract(input.vK) > 0.1; // land that is not flat brings its slope along
-  if (sloped || N.y > 0.7) { s = groundSurf(k, w, select(input.vD, w.xz, sloped), dx.xz, dy.xz, fp); if (sloped) { s.n = normalize(s.n - vec3f(input.vD.x, 0.0, input.vD.y)); } }
+  gWild = VALLEY && sloped;
+  if (sloped || N.y > 0.7) { s = groundSurf(k, w, select(input.vD, w.xz, sloped), dx.xz, dy.xz, fp); if (sloped && k != K_POOL) { s.n = normalize(s.n - vec3f(input.vD.x, 0.0, input.vD.y)); } }
   else { // vertical faces: kerbs, quay walls, deck sides
     let t = pbr(T_concrete_wall, input.vD, ux, uy, 0.0); let T = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(N.y) > 0.9), N)); // undersides need another axis
     var c = vec3f(0.36, 0.35, 0.33); if (k == K_KERB) { c = vec3f(0.42, 0.41, 0.385); }
     s = Surf(c * t.tint, t.rough, normalize(T * t.n.x + N + vec3f(0.0, t.n.y, 0.0)), 0.0, vec3f(0.0), CLS_STD, 1.0, t.ao);
     if (k == K_KERB) { let e = sat(input.vD.y / 0.15); s.n = normalize(s.n + vec3f(0.0, smoothstep(0.72, 1.0, e) * 1.3, 0.0)); s.albedo *= mix(0.45, 1.0, smoothstep(0.0, 0.5, e)) * (1.0 - 0.5 * boxcov(fract(input.vD.x / 3.0) * 3.0, 0.0, 0.015, fp, 3.0)); s.ao *= mix(0.6, 1.0, e); }
+    if (VALLEY && k == K_BALLAST) { let g = vnoise(w.xz * 5.0); s = Surf(mix(vec3f(0.082, 0.070, 0.045), vec3f(0.052, 0.066, 0.021), smoothstep(0.3, 0.6, g)) * (0.7 + 0.6 * vnoise(w.xz * 17.0)), 0.95, normalize(N + vec3f(0.0, 0.8, 0.0)), 0.0, vec3f(0.0), CLS_STD, 1.0, 0.9); } // the steep shoulder of a trail or a railway: earth and weeds
     if (k == K_RETAIN) { s = retainSurf(s, w, input.vD, N, T, fp); }
     if (k == K_SIDE) { // girders and parapets of bridges: joints, and what the rain leaves behind
       let along = select(w.z, w.x, abs(N.z) > abs(N.x)); let run = vnoise(vec2f(along * 2.9, w.y * 0.3)) * 0.6 + vnoise(vec2f(along * 11.0, w.y * 0.7 + 20.0)) * 0.4; s.albedo *= (1.0 - 0.42 * smoothstep(0.48, 0.82, run)) * (1.0 - 0.6 * boxcov(fract(along / 3.05) * 3.05, 0.0, 0.016, fp, 3.05)) * (0.9 + 0.2 * vnoise(vec2f(along * 0.4, w.y * 0.6)));
+      if (VALLEY && w.y > -0.3 && abs(N.y) < 0.5) { // the parapets over the Don Valley: old pale concrete with a warm tone; on the Leaside Bridge every slab has a pattern of angular lines cast into it
+        s.albedo = mix(s.albedo, vec3f(0.47, 0.435, 0.36) * t.tint * (0.82 + 0.3 * vnoise(vec2f(along * 0.7, w.y * 1.3))), 0.72);
+        if (w.x > -340.0 && w.x < -235.0 && w.z > -720.0 && w.z < -290.0) { let q = vec2f(abs(fract(along / 2.4) - 0.5) * 2.4, abs(w.y - 0.37)); let m = max((q.x + 0.5 * q.y) / 1.05, q.y / 0.27 * 0.8 + 0.2 * smoothstep(0.35, 0.6, q.x)); let l = fract(m * 3.2 + 0.1); let g = smoothstep(0.62, 0.70, l) * smoothstep(0.98, 0.90, l) * step(m, 1.12) * sat(0.05 / max(fp, 0.001)); s.albedo *= 1.0 - 0.24 * g; s.ao *= 1.0 - 0.22 * g; }
+      }
     }
     if (k == K_TRACK) { s = Surf(vec3f(0.135, 0.075, 0.045) * (0.8 + 0.4 * vnoise(input.vD * vec2f(20.0, 3.0))), 0.8, N, 0.0, vec3f(0.0), CLS_STD, 1.0, 0.8); } // rusty rail webs
     if (k == K_QUAY) { let wl = w.y + 1.6; s.albedo *= mix(0.22, 1.0, smoothstep(-0.05, 0.55 + 0.25 * vnoise(w.xz * 1.3 + w.y), wl)) * (0.7 + 0.5 * fbm2(vec2f(input.vD.x * 0.4, w.y * 1.5))); s.rough = mix(0.25, s.rough, smoothstep(0.0, 0.5, wl)); }

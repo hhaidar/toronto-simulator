@@ -33,7 +33,7 @@ fn put(p: vec3f, c: vec3f, size: f32) {
 /** What a level surface at height `h` mirrors of it: rough water draws it out towards the eye, by `long` times the gap between the lamp and its image. */
 fn mirror(p: vec3f, h: f32, c: vec3f, long: f32) {
   let w = vec3f(p.x, 2.0 * h - p.y, p.z); let q = onLand(w).xyz - frame.eye.xyz; let up = frame.camPos.y - h; if (up < 0.3) { return; } let a = onScreen(q); if (a.z <= 0.0) { return; } let d = length(q); let glance = up / d; let e = c * gScale * gScale / (d * d) * air(d) * (0.03 + 0.97 * pow5(1.0 - min(glance, 1.0))); if (faint(e)) { return; }
-  let z = frame.camUp.w / max(depthAt(a.xy), 1e-7); if (z > a.z * 1.02 + 1.0 || z < a.z * 0.2) { return; } let hit = offLand(frame.eye.xyz + q * (z / a.z)); let miss = abs(hit.y - h); let near = 0.12 + 0.0015 * z; if (miss > near) { return; }
+  let z = frame.camUp.w / max(depthAt(a.xy), 1e-7); if (z > a.z * 1.02 + 1.0 || z < a.z * 0.2) { return; } let hit = offLand(frame.eye.xyz + q * (z / a.z)); let miss = abs(hit.y - h); let near = 0.12 + 0.0015 * z; if (miss > near || (h == LAKE_LEVEL && hit.z < LAKE_FROM)) { return; } // (a slope in the valley of the Don passes the level of the lake too)
   let size = max(0.7, 0.03 * gScale / a.z); emit(Spark(a.xy, size, clamp(1.0 + long * (p.y - h) * gScale / (a.z * size), 1.0, 14.0), e, 0.0, vec3f(0.0), 0.0));
 }
 @compute @workgroup_size(64)

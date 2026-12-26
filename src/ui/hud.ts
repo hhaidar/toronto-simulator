@@ -11,6 +11,8 @@
  * and is never held back: no event is ever stopped. When a focused control has used an arrow or Space, the event
  * still arrives, with `defaultPrevented` set, so the app can choose to ignore it.
  */
+import { framed } from '../shared/behind.ts';
+import { aside } from '../shared/breathe.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { Season, type WeatherKind } from '../shared/env.ts';
 import type { HudState, Place, SimApi, Stand } from './api.ts';
@@ -95,6 +97,9 @@ export function showUnsupported(root: HTMLElement, reason?: string): void {
   const page = reason ? failedPage(reason) : unsupportedPage(!!navigator.gpu); host.append(page); page.querySelector('button')?.focus({ preventScroll: true });
 }
 
+/** Takes the interface down for good: its city is no longer on the screen. */
+export function closeHud(): void { current?.close(); current = null; }
+
 /** The start screen, before there is an engine. `asked` = where the address says that the walk begins; `fov` = how much the camera will take in from top to bottom, degrees. */
 export function openStart(root: HTMLElement, map: HudMapData | Promise<HudMapData>, places: readonly Place[], asked: Stand | null = null, fov = (): number => 62, /** Well-known places in other parts of the city. */ beyond: readonly Place[] = [], /** Somebody who comes from another part of the city, where the place was chosen: in as soon as it stands. */ atOnce = false): void {
   if (!navigator.gpu) { showUnsupported(root); return; }
@@ -167,7 +172,7 @@ class Interface implements Hud {
     try {
       const parks = fetchParks(), [m] = await Promise.all([map, fontsReady]), have = await Promise.race([parks, Promise.resolve(null)]); // a few kilobytes, there long before the streets; if not, their names come later
       const credit = creditLine(`${m.streets.attribution} ${m.buildings.attribution}`); this.controls.setCredit(credit); this.atlas.setCredit(credit);
-      const city = await CityMap.build(m); this.atlas.setMap(city, m, have ?? []); if (!have) void parks.then((l) => this.atlas.setParks(l)); if (!this.inside) this.frame(); this.dial.setMap(city);
+      const city = await CityMap.build(m); await aside(); this.atlas.setMap(city, m, have ?? []); if (!have) void parks.then((l) => this.atlas.setParks(l)); if (!this.inside) this.frame(); this.dial.setMap(city);
     } catch (err) { console.warn('[hud] the map data could not be read', err); this.atlas.setLost(); this.dial.setMini(false); }
   }
 
@@ -256,7 +261,7 @@ class Interface implements Hud {
     }
   }
 
-  private wake(now: number, ms = LINGER): void { this.quietAt = Math.max(this.quietAt, now + ms); }
+  private wake(now: number, ms = LINGER): void { if (framed && now < this.enteredAt + 1200) return; /* nothing has happened for somebody who just drives on into this part of the city */ this.quietAt = Math.max(this.quietAt, now + ms); }
   private write(t: string): void { this.fFly.set(t === FLYING); this.hint.set(t === FLYING ? '' : t); }
   private say(t: string, now: number, ms: number): void { this.write(t); this.hintUntil = now + ms; this.fHint.set(true); this.tell.textContent = t; }
 

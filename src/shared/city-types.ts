@@ -181,6 +181,8 @@ export interface StreetsFile {
   markings: MarkingRec[];
   /** Centreline of each single streetcar track. */ tram: number[][];
   /** Centreline of each mainline rail track (on the viaduct). */ rail: number[][];
+  /** Railways, disused ones and trails of the Don Valley sheet (tools/valley/tracks.ts): the middle line, metres above the streets at each of its points, half the width. */ tracks?: { kind: 'rail' | 'old' | 'trail'; half: number; pts: number[]; elev: number[] }[];
+  /** Power lines there on steel towers, one at each point; `high`: 230 kV (tools/valley/power.ts). */ power?: { wires: number; high: boolean; pts: number[] }[];
   /** Railway tracks that pass below others in the fly-under of the Bathurst Yard; their ends are ends of `rail`. */ low?: number[][];
   /** [x, z, height, crownRadius, species]. */ trees: [number, number, number, number, number][];
   /** Street lamps [x, z, yaw towards road, kind] kind 0 = cobra head, 1 = pedestrian/heritage globe. */
@@ -194,10 +196,10 @@ export interface StreetsFile {
    * What makes a structure of the elevated roads, laid out by tools/data/viaduct.ts. `bents`: a beam across the road on one or more columns: x, z, unit vector across the road, height of the beam's top,
    * where it begins and ends along that vector, then the places of the columns on it. `masts`: lamps on the parapets [x, y, z, yaw over the road]. `barriers`: concrete barrier between the two directions [x, y, z, …].
    */
-  bents?: number[][]; masts?: [number, number, number, number][]; barriers?: number[][];
+  /** Rows of piers on the sheet of the Don Valley (tools/valley/furnish.ts): x, z, unit vector across the road, underside of the bridge, half its width, then the place of each pier and the height of its foot. */ supports?: number[][]; bents?: number[][]; masts?: [number, number, number, number][]; barriers?: number[][];
   /** Paint of the elevated roads and their ramps (tools/data/viaduct-paint.ts). `lines`: [0 white or 1 yellow, width, metres painted, metres left out (0 = solid), x, y, z, …]; `marks`: arrows and stop bars, apart from `markings` because the lanes read their arrows there without looking at heights. */ deckPaint?: { lines: number[][]; marks: MarkingRec[] };
   /** Where ramps leave the expressway [x, z, exit number, names with ; between them], as on the map; without a number where a ramp parts into two, with a place on the branch that the names belong to. */ exits?: [number, number, string, string, number?, number?][];
-  /** Steel that carries signs up there (tools/data/viaduct-signs.ts): x, z, unit vector to the right of the traffic, along it the place of the post and of the arm's free end (the same: a post alone), height of the road, height of the arm or of the post's top. `boards`: the signs on it [x, y, z, yaw, r, order], hung up by tools/data/roadsigns.ts. */ gantries?: number[][]; /** Yellow barrels full of sand where the road parts [x, y, z]. */ barrels?: [number, number, number][]; boards?: [number, number, number, number, number, string][];
+  /** Steel that carries signs up there (tools/data/viaduct-signs.ts): x, z, unit vector to the right of the traffic, along it the place of the post and of the arm's free end (the same: a post alone), height of the road, height of the arm or of the post's top; with a ninth number a frame that stands on two legs, and that is the height of the ground under the far one. `boards`: the signs on it [x, y, z, yaw, r, order], hung up by tools/data/roadsigns.ts. */ gantries?: number[][]; /** Yellow barrels full of sand where the road parts [x, y, z]. */ barrels?: [number, number, number][]; boards?: [number, number, number, number, number, string][];
   /** What flies on the flagpoles: [x, z, kind of shared/flags.ts, foot]. Those on the ground belong to a 'flagpole' of `furniture` at the same place and have no foot; those with one stand on a roof. */ flags?: [number, number, string, number?][];
   /** Places of open-air car parks [x, z, yaw of the nose], at kerb height. */ stalls?: [number, number, number, number?][];
   /** Transit stops {x,z,yaw,name,kind}. */

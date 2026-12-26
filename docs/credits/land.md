@@ -21,3 +21,9 @@ In `land.json`:
 - The zero is 76.1 m above the sea.
 - Canoe Landing Park and the campus beside it stand on terraces of their own (`src/shared/canoe-ground.ts`), read off the same survey at 1 m. The heights of the parapets are guesses.
 - The railway follows the tracks as measured, smoothed. Below the bridges of Strachan Avenue and Dufferin Street its southern line lies a little lower than measured, 6 m below the street.
+
+In the ground of the Don Valley map (`valley` in `public/data/valley/rise.json`, made by `bun tools/valley/lie.ts` and `tools/valley/mesh.ts`):
+
+- The same survey, read every 5 m of the map projection, in one file that is fetched once (`bun tools/valley/fetch.ts`). It is parted into gently rising land for the streets and the valley below them.
+- Along the parkway and its ramps the ground is laid level with the road, and beside the rivers it is dug a little deeper than measured, because the survey sees only the surface of the water.
+- The courses and outlines of the Don River, its branches and Taylor-Massey Creek, the woods, the roads and the bridges come from OpenStreetMap, © OpenStreetMap contributors, Open Database License (ODbL) 1.0. The heights of the bridges and the shapes of the Prince Edward Viaduct and the Leaside Bridge are read off photographs and published measures, no photograph is part of the map.

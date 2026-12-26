@@ -81,6 +81,9 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     let t = (v - top) / 0.14; if (points && t > 0.0 && t < 1.0) { web = max(web, row(x, 0.026 * select((1.0 - t) / 0.68, 0.34 + 0.66 * t / 0.32, t < 0.32), p, fu)); } web *= span(u, 0.0, L, fu);
     // face or flank: which of them the ray meets first
     let face = 1.0 - smoothstep(R.bar - 0.5 * fu, R.bar + 0.5 * fu, abs(x + m.x * R.bar)); let flank = lit(l, T * -sign(m.x), paint, gloss); let front = lit(l, F, paint, gloss); ink = mix(mix(flank, front, 1.0 / sqr.x), mix(flank, front, face), smoothstep(0.016, 0.006, fu));
+    if ((R.word & 256u) != 0u) { // the veil on the viaduct: a cable with a clamp at every rod, and lamps along the wall that shine up at night
+      let y = v - H * 0.6; web = max(web, max(bar(y, 0.004, fv), bar(y, 0.013, fv) * row(x, 0.013, p, fu)) * span(u, 0.0, L, fu)); ink += vec3f(0.10, 0.25, 1.0) * (frame.sunDir.w * (0.05 + 0.24 * exp(-0.9 * v)));
+    }
   } else if (weave == 3u) {
     let s = fract(clamp(u / R.post, 0.0, 0.9999 * round(L / R.post))); let hang = H - 0.07 - 0.26 * R.post * s * (1.0 - s); let link = 0.72 + 0.28 * abs(sin(u * 78.0)) * smoothstep(0.02, 0.008, fu) + 0.14 * smoothstep(0.008, 0.02, fu); web = bar(v - hang, R.bar * link * rnd.y, fv) * span(u, 0.0, L, fu); ink = lit(l, normalize(F + vec3f(0.0, 0.5, 0.0)), paint, gloss);
   }

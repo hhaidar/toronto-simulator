@@ -560,6 +560,42 @@ Gateway at College Street:
 - 212 King Street West, the Union Building with the pub Elephant & Castle: see `places-king-212.md`.
 - 831 Dundas Street West, the bar Dundas Video as it was until December 2024: see `places-dundas-831.md`.
 
+Don Mills (sheet `valley`: `src/models/landmarks/wynford.ts`, `don-mills.ts`). Outlines, pools and the square after OpenStreetMap (ODbL). The photographs were only looked at and are not shipped.
+
+Museum, glass hall and pools on Wynford Drive:
+
+- Canmenwalker, "Aga Khan Museum 2022", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_2022.jpg
+- JohnOyston, "Aga Khan Museum in Toronto- Exterior", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_in_Toronto-_Exterior.jpg
+- JohnOyston, "Aga Khan Museum in Toronto - Entrance", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Aga_Khan_Museum_in_Toronto_-_Entrance.jpg
+- JohnOyston, "Ismaili Centre, Toronto - Main entrance", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ismaili_Centre,_Toronto_-_Main_entrance.jpg
+- Canmenwalker, "The Ismaili Centre 2022", CC BY 4.0, https://commons.wikimedia.org/wiki/File:The_Ismaili_Centre_2022.jpg
+- The far sides, the court inside and what stands on the roof are guessed.
+
+Ontario Science Centre:
+
+- BuBZ at English Wikipedia, "0Ontario Science Centre", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:0Ontario_Science_Centre.jpg
+- Owen Byrne, "Ontario Science Center outdoor view", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Center_outdoor_view.jpg
+- Canmenwalker, "Ontario Science Centre Aerial view 2023", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Centre_Aerial_view_2023.jpg
+- Canmenwalker, "Ontario Science Centre Bridge 2023", CC BY 4.0, https://commons.wikimedia.org/wiki/File:Ontario_Science_Centre_Bridge_2023.jpg
+
+Shops at Don Mills:
+
+- Jeff Hitchcock from Seattle, WA, USA, "Shops at Don Mills (37496324736)", CC BY 2.0, https://commons.wikimedia.org/wiki/File:Shops_at_Don_Mills_(37496324736).jpg
+- The clock tower is a free version of the one on the square ("Supernova" by Douglas Coupland, 2009), with houses of our own.
+
+The high masts of the Don Valley Parkway (`highMasts` in `src/world/parkway.ts`), their lantern read off two photographs; their places are our own, about as far apart as there:
+
+- Leslie, "Don Valley Parkway", CC BY-SA 2.5, https://commons.wikimedia.org/wiki/File:Don_Valley_Parkway.jpg
+- Doug Kerr, "Prince Edward Viaduct Toronto", CC BY-SA 2.0, https://commons.wikimedia.org/wiki/File:Prince_Edward_Viaduct_Toronto.jpg
+
+Chester Hill Lookout, the power line and the railway bridge below it (`src/models/landmarks/chester-hill.ts`, `src/world/valley-marks.ts`, `src/world/valley-ways.ts`); outline of the lookout, places of the towers and of the chimney © OpenStreetMap contributors, ODbL:
+
+- Dillan Payne, "Chester Hill Lookout Toronto, October 18 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chester_Hill_Lookout_Toronto,_October_18_2026.jpg
+- Dillan Payne, "Half-mile Bridge from Chester Hill Lookout, October 18 2026", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Half-mile_Bridge_from_Chester_Hill_Lookout,_October_18_2026.jpg
+- Dillan Payne, "Chester Hill Road in Toronto, October 18 2026 (01)", CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chester_Hill_Road_in_Toronto,_October_18_2026_(01).jpg
+- Nicolas Vigier, "Bridges over Toronto's Don River (38312731832)", CC0, https://commons.wikimedia.org/wiki/File:Bridges_over_Toronto%27s_Don_River_(38312731832).jpg
+- The painted sun is a drawing of our own after the first photograph; the signs that it does not show are the usual ones. Heights of the towers and of the chimney are read off the second one.
+
 ## St. Lawrence Centre for the Arts
 
 Written for this project (`src/models/landmarks/arts-centre.ts`). Outline and heights from the City's 3-D massing of 2026 (Open Government Licence – Toronto); concrete, canopy, windows and signs after street pictures of April and August 2026, which were only looked at. The painting along Scott Street, the bills and what stands in the lobby are our own and stand in for the real ones.

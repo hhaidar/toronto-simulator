@@ -43,15 +43,15 @@ interface Car { type: number; hour: number; winter: boolean; riders: Rider[]; v:
 
 export class Occupants {
   readonly pass: pc.FramePass; readonly stats = { drawn: 0, posed: 0, triangles: 0, reach: 0 };
-  private readonly rooms: (Room[] | null)[]; private readonly length: number[]; private readonly cars = new Map<number, Car>(); private readonly folk: Passengers;
+  private readonly rooms: (Room[] | null)[]; private readonly length: number[]; private readonly cars = new Map<number, Car>();
   private readonly f = new Float32Array(MAX * WORDS); private readonly u = new Uint32Array(this.f.buffer); private readonly shelf = new Float32Array(MAX * WORDS); private readonly keys = new Float64Array(MAX); private readonly buf: pc.StorageBuffer; private readonly pal: pc.StorageBuffer; private readonly build: pc.StorageBuffer;
   private pics!: [pc.Texture, pc.Texture]; private runs: { mesh: pc.Mesh; first: number; n: number }[] = []; private readonly free = Array.from({ length: MAX * 2 }, (_, i) => i); private held: Rider[] = []; private kept: Rider[] = []; private near = 0; private coarse = 1; private readonly border = new Float32Array(2); private n = 0; private holds = false; private clean = false; private failed = false; private frame = 0; private gone = 0;
   private pipes: [GPUComputePipeline, GPURenderPipeline, GPURenderPipeline] | null = null; private groups: (() => [GPUBindGroup, GPUBindGroup]) | null = null; private bound: [GPUBindGroup, GPUBindGroup] | null = null;
   private readonly clip: Map<string, number>; private readonly boarded: { x: number; z: number; person: number; look: number; /** `done` = 2 */ waves: boolean; t: number }[] = []; private time = 0;
 
-  constructor(private readonly device: pc.GraphicsDevice, private readonly frameBuf: pc.StorageBuffer, private readonly stock: PeopleStock, /** ids and lengths of the vehicles, by type */ kinds: { id: string; length: number }[], private readonly obj: { floats: Float32Array; uints: Uint32Array; readonly slots: pc.StorageBuffer; readonly cabs: pc.StorageBuffer; readonly panes: pc.ShaderMaterial[] }, private readonly depth: () => pc.Texture) {
+  constructor(private readonly device: pc.GraphicsDevice, private readonly frameBuf: pc.StorageBuffer, private readonly stock: PeopleStock, /** ids and lengths of the vehicles, by type */ kinds: { id: string; length: number }[], private readonly obj: { floats: Float32Array; uints: Uint32Array; readonly slots: pc.StorageBuffer; readonly cabs: pc.StorageBuffer; readonly panes: pc.ShaderMaterial[] }, private readonly depth: () => pc.Texture, private readonly folk: Passengers) {
     const A = stock.assets, B = A.bones; this.rooms = kinds.map((k) => roomsOf(k.id)); this.length = kinds.map((k) => k.length); this.clip = new Map(A.clips.map((c, i) => [c.name, i]));
-    this.folk = new Passengers(A.people, A.wardrobe!.looks.worn); const known = this.folk.records(); upload(obj.cabs, known, obj.cabs.byteSize - known.byteLength);
+    const known = this.folk.records(); upload(obj.cabs, known, obj.cabs.byteSize - known.byteLength);
     const F = B + 6, data = new Float32Array(A.people.length * F * 4); A.people.forEach((p, i) => { // joints, and the way from bind space to either grip
       for (let b = 0; b < B; b++) data.set(p.bind.slice((b + 1) * 7, (b + 1) * 7 + 3), (i * F + b) * 4);
       ['leftHand', 'rightHand'].forEach((name, k) => { const g = socketGrip(p, name); if (g) for (let r = 0; r < 3; r++) data.set([g[r]!, g[4 + r]!, g[8 + r]!, -(g[r]! * g[3]! + g[4 + r]! * g[7]! + g[8 + r]! * g[11]!)], (i * F + B + k * 3 + r) * 4); });

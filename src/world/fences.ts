@@ -17,9 +17,11 @@ import { BAY, CLIMB, FENCES, grounded, SOLID_KINDS, WEAVE, type FencesFile } fro
 import type { Objects } from './objects.ts';
 import type { Relief } from './relief.ts';
 import { nearOnly } from './strands.ts';
+import { VALLEY } from '../shared/valley.ts';
+import { veilRuns } from './veil.ts';
 
 const TILE = 128, RUN = 16, STICK = 8;
-interface Tile { runs: number[]; sticks: number[]; lo: number[]; hi: number[] }
+interface Tile { runs: number[]; sticks: number[]; lo: number[]; hi: number[]; reach: number }
 const packed = (c: readonly number[], a: number): number => ((Math.round(c[0]! * 255) | (Math.round(c[1]! * 255) << 8) | (Math.round(c[2]! * 255) << 16) | (Math.round(a * 255) << 24)) >>> 0);
 const tone = (x: number, z: number): number => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** A thin outline around a line, closed on all sides. */
@@ -64,9 +66,9 @@ export class Fences {
 
   attach(device: pc.GraphicsDevice, r: Renderer, lampMap: pc.Texture): void {
     const tiles = new Map<string, Tile>(); // (whole words are kept as -1 - word in between)
-    for (const [kind, h, x0, y0, z0, x1, y1, z1] of (this.file.runs as Run[]).flatMap(bent)) {
+    for (const [kind, h, x0, y0, z0, x1, y1, z1] of (this.file.runs as Run[]).concat(VALLEY ? veilRuns() : []).flatMap(bent)) {
       const k = FENCES[kind]; if (!k) continue; const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, key = `${Math.floor(mx / TILE)},${Math.floor(mz / TILE)}`, L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / k.post));
-      let t = tiles.get(key); if (!t) tiles.set(key, (t = { runs: [], sticks: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }));
+      let t = tiles.get(key); if (!t) tiles.set(key, (t = { runs: [], sticks: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], reach: 0 })); t.reach = Math.max(t.reach, k.reach);
       for (const [i, v] of [[0, x0], [0, x1], [1, Math.min(y0, y1) - 0.1], [1, Math.max(y0, y1) + h + 0.5], [2, z0], [2, z1]] as const) { t.lo[i] = Math.min(t.lo[i]!, v - 0.2); t.hi[i] = Math.max(t.hi[i]!, v + 0.2); }
       t.runs.push(x0, y0, z0, h, x1, y1, z1, -1 - (k.weave | ((k.trim ?? 0) << 4)), L / n, k.r, k.bar ?? 0, k.gap ?? 1, -1 - packed(k.paint, k.gloss), -1 - packed(k.cloth ?? [0, 0, 0], 0), k.reach, tone(mx, mz));
       for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, y = y0 + ((y1 - y0) * i) / n; t.sticks.push(x, y - 0.05, z, k.r, x, y + h, z, 0); }
@@ -77,7 +79,7 @@ export class Fences {
     const quad = (v: number[], lo: number[], hi: number[]): pc.Mesh => rawMesh(device, new Float32Array(v), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), lo, hi); let a = 0, b = 0;
     for (const t of tiles.values()) {
       const n = t.runs.length / RUN, s = t.sticks.length / STICK; for (let i = 0; i < t.runs.length; i++) { const v = t.runs[i]!, o = i % RUN; if (o === 7 || o === 12 || o === 13) ru[a * RUN + i] = (-1 - v) >>> 0; else runs[a * RUN + i] = v; } sticks.set(t.sticks, b * STICK);
-      const mi = new pc.MeshInstance(quad([0, 0, 1, 0, 1, 1, 0, 1], t.lo, t.hi), m, new pc.GraphNode()); mi.setInstancing(true as any); mi.instancingCount = n; nearOnly(mi, 400); mi.setParameter('first', a); this.made.push(mi);
+      const mi = new pc.MeshInstance(quad([0, 0, 1, 0, 1, 1, 0, 1], t.lo, t.hi), m, new pc.GraphNode()); mi.setInstancing(true as any); mi.instancingCount = n; nearOnly(mi, Math.max(400, t.reach)); mi.setParameter('first', a); this.made.push(mi);
       const si = new pc.MeshInstance(quad([0, -1, 1, -1, 1, 1, 0, 1], t.lo, t.hi), sm, new pc.GraphNode()); si.setInstancing(true as any); si.instancingCount = s; near(si, 70); si.setParameter('first', b); this.shades.push(si); a += n; b += s;
     }
     m.setParameter('frame', r.frame.buffer as any); m.setParameter('runs', storage(device, runs) as any); m.setParameter('lampMap', lampMap); m.setParameter('first', 0); sm.setParameter('frame', r.frame.buffer as any); sm.setParameter('sticks', storage(device, sticks) as any); sm.setParameter('first', 0);

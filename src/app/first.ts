@@ -6,11 +6,12 @@ import { askAhead } from '../shared/ask.ts';
 import { at, packedOf } from '../shared/at.ts';
 import { fetchBundles, nearly } from '../shared/bundle.ts';
 import { hold } from '../shared/line.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
+import { DOWNTOWN, SHEET } from '../shared/sheets.ts';
 import { LAND_PATH } from '../shared/rise.ts';
 import { ALL_YARDS } from '../world/yards.ts';
 
 /** How the workers of a computer are called, see app/jobs.ts. */ const COMPUTER = '?device=computer'; /** The painted walls of Kensington Market. */ const MARKET = DOWNTOWN ? ['/data/murals.json', '/data/market-art.json'] : [];
+/** Everything that grows wild in the Don Valley: needed only at the end, but large enough to be waited for if it is asked for last. */ const WILD = SHEET.id === 'valley' ? ['/data/woods.bin'] : [];
 /** Asked for by the page itself, beside main.js. The list of the rooms is small, but the programs for the graphics chip cannot be compiled without it, and that takes longest of all. Nothing large may be here: it would share the line with main.js, and until that is here nothing begins. */
 export const EARLY = ['/textures/rooms/rooms.json'] as const;
 /** The first of `FIRST`, the plan of the streets and houses: phones ask for it as well as soon as main.js is here. */ export const PLAN = 2;
@@ -19,7 +20,7 @@ export const EARLY = ['/textures/rooms/rooms.json'] as const;
 export const FIRST: readonly (readonly [path: string, more?: string])[] = [
   ['/data/streets.json'], ['/data/buildings.json'], ...['/textures/rooms/rooms.json', '/textures/manifest.json', '/assets/people/people.json', '/assets/people/wear.json', '/data/parks.json', '/data/art.json', ...MARKET, '/assets/places/cityhall.avif'].map((f) => [f] as const),
   ['/workers/site.js', COMPUTER], ['/workers/build.js', COMPUTER], ['/workers/extras.js'], ['/workers/land.js'], ['/workers/nature.js'], ...['/data/homes.json', '/data/parking.json', '/data/horizon.json', LAND_PATH, '/data/metro.json'].map((f) => [f] as const), ...ALL_YARDS.map((f) => [f] as const),
-  ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => [`/data/${n}.json`] as const), ['/data/town.bin'], ['/data/harbour.png'],
+  ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => [`/data/${n}.json`] as const), ['/data/town.bin'], ['/data/harbour.png'], ...WILD.map((f) => [f] as const),
 ];
 /** The rest of what the first picture needs: the small copies of the pictures and the few that have none, signs first. Without them the page cannot go on building. */ const PICTURES = ['signs', 'plain', 'small'] as const;
 /**

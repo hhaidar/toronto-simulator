@@ -8,6 +8,7 @@ import * as pc from 'playcanvas';
 import type { EnvState } from '../shared/env.ts';
 import { LEAN } from '../shared/device.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { LAMP_CELLS } from './world-wgsl.ts';
 import { landSlope, liftAt, riseAt, slopeFrom } from '../shared/rise.ts';
 import { FrameData, RT_FLAG } from './frame.ts';
@@ -176,7 +177,7 @@ export class Renderer {
     K('gi', traceSrc, { MODE_GI: true, CARS }); K('refl', traceSrc, { BOARDS: true, CARS, MODE_REFL: true });
     K('giT', denoiseSrc, { PASS_TEMPORAL: true }); K('reT', denoiseSrc, { PASS_TEMPORAL: true });
     K('giB0', denoiseSrc, { PASS_BLUR: true, TURNS: true }); K('giB1', denoiseSrc, { PASS_BLUR: true }); K('giB2', denoiseSrc, { PASS_BLUR: true }); K('reB', denoiseSrc, { PASS_BLUR: true });
-    K('sun', sunSrc); K('light', lightSrc, { CARS }); K('vol', volumeSrc); K('pre', taaPreSrc); K('taa', taaSrc); K('expo', postSrc, { EXPOSURE: true });
+    K('sun', sunSrc, { WOODS: VALLEY }); K('light', lightSrc, { CARS }); K('vol', volumeSrc); K('pre', taaPreSrc); K('taa', taaSrc); K('expo', postSrc, { EXPOSURE: true });
     for (let i = 0; i < 5; i++) { K(`bd${i}`, postSrc, { BLOOM_DOWN: true }); if (i < 4) K(`bu${i}`, postSrc, { BLOOM_UP: true }); }
     this.hasCars = CARS; const common = { frame: this.frame.buffer };
     this.k.vol!.set(common); this.k.prep!.set({ frameRW: this.frame.buffer, skySH: this.sky.sh }).groups(1);
@@ -188,11 +189,14 @@ export class Renderer {
     this.world = w; const common = { frame: this.frame.buffer };
     const hitShade = { ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundMap: w.groundMap, lampMap: w.lampMap, skyMap: this.sky.map, skySH: this.sky.sh };
     const cars: Parameters<Kernel['set']>[0] = this.hasCars ? { cars: this.cars, carGrid: [0, 0, 0.125, 0] } : {};
+    const crowns: Record<string, pc.Texture> = {}; if (VALLEY) crowns.canopy = this.canopy = tex2D(this.device, 'canopy', 1, 1, pc.PIXELFORMAT_RG8, { filter: false });
     this.k.gi!.set({ ...hitShade, ...cars }); this.k.refl!.set({ ...hitShade, ...cars, screensAtlas: w.screens });
-    this.k.sun!.set({ ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, sm0: this.shadowTex[0]!, sm1: this.shadowTex[1]! });
+    this.k.sun!.set({ ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, sm0: this.shadowTex[0]!, sm1: this.shadowTex[1]!, ...crowns });
     this.k.light!.set({ ...common, ...cars, lights: this.lights, lightCells: this.lightCells, lightIdx: this.lightIdx, dynCells: this.dynCells, dynOrigin: [0, 0, 0.125, 32], skyMap: this.sky.map, skySH: this.sky.sh, skyDisc: this.sky.discs });
     this.k.vol!.set({ lampMap: w.lampMap, skyMap: this.sky.map, lights: this.lights });
   }
+  /** The map of the crowns in the Don Valley (src/world/woods.ts), as soon as it is there. */
+  shade(canopy: pc.Texture): void { this.canopy = canopy; this.k.sun!.set({ canopy }); } canopy: pc.Texture | null = null;
   /** Fetches what draws the subway, once: whoever never goes near it never pays for it. Until that is done `metro.state` has to stay 0. */
   descend(): Promise<void> {
     return (this.sunk ??= meanwhile(this.device, [['sunM', sunSrc, { METRO: true }], ['giM', traceSrc, { METRO: true, MODE_GI: true }], ['reflM', traceSrc, { METRO: true }], ['lightM', lightSrc, { METRO: true }]].map(([n, src, def]) => () => {

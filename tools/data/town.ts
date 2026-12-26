@@ -10,7 +10,8 @@ import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { AROUND, edges, within } from '../../src/shared/around.ts';
-import { toWorld, WORLD } from '../../src/shared/geo-ref.ts';
+import { beyond } from '../../src/shared/core.ts';
+import { toWorld } from '../../src/shared/geo-ref.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import { baked, BAKED } from '../lib/where.ts';
@@ -132,7 +133,7 @@ const slices = (r: Rect, n: number, alongV: boolean): Rect[] => Array.from({ len
 
 const tally: Record<string, number> = {}, count = (k: string) => { tally[k] = (tally[k] ?? 0) + 1; };
 for (const p of [parts, extra].flatMap((l) => l.sort((a, b) => b.h - a.h || b.area - a.area))) {
-  const out = Math.max(WORLD.minX - p.x, p.x - WORLD.maxX, WORLD.minZ - p.z, p.z - WORLD.maxZ); const remote = !within(BOX, p.x, p.z); if (out < MARGIN || p.h < 1.8 || p.area < 9 || (remote && (p.area < 420 || p.h < 5) && p.h < 11) || (!DOWNTOWN && ((out > 4200 && p.h < 25) || p.h > 400 /* the CN Tower has a shape of its own, see src/render/water/works.ts */))) { count('left out'); continue; }
+  const out = beyond(p.x, p.z); const remote = !within(BOX, p.x, p.z); if (out < MARGIN || p.h < 1.8 || p.area < 9 || (remote && (p.area < 420 || p.h < 5) && p.h < 11) || (!DOWNTOWN && ((out > 4200 && p.h < 25) || p.h > 400 /* the CN Tower has a shape of its own, see src/render/water/works.ts */))) { count('left out'); continue; }
   let cells = 0, taken = 0; fill([p.rings[0]!], (k) => { cells++; if (owner[k]) taken++; }); if (taken > cells * 0.55) { count('stands already'); continue; }
   const a = lie(p.rings), t = tagsAt(p.x, p.z), b = t?.building ?? '', road = street(p.x, p.z, 90), use = useAt(p.x, p.z), seed = hash(Math.round(p.x * 2), Math.round(p.z * 2)), rnd = (k: number) => share(seed, k);
   // a shop stands right at the pavement of a busy street
@@ -166,7 +167,7 @@ for (const p of [parts, extra].flatMap((l) => l.sort((a, b) => b.h - a.h || b.ar
 }
 // the survey has no eye for garages; the map knows those along the lanes
 for (const w of osm.ways) {
-  if (!w.closed || !/^(garage|garages|shed|outbuilding|carport)$/.test(w.tags.building ?? '')) continue; const r = w.pts.slice(0, -2), area = areaOf(r), b = boxOf(r), x = (b[0]! + b[2]!) / 2, z = (b[1]! + b[3]!) / 2; if (r.length < 6 || area < 11 || area > 400 || !within(BOX, x, z) || Math.max(WORLD.minX - x, x - WORLD.maxX, WORLD.minZ - z, z - WORLD.maxZ) < MARGIN) continue;
+  if (!w.closed || !/^(garage|garages|shed|outbuilding|carport)$/.test(w.tags.building ?? '')) continue; const r = w.pts.slice(0, -2), area = areaOf(r), b = boxOf(r), x = (b[0]! + b[2]!) / 2, z = (b[1]! + b[3]!) / 2; if (r.length < 6 || area < 11 || area > 400 || !within(BOX, x, z) || beyond(x, z) < MARGIN) continue;
   let cells = 0, taken = 0; fill([r], (k) => { cells++; if (owner[k]) taken++; }); if (!cells || taken > cells * 0.2) continue; const p: Part = { h: 3, rings: [r], x, z, area, box: b }, a = lie(p.rings), rect = cut(p, a, 1, true)[0]; if (!rect) continue; fill([r], (k) => { owner[k] = 2; });
   const long = rect[2] - rect[0] > rect[3] - rect[1], t = share(Math.round(x * 2), Math.round(z * 2)), list: Box[] = []; put(list, p, a, rect, 2.4 + 0.5 * t, 1, share(Math.round(x), Math.round(z), 3) < 0.55 ? ROOF.Flat : ROOF.Gable, 0, KIND.Shed, !long); boxes.push(list); count('Garage');
 }
@@ -180,7 +181,7 @@ const close = DOWNTOWN ? boxes : boxes.filter((l) => within(BOX, l[0]!.x, l[0]!.
 const flat = boxes.flat(), planes: Uint8Array[] = [], bytes = (v: number[]) => { planes.push(Uint8Array.from(v, (q) => clamp(Math.round(q), 0, 255))); }, words = (v: number[]) => { const w = v.map((q) => Math.round(q) & 0xffff); planes.push(Uint8Array.from(w, (q) => q & 255), Uint8Array.from(w, (q) => q >> 8)); };
 words(flat.map((b, i) => b.x * (i < dense ? 5 : 2.5))); words(flat.map((b, i) => b.z * (i < dense ? 5 : 2.5))); words(flat.map((b) => b.hu * 10)); words(flat.map((b) => b.hv * 10)); bytes(flat.map((b) => (b.a / Math.PI) * 256 > 255.5 ? 0 : (b.a / Math.PI) * 256)); words(flat.map((b) => b.eaves * 10)); bytes(flat.map((b) => b.rise * 20)); bytes(flat.map((b) => b.roof | (b.front << 2) | (b.kind << 4) | (b.next ? 128 : 0)));
 /** Streets that leave the part whose ground is modelled; points in quarter metres, each relative to the one before. */
-const RIM = 60, outside = (x: number, z: number) => x < WORLD.minX - RIM || x > WORLD.maxX + RIM || z < WORLD.minZ - RIM || z > WORLD.maxZ + RIM, thin = (p: number[], tol: number): number[] => { const n = p.length / 2; if (n < 3) return p; const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const go = (a: number, b: number) => { let far = tol, at = -1; const dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i * 2]! - p[a * 2]!) * dz - (p[i * 2 + 1]! - p[a * 2 + 1]!) * dx) / l; if (d > far) { far = d; at = i; } } if (at > 0) { keep[at] = 1; go(a, at); go(at, b); } }; go(0, n - 1); const o: number[] = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(p[i * 2]!, p[i * 2 + 1]!); return o; };
+const RIM = 60, outside = (x: number, z: number) => beyond(x, z) > RIM, thin = (p: number[], tol: number): number[] => { const n = p.length / 2; if (n < 3) return p; const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const go = (a: number, b: number) => { let far = tol, at = -1; const dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i * 2]! - p[a * 2]!) * dz - (p[i * 2 + 1]! - p[a * 2 + 1]!) * dx) / l; if (d > far) { far = d; at = i; } } if (at > 0) { keep[at] = 1; go(a, at); go(at, b); } }; go(0, n - 1); const o: number[] = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(p[i * 2]!, p[i * 2 + 1]!); return o; };
 const roads = lines.filter((l) => l.pts.some((v, i) => i % 2 === 0 && outside(v, l.pts[i + 1]!))).flatMap((l) => { const p = thin(l.pts, 0.5).map((v) => Math.round(v * 4)), o: { w: number; kind: number; p: number[] }[] = []; for (let i = 0; i < p.length - 2; i += 400) o.push({ w: l.w, kind: l.kind, p: p.slice(i, i + 402) }); return o; });
 bytes(roads.map((r) => (Math.round(r.w * 2) << 2) | r.kind)); bytes(roads.map((r) => r.p.length / 2)); const steps = roads.flatMap((r) => r.p.map((v, i) => (i < 2 ? v : v - r.p[i - 2]!))); words(steps);
 if (steps.some((v) => Math.abs(v) > 32767)) throw new Error('a street lies too far away for 16 bits');

@@ -21,6 +21,7 @@ export class Crowding {
 
   /** What is shown for a control: times the usual number. */ level(k: Crowded): number { return this.auto ? Math.min(this.room, this.ceiling) : this.wish[k]; }
   set(k: Crowded, share: number): void { if (this.auto) { this.wish.people = this.wish.vehicles = Math.min(MOST, Math.round(this.level('people') * 10) / 10); this.auto = false; } this.wish[k] = Math.round(Math.min(MOST, Math.max(0, share)) * 100) / 100; }
+  /** For the next city (app/onward.ts). */ get known(): object { return structuredClone({ ...this }); } set known(k: object) { Object.assign(this, structuredClone(k)); }
   begin(room: number): void { if (room > 0) this.room = Math.min(AMPLE, Math.max(LEAST, room)); }
   /** For the simulation: how much demand, and how much room. */ get dose(): [number, number, number, number] { return this.auto ? [1, 1, this.level('vehicles'), this.level('people')] : [this.wish.vehicles, this.wish.people, this.wish.vehicles, this.wish.people]; }
 

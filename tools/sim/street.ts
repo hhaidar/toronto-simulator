@@ -1,5 +1,7 @@
 /** Everything that is in the way of the visitor, put together as src/app/world.ts does it but without a page: for tests that walk with the real Player. Vehicles, people and what is only there at times (works, stands) are not in it. */
 import { layLand } from '../lib/land.ts';
+import { basename, join } from 'node:path';
+import { spanned, VALLEY } from '../../src/shared/valley.ts';
 import { baked, BAKED } from '../lib/where.ts';
 import '../lib/flat-canvas.ts';
 import { Collider } from '../../src/app/collide.ts';
@@ -39,14 +41,14 @@ export async function street(): Promise<Street> {
   await layLand();
   // the classes of the page fetch their files themselves
   pageIs('http://localhost/');
-  const real = globalThis.fetch; globalThis.fetch = ((u: string, o?: RequestInit) => { const m = /\/data\/(.+)$/.exec(String(u)); return m ? Promise.resolve(new Response(Bun.file(`${BAKED}/${m[1]}`))) : real(u, o); }) as typeof fetch;
+  const real = globalThis.fetch; globalThis.fetch = ((u: string, o?: RequestInit) => { const m = /\/data\/(.+)$/.exec(String(u)); return m ? Promise.resolve(new Response(Bun.file(join(BAKED, basename(m[1]!))))) : real(u, o); }) as typeof fetch;
   const streets = (await json<StreetsFile>('streets.json'))!, buildings = (await json<BuildingsFile>('buildings.json'))!, file = (await json<MetroFile>('metro.json'))!, metro = new Metro(file, 1834), marks = LANDMARKS.map((d) => ({ d, b: d.build() })), taken = marks.flatMap((m) => m.d.clear), prims = new PrimList(), height = new Float32Array(HF_W * HF_H), things: Named[] = [];
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; };
   const ground = buildGround(streets, prims, height, [...marks.flatMap((m) => m.b.pits ?? []), ...metro.pits]), city = buildCity(buildings, prims, { height, skip: (b) => insideAny(taken, b.outer), extra: marks.flatMap((m) => m.b.buildings ?? []) }), feet = (x: number, z: number): number => (ground.kindAt(x, z) === K.Road ? 0 : CURB_H + landAt(x, z));
   const col = new Collider(ground.kindAt, heightAt), circle = (what: string, x: number, z: number, r: number, mark = false): void => { if (r > 0) things.push({ what, x, z, r }); col.circle(x, z, r, mark); }, block = (what: string, s: Relief, x: number, y: number, z: number, yaw: number, size = 1): void => { things.push({ what, x, z, r: s.reach * size }); col.block(s, x, y, z, yaw, size); };
   col.storeys.push(metro.walk, metro.trains); metro.furnish({ addModel: () => 0, place: () => 0 } as never); col.buildings(city.buildings); for (const r of ground.solids) col.ring(r);
   for (const { d, b } of marks) { for (const s of b.solid) col.ring(s, true); for (const [x, z, r] of b.loose ?? []) circle(`landmark ${d.id}`, x, z, r, true); } const tops = buildTowerTops(); for (const t of tops) for (const s of t.solid) col.ring(s);
-  for (const q of new Elevated(streets).low()) col.ring(q); for (const [x, z, r] of buildExpressway(streets).columns) circle('expressway', x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) circle('pillar', x, z, r); const below = new Underpasses(streets); for (const r of below.rings) col.ring(r); for (const [x, z, r] of below.columns) circle('column', x, z, r);
+  for (const q of new Elevated(streets).low()) col.ring(q); for (const [x, z, r, top] of buildExpressway(streets).columns) if (VALLEY && !top && spanned(x, z)) { things.push({ what: 'pier', x, z, r }); col.pier(x, z, r); } else circle('expressway', x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) circle('pillar', x, z, r); const below = new Underpasses(streets); for (const r of below.rings) col.ring(r); for (const [x, z, r] of below.columns) circle('column', x, z, r);
   const props = new Map<string, ReturnType<typeof buildProp> | null>(), prop = (id: string) => { let p = props.get(id); if (p === undefined) { try { p = buildProp(id as PropId); } catch { p = null; } props.set(id, p); } return p; }, shapes = new Map<string, Relief>(), shape = (id: string, lods: Parameters<typeof packGeo>[0][]): Relief => { let h = shapes.get(id); if (!h) shapes.set(id, (h = reliefOf(packGeo(lods[Math.min(1, lods.length - 1)]!)))); return h; };
   const put = (id: string, x: number, y: number, z: number, yaw: number): void => { const p = prop(id); if (!p || y >= 2) return; if (climbable(id)) block(id, shape(id, p.lods), x, y, z, yaw); else if (isBin(id)) { const [u, r] = BIN_SPAN[id]; for (const k of [-u, 0, u]) circle(id, x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, r); } else circle(id, x, z, p.solid ?? 0); };
   const extras = (await json<{ wooden: number[][]; poles: number[][]; things: Record<string, number[][]>; winter: Record<string, number[][]> }>('extras.json'))!, wooden = new Set(extras.wooden.map((w) => w[0]));

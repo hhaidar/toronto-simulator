@@ -38,12 +38,18 @@ export type Plate = [x: number, y: number, z: number, yaw: number, r: number, ar
 export const SQUARE = 0.025;
 /** In place of `r`: a board on the arm of a gantry, whose steel belongs to the expressway (src/world/expressway.ts). */
 export const BOARD = -9;
+/** The tab with the number of an exit, on the upper right corner of a board (hwy): how high it is, and how wide; the height of the board counts it. */
+export const TAB = 0.52, tabWidth = (num: string): number => 0.42 + num.length * 0.27;
+/** Lines of a board out of the names of the map: short forms with their stops, the direction in capitals on a line of its own. */
+export const boardLines = (to: string, most = 3): string[] => to.split(';').slice(0, most).flatMap((t) => { const s = t.replace(/ Street\b/, ' St.').replace(/ Avenue\b/, ' Ave.').replace(/ Road\b/, ' Rd.').replace(/ Drive\b/, ' Dr.').replace(/ Boulevard\b/, ' Blvd.').replace(/ Parkway\b/, ' Pkwy.').replace(/ Expressway\b/, ' Expwy.'), way = /^(.*) (North|South|East|West)(?:bound)?$/.exec(s); return way ? [way[1]!, way[2]!.toUpperCase()] : [s]; });
+/** Width and height of a board (hwy): `arrows` lanes lead off, `lead` = they lead nowhere else. */
+export const boardSize = (lines: readonly string[], num: string, arrows: number, lead: boolean): [w: number, h: number] => { const w = Math.max(...lines.map((t) => t.length)) * 0.25 + 0.6 + (arrows && !lead ? 1 : 0); return [Math.round(Math.max(w, 2.6, lead ? arrows * 1.9 : 0) * 100) / 100, Math.round(((num ? TAB : 0) + Math.max(0.2 + lines.length * 0.54, arrows && !lead ? 1.2 : 0) + (lead ? 0.62 : 0)) * 100) / 100]; };
 /** Width and height in metres of a traffic sign by its order, see tools/signs/traffic-art.ts. */
 export function plateSize(order: string): [w: number, h: number] {
   const [kind, a = '', b = '', c = ''] = order.split('|') as [string, ...string[]], lines = (t: string): number => (t ? t.split(';').length : 0);
   switch (kind) {
     case 'allway': return [0.45, 0.15]; case 'oneway': return [0.9, 0.3]; case 'ban': return [0.6, b ? 0.605 + lines(b) * 0.096 : 0.6]; case 'must': return [0.6, 0.65]; case 'tab': return [0.6, 0.058 + lines(b) * 0.082]; case 'bikex': return [0.6, 0.14];
-    case 'hwy': return [Number(a), Number(b)]; case 'gore': return [1.05, 1.25]; case 'max': if (b) return [0.9, 1.125]; return [0.6, 0.75]; case 'safety': case 'keep': return [0.6, 0.75]; case 'bike': return [0.45, 0.6]; case 'hazard': return [0.3, 0.9]; case 'work': case 'hump': return [0.85, 0.85]; case 'works': return [0.75, 0.1 + lines(a) * 0.125]; case 'nowalk': return [0.6, 0.57]; case 'noexit': return [0.6, 0.3]; case 'school': return [0.6, 0.6]; case 'redlight': return [0.6, 0.69];
+    case 'hwy': return [Number(a), Number(b)]; case 'gore': return [1.05, 1.25]; case 'cms': return [Number(a), Number(b)]; case 'route': return [0.95, 0.95]; case 'way': return [0.72, 0.31]; case 'sight': return [1.75, 0.14 + lines(a) * 0.27]; case 'hosp': return [0.6, 1.02]; case 'max': if (b) return [0.9, 1.125]; return [0.6, 0.75]; case 'safety': case 'keep': return [0.6, 0.75]; case 'bike': return [0.45, 0.6]; case 'hazard': return [0.3, 0.9]; case 'work': case 'hump': return [0.85, 0.85]; case 'works': return [0.75, 0.1 + lines(a) * 0.125]; case 'nowalk': return [0.6, 0.57]; case 'noexit': return [0.6, 0.3]; case 'school': return [0.6, 0.6]; case 'redlight': return [0.6, 0.69];
     case 'curb': return [0.3, b || order.split('|')[4] ? 0.45 : 0.3]; case 'towaway': return [0.3, 0.14]; case 'snowroute': return [0.3, 0.45];
     case 'guide': return [Number(c) || 1.8, 0.24 + lines(a) * 0.205 + (b === 'up' ? 0.3 : 0)]; case 'blue': return [0.95, 0.21]; case 'stuck': return [0.5, 0.5]; default: return [0.6, 0.6]; // stop, noentry
   }

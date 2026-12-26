@@ -2,9 +2,10 @@
  * Plane geometry for the streets bake. Everything is world metres (x east, z south) in flat arrays.
  * Boolean work runs on a 1 cm integer grid, so what is written with two decimals is exactly what was computed.
  */
-import { ClipType, EndType, FillRule, JoinType, PolyTree64, area as area64, booleanOpWithPolyTree, difference, inflatePaths, intersect, simplifyPaths, union as union64, type Path64, type Paths64, type PolyPath64 } from 'clipper2-ts';
+import { ClipType, EndType, FillRule, JoinType, PolyTree64, area as area64, booleanOpWithPolyTree, difference, inflatePaths, intersect, rectClip, simplifyPaths, union as union64, type Path64, type Rect64, type Paths64, type PolyPath64 } from 'clipper2-ts';
 import earcut, { deviation, flatten } from 'earcut';
 import type { Poly } from '../../src/shared/city-types.ts';
+import { BAND } from '../../src/shared/core.ts';
 
 export type Paths = Paths64;
 export type Line = number[];
@@ -22,8 +23,11 @@ export function polySet(polys: Line[][]): Paths {
   return union64(out, NZ);
 }
 export const union = (...s: Paths[]): Paths => union64(s.flat(), NZ);
-export const diff = (a: Paths, ...b: Paths[]): Paths => (a.length ? difference(a, b.flat(), NZ) : []);
-export const inter = (a: Paths, b: Paths): Paths => (a.length && b.length ? intersect(a, b, NZ) : []);
+/** On a sheet that is nearly ten kilometres long most questions are about a street corner: only what lies near both sides of one goes into the clipper there. (Elsewhere everything does, so that nothing comes out differently.) */
+const box = (a: Paths): [number, number, number, number] => { let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity; for (const p of a) for (const q of p) { if (q.x < l) l = q.x; if (q.x > r) r = q.x; if (q.y < t) t = q.y; if (q.y > b) b = q.y; } return [l, t, r, b]; };
+function local(a: Paths, [l, t, r, b]: readonly [number, number, number, number]): Paths { const m = 2 * SC, [al, at, ar, ab] = box(a), L = l - m, T = t - m, R = r + m, B = b + m; if (R <= al || L >= ar || B <= at || T >= ab) return []; const near = a.filter((p) => { for (const q of p) if (q.x > L && q.x < R && q.y > T && q.y < B) return true; const [l, t, r, b] = box([p]); return l < R && r > L && t < B && b > T; }); return (R - L) * (B - T) > 0.06 * (ar - al) * (ab - at) ? near : rectClip({ left: L, top: T, right: R, bottom: B } as Rect64, a); }
+export const diff = (a: Paths, ...b: Paths[]): Paths => { if (!a.length) return []; const c = b.flat(); return difference(a, BAND && c.length ? local(c, box(a)) : c, NZ); };
+export const inter = (a: Paths, b: Paths): Paths => { if (!a.length || !b.length) return []; if (!BAND) return intersect(a, b, NZ); const p = local(a, box(b)); if (!p.length) return []; const q = local(b, box(p)); return q.length ? intersect(p, q, NZ) : []; };
 export const offset = (a: Paths, d: number, join: 'round' | 'miter' | 'bevel' = 'round', arcTol = 0.03): Paths =>
   a.length ? inflatePaths(a, d * SC, join === 'round' ? JoinType.Round : join === 'miter' ? JoinType.Miter : JoinType.Bevel, EndType.Polygon, 2, arcTol * SC) : [];
 /** Remove everything thinner than 2r. */
@@ -48,7 +52,13 @@ export const dropSmall = (a: Paths, outer: number, hole = outer): Paths => a.fil
 
 /** Split into polygons with holes, wound as the schema wants (outer: negative shoelace = CCW from above). */
 export function toPolys(a: Paths, minArea = 0.05): Poly[] {
-  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : mend(p, minArea)));
+  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : BAND ? halved(p, minArea) : mend(p, minArea)));
+}
+/** What cannot be mended as a whole (gardens around a hundred houses, say) is cut in two, and again, rather than left out. */
+function halved(p: Poly, minArea: number): Poly[] {
+  const size = (q: Poly): number => Math.abs(shoelace(q.outer)) - (q.holes ?? []).reduce((s, h) => s + Math.abs(shoelace(h)), 0), m = mend(p, minArea), all = size(p); if (m.reduce((s, q) => s + size(q), 0) > all - 0.4 - all * 1e-4) return m;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < p.outer.length; i += 2) { x0 = Math.min(x0, p.outer[i]!); x1 = Math.max(x1, p.outer[i]!); z0 = Math.min(z0, p.outer[i + 1]!); z1 = Math.max(z1, p.outer[i + 1]!); } if (Math.max(x1 - x0, z1 - z0) < 3) return m;
+  const s = polySet([[p.outer, ...(p.holes ?? [])]]), x = Math.round((x0 + x1) / 2), z = Math.round((z0 + z1) / 2), wide = x1 - x0 > z1 - z0; return [rect(x0 - 1, z0 - 1, wide ? x : x1 + 1, wide ? z1 + 1 : z), rect(wide ? x : x0 - 1, wide ? z0 - 1 : z, x1 + 1, z1 + 1)].flatMap((r) => toPolys(inter(s, r), minArea));
 }
 /** No ring crosses itself, and the triangulation covers exactly the polygon. */
 export function sound(p: Poly): boolean {

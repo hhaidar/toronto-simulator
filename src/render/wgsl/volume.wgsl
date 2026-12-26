@@ -45,7 +45,7 @@ fn calm(ro: vec3f, rd: vec3f, far: f32, haze: f32, dens: f32, ph: f32) -> vec4f 
   var T = 1.0; var acc = vec3f(0.0); var t0 = 0.0; let horizon = textureSampleLevel(skyMap, skyMapSampler, skyUV(normalize(vec3f(rd.x, 0.06, rd.z))), 6.0).rgb;
   for (var i = 0; i < 6; i++) {
     let s1 = f32(i + 1) / 6.0; let t1 = far * s1 * s1; let p = ro + rd * mix(t0, t1, 0.5); let dt = t1 - t0; t0 = t1; let h = max(p.y, 0.0); let sig = haze * exp(-h / 420.0) + dens * exp(-h / 38.0); let suv = worldUV(p.xz);
-    var lamp = vec3f(0.0); if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { lamp = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0).rgb * frame.sunDir.w * exp(-abs(h - 4.0) * 0.18); }
+    var lamp = vec3f(0.0); if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { let c = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0); lamp = c.rgb * frame.sunDir.w * exp(-abs(lampRise(p.y, c.a) - 4.0) * 0.18); }
     let a = exp(-sig * dt); acc += T * (1.0 - a) * (frame.keyCol.rgb * ph * 0.6 + mix(frame.amb.rgb * mix(0.45, 1.0, sat(h / 60.0)), horizon, 0.6) + lamp * 0.22); T *= a;
   }
   return vec4f(acc, T);
@@ -69,7 +69,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let p = start + rd * t; let h = max(p.y, 0.0);
     let sig = haze * exp(-h / 420.0) + dens * exp(-h / 38.0) * (0.55 + 0.9 * vnoise(p.xz * 0.011 + frame.camPos.w * 0.06 * WIND_WAY));
     let suv = worldUV(p.xz); var sun = 1.0; var lamp = vec3f(0.0);
-    if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { sun = smoothstep(-2.0, 3.0, p.y - sunFloor(suv)); lamp = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0).rgb * frame.sunDir.w * exp(-abs(h - 4.0) * 0.18); }
+    if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { sun = smoothstep(-2.0, 3.0, p.y - sunFloor(suv)); let c = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0); lamp = c.rgb * frame.sunDir.w * exp(-abs(lampRise(p.y, c.a) - 4.0) * 0.18); }
     let src = frame.keyCol.rgb * ph * sun + mix(frame.amb.rgb * mix(0.45, 1.0, sat(h / 60.0)), horizon, 0.6) + lamp * 0.22;
     let a = exp(-sig * dt); acc += T * (1.0 - a) * src; T *= a;
   }

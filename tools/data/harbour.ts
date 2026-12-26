@@ -11,7 +11,9 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { Clipper, ClipType, FillRule } from 'clipper2-ts';
 import { AROUND, edges, within } from '../../src/shared/around.ts';
+import { BAND, beyond } from '../../src/shared/core.ts';
 import { toWorld, WORLD } from '../../src/shared/geo-ref.ts';
+import { corePaths } from '../lib/core.ts';
 import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { readOsm, type Area, type Tags } from './harbour-osm.ts';
@@ -54,6 +56,15 @@ function bySurvey(): Dry {
   const main = north(eastward(coast)), clipped = clip(ClipType.Difference, [main], [rect(...HOLE)], FillRule.NonZero);
   return { main: [main], isles: lake.holes ?? [], land: [...clipped, ...(lake.holes ?? []).filter((h) => { const b = box(h); return b[1] > HOLE[1] && !(b[0] > HOLE[0] && b[2] < HOLE[2] && b[3] < HOLE[3]); })].filter((r) => Math.abs(areaOf(r)) > 60) };
 }
+/** What is cut out of the land: the rectangle, or the band inside it. */
+const hole = (): number[][] => (BAND ? corePaths(RIM).map((p) => p.flatMap((q) => [q.x / 100, q.y / 100])) : [rect(...HOLE)]);
+/** Rings that have others inside them (land around an arm of the band) are cut open towards each of those, for the ground is drawn as rings without holes. */
+function unholed(rings: number[][]): number[][] {
+  if (!BAND) return rings; const inside = (x: number, z: number, r: number[]): boolean => { let c = false; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if (r[i + 1]! > z !== r[k + 1]! > z && x < r[i]! + ((z - r[i + 1]!) * (r[k]! - r[i]!)) / (r[k + 1]! - r[i + 1]!)) c = !c; return c; };
+  const outer = rings.filter((r) => areaOf(r) > 0), holes = rings.filter((r) => areaOf(r) < -60);
+  for (const h of holes) { const at = outer.filter((r) => inside(h[0]!, h[1]!, r)).sort((a, b) => areaOf(a) - areaOf(b))[0]; if (!at) continue; let best = Infinity, a = 0, b = 0; for (let i = 0; i < h.length; i += 2) for (let k = 0; k < at.length; k += 2) { const d = Math.hypot(h[i]! - at[k]!, h[i + 1]! - at[k + 1]!); if (d < best) { best = d; a = i; b = k; } } at.splice(b + 2, 0, ...h.slice(a), ...h.slice(0, a + 2), at[b]!, at[b + 1]!); }
+  return outer;
+}
 /** The other sheets take it from the map, which knows all of it from Oakville to Ajax. Where the square itself stands at the water the shore has to go on without a step: there it is the survey's, as in its streets. */
 function byMap(): Dry {
   const near = (x: number, z: number) => Math.max(HOLE[0] - x, x - HOLE[2], HOLE[1] - z, z - HOLE[3]) < 6000;
@@ -62,7 +73,7 @@ function byMap(): Dry {
   const [shore, ...rest] = readOsm(PBF, [-1e6, -1e6, 1e6, 1e6], (t, k) => k === 'r' && t.natural === 'water' && t.name === 'Lake Ontario').areas[0]!.rings.sort((a, b) => b.length - a.length) as [number[], ...number[][]];
   const own = AROUND.own ? [rect(...AROUND.own)] : [], all = clip(ClipType.Union, clip(ClipType.Difference, [north(thin(eastward(shore), false)), ...rest.map((r) => thin(r, true)).filter((r) => r.length > 5)], own), own.length ? clip(ClipType.Difference, own, [lake.outer, ...(lake.holes ?? [])]) : [], FillRule.NonZero);
   // the ground is drawn as rings without holes, and the square may lie in the middle of it: so it comes in two halves
-  const land = [rect(-FAR, -FAR, 0, FAR), rect(0, -FAR, FAR, FAR)].flatMap((half) => clip(ClipType.Difference, clip(ClipType.Intersection, all, [half]), [rect(...HOLE)])).filter((r) => areaOf(r) > 60);
+  const land = [rect(-FAR, -FAR, 0, FAR), rect(0, -FAR, FAR, FAR)].flatMap((half) => unholed(clip(ClipType.Difference, clip(ClipType.Intersection, all, [half]), hole()))).filter((r) => areaOf(r) > 60);
   return { main: all, isles: all.filter((r) => areaOf(r) > 0 && areaOf(r) < 3e7), land };
 }
 const { main, isles, land } = DOWNTOWN ? bySurvey() : byMap();
@@ -140,7 +151,7 @@ maps.forEach((m, k) => { for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; 
 const file = png(PW, PH, pic); await Bun.write(`${OUT}/harbour.png`, file); log(`picture ${PW} × ${PH}, ${(file.length / 1024).toFixed(0)} KB`);
 
 // ---- things that stand on the land ---------------------------------------------------------------------------------
-const mid = (r: number[]) => { const b = box(r); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as const; }, inHole = (x: number, z: number) => x > HOLE[0] && x < HOLE[2] && z > HOLE[1] && z < HOLE[3];
+const mid = (r: number[]) => { const b = box(r); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as const; }, inHole = (x: number, z: number) => x > HOLE[0] && x < HOLE[2] && z > HOLE[1] && z < HOLE[3] && beyond(x, z) < RIM;
 const inRing = (r: number[], x: number, z: number) => { let c = false; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if (r[i + 1]! > z !== r[k + 1]! > z && x < ((r[k]! - r[i]!) * (z - r[i + 1]!)) / (r[k + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
 const dm = (v: number) => Math.round(v * 10);
 /** Keeps the corners that matter; tolerance in metres. */
@@ -176,10 +187,11 @@ const gates = downtown(osm.ways).filter((w) => w.tags.aeroway === 'parking_posit
 const lanes = osm.ways.filter((w) => w.tags.highway && WIDTH[w.tags.highway] && !(w.closed && w.tags.area === 'yes') && w.tags.tunnel !== 'yes' && !w.tags.indoor && w.pts.some((v, i) => i % 2 === 0 && within(FINE_BOX, v, w.pts[i + 1]!))).map((w) => {
   const wd = Math.min(Number(w.tags.width) || WIDTH[w.tags.highway!]!, 14), sf = w.tags.surface ?? '', k = /wood|boardwalk/.test(sf) ? 2 : /gravel|sand|ground|dirt|unpaved|earth|grass|woodchips/.test(sf) || w.tags.highway === 'track' || (w.tags.highway === 'path' && !sf) ? 3 : wd < 4.2 ? 1 : 0, q = simplify(w.pts, 0.25, false).map(dm); return [k, dm(wd), q[0]!, q[1]!, ...q.slice(2).map((v, i) => v - q[i]!)]; });
 const buoys = at2((t) => /^buoy/.test(t['seamark:type'] ?? '')).flatMap(([x, z, t]) => [x, z, /lateral/.test(t['seamark:type']!) ? 1 : 0]), moorings = at2((t) => t['seamark:type'] === 'mooring').flatMap(([x, z]) => [x, z]);
-/** What the bank looks like at each corner: 0 cut edge without a bank, 1 wall, 2 piled rock, 3 beach. */
+/** What the bank looks like at each corner: 0 cut edge without a bank, 1 wall, 2 piled rock, 3 beach, 4 a slope down to the floor of the Don Valley, where it goes on beyond the modelled band. */
+const slope = (x: number, z: number): boolean => !!BAND && Math.abs(beyond(x, z) - RIM) < 2;
 const cut = (r: number[], i: number) => { const x = r[i]!, z = r[i + 1]!; return (DOWNTOWN ? Math.abs(x) > 6999 || z < LB[1] - 900 : Math.abs(x) < 0.02 || Math.max(HOLE[0] - x, x - HOLE[2], HOLE[1] - z, z - HOLE[3]) > 4500) || Math.abs(x - HOLE[0]) < 0.6 || Math.abs(x - HOLE[2]) < 0.6 || Math.abs(z - HOLE[1]) < 0.6 || Math.abs(z - HOLE[3]) < 0.6; };
 const outlines = land.map((r0) => { const huge = Math.abs(areaOf(r0)) > 5e7, r = huge ? r0 : simplify(r0, 0.35, true), ccw = areaOf(r) < 0 ? r : (() => { const e: number[] = []; for (let i = r.length - 2; i >= 0; i -= 2) e.push(r[i]!, r[i + 1]!); return e; })();
-  const bank: number[] = []; for (let i = 0; i < ccw.length; i += 2) { const x = ccw[i]!, z = ccw[i + 1]!; if (cut(ccw, i)) { bank.push(0); continue; } let sand = 0, hard = 0; for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, c = coverAt(x + Math.cos(a) * 9, z + Math.sin(a) * 9); if (c === C.Sand) sand++; if (c === C.Paved || c === C.Road || c === C.Works || c === C.Town || c === C.Roof) hard++; } bank.push(sand > 1 ? 3 : hard > 2 || (DOWNTOWN && x > -2520 && x < -1080 && z < 1420 && z > 1080) ? 1 : 2); }
+  const bank: number[] = []; for (let i = 0; i < ccw.length; i += 2) { const x = ccw[i]!, z = ccw[i + 1]!; if (slope(x, z)) { bank.push(4); continue; } if (cut(ccw, i)) { bank.push(0); continue; } let sand = 0, hard = 0; for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, c = coverAt(x + Math.cos(a) * 9, z + Math.sin(a) * 9); if (c === C.Sand) sand++; if (c === C.Paved || c === C.Road || c === C.Works || c === C.Town || c === C.Roof) hard++; } bank.push(sand > 1 ? 3 : hard > 2 || (DOWNTOWN && x > -2520 && x < -1080 && z < 1420 && z > 1080) ? 1 : 2); }
   return { p: ccw.map(dm), bank: bank.join('') }; });
 const text = JSON.stringify({ version: 1, attribution: 'Map data © OpenStreetMap contributors, ODbL', land: outlines, buildings, trees, lamps, piers, decks, runways, taxi, stands: gates, small, buoys, moorings, lanes }); await Bun.write(`${OUT}/harbour.json`, text);
 const part = (v: unknown) => `${(JSON.stringify(v).length / 1024).toFixed(0)} KB`; log(`file ${(text.length / 1024).toFixed(0)} KB: land ${part(outlines)}, ${buildings.length} buildings ${part(buildings)}, ${trees.length / 2} trees ${part(trees)}, ${lamps.length / 2} lamps ${part(lamps)}, ${piers.length} piers and ${decks.length} decks ${part([piers, decks])}, runways ${runways.map((r) => `${r.name} ${r.width} m`).join(', ')}, ${taxi.length} taxiways, ${gates.length} + ${small.length / 2} stands, ${buoys.length / 3} buoys, ${moorings.length / 2} moorings, ${lanes.length} lanes ${part(lanes)}`);

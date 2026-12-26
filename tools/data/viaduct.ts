@@ -1,7 +1,7 @@
 /**
  * The elevated roads as a structure: how far the deck reaches, what holds it up, what divides it, what lights it.
  *
- *   bun tools/data/viaduct.ts [--dry] [--verbose]
+ *   bun tools/data/viaduct.ts [--dry] [--verbose] [--boards: only the signs]
  *
  * Runs after ramp-clear.ts (from there on the heights stand) and before everything that is set up beside the road. Writes decks, bents, masts and
  * barriers of streets.json (src/shared/city-types.ts) and moves aside what would stick into a deck. Nothing here knows a single place; the rules are:
@@ -184,6 +184,7 @@ s.masts = masts; console.log(`${masts.length} lamps on the parapets`);
 // ---- paint and signs --------------------------------------------------------------------------------------------------------------------------------
 s.deckPaint = paintHigh(s, net); console.log(`paint up there: ${s.deckPaint.lines.length} lines, ${s.deckPaint.marks.length} arrows and stop bars`);
 const signs = overhead(s, net, deckF, wallF, LEVEL); s.gantries = signs.gantries; s.boards = signs.boards; s.barrels = signs.barrels; for (const t of signs.told) console.log(t);
+if (process.argv.includes('--boards')) { const own = (await Bun.file(PATH).json()) as File; own.gantries = signs.gantries; own.boards = signs.boards; await Bun.write(PATH, JSON.stringify(own)); process.exit(0); } // nothing but the signs and their steel
 
 // ---- what stood there before ---------------------------------------------------------------------------------------------------------------------------
 // Lamp posts and trees are taller than the deck is high; under a ramp that stands on walls there is no room for anything.

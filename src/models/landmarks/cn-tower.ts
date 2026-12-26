@@ -198,6 +198,8 @@ function upper(g: Geo, hi: boolean): void {
 function build(hi: boolean, panes = new Geo()): Geo { const g = new Geo(); shaft(g, hi, panes); mainPod(g, hi); if (hi) LEGS.forEach((a, k) => [0, 1].forEach((i) => counterweight(g, new Bay(a - 60), i, aheadOf(k, i)))); if (hi) lids(g, LEGS.map((a) => new Bay(a - 60))); upper(g, hi); if (!hi) lightShell(g); g.append(towerBase(hi), m4.translate(-OX, 0, -OZ)); return clean(g); }
 
 const W = (r: number[]) => shift(r, OX, OZ);
+/** Its plain shape alone, around the place where it stands on the map of downtown: for whoever sees it from another part of the city (tower-tops.ts). */
+export const cnTowerFar = (): { x: number; z: number; geo: Geo } => ({ x: OX, z: OZ, geo: build(false) });
 export const cnTower: LandmarkDef = {
   id: 'cn-tower', name: 'CN Tower',
   blurb: 'Opened in 1976 as the tallest free-standing structure on Earth: 553.3 metres of slip-formed concrete, two pods and a mast lifted into place by helicopter.',

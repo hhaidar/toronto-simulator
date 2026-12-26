@@ -69,7 +69,7 @@ export class CitySim {
   /** Its parts take some hundred milliseconds together, so they are put together one after the other. */
   private static *parts(streets: StreetsFile, opts: SimOptions) {
     const { seed, made, most = 1 } = opts, many = Math.ceil(opts.maxVehicles * most), road = made?.road ?? new Mask(0.5); if (!made) for (const p of streets.road) road.fill(p);
-    const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road); yield;
+    const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road, opts.solid); yield;
     const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed); yield;
     const far = new Far(net, sig, ctx, traffic, seed); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
     const trams = new Trams(net, sig, ctx, traffic, routes, Math.min(16, Math.floor((opts.maxVehicles * 0.16) / SECTIONS)), seed); far.dug = traffic.shutTo; trams.far = far; far.table = trams; yield;

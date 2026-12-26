@@ -15,10 +15,10 @@ export interface Squares { id: number; /** Null when there is no such picture. *
 const scope = self as unknown as { onmessage: (e: MessageEvent<Ask | Order | Placed | Hold>) => void; postMessage(m: Squares, t?: Transferable[]): void }, asIs = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
 const wanted = new Map<number, Ask['pictures'][number]>(); let order: number[] = [], side = 512, lying = 0, held = false, wake: (() => void)[] = [];
 
-/** One picture after the other, always the one that is wanted most at that moment. */
+/** One picture after the other, always the one that is wanted most at that moment. Without any it waits: the visitor walks on. */
 async function line(): Promise<void> {
   for (;;) {
-    while (held) await new Promise<void>((ok) => { wake.push(ok); }); const id = order.shift(); if (id === undefined) return; const p = wanted.get(id); if (!p) continue; wanted.delete(id);
+    while (held || !order.length) await new Promise<void>((ok) => { wake.push(ok); }); const id = order.shift()!; const p = wanted.get(id); if (!p) continue; wanted.delete(id);
     let status = 0; try {
       const r = await ask(p.url); status = r.status; if (!r.ok) throw new Error(`HTTP ${status}`); const blob = await r.blob(); while (lying >= AHEAD) await new Promise<void>((ok) => { wake.push(ok); });
       const all = await createImageBitmap(blob, asIs); if (p.whole || (all.width <= side && all.height <= side)) { lying++; scope.postMessage({ id, parts: [{ x: 0, y: 0, img: all }], status }, [all]); continue; }
@@ -29,6 +29,5 @@ async function line(): Promise<void> {
 }
 scope.onmessage = ({ data }) => {
   if ('hold' in data) held = data.hold;
-  if ('placed' in data || 'hold' in data) { if ('placed' in data) lying--; const w = wake; wake = []; for (const f of w) f(); return; }
-  order = data.order; if ('pictures' in data) { side = data.side; for (const p of data.pictures) wanted.set(p.id, p); for (let i = 0; i < LINES; i++) void line(); }
+  if ('placed' in data) lying--; else if ('order' in data) order = data.order; const w = wake; wake = []; for (const f of w) f(); if ('pictures' in data) { side = data.side; for (const p of data.pictures) wanted.set(p.id, p); for (let i = 0; i < LINES; i++) void line(); }
 };

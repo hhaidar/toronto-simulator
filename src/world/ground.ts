@@ -15,7 +15,12 @@ import { rng } from '../core/geo.ts';
 import { M, defineMaterial } from '../core/materials.ts';
 import { PrimKind, PrimList, primFlags } from '../render/bvh.ts';
 import { HF_H, HF_TEXEL, HF_W, rasterTri } from './city.ts';
-import { clear, Elevated } from './ramps.ts';
+import { clear, Elevated, kerbless, walled } from './ramps.ts';
+import { valleyGround } from './parkway.ts';
+import { wayRibbons } from './valley-ways.ts';
+import { pondWater, riverWater } from './river.ts';
+import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
+import { LEASIDE_RIM, onLeaside, viaductWall } from '../shared/spans.ts';
 import { rounder } from './slivers.ts';
 import { deckCells, deckLines } from './viaduct-lines.ts';
 import { EXACT, islands } from './islands.ts';
@@ -304,6 +309,9 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0);
       if (L < 0.02 || onEdge(x0, z0, x1, z1)) { u += L; continue; }
       const ox = ((z1 - z0) / L) * 0.4, oz = ((x0 - x1) / L) * 0.4; if (cuts.length && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; return gate(x, z) && [1, -1].some((k) => cuts.some((c) => inRing(c.poly.outer, x + ox * k, z + oz * k))); })) { u += L; continue; } // here the road goes on into the cut
+      if (VALLEY) { const go = kerbless(roads, x0, z0, x1, z1); if (go.length !== 1 || go[0]![1] - go[0]![0] < 0.999) { // where a ramp comes up to the street the pavement goes on
+        const kx = (-(z1 - z0) / L) * KERB_W, kz = ((x1 - x0) / L) * KERB_W; for (const [p, q] of go) { const ax = x0 + (x1 - x0) * p, az = z0 + (z1 - z0) * p, bx = x0 + (x1 - x0) * q, bz = z0 + (z1 - z0) * q; wall(bx, bz, ax, az, 0, CURB_H, K.Kerb, u + p * L); const y = CURB_H + 0.003, a = m.v(ax, y, az, u + p * L, 0, K.Kerb), b = m.v(bx, y, bz, u + q * L, 0, K.Kerb), c = m.v(bx + kx, y, bz + kz, u + q * L, KERB_W, K.Kerb), d = m.v(ax + kx, y, az + kz, u + p * L, KERB_W, K.Kerb); m.i.push(a, b, c, a, c, d); }
+        u += L; continue; } }
       wall(x1, z1, x0, z0, 0, CURB_H, K.Kerb, u);
       const y = CURB_H + 0.003, a = m.v(x0, y, z0, u, 0, K.Kerb), b = m.v(x1, y, z1, u + L, 0, K.Kerb), c = m.v(x1 + off[j]![0], y, z1 + off[j]![1], u + L, KERB_W, K.Kerb), d = m.v(x0 + off[i]![0], y, z0 + off[i]![1], u, KERB_W, K.Kerb);
       m.i.push(a, b, c, a, c, d); u += L;
@@ -313,7 +321,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     const n = ring.length / 2; let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!;
-      if (onEdge(x0, z0, x1, z1)) continue;
+      if (onEdge(x0, z0, x1, z1) || (VALLEY && valleyAt((x0 + x1) / 2, (z0 + z1) / 2) < -0.2)) continue; // (a river has banks)
       u = wall(x1, z1, x0, z0, -2.8, CURB_H, K.Quay, u);
       prims.push(x0, -2.8, z0, x1 - x0, 0, z1 - z0, 0, 2.8 + CURB_H, 0, primFlags(true, PrimKind.Mesh, M.concreteDark), 0);
     }
@@ -400,12 +408,15 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     }
   };
   carried.forEach(span);
+  const gapAt = (x: number, z: number): boolean => (VALLEY ? valleyAt(x, z) < -0.6 : inAny(cuts, x, z));
   for (const d of s.decks) if (d.kind === 'bridge') { // a street over the cut: the asphalt is there already, this is what carries it, and its parapets
     const y = -d.thickness, base = m.p.length / 6, f = triangulate(d.poly, false, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); prims.push(ax, y, az, bx - ax, 0, bz - az, cx - ax, 0, cz - az, deckFlag(M.concreteDark, false), 0); });
     for (let i = 0; i < f.length; i += 2) m.v(f[i]!, y, f[i + 1]!, f[i]!, f[i + 1]!, K.Side);
     const ring = d.poly.outer, n = ring.length / 2; for (let i = 0, u = 0; i < n; i++) {
-      const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) continue; const nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3; if (!inAny(cuts, (x0 + x1) / 2 + nx * 1.4, (z0 + z1) / 2 + nz * 1.4)) { u += L; continue; }
-      wall(x0, z0, x1, z1, y, RIM, K.Side, u); prims.push(x0, y, z0, x1 - x0, 0, z1 - z0, 0, RIM - y, 0, deckFlag(M.concreteDark, true), 0); parapet(x0, z0, x1, z1, nx, nz, 0, RIM, u); hard.push([x0, z0, x1, z1, x1 - nx, z1 - nz, x0 - nx, z0 - nz]); u += L;
+      const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!, L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) continue; const nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3; const shut = (ax: number, az: number, bx: number, bz: number, v: number): void => { const rim = VALLEY && onLeaside((ax + bx) / 2, (az + bz) / 2) ? LEASIDE_RIM : RIM; const other = VALLEY && viaductWall((ax + bx) / 2, (az + bz) / 2); if (!other) wall(ax, az, bx, bz, y, rim, K.Side, v); prims.push(ax, y, az, bx - ax, 0, bz - az, 0, rim - y, 0, deckFlag(M.concreteDark, true), 0); if (!other) parapet(ax, az, bx, bz, nx, nz, 0, rim, v); hard.push([ax, az, bx, bz, bx - nx, bz - nz, ax - nx, az - nz]); };
+      if (VALLEY) { for (const [p, q] of walled(roads, x0, z0, x1, z1)) shut(x0 + (x1 - x0) * p, z0 + (z1 - z0) * p, x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, u + p * L); u += L; continue; }
+      if (!gapAt((x0 + x1) / 2 + nx * 1.4, (z0 + z1) / 2 + nz * 1.4)) { u += L; continue; }
+      shut(x0, z0, x1, z1, u); u += L;
     }
   }
   for (const d of s.decks) {
@@ -463,6 +474,10 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     line: (x, y, z, dx, dz, len, colour, rise, dash, phase) => s.deckPaint ? 0 : lines.push([x, z, dx, dz, len, 0.075, y + 0.004, (colour | ((Math.round(rise * 4096) & 0xffff) << 16)) >>> 0, dash ? 3 : 0, dash ? 6 : 0, phase, 0.35]),
   });
   for (const [colour, wide, on, off, ...p] of (s.deckPaint?.lines ?? []) as [number, number, number, number, ...number[]][]) for (let i = 3, run = 0; i < p.length; i += 3) { const dx = p[i]! - p[i - 3]!, dy = p[i + 1]! - p[i - 2]!, dz = p[i + 2]! - p[i - 1]!, len = Math.hypot(dx, dz); if (len < 0.02) continue; lines.push([p[i - 3]!, p[i - 1]!, dx / len, dz / len, len, wide / 2, p[i - 2]! + 0.004, (colour | ((Math.round((dy / len) * 4096) & 0xffff) << 16)) >>> 0, on, off, run, 0.35]); run += len; }
+  if (VALLEY) valleyGround((x, y, z, u, v) => m.v(x, y, z, u, v, K.Grass + 0.25), (a, b, c, [ax, ay, az, bx, by, bz, cx, cy, cz]: readonly number[]) => { m.i.push(a, b, c); flatTri(ax!, ay!, az!, bx!, by!, bz!, cx!, cy!, cz!, CURB_H, K.Grass); });
+  if (VALLEY) riverWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
+  if (VALLEY) pondWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c) => m.i.push(a, b, c));
+  if (VALLEY) wayRibbons(s, (x, y, z, u, v, what) => m.v(x, y, z, u, v, what === 'track' ? K.Track : what === 'path' ? K.Lot : K.Ballast), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
   for (const p of (s as { sites?: Poly[] }).sites ?? []) solids.push(p.outer);
   solids.push(...hard);
 
@@ -488,7 +503,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   interface S { a: [number, number]; b: [number, number]; t0: number; half: number; info: number; len: number }
   const list: S[] = [];
   s.edges.forEach((e, ei) => {
-    if (e.cls === 'pedestrian' || (e.elev && Math.max(...e.elev) > 1)) return;
+    if (e.cls === 'pedestrian' || (e.elev && (VALLEY || Math.max(...e.elev) > 1))) return;
     let len = 0; for (let i = 2; i < e.pts.length; i += 2) len += Math.hypot(e.pts[i]! - e.pts[i - 2]!, e.pts[i + 1]! - e.pts[i - 1]!);
     const info = ((Math.min(7, e.fwd) << 1) | (Math.min(7, e.back) << 4) | ((e.parking[0] || e.parking[1] ? 1 : 0) << 7) | ((e.bike ? 1 : 0) << 8) | ((ei & 0xffff) << 16)) >>> 0;
     let t = 0;
@@ -558,6 +573,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const kfill = (polys: Poly[], k: number) => { kg.fillStyle = `rgb(${k * 16 + 8},0,0)`; for (const p of polys) { kg.beginPath(); for (const r of [p.outer, ...(p.holes ?? [])]) { for (let i = 0; i < r.length; i += 2) { const x = (r[i]! - WORLD.minX) * sc, y = (r[i + 1]! - WORLD.minZ) * sc; if (i) kg.lineTo(x, y); else kg.moveTo(x, y); } kg.closePath(); } kg.fill('evenodd'); } };
   kfill(s.road, K.Road); kfill(s.sidewalk, K.Walk); kfill([...s.plaza, ...(s.yards?.paved ?? [])], K.Plaza); kfill([...s.grass, ...(s.yards?.grass ?? [])], K.Grass); kfill([...s.lot, ...(s.yards?.lot ?? [])], K.Lot); kfill([...(s.sand ?? []), ...(s.yards?.sand ?? []), ...(s.yards?.gravel ?? [])], K.Sand); kfill(s.lake, K.Quay); kfill(s.pool, K.Pool); kfill(s.boardwalk, K.Board); kfill(cuts.map((d) => d.poly), K.Ballast);
   const kd = new Uint32Array(kg.getImageData(0, 0, HF_W, HF_H).data.buffer), kinds = new Uint8Array(HF_W * HF_H); for (let i = 0; i < kinds.length; i++) kinds[i] = (kd[i]! & 255) >> 4;
+  if (VALLEY) for (let j = 0, i = 0; j < HF_H; j++) for (let k = 0; k < HF_W; k++, i++) if (!kd[i]) kinds[i] = valleyAt(WORLD.minX + (k + 0.5) * HF_TEXEL, WORLD.minZ + (j + 0.5) * HF_TEXEL) ? K.Grass : K.Outer; // (where nothing is drawn begins the painted plan)
   const kindAt = finder(kinds);
   // the two lines, green and blue, each 11 cm wide and 6 cm apart, in the middle of the Martin Goodman Trail where Queens Quay West was laid out anew; not across the streets
   for (const t of (s as StreetsFile & { trails?: number[][] }).trails ?? []) for (const [a, b] of stretches(t, 0.03, (x, z) => x > QUAY_TRAIL[0] && x < QUAY_TRAIL[1] && kindAt(x, z) === K.Lot)) {

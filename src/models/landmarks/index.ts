@@ -1,4 +1,6 @@
 /** Hand-authored landmarks of downtown Toronto at true scale, position and orientation. */
+import { DON_MILLS } from './don-mills.ts';
+import { WYNFORD } from './wynford.ts';
 import { stackt } from './stackt.ts';
 import type { LandmarkDef } from './types.ts';
 import { cbcCentre } from './cbc-centre.ts';
@@ -73,6 +75,7 @@ import { queensPark } from './queens-park.ts';
 import { rom } from './rom.ts';
 import { CAMPUS_NORTH } from './campus-north.ts';
 import { UOFT_CAMPUS } from './uoft-campus.ts';
+import { chesterHill } from './chester-hill.ts';
 import { downtown, onSheet } from '../../shared/sheets.ts';
 import { LIBERTY_METRO, PAI_HOUSE, TO_NE_HOUSE } from './grounds.ts';
 import { frontJohn } from './front-john.ts';
@@ -95,4 +98,4 @@ export const LANDMARKS: LandmarkDef[] = [...downtown([
   hockeyHall, roundhouse, railwayPark, locomotives, canadaLife, fourSeasons, royalAlexandra, princessOfWales, tiffLightbox, walkOfFame, queenSpadina,
   queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, frontJohn, conventionFront, meridianHall, artsCentre, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
   ...WEST_SIDE.filter((l) => l.x > WORLD.minX), ...BENTWAY,
-]), ...onSheet('queenspark', [legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS])];
+]), ...onSheet('queenspark', [legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS]), ...onSheet('valley', [...WYNFORD, ...DON_MILLS, chesterHill])];

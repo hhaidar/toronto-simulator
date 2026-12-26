@@ -4,15 +4,17 @@
  * URL switches, mostly for testing: ?place=<id> (metro.<station>.<track>: on a platform) or ?x&z&yaw&pitch[&y][&level] (y flies, level is a floor below the street), ?hour, ?weather, ?season, ?day (of the year), ?weekday (0 Sunday to 6 Saturday; left out, it is what it is in Toronto), ?date (2027-03-29: decides about the weekday, traffic jams and works in the street), ?mood (golden, hazy, burning, violet: the evening sky),
  * ?clock (sim seconds per second), ?mode, ?ui=0 (no interface, enter at once), ?scale (fixed internal resolution), ?view (debug view 1..8), ?look, ?debug.
  */
-import { building, comeBack, cutOff, sendAway, startAnew, untilThen } from './app/again.ts';
+import { building, comeBack, cutOff, sendAway, startAnew, untilThen, type Visit } from './app/again.ts';
 import { createEngine, NoWebGpu, sight } from './app/engine.ts';
 import { watchChip } from './app/guard.ts';
+import { offer } from './app/onward.ts';
 import { BEYOND, PLACES, type Spot } from './app/places.ts';
 import { fetchCity } from './app/world.ts';
 import { Simulation } from './app/simulation.ts';
 import { lastOne } from './shared/calendar.ts';
 import { fetchFirst } from './app/first.ts';
 import { unanswered } from './shared/ask.ts';
+import { link, page, waiting } from './shared/behind.ts';
 import { breathe } from './shared/breathe.ts';
 import { LEAN } from './shared/device.ts';
 import { MOODS, Season, WEATHER_KINDS, type SeasonId } from './shared/env.ts';
@@ -34,14 +36,14 @@ async function boot(): Promise<void> {
     building('Starting the city');
     addEventListener('pagehide', () => building(false));
   }
-  sendAway(); const back = comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined), asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place }), start = asked ?? { ...PLACES[0]! };
+  if (!link) sendAway(); const back = link ? (JSON.parse(link.visit) as Visit) : comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined), asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place }), start = asked ?? { ...PLACES[0]! };
   if (!navigator.gpu) throw new NoWebGpu('This browser has no WebGPU'); // before it loads a city that it cannot show
   if (!pocket) fetchFirst(); const files = fetchCity(); if (q.get('ui') !== '0') openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
-  const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), W = window as unknown as Record<string, unknown>;
-  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone(() => { untilThen(sim); engine.device.fire('destroy'); chip.destroy(); });
+  const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), hooks = () => (waiting() ? window : page()) as unknown as Record<string, unknown>;
+  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone((stays) => { if (!stays) untilThen(sim); engine.device.fire('destroy'); chip.destroy(); });
   if (q.has('debug')) (await import('./dev/gpu-debug.ts')).traceGpuErrors((engine.device as unknown as { wgpu: GPUDevice }).wgpu);
   if (q.get('ui') !== '0') sim.hud = createHud(root, sim, sim.mapData);
-  engine.device.on('devicelost', () => { if (!startAnew(sim)) showUnsupported(root, 'The graphics chip has stopped several times in a row. It often helps to close other tabs and programs first.'); });
+  engine.device.on('devicelost', () => { if (isGone()) return; if (waiting()) { link!.failed('the graphics chip has gone'); return; } if (!startAnew(sim)) showUnsupported(root, 'The graphics chip has stopped several times in a row. It often helps to close other tabs and programs first.'); });
   const d = sim.director; const names = Object.keys(Season).map((s) => s.toLowerCase()), named = oneOf('season', names), season = named ? names.indexOf(named) : num('season', -1); if (season in names) d.setSeason(season as SeasonId);
   const weather = oneOf('weather', WEATHER_KINDS); if (weather) d.setWeather(weather, true); if (q.has('hour')) d.setHour(num('hour', 17)); if (q.has('clock')) d.clockRate = num('clock', 60); if (back) { d.setSeason(back.season); d.setWeather(back.weather, true); if (back.auto) d.setWeather('auto'); d.setHour(back.hour); d.clockRate = back.clock ?? d.clockRate; Object.assign(d.env, { day: back.day ?? d.env.day, date: back.date ?? d.env.date, mood: back.mood, draw: back.draw }); }
   else if (q.has('day')) d.env.day = num('day', d.env.day); else if (!['season', 'hour', 'weather', 'clock', 'ui'].some((k) => q.has(k))) d.anyDay(); if (!back && q.has('weekday')) d.env.date = lastOne(num('weekday', 2)); if (!back && q.has('date')) d.env.date = Math.floor(Date.parse(q.get('date')!) / 864e5) || d.env.date; d.env.mood = oneOf('mood', MOODS) ?? d.env.mood; d.settle();
@@ -54,13 +56,13 @@ async function boot(): Promise<void> {
 
   // hooks for the screenshot and measuring tools
   const prof = engine.device.gpuProfiler as unknown as { _frameTime?: number; passTimings?: Map<string, number> }, passes = new Map<string, number>(); let gpu = 0, n = 0, t0 = performance.now(), slow = 0, last = t0;
-  engine.app.on('update', () => { W.__frames = sim.frames; const t = performance.now(); if (sim.frames < 80) { t0 = last = t; return; } gpu += prof._frameTime ?? 0; n++; if (t - last > 17.6) slow++; last = t; prof.passTimings?.forEach((v, k) => passes.set(k, (passes.get(k) ?? 0) + v)); });
-  W.__stats = () => ({ gpu: +(gpu / Math.max(1, n)).toFixed(2), cpu: +sim.state.cpuMs.toFixed(2), fps: +((n * 1000) / Math.max(1, performance.now() - t0)).toFixed(1), slow, frames: n, size: r.renderSize, out: r.outputSize, canvas: [engine.device.width, engine.device.height], passes: Object.fromEntries([...passes].map(([k, v]) => [k, +(v / n).toFixed(2)])), load: sim.world.timings, objects: sim.world.objects.stats, relief: sim.world.trim.triangles, counts: sim.state.counts, draws: sim.state.counts.drawCalls });
-  W.__sim = sim;
+  engine.app.on('update', () => { const W = hooks(); W.__frames = sim.frames; if (W.__sim !== sim) Object.assign(W, { __sim: sim, __stats: stats }); const t = performance.now(); if (sim.frames < 80) { t0 = last = t; return; } gpu += prof._frameTime ?? 0; n++; if (t - last > 17.6) slow++; last = t; prof.passTimings?.forEach((v, k) => passes.set(k, (passes.get(k) ?? 0) + v)); });
+  const stats = () => ({ gpu: +(gpu / Math.max(1, n)).toFixed(2), cpu: +sim.state.cpuMs.toFixed(2), fps: +((n * 1000) / Math.max(1, performance.now() - t0)).toFixed(1), slow, frames: n, size: r.renderSize, out: r.outputSize, canvas: [engine.device.width, engine.device.height], passes: Object.fromEntries([...passes].map(([k, v]) => [k, +(v / n).toFixed(2)])), load: sim.world.timings, objects: sim.world.objects.stats, relief: sim.world.trim.triangles, counts: sim.state.counts, draws: sim.state.counts.drawCalls });
+  Object.assign(hooks(), { __sim: sim, __stats: stats }); link?.ready(offer(sim));
 }
 
 breathe().then(boot).catch((e: unknown) => { // (reading this file has taken a while already)
-  if (isGone()) return;
+  if (isGone()) return; if (waiting()) { link!.failed(String((e as Error)?.stack ?? e)); return; }
   building(false); console.error((e as Error)?.stack ?? e);
   showUnsupported(root, e instanceof NoWebGpu ? undefined : unanswered(e) ? 'Some of the city\'s files did not arrive. The connection may have dropped for a moment.' : 'Something went wrong while building the city. The browser console has the details.');
 });

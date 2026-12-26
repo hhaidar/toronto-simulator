@@ -117,7 +117,7 @@ export const writeDoors = (list: Addr[]): string => {
 export const readDoors = (text: string): Map<string, { no: number; suf: string; x: number; z: number }[]> => new Map(text.split('\n').filter((l) => l && l[0] !== '#').map((l) => { const [street, rest] = l.split('\t') as [string, string]; return [street, rest.split(' ').map((q) => { const m = /^(\d+)([^:]*):(-?\d+),(-?\d+)$/.exec(q)!; return { no: Number(m[1]), suf: m[2]!, x: Number(m[3]), z: Number(m[4]) }; })]; }));
 
 if (import.meta.main) {
-  await ensureLists(); const osm = loadOsm(OSM_PBF, join(import.meta.dir, `../../data/osm-shops${WORLD.minX}.json`)), { list, dropped, doors } = merge(osm, editedOn(OSM_PBF, osm), console.log), why = new Map<string, number>(), text = write(list), nums = writeDoors(doors);
+  await ensureLists(); const osm = loadOsm(OSM_PBF, join(import.meta.dir, SHEET.band ? '../../data/raw/osm-shops.json' : `../../data/osm-shops${WORLD.minX}.json`)), { list, dropped, doors } = merge(osm, editedOn(OSM_PBF, osm), console.log), why = new Map<string, number>(), text = write(list), nums = writeDoors(doors);
   for (const d of dropped) { const w = d.why.split(':')[0]!; why.set(w, (why.get(w) ?? 0) + 1); } console.log([...why].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', '));
   writeFileSync(LIST, text); writeFileSync(DOORS, nums); console.log(`${LIST}: ${(text.length / 1e3).toFixed(0)} kB, ${DOORS}: ${(nums.length / 1e3).toFixed(0)} kB`);
   if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ list, dropped }));

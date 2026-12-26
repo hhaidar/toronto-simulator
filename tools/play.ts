@@ -2,13 +2,14 @@
  * Does it hold 60 frames a second while somebody plays? Walks and looks around at every place, by day, at night, in rain and in snow, with
  * the automatic picture quality and the normal frame limit, and counts the frames that come late.
  *
- *   bun tools/play.ts [--places dundas,union] [--looks noon,night,rain,snow] [--secs 5] [--rest 0] [--width 1512 --height 860 --dpr 2] [--json out.json]
+ *   [SHEET=valley] bun tools/play.ts [--places dundas,union] [--looks noon,night,rain,snow] [--secs 5] [--rest 0] [--width 1512 --height 860 --dpr 2] [--json out.json]
  *
  * `--rest 12` draws nothing for twelve seconds before each scene, for a laptop that cools badly, say with its lid closed.
  * The first second after each jump is counted apart: the picture is still fading in then. tools/bench.ts tells how much room is left.
  */
 import { launch, relay, flags } from './lib/browser.ts';
 import { PLACES } from '../src/app/places.ts';
+import { SHEET, SHEETS } from '../src/shared/sheets.ts';
 import { LOOKS, others, fair } from './bench.ts';
 
 const { f } = flags(), width = Number(f.width ?? 1512), height = Number(f.height ?? 860), dpr = Number(f.dpr ?? 2), secs = Number(f.secs ?? 5), rest = Number(f.rest ?? 0), base = f.base ?? `http://localhost:${process.env.PORT ?? 3000}`;
@@ -16,7 +17,7 @@ const pick = <T extends { id: string }>(all: readonly T[], names?: string) => al
 interface Row { place: string; look: string; fps: number; late: number; frames: number; longest: number; jump: number; cpu: number; inside: string }
 const before = others(), { page, close } = await launch({ width, height, dpr, patient: true }), errors = relay(page, false), rows: Row[] = []; let slept = 0;
 try {
-  await page.goto(`${base}/?ui=0&clock=0`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => ((window as any).__frames ?? 0) > 240, { timeout: 90000, polling: 100 });
+  await page.goto(`${base}/?ui=0&clock=0${SHEET === SHEETS.downtown ? '' : `&sheet=${SHEET.id}`}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => ((window as any).__frames ?? 0) > 240, { timeout: 90000, polling: 100 });
   await page.evaluate(() => { // stamps of every frame, and a head that slowly turns
     const w = window as any, P = w.__sim.player; w.__t = []; let last = 0; const step = (t: number) => { w.__t.push(t); P.sYaw += Math.min(0.05, (t - last) / 1000) * 0.3 * Math.sin(t / 2600); last = t; requestAnimationFrame(step); }; requestAnimationFrame(step);
   });

@@ -8,6 +8,8 @@
  * The heights stand on a wide grid and run straight in between, on two triangles per cell. A large surface that is cut along the lines of that grid (`cutToLand`)
  * fits everything that stands on it exactly; small things can do without. On the fine grid of land.json most lines bend nothing, and only those that do are cut along.
  */
+import { atOnce } from './breathe.ts';
+import { setValley, VALLEY, valleyNow, type ValleyFile } from './valley.ts';
 import type { Geo } from '../core/geo.ts';
 import { LAND } from './land-box.ts';
 import { cutRungs, frontBody, layLevel, type LevelFront, levelNear, levelled, levelSlope, type LevelBody, spliced, standsLevel } from './level.ts';
@@ -27,7 +29,7 @@ export const landHeights = new Float32Array(Math.ceil((LAND_COLS * LAND_ROWS) / 
 export const landPlanes = new Float32Array((LAND_COLS - 1) * (LAND_ROWS - 1) * 8);
 
 /** public/data/rise.json, made by tools/data/rise.ts. `cm`: centimetres above the shore. */
-export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number> }
+export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number>; /** The valley of the Don, on its own sheet. */ valley?: ValleyFile }
 /**
  * public/data/land.json, made by tools/data/land.ts. Squares of `block` cells, row by row, are cut in four wherever the land inside is not flat, again and again: `split` holds a bit for
  * each square of more than one cell (1 = cut), four to a letter. `step`: heights in centimetres of the corners of what is left, row by row, each as the difference to the one before.
@@ -51,7 +53,7 @@ export function joinSquares(f: LandFile): Float64Array {
   return h;
 }
 export function setLand(file: RiseFile | LandFile | null): void {
-  landHeights.fill(0); landPlanes.fill(0); layLevel([], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1); steepest = 0; base = null; if (!file) return;
+  landHeights.fill(0); landPlanes.fill(0); layLevel([], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1); steepest = 0; base = null; if (VALLEY) setValley((file && 'valley' in file && file.valley) || null); if (!file) return;
   if (file.cell !== LAND_CELL || file.cols !== LAND_COLS || file.rows !== LAND_ROWS) { console.warn('the heights of the land belong to another map: it stays flat'); return; }
   base = file.base; if ('split' in file) landHeights.set(joinSquares(file)); else for (let i = 0; i < file.cm.length; i++) landHeights[i] = file.cm[i]! / 100;
   const named = layLevel('split' in file ? [...(file.level ?? []), ...(file.fronts ?? []).map(frontBody)] : [], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1);
@@ -59,7 +61,7 @@ export function setLand(file: RiseFile | LandFile | null): void {
   findBends(); findWide(); seenX = NaN; steepest = 0; for (let j = 0; j < LAND_ROWS - 1; j++) for (let i = 0; i < LAND_COLS - 1; i++) { const [a, b, c, d] = [0, 1, LAND_COLS, LAND_COLS + 1].map((o) => landHeights[j * LAND_COLS + i + o]!) as [number, number, number, number]; steepest = Math.max(steepest, Math.hypot(b - a, d - b) / LAND_CELL, Math.hypot(d - c, c - a) / LAND_CELL); }
 }
 /** The land as it lies now, for another thread. */
-export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: Array.from(landHeights.subarray(0, LAND_COLS * LAND_ROWS), (h) => h * 100) });
+export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: Array.from(landHeights.subarray(0, LAND_COLS * LAND_ROWS), (h) => h * 100), ...(VALLEY ? { valley: valleyNow() ?? undefined } : {}) });
 let steepest = 0, base: number | null = null;
 /** Metres above the sea of height 0 of the land, or null as long as there is none. */
 export const landBase = (): number | null => base;
@@ -131,13 +133,15 @@ const sag = (bend: number, p: number, q: number): number => (bend * p * q) / (p 
  * returns its number, `whole` names vertices of triangles that must not be cut, `still` triangles that have a height of their own in the world. Returns the new list of indices, or null if there was nothing to cut. Two triangles that
  * share an edge get the same new corners on it.
  */
-function cutAlong(n: number, idx: ArrayLike<number>, at: (i: number, o: [number, number]) => void, mix: (a: number, b: number, t: number) => number, whole?: (i: number) => boolean, slack: Slack = OFF, still?: (a: number, b: number, c: number) => boolean): Uint32Array | null {
+const cutAlong = (...a: Parameters<typeof cuttingAlong>): Uint32Array | null => atOnce(cuttingAlong(...a));
+function* cuttingAlong(n: number, idx: ArrayLike<number>, at: (i: number, o: [number, number]) => void, mix: (a: number, b: number, t: number) => number, whole?: (i: number) => boolean, slack: Slack = OFF, still?: (a: number, b: number, c: number) => boolean): Generator<void, Uint32Array | null> {
   const P: [number, number] = [0, 0], G: Float64Array = new Float64Array(n * 2), more: number[] = [], made = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>()];
   for (let i = 0; i < n; i++) { at(i, P); G[i * 2] = (P[0] - LAND.minX) / LAND_CELL; G[i * 2 + 1] = (P[1] - LAND.minZ) / LAND_CELL; }
   const value = (i: number, f: number): number => { const x = i < n ? G[i * 2]! : more[(i - n) * 2]!, z = i < n ? G[i * 2 + 1]! : more[(i - n) * 2 + 1]!; return f === 0 ? x : f === 1 ? z : x - z; };
   const crossed = (a: number, b: number, c: number): boolean => Math.ceil((a < b ? (a < c ? a : c) : b < c ? b : c) + NEAR) <= Math.floor((a > b ? (a > c ? a : c) : b > c ? b : c) - NEAR);
-  const cuts: { t: number; into: number[] }[] = [];
+  const cuts: { t: number; into: number[] }[] = []; yield;
   for (let t = 0; t < idx.length; t += 3) {
+    if (t % 3072 === 3069) yield;
     const i0 = idx[t]!, i1 = idx[t + 1]!, i2 = idx[t + 2]!, x0 = G[i0 * 2]!, z0 = G[i0 * 2 + 1]!, x1 = G[i1 * 2]!, z1 = G[i1 * 2 + 1]!, x2 = G[i2 * 2]!, z2 = G[i2 * 2 + 1]!;
     if (!(crossed(x0, x1, x2) || crossed(z0, z1, z2) || crossed(x0 - z0, x1 - z1, x2 - z2)) || whole?.(i0)) continue;
     const may = typeof slack === 'number' ? slack : slack(i0, i1, i2); if (may === Infinity || (bends && !worth(x0, z0, x1, z1, x2, z2, may)) || still?.(i0, i1, i2)) continue; // (the dearest question last)
@@ -192,13 +196,16 @@ export function landStops(x0: number, z0: number, x1: number, z1: number): numbe
 }
 
 /** For plain lists of vertices: `stride` numbers each, the first three are the place in the world. */
-export function cutToLand(v: Float32Array, stride: number, idx: Uint32Array, slack: Slack = OFF): { v: Float32Array; idx: Uint32Array } {
+export const cutToLand = (v: Float32Array, stride: number, idx: Uint32Array, slack: Slack = OFF): Cut => atOnce(cuttingToLand(v, stride, idx, slack));
+interface Cut { v: Float32Array; idx: Uint32Array }
+/** The same bit by bit, for the page. */
+export function* cuttingToLand(v: Float32Array, stride: number, idx: Uint32Array, slack: Slack = OFF): Generator<void, Cut> {
   if (!steepest) return { v, idx }; const more: number[] = [], n = v.length / stride, get = (i: number, k: number): number => (i < n ? v[i * stride + k]! : more[(i - n) * stride + k]!);
   const mix = (a: number, b: number, t: number): number => { const m = n + more.length / stride; for (let k = 0; k < stride; k++) { const p = get(a, k), q = get(b, k); more.push(p + (q - p) * t); } return m; };
   const A = [0, 0, 0], B = [0, 0, 0], C = [0, 0, 0], p = (i: number, o: number[]): number[] => { o[0] = get(i, 0); o[1] = get(i, 1); o[2] = get(i, 2); return o; }, still = (a: number, b: number, c: number): boolean => standsLevel(p(a, A), p(b, B), p(c, C));
   // (first where houses begin to stand level: what lies over that needs no other cut)
-  const first = cutRungs(riseAt, idx, (i, o) => { o[0] = get(i, 0); o[1] = get(i, 1); o[2] = get(i, 2); }, (i) => get(i, 1), mix) ?? idx;
-  const cut = cutAlong(n + more.length / stride, first, (i, o) => { o[0] = get(i, 0); o[1] = get(i, 2); }, mix, undefined, slack, still) ?? (first === idx ? null : first);
+  const first = cutRungs(riseAt, idx, (i, o) => { o[0] = get(i, 0); o[1] = get(i, 1); o[2] = get(i, 2); }, (i) => get(i, 1), mix) ?? idx; yield;
+  const cut = (yield* cuttingAlong(n + more.length / stride, first, (i, o) => { o[0] = get(i, 0); o[1] = get(i, 2); }, mix, undefined, slack, still)) ?? (first === idx ? null : first);
   if (!cut) return { v, idx }; const all = new Float32Array(v.length + more.length); all.set(v); all.set(more, v.length); return { v: all, idx: new Uint32Array(cut) };
 }
 

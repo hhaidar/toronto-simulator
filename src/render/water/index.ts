@@ -8,6 +8,7 @@
  * the waves mirror. Both cost next to nothing when no water is in view.
  */
 import * as pc from 'playcanvas';
+import { VALLEY, valleyNow } from '../../shared/valley.ts';
 import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
@@ -49,7 +50,7 @@ const sheltered = (open: number): number => { const t = Math.min(1, Math.max(0, 
 registerChunk('shore', `const LAKE_Y: f32 = ${LAKE_Y};\nconst QUAYS: f32 = ${AROUND.quays.toFixed(1)};\n${shoreSrc}`); registerChunk('sea', `const CELL: f32 = ${CELL};\nconst SPAN: f32 = ${SPAN}.0;\n${seaSrc}`); registerChunk('wake', `${WAKE_CONSTS}${wakeSrc}`);
 
 /** The program of WaterLight. */
-export const waterLight = (): { vertexWGSL: string; fragmentWGSL: string } => { const [vertexWGSL, fragmentWGSL] = shareStructs(QUAD, assemble(lightSrc)); return { vertexWGSL, fragmentWGSL }; };
+export const waterLight = (): { vertexWGSL: string; fragmentWGSL: string } => { const [vertexWGSL, fragmentWGSL] = shareStructs(QUAD, (VALLEY ? '#define WOODS\n' : '') + assemble(lightSrc)); return { vertexWGSL, fragmentWGSL }; };
 /** Adds the light of the water to the lit image. */
 export class LightPass extends pc.RenderPassShaderQuad {
   constructor(device: pc.GraphicsDevice) { super(device); this.name = 'WaterLight'; this.blendState = pc.BlendState.ADDBLEND; this.shader = pc.ShaderUtils.createShader(device, { uniqueName: 'WaterLight', attributes: { aPosition: pc.SEMANTIC_POSITION }, ...waterLight() } as any); }
@@ -63,13 +64,14 @@ class WaterLight extends LightPass {
     super.frameUpdate();
   }
   override before(): void {
-    const i = this.r.images, scope = this.device.scope, now: Record<string, unknown> = { ...this.bind, gbA: i.gbA, gbN: i.gbN, gbV: i.gbV, gbDepth: i.depth, shadowTex: i.shadow, volTex: i.vol, history: i.history, shadowH: i.shadowH };
+    const i = this.r.images, scope = this.device.scope, now: Record<string, unknown> = { ...this.bind, gbA: i.gbA, gbN: i.gbN, gbV: i.gbV, gbDepth: i.depth, shadowTex: i.shadow, volTex: i.vol, history: i.history, shadowH: i.shadowH }; if (this.r.canopy) now.canopy = this.r.canopy;
     for (const k in now) scope.resolve(k).setValue(now[k]);
   }
 }
 
 /** Middle and radius of every pool and fountain basin in town. */
-const poolsOf = (streets: StreetsFile): [number, number, number][] => streets.pool.map(({ outer: o }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]!); c = Math.max(c, o[i]!); b = Math.min(b, o[i + 1]!); d = Math.max(d, o[i + 1]!); } return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b) / 2]; });
+/** The river in the valley counts as a row of them, seen from farther off. */ const riverPools = (): [number, number, number][] => (valleyNow()?.river ?? []).flatMap((r) => { const out: [number, number, number][] = []; for (let i = 0; i < r.length; i += 5) { const l = out.at(-1); if (!l || Math.hypot(l[0] - r[i]!, l[1] - r[i + 1]!) > 90) out.push([r[i]!, r[i + 1]!, 700]); } return out; });
+const poolsOf = (streets: StreetsFile): [number, number, number][] => [...riverPools(), ...(valleyNow()?.ponds ?? []).map((p) => [p[1]!, p[2]!, 500] as [number, number, number]), ...streets.pool.map(({ outer: o }) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < o.length; i += 2) { a = Math.min(a, o[i]!); c = Math.max(c, o[i]!); b = Math.min(b, o[i + 1]!); d = Math.max(d, o[i + 1]!); } return [(a + c) / 2, (b + d) / 2, Math.hypot(c - a, d - b) / 2] as [number, number, number]; })];
 /** Is the lake in sight from here? */ export const lakeSeen = (p: Eye): boolean => p.y > 12 || (DOWNTOWN && (p.z > 520 || p.x < WORLD.minX - 120 || p.x > WORLD.maxX + 120));
 const poolsSeen = (pools: readonly [number, number, number][], p: Eye): boolean => pools.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 260);
 /** Is any water in sight from here? */ export const waterSeen = (streets: StreetsFile, p: Eye): boolean => lakeSeen(p) || poolsSeen(poolsOf(streets), p);

@@ -46,12 +46,16 @@ export const slideOf = (p: PersonModel): number => { const j = (b: number) => (b
 
 export class Passengers {
   /** All lists one after the other: FOLK.ways of them for each group outside winter and in winter. */ private readonly all: Seated[] = []; private readonly paint: Float32Array;
-  constructor(private readonly people: readonly PersonModel[], private readonly worn: readonly (Worn | undefined)[]) {
-    this.paint = paintTable(worn); const seasons = [22, -5].map((celsius) => { const l = new Looks(people, [...worn]); l.air(celsius); return l; });
-    for (let way = 0; way < FOLK.ways; way++) { const front: number[][][] = [[], []]; GROUPS.forEach((g, k) => seasons.forEach((looks, winter) => {
+  private constructor(private readonly people: readonly PersonModel[], private readonly worn: readonly (Worn | undefined)[]) { this.paint = paintTable(worn); }
+  /** Seats everybody, bit by bit (shared/breathe.ts). */
+  static *seated(people: readonly PersonModel[], worn: readonly (Worn | undefined)[]): Generator<void, Passengers> { const p = new Passengers(people, worn); yield* p.fill(); return p; }
+  private *fill(): Generator<void> {
+    const { people, worn } = this, seasons = [22, -5].map((celsius) => { const l = new Looks(people, [...worn]); l.air(celsius); return l; });
+    for (let way = 0; way < FOLK.ways; way++) { const front: number[][][] = [[], []]; for (const [k, g] of GROUPS.entries()) for (const [winter, looks] of seasons.entries()) {
+      yield;
       const lists = g.who.map((who) => looks.weigh(suited(people, who, winter === 1))), w = people.map((p, i) => suitsTo(g, k, p, worn[p.layer], winter === 1) * (lists.length ? lists.reduce((s, l) => s + l[i]!, 0) : 1));
       const line = g.taxi ? this.line(atTheWheel(people, w), hashU3(way, k, winter), [front[winter]![0]!], -1, APART_TAXI) : this.line(w, hashU3(way, k, winter), k === 5 ? front[winter]! : null); if (k !== 2 && k !== 3) front[winter]!.push(line); this.dress(looks, line, g.wear, this.all.length);
-    })); }
+    } }
   }
   /** Who sits at a place of a list. */ at(group: number, winter: boolean, way: number, place: number): Seated { return this.all[((way * FOLK.groups + group) * 2 + (winter ? 1 : 0)) * FOLK.places + (place % FOLK.places)]!; }
 
