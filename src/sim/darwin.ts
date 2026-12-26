@@ -142,6 +142,7 @@ export class Darwin {
       if (this.wait <= 0) {
         const along = (c.px - f.door.x) * f.tx + (c.pz - f.door.z) * f.tz;
         this.target(along > 0 ? -this.range : this.range, 1.45);
+        s.dist[i] = 0; // Start the turn with a foot planted, even after a head turn used dist.
         this.act(D.Run, 0);
       }
       return;

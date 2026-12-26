@@ -1,7 +1,7 @@
-/** A young macaque in a shearling coat. Like the other beasts, built on all fours, in centimetres. */
+/** A young macaque in a shearling coat. Measurements in centimetres, animation in metres. */
 import { Beast, limb, rings, SIDES, skeleton, type Frame, type P3, type R } from './beasts.ts';
 import { LOOK } from '../../sim/beasts.ts';
-import { glance } from './birds.ts';
+import { glance, tread } from './birds.ts';
 import { ease, Flesh, mixC, type Creature, type Paint, type Pose, type Rgba } from './flesh.ts';
 import { cloudy, hairs, noise, shade } from './paint.ts';
 
@@ -73,21 +73,32 @@ export function darwin(): Creature {
   }, 2.4);
   oval('nose', 'head', [0, 25.3, -28.3], [1.72, 1.12, 1.18], (q) => Math.hypot(Math.abs(q.x) - 0.007, q.y - 0.251) < 0.0036 ? [0.18, 0.08, 0.055, 0.7] : shade(skin, 0.84), 3, 2);
 
-  // A long-armed walk and a short bound, with the hands landing just before the feet come through.
-  B.gait('walk', 20, 38, { fore: 23, hind: 23 }, 4, 0.61, [0, 0.7, 0.5, 0.2], (p, t) => {
-    p.move('hips', 0, -0.008 + 0.006 * wave(2 * t), 0).bend('hips', 0, 0.09 * wave(t)).bend('chest', -0.03, -0.15 * wave(t)).bend('head', 0.06, 0.06 * wave(t));
-  });
-  B.gait('run', 18, 80, { fore: 28, hind: 29 }, 7, 0.36, [0, 0.47, 0.1, 0.57], (p, t) => {
-    p.move('hips', 0, 0.01 + 0.024 * wave(t), 0).bend('hips', -0.14 * wave(t)).bend('loin', -0.14 * wave(t + 0.25)).bend('head', 0.14 * wave(t));
-  });
-  B.pace('stand', 36, { secs: 4.5 }, (p, t) => {
-    p.bend('head', 0.13 + 0.06 * wave(t * 2), glance(t, [0, 0.55, 0.5, -0.6, 0])); B.stand(p);
-  });
-  // Peek uses the same head-turn control as the raccoon. The feet stay put as somebody walks by.
-  B.pace('peek', 28, { stride: 1 }, (p, t) => {
-    const a = (2 * t - 1) * LOOK;
-    p.bend('neck', 0.12, 0.35 * a).bend('head', 0.32, 0.65 * a, -0.09 * a); B.stand(p);
-  });
+  // Each foot travels backwards at street speed while planted. His weight shifts over
+  // the supporting foot, with a brief airborne phase between the quicker running steps.
+  function stride(run: boolean, length: number, duty: number) {
+    B.pace(run ? 'run' : 'walk', 30, { stride: length }, (p, t) => {
+      const phase = t - duty / 2, sway = wave(phase + 0.25), swing = -wave(phase);
+      const bounce = wave(phase * 2 + 0.25), lean = run ? 1.12 : 1.32;
+      p.move('hips', (run ? 0.009 : 0.021) * sway, run ? 0.002 - 0.014 * bounce : 0.007 + 0.007 * bounce, 0)
+        .bend('hips', lean, 0.1 * swing).set('chest', lean + 0.03 * bounce, -0.12 * swing)
+        .bend('neck', -0.54).set('head', (run ? -0.06 : 0.05) - 0.035 * bounce, -0.04 * swing, -0.06 * sway);
+      for (const side of SIDES) {
+        const k = side === 'R' ? 1 : -1;
+        const foot = tread(t + (k > 0 ? 0 : 0.5), length * duty, run ? 0.05 : 0.032, duty);
+        B.hind(p, side, -0.009, foot.y, foot.z, -(run ? 0.56 : 0.32) * foot.air);
+
+        // Long arms swing opposite the legs, elbows bent and hands clear of the coat.
+        const [x, y, z] = p.where('arm' + side), arm = k * swing;
+        const down = (run ? 0.144 : 0.184) - 0.024 * arm * arm;
+        p.reach('arm' + side, 'elbow' + side, 'wrist' + side,
+          [x + k * (run ? 0.064 : 0.047), y - down, z - 0.046 + (run ? 0.116 : 0.078) * arm], 1)
+          .set('wrist' + side, -0.72 - 0.48 * arm, 0.28 * k);
+      }
+    });
+  }
+  stride(false, 0.36, 0.6);
+  stride(true, 0.72, 0.4);
+
   function upright(p: Pose, sitting: boolean, look: number, nod: number, tug: number) {
     p.move('hips', 0, sitting ? -0.125 : 0.012, 0).bend('hips', sitting ? 1.39 : 1.27).bend('chest', sitting ? -0.24 : 0.03);
     p.bend('neck', -0.54).set('head', nod, look, -0.12 * look);
@@ -98,6 +109,9 @@ export function darwin(): Creature {
       p.reach('arm' + side, 'elbow' + side, 'wrist' + side, hand, 1).set('wrist' + side, sitting ? 1.78 : -0.72, k * 0.4);
     }
   }
+  B.pace('stand', 36, { secs: 4.5 }, (p, t) => upright(p, false, glance(t, [0, 0.55, 0.5, -0.6, 0]), 0.13 + 0.06 * wave(t * 2), 0));
+  // Peek uses the raccoon's head-turn control, keeping both feet planted.
+  B.pace('peek', 28, { stride: 1 }, (p, t) => upright(p, false, (2 * t - 1) * LOOK, 0.32, 0));
   B.pace('sit', 36, { secs: 3.6 }, (p, t) => upright(p, true, 0.15 * wave(t), -0.65 + 0.11 * wave(3 * t), 0.016 * wave(4 * t)));
   B.pace('reach', 36, { secs: 4 }, (p, t) => upright(p, false, glance(t, [-0.42, 0, 0.55, 0.2]), 0.14 + 0.12 * wave(t), 0));
   B.pace('stare', 16, { secs: 3 }, (p, t) => upright(p, false, 0, 0.48 + 0.018 * wave(t), 0));
