@@ -1,6 +1,6 @@
 /** Shared headless-Chrome launcher (real GPU, WebGPU enabled). Each call gets its own throwaway profile. */
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,9 +11,27 @@ const CANDIDATES = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
 ].filter((p): p is string => !!p);
 
+/** Chrome links SingletonLock to "<computer>-<process>" while it runs. The link outlives a Chrome that was stopped by force and is gone after a polite end. */
+function abandoned(dir: string): boolean {
+  let pid = 0;
+  try { pid = Number(/-(\d+)$/.exec(readlinkSync(join(dir, 'SingletonLock')))?.[1] ?? 0); } catch { /* no link */ }
+  if (!pid) return Date.now() - statSync(dir).mtimeMs > 3_600_000; // perhaps a Chrome that is only just starting
+  try { process.kill(pid, 0); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === 'ESRCH'; }
+}
+
+/** Runs that are stopped from outside never reach close() and leave their profile behind, up to 400 MB each: 48 GB had piled up within three days. */
+function sweep(): void {
+  for (const name of readdirSync(tmpdir())) {
+    if (!/^to-sim-[A-Za-z0-9]{6}$/.test(name)) continue;
+    const dir = join(tmpdir(), name);
+    try { if (abandoned(dir)) rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* another run was faster, or a file is still held: the next run gets it */ }
+  }
+}
+
 export async function launch(opts: { width?: number; height?: number; uncapped?: boolean; dpr?: number; /** Never give up on an answer, for long tests on a computer that may fall asleep. */ patient?: boolean; /** Pass on what Chrome itself says, such as why a page crashed. */ loud?: boolean } = {}): Promise<{ browser: Browser; page: Page; close: () => Promise<void> }> {
   const exe = CANDIDATES.find((p) => existsSync(p));
   if (!exe) throw new Error('Chrome not found. Set CHROME_PATH.');
+  sweep();
   const dir = mkdtempSync(join(tmpdir(), 'to-sim-'));
   const { width = 1600, height = 900, uncapped = false, dpr = 1, patient = false, loud = false } = opts;
   const browser = await puppeteer.launch({

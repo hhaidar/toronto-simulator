@@ -73,9 +73,9 @@ fn acrossTheWater(ro: vec3f, rd: vec3f, shore: f32) -> vec4f {
   return vec4f(0.0);
 }
 #ifdef WOODS
-/** The same for the Don, which lies between wooded banks: what the camera sees, a bridge or a building, the crowns of the trees, and near the horizon the side of the valley. */
-fn overTheRiver(ro: vec3f, rd: vec3f, sky: vec3f, pixel: f32, spread: f32, jit: f32) -> vec3f {
-  let h = traceClosest(ro, rd, 900.0); let tree = crownAhead(ro, rd, min(h.t, 260.0), jit); let reach = min(h.t + 0.5, select(300.0, tree + 9.0, tree > 0.0)); var s: vec4f;
+/** The same for the Don, which lies between wooded banks: what the camera sees, a bridge or a building, the crowns of the trees, and near the horizon the side of the valley. Without `rays` (the 60 fps preset of phones) bridges and buildings only show where the camera sees them; the crowns come from their map either way. */
+fn overTheRiver(ro: vec3f, rd: vec3f, sky: vec3f, pixel: f32, spread: f32, jit: f32, rays: bool) -> vec3f {
+  var h = Hit(select(100.0, 900.0, rays), NO_HIT, vec2f(0.0)); if (rays) { h = traceClosest(ro, rd, 900.0); } let tree = crownAhead(ro, rd, min(h.t, 260.0), jit); let reach = min(h.t + 0.5, select(300.0, tree + 9.0, tree > 0.0)); var s: vec4f;
   if (onScreen(ro, rd, reach, jit, &s) && u32(textureLoad(gbA, vec2i(s.xy * frame.res.xy), 0).a * 255.0 + 0.5) != 4u) { let c = lastFrame(worldAt(s.xy, s.z)); if (c.a > 0.0) { return min(c.rgb, vec3f(24.0)) - sky; } }
   if (tree > 0.0) { return crownLight(ro + rd * tree) - sky; } if (h.prim != NO_HIT) { return min(shadeRay(h, ro, rd, pixel + spread * 0.7, jit), vec3f(8.0)) - sky; }
   return (crownLight(ro + rd * 40.0) - sky) * smoothstep(0.17, 0.08, rd.y);
@@ -112,17 +112,27 @@ fn water(px: vec2i, gn: vec4f) -> Water {
     var d = reflect(-V, m); d.y = abs(d.y) + 0.002; d = normalize(d); let l = skyAt(d, lod); // a ray that dips meets the next wave and goes up from there
     c += l * f; fm += f; let share = f / fm; if (pick < share) { pick /= share; rd = d; sky = l; } else { pick = (pick - share) / max(1.0 - share, 1e-4); }
   }
-  fm /= f32(count); c /= f32(count);
+  fm /= f32(count); c /= f32(count); var traced = vec3f(0.0);
+  // Keep nearby signs in reflecting pools using only the depth and colour
+  // already on screen. Open water still mirrors the sky, sun and moon.
+  let lake = textureLoad(gbV, px, 0).w > 0.5; let rays = (frame.count.y & 16u) == 0u || (frame.count.y & 1u) != 0u;
 #ifdef WOODS
-  var traced: vec3f; if (textureLoad(gbV, px, 0).w > 0.5) { traced = inTheWay(ro, rd, sky, pixel, sd, seed.y, shore) * fm; } else { traced = overTheRiver(ro, rd, sky, pixel, sd, seed.y) * fm; }
-#else
-  let traced = inTheWay(ro, rd, sky, pixel, sd, seed.y, shore) * fm;
+  if (!lake) { traced = overTheRiver(ro, rd, sky, pixel, sd, seed.y, rays) * fm; } else
 #endif
+  if (rays) {
+    traced = inTheWay(ro, rd, sky, pixel, sd, seed.y, shore) * fm;
+  } else if (!lake) {
+    var hit: vec4f;
+    if (onScreen(ro, rd, 100.0, seed.y, &hit)) {
+      let prev = lastFrame(worldAt(hit.xy, hit.z));
+      traced = (min(prev.rgb, vec3f(24.0)) - sky) * (fm * prev.a);
+    }
+  }
   // sun or moon
   let L = frame.keyDir.xyz; let H = normalize(L + V); let nl = max(dot(N, L), 0.0); let nv = max(dot(N, V), 0.02); let nh = sat(dot(N, H)); let a2 = lost + sq(frame.keyDir.w) + 6e-5; let t2 = (1.0 - nh * nh) / max(nh * nh, 1e-4);
   let glint = exp(-t2 / a2) / (PI * a2 * sq(nh * nh)) * V_Smith(nv, max(nl, 0.01), sqrt(a2)) * (0.02 + 0.98 * pow5(1.0 - sat(dot(V, H)))) * nl; let disc = 1.0 - smoothstep(0.78, 0.97, frame.wx2.z); c += frame.keyCol.rgb * lit * disc * min(glint, 900.0); // a closed cloud cover leaves no disc to mirror
   let air = textureSampleLevel(volTex, volTexSampler, uv, 0.0);
-  if (textureLoad(gbV, px, 0).w > 0.5) { // the lake; pools and basins bring the light of their own floor along
+  if (lake) { // the lake; pools and basins bring the light of their own floor along
     // light that went in and came back out: green when clear, grey once the wind has stirred up silt and bubbles
     let sun = frame.keyCol.rgb * max(L.y, 0.0) / PI * lit * mix(0.2, 1.0, disc); let murk = exp(-max(shore, 0.0) / 45.0); let stir = smoothstep(4.5, 13.0, frame.wx1.z);
     var body = (frame.ambUp.rgb + sun * 0.7) * mix(mix(vec3f(0.0085, 0.0315, 0.0335), vec3f(0.016, 0.036, 0.028), murk), vec3f(0.0175, 0.0225, 0.0205), stir);

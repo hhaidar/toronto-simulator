@@ -11,7 +11,7 @@
  * To spare a battery browsers hand out only 30 frames a second. No smaller picture changes that, so then 30 is the goal and the picture stays as it was.
  */
 import type { QualityId } from '../ui/api.ts';
-import { LEAN } from '../shared/device.ts';
+import { DEVICE, type DeviceKind } from '../shared/device.ts';
 
 /**
  * `base` × `scale`² pixels are worked out with all light in them, `out` pixels are rebuilt from them over time; `lod` above 1 switches to simpler models sooner.
@@ -24,12 +24,18 @@ const LADDER: Rung[] = [
   { base: 2.3e6, scale: 0.62, out: 4.4e6, lod: 1.05 }, { base: 2.3e6, scale: 0.7, out: 5.3e6, lod: 1 }, { base: 2.3e6, scale: 0.77, out: 5.3e6, lod: 1 }, { base: 2.3e6, scale: 0.88, out: 5.3e6, lod: 1 },
   { base: 2.3e6, scale: 1, out: 5.3e6, lod: 0.9 }, { base: 3.1e6, scale: 1, out: 8.3e6, lod: 0.8 },
 ];
+/** On phones the 60 fps preset can go below Auto's floor. Keep the upper
+ * setting within the pixel budget that got closest to 60 on the phone. */
+const PHONE_60: Rung[] = [
+  { base: 0.46e6, scale: 0.5, out: 0.66e6, lod: 2.5 },
+  { base: 0.60e6, scale: 0.5, out: 0.90e6, lod: 2.1 },
+];
 /** From here on the canvas has every pixel of the screen; below, even filling them costs too much. */
 const NATIVE = 4, SCREEN = 8.4e6;
 interface Preset { min: number; max: number; start: number; /** Follow a fast screen all the way instead of settling for a steady 60. */ race?: boolean }
 /** Phones and tablets stay on the lower rungs: above, the pictures the renderer works in would need more memory than such a device gives a page. */
 const SMALL: Record<QualityId, Preset> = { auto: { min: 0, max: 3, start: 0 }, performance: { min: 0, max: 1, start: 0 }, balanced: { min: 0, max: 3, start: 1 }, ultra: { min: 0, max: 4, start: 3 } };
-const PRESETS: Record<QualityId, Preset> = LEAN ? SMALL : { auto: { min: 0, max: 10, start: 7 }, performance: { min: 0, max: 5, start: 4, race: true }, balanced: { min: 0, max: 6, start: 6 }, ultra: { min: 5, max: 10, start: 9 } };
+const DESKTOP: Record<QualityId, Preset> = { auto: { min: 0, max: 10, start: 7 }, performance: { min: 0, max: 5, start: 4, race: true }, balanced: { min: 0, max: 6, start: 6 }, ultra: { min: 5, max: 10, start: 9 } };
 /** Below 60 frames a second everything gives way; to follow a faster screen the picture only gets a little softer. */
 const FLOOR = 1000 / 60;
 /** Seconds between two tries of the full rate: after a failure this long, then twice as long each time, so that nobody sees the picture go to and fro. */
@@ -51,7 +57,12 @@ export function guess(vendor: string, kind: string, small: boolean): number {
 export class Quality {
   id: QualityId = 'auto';
   /** Draw every n-th refresh of the screen: 2 on a 120 Hz screen gives an even 60. */ divisor = 1;
-  private step = PRESETS.auto.start; private first = PRESETS.auto.start; private ema = 0; private slow = 0; private late = 0; private slip = 0; private mean = 0; private calm = 0; private m = 0; private hold = 0.35; private clock = 0;
+  constructor(private readonly device: DeviceKind = DEVICE) {
+    this.step = this.first = this.preset.start;
+  }
+  get phone60(): boolean { return this.device === 'phone' && this.id === 'performance'; }
+  private get ladder(): Rung[] { return this.phone60 ? PHONE_60 : LADDER; }
+  private step: number; private first: number; private ema = 0; private slow = 0; private late = 0; private slip = 0; private mean = 0; private calm = 0; private m = 0; private hold = 0.35; private clock = 0;
   private readonly beats = new Float32Array(90); private n = 0; private twice = 0; private period = 16.67;
   /** When a rung that failed may be tried again, and how long it then has to wait next time. */
   private readonly until = LADDER.map(() => 0); private readonly wait = LADDER.map(() => 8);
@@ -69,11 +80,11 @@ export class Quality {
 
   get rung(): number { return this.step; }
   /** The setting that the rung comes closest to. */ get level(): Exclude<QualityId, 'auto'> { return this.step > 7 ? 'ultra' : this.step > 5 ? 'balanced' : 'performance'; }
-  get preset(): Preset { return PRESETS[this.id]; }
-  get scale(): number { return LADDER[this.step]!.scale; }
-  get lod(): number { return LADDER[this.step]!.lod; }
-  /** Pixels the inner resolution is a share of. */ get pixels(): number { return LADDER[this.step]!.base; }
-  /** Pixels the picture is rebuilt with. */ get output(): number { return LADDER[this.step]!.out; }
+  get preset(): Preset { return (this.device === 'computer' ? DESKTOP : SMALL)[this.id]; }
+  get scale(): number { return this.ladder[this.step]!.scale; }
+  get lod(): number { return this.ladder[this.step]!.lod; }
+  /** Pixels the inner resolution is a share of. */ get pixels(): number { return this.ladder[this.step]!.base; }
+  /** Pixels the picture is rebuilt with. */ get output(): number { return this.ladder[this.step]!.out; }
   /** Pixels of the canvas: those of the screen, unless every single one hurts. */ get canvas(): number { return this.step < NATIVE ? this.output : SCREEN; }
   /** The picture cannot get any cheaper; it is as good as this machine was thought to manage. */ get bottom(): boolean { return this.step <= this.preset.min || this.easy; } get fine(): boolean { return !this.easy && this.step >= Math.min(this.preset.max, Math.max(this.preset.start, this.first)) - 1; }
   /** Time a frame should take, ms. */ get goal(): number { return this.spared ? 2 * FLOOR : Math.max(FLOOR, this.period * this.divisor); }
@@ -81,13 +92,21 @@ export class Quality {
   /** Refresh rate of the screen as measured. */ get hertz(): number { return 1000 / this.period; }
 
   /** Where to begin: a rung from the last visit, or a guess. */
-  begin(rung: number): void { this.first = Math.min(LADDER.length - 1, Math.max(0, Math.round(rung))); if (this.id === 'auto') { this.step = this.first; this.settle(0.35); } }
-  set(id: QualityId): void { this.id = id; this.step = id === 'auto' ? this.first : PRESETS[id].start; this.until.fill(0); this.wait.fill(8); this.full = this.easy = this.spared = false; this.ask = this.even = 0; this.fullAt = this.clock + 4; this.fullWait = REST; this.stuck = 0; this.easyWait = 60; this.settle(1); if (PRESETS[id].race) this.divisor = 1; }
+  begin(rung: number): void { this.first = Math.min(this.device === 'computer' ? DESKTOP.auto.max : SMALL.auto.max, Math.max(0, Math.round(rung))); if (this.id === 'auto') { this.step = this.first; this.settle(0.35); } }
+  set(id: QualityId): void {
+    const wasPhone60 = this.phone60;
+    this.id = id; this.step = id === 'auto' ? this.first : this.preset.start; this.until.fill(0); this.wait.fill(8); this.full = this.easy = this.spared = false; this.ask = this.even = 0; this.fullAt = this.clock + 4; this.fullWait = REST; this.stuck = 0; this.easyWait = 60; this.settle(1); if (this.preset.race) this.divisor = 1;
+    if (wasPhone60 || this.phone60) {
+      // Leave any 30 fps fallback immediately. On a 120 Hz screen draw every other refresh.
+      this.divisor = this.period < 8.9 ? 2 : 1;
+      this.n = 0; this.proven = -1;
+    }
+  }
   private settle(s: number): void { this.hold = s; this.late = this.slip = 0; this.calm = 0; this.ema = 0; this.m = 0; this.mean = 0; }
 
   /** What a rung costs in this window, in arbitrary units: a fixed part for all the triangles, the light per inner pixel, the rebuilding per output pixel. */
   cost(i: number): number {
-    const l = LADDER[i]!, w = this.window, out = Math.min(l.out, w), inner = Math.min(l.base, w) * l.scale ** 2; return 2 / Math.sqrt(l.lod) + (5 * inner + 0.6 * out + 0.12 * Math.min(w, i < NATIVE ? l.out : SCREEN)) / 1e6;
+    const l = this.ladder[i]!, w = this.window, out = Math.min(l.out, w), inner = Math.min(l.base, w) * l.scale ** 2; return 2 / Math.sqrt(l.lod) + (5 * inner + 0.6 * out + 0.12 * Math.min(w, i < NATIVE ? l.out : SCREEN)) / 1e6;
   }
 
   /** Feed one frame. `gpu` = GPU time by its timers in ms (0 if unknown), `interval` = time since the last frame, `cpu` = script time. True when something changed. */
@@ -108,13 +127,17 @@ export class Quality {
     const p = this.preset, fast = this.period < 8.9, target = this.spared ? 2 * FLOOR : this.period * this.divisor;
     if (this.full && !fast) return this.leave(1); // the window has moved to a slower screen
     if (!this.easy && (this.divisor === 1 ? fast && !p.race && !this.full : !fast)) return this.pace(3 - this.divisor); // also when the window moves to another screen
-    const goal = Math.max(target, FLOOR); this.late += ((interval > goal * 1.35 ? 1 : 0) - this.late) * 0.03; this.slip += ((interval > target * 1.35 ? 1 : 0) - this.slip) * 0.03; this.calm = this.slip < 0.065 ? this.calm + dt : 0;
+    const goal = Math.max(target, FLOOR), tolerance = this.phone60 ? 1.15 : 1.35;
+    this.late += ((interval > goal * tolerance ? 1 : 0) - this.late) * 0.03; this.slip += ((interval > target * tolerance ? 1 : 0) - this.slip) * 0.03; this.calm = this.slip < 0.065 ? this.calm + dt : 0;
 
-    const bad = (this.late > TROUBLE && !(this.ema > 0 && this.ema < goal * IDLE)) || this.ema > goal * HIGH, behind = (this.slip > TROUBLE && !(this.ema > 0 && this.ema < target * IDLE)) || this.ema > target * HIGH;
+    const bad = (this.late > TROUBLE && (this.phone60 || !(this.ema > 0 && this.ema < goal * IDLE))) || this.ema > goal * HIGH, behind = (this.slip > TROUBLE && !(this.ema > 0 && this.ema < target * IDLE)) || this.ema > target * HIGH;
     if (bad || behind) {
       if (cpu > target * 0.6) return this.full ? this.leave(2) : false; // fewer pixels do not help a busy processor
       if (this.full && this.step <= this.soft) return this.leave(2); // rather an even 60 with the better picture
       const least = this.full ? this.soft : bad || p.race ? p.min : Math.max(p.min, Math.min(p.start, this.first) - 1); if (this.step <= least) {
+        // In the phone performance preset keep taking available frames instead
+        // of spending the next minute at half rate with a more expensive picture.
+        if (this.phone60) return false;
         if (!bad || this.easy || this.spared || this.mean < FLOOR * 1.12 || (this.stuck += dt) < 4) return false;
         this.easy = true; this.stuck = 0; this.easyAt = this.clock + this.easyWait; this.easyWait = Math.min(900, this.easyWait * 2); this.until.fill(0); return this.pace(Math.max(2, Math.round(33.4 / this.period)));
       }
@@ -123,15 +146,18 @@ export class Quality {
       const young = this.clock < YOUNG; for (let i = to + 1; i <= this.step; i++) this.until[i] = this.clock + (young ? 1 : this.wait[i]!); if (!young) { this.bold = false; this.wait[this.step] = Math.min(240, this.wait[this.step]! * 2); } this.step = to; this.settle(0.8); return true;
     }
     if (this.calm > 20) { if (!this.full) { if (!this.spared) this.proven = this.step; } else if (this.calm > 120) this.fullWait = REST; if (!this.full || this.calm > 60) this.wait[this.step] = 8; }
-    const early = this.bold && this.clock < EARLY && this.step < this.first - 1; if (this.calm < (early ? 1 : 3)) return false;
+    // A saved Auto rung belongs to a different ladder. Only try one step up,
+    // and only after ten seconds of consistently meeting the frame budget.
+    if (this.phone60 && (this.calm < 10 || this.spared || this.mean > FLOOR * 1.06)) return false;
+    const early = !this.phone60 && this.bold && this.clock < EARLY && this.step < this.first - 1; if (this.calm < (early ? 1 : 3)) return false;
     let up = this.step + 1; if (early) while (up < this.first - 1 && this.clock > this.until[up + 1]! && (this.ema < target * IDLE || (this.ema * this.cost(up + 1)) / this.cost(this.step) < target * ROOM)) up++;
     // a chip with little to do lowers its clock, and its timers then read 8 to 12 ms for the smallest picture too: when everything has been smooth for a while, only trying tells
-    const room = up <= (this.spared ? Math.min(p.max, this.top) : p.max) && ((this.ema * this.cost(up)) / this.cost(this.step) < target * ROOM || (this.calm > (early ? 1 : 6) && this.ema < target * HIGH * 0.87 && this.step < Math.max(p.start, this.first, this.full ? this.from : 0)));
+    const room = up <= (this.spared ? Math.min(p.max, this.top) : p.max) && ((this.ema * this.cost(up)) / this.cost(this.step) < target * ROOM || (this.calm > (early ? 1 : 6) && this.ema < target * HIGH * 0.87 && !this.phone60 && this.step < Math.max(p.start, this.first, this.full ? this.from : 0)));
     if (room && this.clock > this.until[up]!) { this.step = up; this.settle(1); return true; }
     if (this.easy) { if (this.clock > this.easyAt && this.ema && (this.ema * this.cost(p.min)) / this.cost(this.step) < FLOOR * ROOM) { this.easy = false; this.step = p.min; return this.pace(fast ? 2 : 1); } return false; }
     // Sharp enough and steady: try the full rate of the screen, from the softest picture that is good enough for it, and climb from there. Up to some 10 ms the timers say nothing at an even 60
     // (see above), so only a chip that is really busy rules the try out, and the frames themselves decide. Phones stay at 60: they get hot.
-    if (!LEAN && this.divisor === 2 && this.step >= Math.min(6, p.max) && this.clock > this.fullAt && cpu < this.period * 0.55 && (this.ema < FLOOR * 0.62 || (this.ema * this.cost(this.soft)) / this.cost(this.step) < this.period * HIGH)) {
+    if (this.device === 'computer' && this.divisor === 2 && this.step >= Math.min(6, p.max) && this.clock > this.fullAt && cpu < this.period * 0.55 && (this.ema < FLOOR * 0.62 || (this.ema * this.cost(this.soft)) / this.cost(this.step) < this.period * HIGH)) {
       this.from = this.step; this.kept = [this.until.slice(), this.wait.slice()]; this.full = true; this.step = this.soft; return this.pace(1);
     }
     return false;

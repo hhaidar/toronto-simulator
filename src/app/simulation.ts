@@ -25,6 +25,8 @@ import { wayOn } from '../shared/joints.ts';
 const POCKET = 0;
 
 export class Simulation implements SimApi {
+  private readonly regularRays = { reflections: true, shadows: true, gi: true, volumetrics: true };
+  private readonly fastRays = { reflections: false, shadows: true, gi: false, volumetrics: false };
   readonly state: HudState; readonly places = PLACES;
   readonly director = new Director(); readonly quality = new Quality(); readonly tour = new Tour();
   world!: World; player!: Player; where!: Whereabouts; /** At the wheel of a car, or on a bike. */ drive!: Driving;
@@ -42,13 +44,13 @@ export class Simulation implements SimApi {
     this.touch = new Touch(canvas, () => void this.sound?.resume()); // a call or another app may have silenced it
     this.state = {
       env: this.director.env, weather: this.director.weather, autoWeather: true, clockRate: 20, mode: 'walk', x: PLACES[0]!.x, y: 0, z: PLACES[0]!.z, yaw: PLACES[0]!.yaw, street: '', nearby: '', prompt: '', quality: 'auto', level: 'balanced',
-      rt: { reflections: true, shadows: true, gi: true, volumetrics: true }, fps: 0, gpuMs: 0, cpuMs: 0, renderW: 0, renderH: 0, counts: { people: 0, vehicles: 0, triangles: 0, drawCalls: 0 }, crowd: { auto: true, people: 1, vehicles: 1, most: MOST },
+      rt: this.regularRays, fps: 0, gpuMs: 0, cpuMs: 0, renderW: 0, renderH: 0, counts: { people: 0, vehicles: 0, triangles: 0, drawCalls: 0 }, crowd: { auto: true, people: 1, vehicles: 1, most: MOST },
       loading: 0, loadingLabel: 'Reading the map', ready: false, locked: false, drag: false, touch: this.touch, pad: this.pad, muted: false, volume: 0.7, photo: false, drive: null,
     };
     let ever = false; const drag = (on: boolean) => { this.state.drag = on; if (this.player) this.player.drag = on; };
     document.addEventListener('pointerlockchange', () => { this.state.locked = document.pointerLockElement === canvas; if (this.state.locked) { ever = true; drag(false); } });
     document.addEventListener('pointerlockerror', () => { if (!ever) drag(true); }); // right after Esc a browser only wants a pause; but if it never worked, it never will
-    try { const v = Number(localStorage.getItem('to.volume')); if (v > 0 && v <= 1) this.state.volume = v; const q = localStorage.getItem('to.quality') as QualityId | null; if (q && ['auto', 'performance', 'balanced', 'ultra'].includes(q)) { this.state.quality = q; this.quality.set(q); } } catch { /* private window */ }
+    try { const v = Number(localStorage.getItem('to.volume')); if (v > 0 && v <= 1) this.state.volume = v; const q = localStorage.getItem('to.quality') as QualityId | null; if (q && ['auto', 'performance', 'balanced', 'ultra'].includes(q)) { this.selectQuality(q); } } catch { /* private window */ }
     const many = /^(auto|own)@([\d.]+),([\d.]+)$/.exec(this.recall('to.crowd') ?? ''); if (many?.[1] === 'auto') this.crowding.begin(Number(many[2])); else if (many) { this.crowding.set('people', Number(many[2])); this.crowding.set('vehicles', Number(many[3])); } this.crowded();
     // where the ladder of picture settings begins: what held last time in a window of this size, or a guess by the graphics chip
     // (a much lower one may only mean that the machine was busy that day: then it is measured anew behind the loading screen)
@@ -63,7 +65,10 @@ export class Simulation implements SimApi {
   async load(start: Spot, onProgress?: (f: number, label: string) => void): Promise<void> {
     { const q = this.wish ?? start; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); }
     this.world = await World.load(this.engine, this.mapData, (f, label) => { this.state.loading = Math.min(0.99, f); this.state.loadingLabel = label; onProgress?.(f, label); });
-    const w = this.world; this.player = new Player(this.canvas, w.lift, this.touch, this.pad); w.lift.cut = () => w.renderer.cut(); if (w.tower) w.tower.cut = w.lift.cut;
+    const w = this.world;
+    w.renderer.phone60 = this.quality.phone60;
+    Object.assign(w.renderer.rt, this.state.rt);
+    this.player = new Player(this.canvas, w.lift, this.touch, this.pad); w.lift.cut = () => w.renderer.cut(); if (w.tower) w.tower.cut = w.lift.cut;
     this.drive = new Driving({ collider: w.collider, docked: w.docked, interior: w.interior, finest: w.finest, sim: w.sim, cut: (k) => w.renderer.cut(k), loose: w.knocked }, this.player);
     this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
@@ -145,7 +150,21 @@ export class Simulation implements SimApi {
     this.changed();
   }
   hold(key: HoldKey, on: boolean): void { this.player?.hold(key, on); }
-  setQuality(q: QualityId): void { this.world?.renderer.cut(); this.state.quality = q; this.quality.set(q); this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); this.save('to.quality', q); this.changed(); }
+  private selectQuality(q: QualityId): void {
+    const wasFast = this.quality.phone60;
+    this.state.quality = q; this.quality.set(q);
+    if (this.quality.phone60 === wasFast) return;
+    // Keep independent switches so changing back to Auto restores the player's choices.
+    this.state.rt = this.quality.phone60 ? this.fastRays : this.regularRays;
+    this.crowding.ceiling = this.quality.phone60 ? 0.7 : 1;
+    this.crowded();
+    if (this.world) {
+      this.world.renderer.phone60 = this.quality.phone60;
+      Object.assign(this.world.renderer.rt, this.state.rt);
+      this.world.sim?.dose(...this.crowding.dose, false);
+    }
+  }
+  setQuality(q: QualityId): void { this.world?.renderer.cut(); this.selectQuality(q); this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); this.save('to.quality', q); this.changed(); }
   setRt(f: RtFeature, on: boolean): void { this.state.rt[f] = on; if (this.world) this.world.renderer.rt[f] = on; this.changed(); }
   setVolume(v: number): void { this.state.volume = Math.min(1, Math.max(0, v)); if (v > 0) this.state.muted = false; this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); this.save('to.volume', String(this.state.volume)); this.changed(); }
   toggleMute(): void { this.state.muted = !this.state.muted; this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); this.changed(); }
@@ -172,9 +191,9 @@ export class Simulation implements SimApi {
   }
   /** How many people and vehicles are out, see crowding.ts. */ private readonly crowding = new Crowding(); /** Seconds until a new choice is carried out: a control that is being dragged would exchange everybody ten times. */ private recrowd = 0;
   private crowded(): void { const c = this.crowding, s = this.state.crowd; s.auto = c.auto; s.people = c.level('people'); s.vehicles = c.level('vehicles'); }
-  private chosen(): void { this.crowded(); this.recrowd = 0.4; this.save('to.crowd', `${this.crowding.auto ? 'auto' : 'own'}@${this.crowding.level('people')},${this.crowding.level('vehicles')}`); this.changed(); }
+  private chosen(): void { this.crowded(); this.recrowd = 0.4; const c = this.crowding; this.save('to.crowd', c.auto ? `auto@${c.room},${c.room}` : `own@${c.level('people')},${c.level('vehicles')}`); this.changed(); }
   setCrowd(k: 'people' | 'vehicles', share: number): void { this.crowding.set(k, share); this.chosen(); }
-  setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = this.crowding.room; this.chosen(); }
+  setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = Math.min(this.crowding.room, this.crowding.ceiling); this.chosen(); }
   private crowds(dt: number, interval: number): void {
     const sim = this.world.sim, c = this.crowding, q = this.quality; if (!sim) return;
     if (this.recrowd > 0) { if ((this.recrowd -= dt) <= 0) sim.dose(...c.dose, true); return; }
