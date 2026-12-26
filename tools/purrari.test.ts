@@ -40,7 +40,8 @@ test('the wrap and vanity plate follow the car through traffic and into the driv
   }
   expect(car.headlights).toHaveLength(2);
   expect(car.taillights).toHaveLength(2);
-  car.lods.forEach((lod, i) => expect(lod.tris).toBeLessThanOrEqual([9000, 2000, 250][i]!));
+  // there is never more than one on the road: from close by it may be finer than the others, from afar it may not
+  car.lods.forEach((lod, i) => expect(lod.tris).toBeLessThanOrEqual([12500, 2000, 250][i]!));
   for (const mesh of [car.lods[0]!, packGeo(buildFinest('purrari'))]) {
     expect(mesh.panes).toBeGreaterThan(0);
     const f = new Float32Array(mesh.buf), u = new Uint16Array(mesh.buf), plates = new Set<number>();

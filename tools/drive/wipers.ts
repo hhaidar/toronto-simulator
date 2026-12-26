@@ -20,7 +20,7 @@ function hit(o: V3, d: V3, a: V3, b: V3, c: V3): number | null {
   const t = v3.sub(o, a), u = v3.dot(t, p) / k; if (u < -1e-6 || u > 1 + 1e-6) return null; const q = v3.cross(t, e), w = v3.dot(d, q) / k; return w < -1e-6 || u + w > 1 + 1e-6 ? null : v3.dot(f, q) / k;
 }
 const kinds = process.argv.slice(2).filter((a) => !a.startsWith('--')); let wrong = 0;
-for (const id of VEHICLE_IDS as readonly ModelId[]) {
+for (const id of [...VEHICLE_IDS, 'purrari'] as readonly ModelId[]) {
   if (kinds.length && !kinds.includes(id)) continue;
   for (const [what, g] of [['near', buildVehicle(id).lods[0]!], ['finest', buildFinest(id)]] as const) {
     const parts = g.parts ?? [], own = parts.map((p, i) => [p, i + 1] as const).filter(([p]) => p.kind === 'wipe'); if (id in WIPERS) { wrong += big(id as keyof typeof WIPERS, what, g, { hit, wiped }); continue; } if (!own.length) continue;
