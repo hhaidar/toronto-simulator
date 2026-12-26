@@ -4,6 +4,7 @@
  */
 import { LANE as LOBLAWS_LANE } from '../models/landmarks/loblaws-plan.ts';
 import { downtown } from './sheets.ts';
+import { pintFloor } from './the-pint.ts';
 
 export type XZ = readonly [x: number, z: number];
 /** What is eaten there: a slice on a paper plate, a sandwich in paper, a cone, a bowl with chopsticks, a cup of coffee, a plate with a fork, baskets of dumplings. */
@@ -26,6 +27,7 @@ export interface Eatery {
   readonly seats: readonly EatSeat[]; /** Who works there: place, which way they look, what they do. */ readonly crew: readonly (readonly [...Post, act: CrewAct, /** Where a waiter stops. */ rounds?: readonly Post[]])[];
   /** Where the food waits on the counter: middle and height of the top. */ readonly counter: readonly [x: number, y: number, z: number];
   /** Guests are shown to a table and the food is brought to them. */ readonly served?: true; /** So many sit there at once at most. */ readonly full?: number; /** The line is a matter of warm evenings: hardly anybody waits there in the cold. */ readonly mild?: true;
+  /** On a terrace of its own: how many metres above the sidewalk one stands at a place (floors in the plan count as one sidewalk's height then), and the way from the street up to it. */ readonly up?: (x: number, z: number) => number; readonly climb?: readonly XZ[]; /** A pub: who abstains does not come. */ readonly bar?: true;
 }
 
 const between = (l: readonly (readonly [number, number])[], h: number): number => { for (let i = 1; i < l.length; i++) { const [a, p] = l[i - 1]!, [b, q] = l[i]!; if (h <= b) return h < a ? p : p + ((q - p) * (h - a)) / (b - a); } return l.at(-1)![1]; };
@@ -83,7 +85,7 @@ const rowOf = (y: NonNullable<Plan['yard']>, t: Tab, d: number): number => { con
 export function eatery(p: Plan): Eatery {
   const { wall, tabs, aisle, yard, room, door, ...rest } = p, a = facing(wall), c = Math.cos(a), s = Math.sin(a), at = ([u, d]: XZ): XZ => [wall[0] + u * c + d * s, wall[1] - u * s + d * c], post = ([u, d, y]: Post): Post => [...at([u, d]), a + y] as unknown as Post, q = [at([room[0], -0.12]), at([room[1], -0.12]), at([room[1], -room[2]]), at([room[0], -room[2]])], X = q.map((v) => v[0]), Z = q.map((v) => v[1]), mid = at([(room[0] + room[1]) / 2, -2]);
   return {
-    ...rest, x: mid[0], z: mid[1], door: { at: at(door.at), out: [s, c], steps: door.steps }, room: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], line: p.line.map(at), from: p.from.map((l) => l.map(at)), exit: p.exit.map(at), counter: [...at([p.counter[0], p.counter[2]])].flatMap((v, i) => (i ? [p.counter[1], v] : [v])) as unknown as Eatery['counter'],
+    ...rest, x: mid[0], z: mid[1], door: { at: at(door.at), out: [s, c], steps: door.steps }, room: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], line: p.line.map(at), ...(p.climb && { climb: p.climb.map(at) }), from: p.from.map((l) => l.map(at)), exit: p.exit.map(at), counter: [...at([p.counter[0], p.counter[2]])].flatMap((v, i) => (i ? [p.counter[1], v] : [v])) as unknown as Eatery['counter'],
     seats: tabs.flatMap((t) => around(t).map(([u, d, y]): EatSeat => { const [x, z] = at([u, d]), way = wayTo(p, t, [u, d, y]), row = t.out && yard ? rowOf(yard, t, d) : 0; return { kind: t.k === 'bar' ? 'stool' : t.k === 'stand' ? 'stand' : 'chair', x, z, y: t.out ? 0.15 : p.floor, yaw: a + y, way: way.map(at), ...(t.out && { out: true as const }), ...(t.out && yard && { home: ([[u, row], [yard.side, row], ...yard.gate, p.exit.at(-1)!] as XZ[]).map(at) }), ...(t.k === 'bar' ? { top: 1.05 } : t.k !== 'stand' && { top: 0.74 }) }; })),
     crew: p.crew.map(([u, d, y, act, r]) => [...post([u, d, y]), act, ...(r ? [r.map(post)] : [])] as unknown as Eatery['crew'][number]),
   };
@@ -151,11 +153,23 @@ export const SENATOR: Plan = {
   tabs: [{ k: 'booth', u: 0.86, d: -2.75 }, { k: 'booth', u: 0.86, d: -4.9 }, { k: 'booth', u: 0.86, d: -7.05 }, { k: 'booth', u: 0.86, d: -9.2 }, { k: 'bar', u: 2.95, d: -6.1, n: 7, turn: true, yaw: -Math.PI / 2 }],
   crew: [[3.0, -2.0, Math.PI / 2 + 0.7, 'serve'], [4.15, -5.2, Math.PI / 2, 'bench'], [2.1, -5, 0, 'wait', [[2.0, -4.9, Math.PI / 2], [2.1, -11.4, 0], [2.0, -7.05, Math.PI / 2], [2.1, -11.4, 0], [2.0, -2.75, Math.PI / 2], [2.1, -11.4, 0]]]], counter: [3.35, 1.12, -2.9],
 };
+/**
+ * The Pint, 277 Front Street West: a pub for watching games, behind the long glass wall towards John Street, with tables on the terrace before it. u runs south from the middle of the block, d out over the terrace. Hours as on
+ * its door, the lay-out of the room follows pictures only roughly.
+ */
+export const PINT: Plan = {
+  id: 'the-pint', dish: DISH.Plate, served: true, bar: true, full: 46, mild: true, wall: [-680, 186, -680, 210], floor: 0.15, up: pintFloor, door: { at: [1.5, -0.35], steps: 0.3 }, room: [0.2, 23.8, 11.4],
+  hours: [[11, 26], [11.5, 26], [11.5, 26], [11.5, 26], [11.5, 26], [11.5, 26.5], [11, 26.5]], rush: [[11, 0.2], [12.5, 0.6], [14, 0.4], [16.5, 0.5], [18.5, 0.95], [20.5, 1], [23, 0.9], [25, 0.6], [26.5, 0.2]], most: 4,
+  line: [[1.5, -1.7], [1.5, 0.75], [0.6, 0.95], [-2.6, 0.95]], from: [[[-31, 42], [-31.4, 9], [-30.6, 3.4]], [[-31.4, -34], [-31.4, -2.5], [-30.6, 2.6]]], climb: [[-28.6, 3], [-18, 3], [-14.6, 2.6]],
+  exit: [[1.5, -1.9], [1.5, -0.9], [1.5, 0.9], [-3, 1.6], [-14.6, 2.6], [-18, 3], [-28.6, 3], [-31.6, 4.5]], aisle: [1.6, -3.35], yard: { rows: [0.42, 2.9, 5.3], side: 2.35, gate: [[1.6, 2.9], [-14.6, 2.6], [-18, 3], [-28.6, 3]] },
+  tabs: [...[3.7, 6.5, 9.3, 12.1, 14.9, 17.7].map((u): Tab => ({ k: 'four', u, d: -1.7 })), ...[3.7, 6.5, 9.3, 12.1, 14.9, 17.7].map((u): Tab => ({ k: 'four', u, d: -5.0 })), { k: 'bar', u: 11.4, d: -7.75, n: 11, yaw: 0 }, ...[1.75, 4.1].flatMap((d) => [4.2, 6.6, 9, 11.4, 13.8, 16.2, 18.6].map((u): Tab => ({ k: 'four', u, d, out: true })))],
+  crew: [[8.6, -9.45, Math.PI, 'serve'], [13.6, -9.45, Math.PI, 'bench'], [2.6, -3.4, 0, 'wait', [[3.9, -3.35, 0], [2.2, -6.9, -Math.PI / 2], [9.5, -3.35, 0], [14.7, -3.35, 0], [19.6, -3.35, Math.PI / 2], [6.7, -3.35, 0]]]], counter: [8.6, 1.25, -8.7],
+};
 /** A rectangle in the measure of a plan as a ring in the world. */
 const about = (p: Plan, u0: number, u1: number, d0: number, d1: number): number[] => { const [x0, z0] = p.wall, a = facing(p.wall), c = Math.cos(a), s = Math.sin(a); return [[u0, d0], [u0, d1], [u1, d1], [u1, d0]].flatMap(([u, e]) => [x0 + u! * c + e! * s, z0 - u! * s + e! * c]); };
 /** Before these fronts the loose things of the street (awnings of the market, cartons, a patio of the city's own) are left out, see world/extras.ts: rings in the world. */
-export const OWN_FRONTS: readonly (readonly number[])[] = downtown([...([[ROL_SAN, 0, 9.2, 0.9], [KINGS, 7.2, 15.3, 1.6], [CHEESE, -0.6, 5.7, 1.6], [BANG_BANG, 0, 6.4, 2.5], [TERRONI, 0, 4.3, 1.2], [BANH_MI, 7, 11.9, 1.8], [GUSTO, -3.2, 7.6, 7.7], [SENATOR, 0, 5.1, 1.6]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, -1, d)), LOBLAWS_LANE]);
+export const OWN_FRONTS: readonly (readonly number[])[] = downtown([...([[ROL_SAN, 0, 9.2, 0.9], [KINGS, 7.2, 15.3, 1.6], [CHEESE, -0.6, 5.7, 1.6], [BANG_BANG, 0, 6.4, 2.5], [TERRONI, 0, 4.3, 1.2], [BANH_MI, 7, 11.9, 1.8], [GUSTO, -3.2, 7.6, 7.7], [SENATOR, 0, 5.1, 1.6], [PINT, -29, 25, 6.4]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, -1, d)), LOBLAWS_LANE]);
 /** Their houses as a whole: what the city had painted on those walls is gone, see world/prints.ts. */
-export const OWN_HOUSES: readonly (readonly number[])[] = downtown(([[ROL_SAN, -0.5, 10, -30], [KINGS, -0.5, 15.8, -27], [CHEESE, -0.5, 11.6, -30], [BANG_BANG, -0.5, 7, -14], [TERRONI, -0.8, 4.8, -29], [BANH_MI, -0.5, 23.2, -17], [GUSTO, -21.7, 27, -28], [SENATOR, -0.5, 6, -32]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, d, 7)));
+export const OWN_HOUSES: readonly (readonly number[])[] = downtown(([[ROL_SAN, -0.5, 10, -30], [KINGS, -0.5, 15.8, -27], [CHEESE, -0.5, 11.6, -30], [BANG_BANG, -0.5, 7, -14], [TERRONI, -0.8, 4.8, -29], [BANH_MI, -0.5, 23.2, -17], [GUSTO, -21.7, 27, -28], [SENATOR, -0.5, 6, -32], [PINT, -31, 37, -45]] as const).map(([p, u0, u1, d]) => about(p, u0, u1, d, 7)));
 /** Those places, each with its room in the world. */
-export const EATERIES: readonly Eatery[] = downtown([BADIALI, ...[ROL_SAN, KINGS, CHEESE, BANG_BANG, TERRONI, BANH_MI, GUSTO, SENATOR].map(eatery)]);
+export const EATERIES: readonly Eatery[] = downtown([BADIALI, ...[ROL_SAN, KINGS, CHEESE, BANG_BANG, TERRONI, BANH_MI, GUSTO, SENATOR, PINT].map(eatery)]);

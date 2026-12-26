@@ -15,6 +15,7 @@ import { landAt } from '../../src/shared/land.ts';
 import { bedAt, railAt, RAIL_H, VIADUCT_X } from '../../src/shared/rail.ts';
 import { joinSquares, type LandFile, planeAt, type RiseFile, setLand } from '../../src/shared/rise.ts';
 import { LAND_FINE, SHEET } from '../../src/shared/sheets.ts';
+import { FRONT_JOHN_LEVEL } from '../../src/models/landmarks/front-john.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import type { MetroFile } from '../../src/shared/metro.ts';
 import { follow, type Placed as Drawn, partOf, placed } from '../lib/drawn-outline.ts';
@@ -47,8 +48,10 @@ const GENTLE: readonly (readonly [number, number, number, number, number])[] = [
 /** Large buildings that stand level (src/shared/level.ts): from so many square metres on, where the land falls by so many metres along their walls and they reach well above the storey that follows the land. */
 const LARGE = 4000, FALLS = 1.3, LOW = 4.5, HIGH = 12;
 /** Landmarks whose outline takes in open ground or more than one house: `ring` = the part that is one building, x z x z ...; null: it stays on the land. */
-const OWN: Record<string, { ring: readonly number[]; low?: number; high?: number } | null> = { 'fort-york': null, 'dundas-square': null, 'nathan-phillips-square': null, 'canoe-landing': null, 'canoe-landing-campus': null, // (the campus stands on a terrace of its own, with walls and stairs)
+const OWN: Record<string, { ring: readonly number[]; low?: number; high?: number } | null> = { 'fort-york': null, 'dundas-square': null, 'nathan-phillips-square': null, 'canoe-landing': null, 'canoe-landing-campus': null, 'front-john': null, // (the campus stands on a terrace of its own, with walls and stairs)
   'union-station': { ring: [-204.5, 163.4, 92.9, 166, 92.3, 232.5, -205.1, 229.9] } }; // the house along Front Street, without the hall over the tracks
+/** Landmarks along which the street climbs as measured: their ground is not levelled. Their upper part has an outline and a height of its own. */
+const CLIMBS: ReadonlySet<string> = new Set(['front-john']), FIXED = [{ id: 'front-john', name: 'front-john, above its overhang', ...FRONT_JOHN_LEVEL }];
 /** Places with ground of their own (src/shared/canoe-ground.ts), which the land runs below however the streets around them want it: the school and the park hill at CityPlace. x and z from, to. */
 const PADS: readonly (readonly [number, number, number, number])[] = [[-1361, 429, -1265, 552], [-1547, 427, -1467, 552]];
 
@@ -84,7 +87,7 @@ for (const e of streets.edges) if (!e.elev) strip(e.pts, 2, e.width / 2 + APART,
 /** These stand level in reality, whatever the street beside them does. The large ones do so without the help of the land. */
 const LEVEL = /church|cathedral|basilica|synagogue|station|arena|stadium|convention|blockhouse|barracks|armoury/i, pad = (r: readonly number[], w: number, s: number): void => { paint(r, [], 0, more(level, w)); paint(r, [], 0, more(stiff, s)); };
 for (const b of buildings.buildings) { const a = area(b.outer), q = box(b.outer), thin = Math.min(q[2] - q[0], q[3] - q[1]); paint(b.outer, b.holes ?? [], 0, (k) => { mask[k]! |= HOUSE; }); if (a > 150 && thin > 9) paint(b.outer, [], 0, more(stiff, 3)); if (a > 250 && a < LARGE && LEVEL.test(b.name ?? '')) pad(b.outer, 0.6, 10); }
-for (const d of LANDMARKS) for (const r of d.clear) if (area(r) > 300 && d.id !== 'fort-york') { if (area(r) < LARGE) pad(r, 1, 14); else paint(r, [], 0, more(stiff, 3)); }
+for (const d of LANDMARKS) for (const r of d.clear) if (area(r) > 300 && d.id !== 'fort-york') { if (area(r) < LARGE && !CLIMBS.has(d.id)) pad(r, 1, 14); else paint(r, [], 0, more(stiff, 3)); }
 for (const s of metro.stations) strip([s.x - s.hx * s.half, s.z - s.hz * s.half, s.x + s.hx * s.half, s.z + s.hz * s.half], 2, 12, more(stiff, 8));
 
 // ---- samples: x, z, height, weight
@@ -215,6 +218,7 @@ function levels(height: (x: number, z: number) => number): { bodies: LevelBody[]
     bodies.push({ name: say, h, low: seed.low, high: seed.high === HIGH ? Math.round(Math.max(HIGH, LOW + off * 4.5) * 10) / 10 : seed.high, top: Math.ceil(Math.max(...group.map((q) => q.top)) + 8), rings: [] }); const body = bodies.at(-1)!, wide = rings.map((r) => wider(r, close.some((q) => touches(r, q.ring, 2.6)) ? 0.3 : 1.2)), marks = drawn.filter((m) => partOf(m, wide) >= PART), names = new Set(marks.map((m) => m.id));
     const got = follow(wide, body, marks, close.filter((q) => !names.has(q.name)).map((q) => q.ring), height); body.rings = got.rings; if (got.left > 40) notes.push(`${body.name.split(':')[0]}: ${got.left} points of landmarks still hang outside its outline`);
   }
+  for (const { ring, id, ...b } of FIXED) if (LANDMARKS.some((d) => d.id === id)) bodies.push({ ...b, rings: [wider(ringway(ring), 0.1)] }); // (the last one is found first)
   return { bodies, notes };
 }
 // ---- houses on steep streets, each level for itself

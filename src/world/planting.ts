@@ -25,6 +25,7 @@ import type { HomesFile } from './homes-types.ts';
 import { landAt } from '../shared/land.ts';
 import { LAWN } from '../models/landmarks/uoft-circle-plan.ts';
 import { SHEET, downtown } from '../shared/sheets.ts';
+import { pintGarden } from '../shared/the-pint.ts';
 
 export const { cell: CELL, w: COLS, h: ROWS, x0: CX, z0: CZ } = worldGrid(24, 12);
 /** A bed around a street tree, as src/world/ground.ts draws it: middle, half sizes along x and z, and the number that decides what lies in it. */
@@ -168,6 +169,7 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   // shrubs that landmarks set one by one; last, so that nothing else in town moves
   for (const [kind, x, y, z, yaw, size] of SHRUBS) g.put(kind, x, z, yaw, size, 0.97 + 0.06 * hash2(Math.round(x * 10), Math.round(z * 10)), 0xffffff, y);
   meadow(WILD);
+  if (DOWNTOWN) for (const [kind, x, y, z, yaw, size, high, tint] of pintGarden()) g.put(kind, x, z, yaw, size, high, tint, y);
 
   // the planters in the middle of University Avenue
   for (const { ring, high, recipe } of AVENUE) { const wall = high > KERBED ? 0.24 : 0.1; g.soil.push({ ring, stone: high }); g.fill(ring, recipe, (X, Z) => rim(ring, X, Z) - wall, 2.2, 1, G + high - (high > KERBED ? 0.09 : 0.05)); }
