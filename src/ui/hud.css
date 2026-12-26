@@ -77,6 +77,8 @@
 .is-night .th-sheet { box-shadow: 0 0 0 1px rgba(150, 186, 244, .3), 0 calc(var(--u) * .4) calc(var(--u) * 1.6) rgba(0, 4, 14, .5); }
 .th-layer canvas { position: absolute; animation: th-come .18s ease-out; }
 .th-over { will-change: transform; }
+.th-over { transition: opacity .25s; }
+.th-plan:not(.is-laid) :is(.th-over, .th-lit) { opacity: 0; visibility: hidden; }
 @keyframes th-come { from { opacity: 0; } }
 
 /* well-known places: a dot and its name, written on the plan rather than on a plate */
