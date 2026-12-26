@@ -216,6 +216,9 @@ Guessed: the height of the hill at the canoe (beside the plaza it follows from t
 ### 277 Front Street West: the tower at John Street over The Pint
 Drawn after street pictures of September 2014 and August 2026 (looked at, nothing taken over): the overhang on its slanting piers, ribbons of dark glass between bands of concrete, the pointed glass canopy at the corner, the glass roof that runs south, steps and planted wall, the way into the garage, the red signs. Heights from the City's 3-D models. The garage is only an opening.
 
+### Meridian Hall
+Written for this project (`src/models/landmarks/meridian-hall.ts`). Outline, roof slopes, marquee and canopy from the City's 3-D massing of 2026 (Open Government Licence – Toronto); materials, entrance, posts, bowls and the folded foot of the tower beside it after street pictures of August 2026, which were only looked at, and photos on Wikimedia Commons: "Hummingbird Centre, southeast corner of Yonge and Front streets" (Geo Swan, public domain), "Night Exterior" (Innor17, public domain), "Sony Centre Toronto 2008" (GTD Aquitaine, public domain), "Scissors lift in front of the Sony Centre" (booledozer, CC BY-SA 2.0). Guessed: the lobby behind the glass, the south side, openings of the fold. The painting, the bills and the mark beside the name are our own.
+
 ### Metro Toronto Convention Centre: the front along Front Street
 Written for this project (`src/models/landmarks/convention-front.ts`). Steps, slopes and heights from the City's 3-D massing of 2026 (Open Government Licence – Toronto); the hanging boxes, the band of folded concrete, columns, doors, planters, the pair of screens and the lattice beams behind the glass after street pictures of August 2026, which were only looked at. Guessed: everything behind the glass that cannot be seen from the sidewalk, and what stands on posters and screens, which is our own.
 
