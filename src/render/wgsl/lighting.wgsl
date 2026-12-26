@@ -184,7 +184,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 #ifdef CARS
   let beside = N.y > 0.6 && vz < 60.0 && nearCar(P.xz); // there every lamp throws its own shadow: if only the strongest did, two lamps of the same strength would share the pixels among them like a swarm of dots
 #endif
-  let cell = worldCell(P.xz);
+  let cell = lampCell(P.xz);
   if (cell >= 0 && frame.sunDir.w > 0.01) {
     let lc = lightCells[cell]; // (in front of these lists: how far every lamp gets before a building stops it, reach.ts)
     for (var i = 0u; i < min(lc.y, 24u); i++) {
