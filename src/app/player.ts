@@ -67,6 +67,11 @@ export class Player {
     this.vx = this.vz = this.vy = 0; this.feet = there > -Infinity ? there : this.col.floor(x, z, Math.max(0, this.col.ground(x, z)), STEP); /* where the pavement is open: the floor down there */ this.air = this.inside = false; this.y = this.feet; this.on = this.up = null; this.mx = this.mz = this.lost = 0;
   }
 
+  /** Keys that are held down. */ get pressed(): readonly string[] { return [...this.keys].filter((k) => !this.loose.has(k)); }
+  set pressed(l: readonly string[]) { this.loose.clear(); this.keys.clear(); for (const k of l) this.keys.add(k); }
+  /** Looks there, and on foot goes on with this speed, metres a second forwards and to the right. */
+  go(yaw: number, pitch: number, [ahead, right]: readonly [number, number] = [0, 0]): void { this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; if (this.mode !== 'walk') return; const s = Math.sin(yaw), c = Math.cos(yaw); this.vx = -s * ahead + c * right; this.vz = -c * ahead - s * right; }
+  get stride(): [ahead: number, right: number] { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [-s * this.vx - c * this.vz, c * this.vx - s * this.vz]; }
   /** Put the walker somewhere exact; they go on looking where they look. */
   set(x: number, feet: number, z: number): void { this.x = x; this.y = this.feet = feet; this.z = z; this.vx = this.vy = this.vz = this.mx = this.mz = 0; this.on = this.up = null; this.air = this.inside = false; }
   /** Moves the walker a little, also inside a vehicle. */

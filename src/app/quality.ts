@@ -92,6 +92,9 @@ export class Quality {
   /** Refresh rate of the screen as measured. */ get hertz(): number { return 1000 / this.period; }
 
   /** Where to begin: a rung from the last visit, or a guess. */
+  /** All it has found out so far, for the next city on the same machine (app/onward.ts). */
+  get known(): object { const { device: _, ...all } = this as unknown as Record<string, unknown>; return structuredClone(all); }
+  set known(k: object) { Object.assign(this, structuredClone(k)); }
   begin(rung: number): void { this.first = Math.min(this.device === 'computer' ? DESKTOP.auto.max : SMALL.auto.max, Math.max(0, Math.round(rung))); if (this.id === 'auto') { this.step = this.first; this.settle(0.35); } }
   set(id: QualityId): void {
     const wasPhone60 = this.phone60;

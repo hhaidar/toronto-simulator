@@ -3,6 +3,7 @@
  * height and throw a shadow, so that the towers stand out before a single name is read. Geometry is sorted once into Path2D cells, after which
  * painting a tile is a handful of native fills.
  */
+import { waiting } from '../shared/behind.ts';
 import type { BuildingsFile, Poly, RoadClass, StreetsFile } from '../shared/city-types.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { VALLEY, valleyNow } from '../shared/valley.ts';
@@ -29,7 +30,7 @@ export const MAP_NIGHT: MapInk = {
 };
 
 /** Keep long jobs off the frame: hand the thread back whenever ~5 ms have been used. */
-export function breather(budget = 5): () => Promise<void> | undefined {
+export function breather(budget = waiting() ? 2.5 : 5): () => Promise<void> | undefined {
   let t = performance.now();
   return () => { if (performance.now() - t < budget) return undefined; return new Promise<void>((r) => setTimeout(() => { t = performance.now(); r(); }, 0)); };
 }

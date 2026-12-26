@@ -50,6 +50,8 @@ export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: n
 type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
 const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as CabinKind; return id in CABINS ? id : 'sedan'; };
 
+/** Where a vehicle is, in Motion and in what is made from it. */ const PLACE = new Set(['x', 'y', 'z', 'yaw', 'yF', 'yR']);
+
 export class Driving {
   own: Own | null = null; motion: Car | Bike | null = null; /** Eyes in the driver's seat, or behind the vehicle, where everybody begins. */ seat = false;
   /** What can be done here, for whoever is on foot. */ prompt = ''; deed: (() => void) | null = null; near: 'car' | 'bike' | null = null;
@@ -111,6 +113,11 @@ export class Driving {
     let x = p.x, z = p.z; for (const t of [0, -7, 7, -14, 14, -21, 21]) if (!taken(p.x - sn * t, p.z - c * t)) { x = p.x - sn * t; z = p.z - c * t; break; }
     const yaw = p.yaw; this.seat = r.seat; this.enter({ name: r.name, bike: !!r.bike, kind: r.bike, type: r.type, take: () => s.own.add(r.type, x, C.level(x, z, p.feet), z, yaw, r.tint) }); this.left = 0; this.door = 0; if (this.own) (this.own as Own).flags = 0; this.knocks.length = 0; this.city.cut();
   }
+  /** How it moves, but not where it is: a vehicle that goes on over the edge of the map keeps its speed, its gear and its lean (app/onward.ts). */
+  get pace(): object { return Object.fromEntries(Object.entries(this.motion ?? {}).filter(([k, v]) => (typeof v === 'number' || typeof v === 'boolean') && !PLACE.has(k))); }
+  /** To be set after `resume` with the same kind of vehicle. */
+  roll(pace: object): void { if (!this.motion) return; Object.assign(this.motion, pace); this.far = this.back() + this.motion.speed * 0.035; }
+  /** It will be needed soon. */ expect(r: Ridden): void { if (!r.bike && CARS[r.type]) this.prepare(r.type); }
   /** Circles all around the outline that stand for it when it meets something. */
   private frame(length: number, width: number): void {
     const r = (this.r = Math.min(0.5, width * 0.27)), hl = length / 2 - r, hw = width / 2 - r, n = Math.ceil((2 * hl) / 0.95), out: number[] = []; for (let i = 0; i <= n; i++) { const a = -hl + (2 * hl * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;

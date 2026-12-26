@@ -68,6 +68,9 @@ export class Director {
   private settleTemperature(k: number): void {
     const e = this.env, base = S[e.season].temp + this.cur.dT + 4.5 * Math.cos(((e.hour - 15) / 24) * Math.PI * 2) - 1.5; e.temperature += (base - e.temperature) * k;
   }
+  /** All that the sky has come to, for a city that goes on under it (app/onward.ts). */
+  get sky(): object { const { env, weather, auto, clockRate, left, cur, windPhase } = this; return structuredClone({ env, weather, auto, clockRate, left, cur, windPhase }); }
+  set sky(s: object) { const { env, ...more } = structuredClone(s) as { env: EnvState }; Object.assign(this.env, env); Object.assign(this, more); deriveEnv(this.env); }
   setHour(h: number): void { this.env.hour = ((h % 24) + 24) % 24; }
   /** What evenings look like: one character for all of them, or whatever the day brings. Asked for chance once more, the days are dealt anew until this evening is another one. */
   setMood(m: Mood | 'auto'): void {

@@ -4,7 +4,9 @@ import type { HoldKey, HudState, MoveMode, Place, QualityId, RtFeature, SimApi, 
 import type { Engine } from './engine.ts';
 import { Crowding, MOST } from './crowding.ts';
 import { Director } from './director.ts';
+import { waiting, type Handover } from '../shared/behind.ts';
 import { goOver } from './again.ts';
+import { Onward } from './onward.ts';
 import { PLACES, shortName, Whereabouts, type Spot } from './places.ts';
 import { Player } from './player.ts';
 import { Quality, guess } from './quality.ts';
@@ -34,6 +36,7 @@ export class Simulation implements SimApi {
   /** Set for tests: keep the internal resolution where it is. */ fixedScale = 0;
   hud: { frame(): void } | null = null;
   readonly touch: Touch; readonly pad = new Pad(() => { this.touch.away(); void this.sound?.resume(); });
+  /** The next map on the way. */ private readonly onward: Onward;
   private sound: SoundLike | null = null;
   private readonly listeners: (() => void)[] = [];
   private last = 0; private before: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
@@ -41,7 +44,7 @@ export class Simulation implements SimApi {
 
   /** `mapData` may be on its way already: the start screen draws its plan from it. */
   constructor(readonly engine: Engine, private readonly canvas: HTMLCanvasElement, readonly mapData = fetchCity()) {
-    this.touch = new Touch(canvas, () => void this.sound?.resume()); // a call or another app may have silenced it
+    this.onward = new Onward(this, canvas); this.touch = new Touch(canvas, () => void this.sound?.resume()); // a call or another app may have silenced it
     this.state = {
       env: this.director.env, weather: this.director.weather, autoWeather: true, clockRate: 20, mode: 'walk', x: PLACES[0]!.x, y: 0, z: PLACES[0]!.z, yaw: PLACES[0]!.yaw, street: '', nearby: '', prompt: '', quality: 'auto', level: 'balanced',
       rt: this.regularRays, fps: 0, gpuMs: 0, cpuMs: 0, renderW: 0, renderH: 0, counts: { people: 0, vehicles: 0, triangles: 0, drawCalls: 0 }, crowd: { auto: true, people: 1, vehicles: 1, most: MOST },
@@ -73,13 +76,13 @@ export class Simulation implements SimApi {
     this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
       const who: Visitor = { get x() { return p.x; }, get z() { return p.z; }, get feet() { return p.feet; }, get aboard() { return p.aboard; }, put: (x, y, z) => { p.set(x, y, z); w.renderer.cut(0.4); }, nudge: (x, z) => p.nudge(x, z) }; if (w.metro) w.metro.who = () => (p.mode === 'walk' ? who : null); }
-    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z); this.sound = createSoundscape(); this.sound?.setVolume(this.state.volume);
+    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z); this.sound = createSoundscape(); this.sound?.setVolume(waiting() ? 0 : this.state.volume);
     const app = this.engine.app; (this.engine.device.gpuProfiler as { enabled: boolean }).enabled = true;
     // one step of the world decides what there is to draw; then everything waits until the programs for it are compiled
     { const p = this.player, cam = this.engine.camera; p.apply(cam); const c = cam.getPosition(); w.sim?.dose(...this.crowding.dose, false); await w.people(this.director.env, { x: c.x, y: c.y, z: c.z, yaw: p.yaw, pitch: p.pitch, walking: p.mode === 'walk' }); }
-    let waiting = true; app.on('update', (dt: number) => { if (waiting && this.frames) this.hud?.frame(); else this.frame(dt); });
+    let early = true; app.on('update', (dt: number) => { if (early && this.frames) this.hud?.frame(); else this.frame(dt); });
     app.autoRender = false; const first = new Promise<void>((done) => { app.once('frameend', () => done()); }); app.start(); await first; await Promise.all([sceneAhead(app, this.engine.camera.camera!, (f) => { this.state.loading = 0.93 + 0.06 * f; }), this.engine.compiled()]);
-    app.autoRender = true; await new Promise<void>((done) => { app.once('frameend', () => done()); }); waiting = false; this.frames = 0;
+    app.autoRender = true; await new Promise<void>((done) => { app.once('frameend', () => done()); }); early = false; this.frames = 0;
     // give clouds and exposure a moment to settle before anybody sees them, and on a first visit the picture settings too
     await new Promise<void>((done) => { const wait = () => (this.frames > (this.known || this.fixedScale ? 11 : 36) && !this.world.metro?.busy ? done() : requestAnimationFrame(wait)); wait(); });
     await this.steady();
@@ -100,12 +103,12 @@ export class Simulation implements SimApi {
     p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
     if (p.mode === 'tour') { if (this.tour.update(live)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
     const c = cam.getPosition(), env = this.director.env, prof = this.engine.device.gpuProfiler as unknown as { _frameTime?: number };
-    if (!this.fixedScale) { this.quality.window = this.windowPixels(); if (this.quality.update(prof._frameTime ?? 0, interval, dt, this.cpu)) { this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); } w.renderer.scale = this.quality.scale; w.renderer.base = this.quality.pixels; w.renderer.output = this.quality.output;
+    if (!this.fixedScale && !waiting()) /* (two cities at once say nothing about what this machine can do) */ { this.quality.window = this.windowPixels(); if (this.quality.update(prof._frameTime ?? 0, interval, dt, this.cpu)) { this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); } w.renderer.scale = this.quality.scale; w.renderer.base = this.quality.pixels; w.renderer.output = this.quality.output;
       if (this.quality.id === 'auto' && this.quality.proven >= 0 && this.quality.proven !== this.proven) { this.proven = this.quality.proven; this.save('to.level', `${this.proven}@${Math.round(this.quality.window)}`); }
     }
-    if (live) this.crowds(dt, interval);
+    if (live && !waiting()) this.crowds(dt, interval);
     const tower = w.tower; if (tower) { tower.update(live, env.time, p, c, this.touch.on, w.renderer.planes); p.deed = tower.deed; }
-    w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, way = !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: way.yaw ?? own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, level: way.level, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
+    w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, on = !s.photo && this.onward.update(dt), way = !on && !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: way.yaw ?? own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, level: way.level, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
     if (p.mode === 'walk' && live) { D.look(live); p.deedAs = way ? 'way' : 'lift'; if (!p.deed && D.deed && (D.prompt || !this.touch.on)) { /* (the jump button of a phone only becomes another one where the screen says so) */ p.deed = D.deed; p.deedAs = D.near!; } }
     w.update(env, live, { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
 
@@ -119,7 +122,7 @@ export class Simulation implements SimApi {
 
   /** The buttons of a controller that belong to the walker; all others are menus and belong to the HUD. And what the hands feel. */
   private hands(p: Player): void {
-    const c = this.pad; c.poll(); if (!c.on) return; if (c.fresh.length) void this.sound?.resume();
+    if (waiting() && !this.expected) return; const c = this.pad; c.poll(); if (!c.on) return; if (c.fresh.length) void this.sound?.resume();
     if (!c.menu && !this.state.photo) { if (c.fresh.includes('south')) p.hold('Space', true); if (c.fresh.includes('west') && !p.act() && p.mode === 'drive') p.hold('KeyE', true); } if (c.freed.includes('south')) p.hold('Space', false);
     if (p.thud > 2) c.rumble(Math.min(1, (p.thud - 1.6) / 7), 0.25, 70 + p.thud * 14); else if (p.hauledUp) c.rumble(0.12, 0.3, 80); else if (p.tremble) c.rumble(0, 0.28 * p.tremble, 220); p.thud = 0; p.hauledUp = false;
   }
@@ -171,6 +174,20 @@ export class Simulation implements SimApi {
   goTo(id: string): void { const q = PLACES.find((x) => x.id === id); if (!q || !this.player) return; this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); this.world.renderer.cut(); this.changed(); }
   /** Chosen on the start screen while the city was still being built. */ private wish: Stand | null = null;
   travel(q: Stand): void { if (!this.player) { this.wish = q; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); return; } this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.world.renderer.cut(); this.changed(); }
+  // --- from one map into the next without a stop, see onward.ts ---
+  /** Somebody is on the way here. */ private expected = false;
+  /** What moves along. */ get moving(): Pick<Handover, 'sky' | 'picture' | 'crowd' | 'rt' | 'volume' | 'muted'> { const s = this.state; return { sky: this.director.sky, picture: this.quality.known, crowd: this.crowding.known, rt: { ...s.rt }, volume: s.volume, muted: s.muted }; }
+  /** The visitor of another city goes on here. Nobody sees it yet. */
+  goOn(h: Handover): void {
+    const s = this.state, p = this.player, q = (h.picture as Quality).id; this.expected = true; this.director.sky = h.sky; if (q !== this.quality.id) this.selectQuality(q); this.quality.known = h.picture; this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); if (!this.fixedScale) { const r = this.world.renderer; r.scale = this.quality.scale; r.base = this.quality.pixels; r.output = this.quality.output; }
+    this.crowding.known = h.crowd; this.crowded(); this.world.sim?.dose(...this.crowding.dose, false); for (const [f, on] of Object.entries(h.rt) as [RtFeature, boolean][]) if (on !== s.rt[f]) this.setRt(f, on); s.volume = h.volume; s.muted = h.muted;
+    this.drive.eject(); this.arrive({ x: h.x, z: h.z, yaw: h.yaw, pitch: h.pitch, level: h.level }); if (h.car) { this.drive.resume(h.car); if (h.pace) this.drive.roll(h.pace); } p.go(h.yaw + h.aside, h.pitch, h.stride); this.world.renderer.cut(0.2); void this.sound?.resume(); this.changed();
+  }
+  /** Built, but not wanted yet: the sound starts now, silently, because that takes longer than a picture may. */
+  standBy(): void { this.sound?.setVolume(0); void this.sound?.resume(); }
+  /** Now they see it. `drag`: the browser does not catch the mouse. */
+  takeOver(drag: boolean): void { this.expected = false; this.state.drag = this.player.drag = drag; this.canvas.focus(); void this.sound?.resume(); this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); }
+  /** The visitor has gone on into the next city. */ silence(): void { this.sound?.setVolume(0); setTimeout(() => this.sound?.end(), 600); }
   cross(area: string, place?: Place): void { goOver(this, area, place, place?.id); }
   /** Metres of free view from a spot before something solid stands in the way, up to 24. */
   ahead(x: number, z: number, yaw: number): number { const c = this.world?.collider, hx = -Math.sin(yaw), hz = -Math.cos(yaw); if (c) for (let t = 1; t < 24; t += 0.5) if (c.blocked(x + hx * t, z + hz * t, 0.1)) return t; return 24; }

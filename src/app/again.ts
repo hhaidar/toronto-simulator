@@ -4,6 +4,7 @@
  */
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
 import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
+import { page } from '../shared/behind.ts';
 import { addressOf } from '../ui/areas.ts';
 import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
@@ -11,7 +12,7 @@ import type { HighSpot } from './tower.ts';
 
 const KEY = 'to.again', /** ms */ SPAN = 180_000, TRIES = 2;
 type Seat = HighSpot & Pick<Stand, 'car'>;
-interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true }
+export interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true }
 interface Kept { /** When it has happened, ms. */ at: number[]; visit?: Visit; /** The visitor had left the page by themselves. */ left?: true; /** For the page with this address only. */ url?: string }
 
 const read = (): Kept | null => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null; } catch { return null; /* private window */ } };
@@ -44,7 +45,7 @@ export function comeBack(): Visit | null {
 
 /** Heights only count for somebody who flies, or who is up in the CN Tower. */
 const upThere = (sim: Simulation, p: Simulation['player']): Pick<HighSpot, 'y' | 'deck'> => { const z = sim.world?.tower?.zone; return { y: p.mode === 'fly' || z === 'top' ? p.y : undefined, deck: p.mode === 'walk' && (z === 'top' || z === 'cab') }; };
-const seen = (sim: Simulation): Visit => {
+export const seen = (sim: Simulation): Visit => {
   const p = sim.player as Simulation['player'] | undefined, d = sim.director, spot: Seat = p ? { ...PLACES[0]!, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, ...upThere(sim, p), .../* a floor of the subway */ sim.deep?.() } : PLACES[0]!;
   const car = sim.drive?.ridden; if (car) spot.car = car;
   return { spot, mode: p && p.mode !== 'drive' ? p.mode : 'walk', hour: d.env.hour, day: d.env.day, date: d.env.date, mood: d.env.mood, draw: d.env.draw, season: d.env.season as SeasonId, weather: d.weather, auto: d.auto, clock: d.clockRate, muted: sim.state.muted, rt: { ...sim.state.rt } };
@@ -52,14 +53,14 @@ const seen = (sim: Simulation): Visit => {
 
 /** To another part of the city: a new page, with the same hour, sky and settings. `spot`: where one arrives there; without it one is asked. `place`: the name of that spot, for the address. */
 export function goOver(sim: Simulation, area: string, spot?: Seat, place = ''): void {
-  const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true }, left: true, url }); location.assign(url);
+  const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true }, left: true, url }); page().location.assign(url);
 }
 
 /** Starts the page anew; false where that does not help. */
 export function startAnew(sim: Simulation): boolean {
   const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN); if (at.length >= TRIES) return false;
   if (!keep({ at: [...at, now], /* before anybody stands anywhere, the address still says where to go */ visit: sim.player ? seen(sim) : undefined })) return false; // it could not count, and might never stop
-  location.reload(); return true;
+  page().location.reload(); return true;
 }
 
 /**

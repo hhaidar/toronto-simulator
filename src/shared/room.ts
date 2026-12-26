@@ -50,26 +50,32 @@ export function hire(url: string, o?: WorkerOptions): Worker {
   start(); cameAfterAll.add(news); hired.add(me); return me;
 }
 
-/** Takes everything from these things and from what they hold, nearest first. */
-function empty(things: unknown[], most = 20_000): void {
+/** Takes everything from these things and from what they hold, nearest first. Stops now and then for whoever wants to do it bit by bit. */
+function* emptying(things: unknown[], most = 20_000): Generator<void> {
   const seen = new Set<object>(); for (let i = 0; i < things.length && seen.size < most; i++) {
     const o = things[i] as Record<string, unknown> | null; if (!o || typeof o !== 'object' || seen.has(o) || o === (window as unknown) || o instanceof Node) continue; seen.add(o);
     try {
       if (ArrayBuffer.isView(o)) { if (o.buffer instanceof ArrayBuffer) o.buffer.transfer?.(0); } else if (Array.isArray(o)) { things.push(...o.slice(0, 200)); o.length = 0; } else if (o instanceof Map || o instanceof Set) { things.push(...o.values()); o.clear(); }
       else for (const k of Object.keys(o)) { things.push(o[k]); Reflect.set(o, k, null); }
-    } catch { /* already given away, or it cannot be taken */ }
+    } catch { /* already given away, or it cannot be taken */ } if (!(seen.size % 200)) yield;
   }
 }
+/** Nothing in this page asks for another picture, and nothing of the city hangs on the window any more. */
+function hush(): void { for (let id = requestAnimationFrame(() => {}), n = 0; id > 0 && n < 64; id--, n++) cancelAnimationFrame(id); for (const k of Object.keys(window)) if (k.startsWith('__')) delete (window as unknown as Record<string, unknown>)[k]; }
+/** What still runs finds nothing any more, and nobody needs to know. */
+function over(): void { gone = true; for (const t of ['error', 'unhandledrejection']) window.addEventListener(t, (e) => e.preventDefault()); }
 
 /**
  * When the page goes, `last` runs, and then the workers end and the heavy things are emptied. For on the way to another address of this site the browser keeps the old page for the way
  * back, in the same four gigabytes. And after a reload it looks through its own stack for what is still in use and takes any leftover number there that could be a place in memory for one:
  * a single buffer of the old page, found that way, leads to its window, from there to the next frame it had asked for, and so to the whole city, 400 megabytes.
  */
-export function whenGone(last: () => void): void {
-  window.addEventListener('pagehide', () => {
-    gone = true; for (const t of ['error', 'unhandledrejection']) window.addEventListener(t, (e) => e.preventDefault()); // what still runs finds nothing any more, and nobody needs to know
-    last(); for (const w of hired) w.terminate(); empty(heavy.splice(0)); // the list must not outlive this: it ends up with everything in it
-    for (let id = requestAnimationFrame(() => {}), n = 0; id > 0 && n < 64; id--, n++) cancelAnimationFrame(id); for (const k of Object.keys(window)) if (k.startsWith('__')) delete (window as unknown as Record<string, unknown>)[k];
-  });
+export function whenGone(last: (/** The page itself stays. */ stays: boolean) => void): void {
+  bye = last; window.addEventListener('pagehide', () => { if (gone) return; over(); last(false); for (const w of hired) w.terminate(); for (const _ of emptying(heavy.splice(0))); /* the list must not outlive this: it ends up with everything in it */ hush(); });
+}
+let bye: (stays: boolean) => void = () => {};
+/** The same for a page whose visitor has gone on into the city in front of it (app/onward.ts). They are still driving, so it takes its time: a little between any two pictures. */
+export async function giveAway(): Promise<void> {
+  if (gone) return; over(); const rest = (ms = 40): Promise<void> => new Promise((ok) => setTimeout(ok, ms)); hush();
+  for (const w of [...hired]) { w.terminate(); await rest(); } bye(true); await rest(); for (const _ of emptying(heavy.splice(0))) await rest(8); hush();
 }

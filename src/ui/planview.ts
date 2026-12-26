@@ -3,6 +3,7 @@
  * in whatever time a frame has left; moving the plan only moves finished pictures, so it follows the hand even while the city is being built next to it.
  * A click says where. On top lie the well-known places, the pole with a street sign that marks the chosen spot, and you.
  */
+import { waiting } from '../shared/behind.ts';
 import { GEO, WORLD } from '../shared/geo-ref.ts';
 import type { Place, Stand } from './api.ts';
 import { MAP_DAY, MAP_NIGHT, type CityMap } from './citymap.ts';
@@ -171,6 +172,7 @@ export class PlanView {
   private retire(): void { const t = this.top; this.top = null; if (!t) return; if (t.full || !this.old) { this.free(this.old); this.old = t; } else this.free(t); this.oldUntil = Infinity; }
   /** Paint what is missing, as far as the time goes. */
   private work(now: number): void {
+    if (waiting()) return; // (nobody will see this start screen)
     const moving = this.gliding || this.dragging.value || this.vx !== 0 || this.vz !== 0, limit = now + (moving ? BUSY : REST); let top = this.top; const k = top ? this.scale / top.s : 0;
     if (!top || k > 2.2 || k < 0.45 || (!moving && Math.abs(k - 1) > 1e-6 && now - this.calm > 90)) { // drawn anew for this size; the last drawing lies underneath until that is done
       this.retire(); top = this.top = this.layer(this.scale); this.arrange(this.scale); top.laying = layInSteps(this.map!, this.scale, this.em, [...this.boxes]); this.lay();

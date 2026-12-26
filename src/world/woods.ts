@@ -21,7 +21,7 @@ export interface Canopy { w: number; h: number; /** highest and lowest leaves ov
 export async function addWoods(maps: LandMaps): Promise<Canopy | null> {
   const r = await ask(at('/data/woods.bin')); if (!r.ok) return null; const b = await r.arrayBuffer(), v = new DataView(b), all = new Uint8Array(b); if (v.getUint32(0, true) !== WOODS_V) return null;
   const cells = v.getUint32(4, true), n = v.getUint32(8, true), old = maps.trees.length / 4, trees = new Float32Array((old + n) * 4), groves: Grove[] = [...maps.groves]; trees.set(maps.trees); for (let i = 0; i < old; i++) trees[i * 4 + 2] = packed(trees[i * 4 + 2]!, 0.16);
-  const { texel, low, step } = CANOPY, w = Math.ceil(WORLD.sizeX / texel), h = Math.ceil(WORLD.sizeZ / texel), px = new Uint8Array(w * h * 2); let o = 12 + cells * 8, t = old, since = performance.now();
+  const { texel, low, step } = CANOPY, w = Math.ceil(WORLD.sizeX / texel), h = Math.ceil(WORLD.sizeZ / texel), px = new Uint8Array(w * h * 2); let o = 12 + cells * 8, t = old;
   for (let c = 0; c < cells; c++) {
     const i = v.getInt16(12 + c * 8, true), j = v.getInt16(14 + c * 8, true), count = v.getUint16(16 + c * 8, true), small = v.getUint16(18 + c * 8, true) === 1, g: Grove = { first: t, count, x0: i * CELL, z0: j * CELL, x1: (i + 1) * CELL, z1: (j + 1) * CELL, top: small ? 4 : 30, low: small };
     groves.push(g); for (let k = 0; k < count; k++, o += 4, t++) {
@@ -32,7 +32,7 @@ export async function addWoods(maps: LandMaps): Promise<Canopy | null> {
         if (up > px[m]!) px[m] = up; if (!px[m + 1] || down < px[m + 1]!) px[m + 1] = down;
       }
     }
-    if ((c & 63) === 63 && performance.now() - since > 6) { await rest(); since = performance.now(); }
+    if ((c & 15) === 15) await rest();
   }
   maps.trees = trees; maps.groves = groves; return { w, h, px };
 }

@@ -55,6 +55,7 @@ import { Parking } from '../world/parking.ts';
 import { Trim } from '../world/trim.ts';
 import { buildFronts, SHOP_BYTES } from '../world/fronts.ts';
 import { lobbyRecords, paneLobbies } from '../world/lobbies.ts';
+import { Passengers } from '../world/passengers.ts';
 import { listRooms, Rooms } from '../world/rooms.ts';
 import { applyTexInfo, arrayTexture, imageTexture, loadCityTextures } from '../world/textures.ts';
 import type { PedState, VehicleState } from '../sim/types.ts';
@@ -116,13 +117,13 @@ import { helmetModels } from '../models/props/helmet.ts';
 import { Nature } from './nature.ts';
 import { chooseTree } from '../models/trees/choose.ts';
 import { FarTrees, TREE_REACH, type Grown, type Standing, TREE_SHADE } from '../world/fartrees.ts';
-import { readyStreets } from '../world/streets-ready.ts';
+import { readying } from '../world/streets-ready.ts';
 import { LeafFall } from '../world/leaffall.ts';
 import { at } from '../shared/at.ts';
 import { lineFree } from '../shared/line.ts';
 import { alive } from '../shared/pulse.ts';
 import { fetchLines } from '../shared/lines.ts';
-import { breathe, each, inTurns, rest } from '../shared/breathe.ts';
+import { aside, breathe, each, inTurns, rest } from '../shared/breathe.ts';
 import { heavyThings } from '../shared/room.ts';
 import type { Engine } from './engine.ts';
 import { castAhead } from './cast.ts';
@@ -154,7 +155,7 @@ const rgb8 = (c: readonly number[]) => (Math.round(c[0]! * 255) | (Math.round(c[
 
 /** The baked map, fetched once and shared with the HUD. */
 export type CityFiles = Promise<{ buildings: BuildingsFile; streets: StreetsFile }>;
-export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), json<RiseFile>(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); readyStreets(streets, buildings, yards); return { buildings, streets }; };
+export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), json<RiseFile>(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets }; };
 
 /** Vehicles that are solid for somebody on foot. */
 const SOLID: ReadonlySet<number> = new Set([VT.Sedan, VT.Hatch, VT.Suv, VT.Taxi, VT.Pickup, VT.Van, VT.BoxTruck, VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, VT.Police, VT.Ambulance, VT.Electric, VT.Crossover, VT.Fastback, VT.Supercar, VT.SuperGt, VT.FireEngine, VT.Chauffeur, VT.TallHatch]);
@@ -179,7 +180,7 @@ export class World {
   /** What takes longest is to compile the programs, so they are asked for right away, while the files are on their way. */
   private async overture({ app, device, camera }: Engine, list: Promise<unknown>): Promise<Renderer> {
     const rooms = !!(await list) && deepRooms(device), led = mod.screensWgsl({ hour: 'frame.misc.y', temperature: 'frame.wx2.y' }); registerChunk('sky', mod.SKY_WGSL); registerChunk('screens', led); registerChunk('screens_rt', rayBoards(led));
-    this.sky = new mod.SkySystem(device); const r = new Renderer(app, camera, this.sky); await castAhead(app, camera.camera!, r, rooms); return r;
+    this.sky = new mod.SkySystem(device); await aside(); const r = new Renderer(app, camera, this.sky); await castAhead(app, camera.camera!, r, rooms); return r;
   }
 
   private async build(e: Engine, data: CityFiles, progress: Progress): Promise<void> {
@@ -327,7 +328,7 @@ export class World {
       this.headphones = new Headphones(obj, phones, phoneSlots, LEAN ? 8 : HEADPHONES); this.skates = new Skates(obj, skates, skateSlots, LEAN ? 24 : SKATES); this.cups = new Cups(obj, cup, cupSlots); this.umbrellas = new Umbrellas(obj, umbrella, umbrellaSlots, World.MAX_UMBRELLAS);
       this.umbrellas.shut = shutOne; this.spare = new Spare(obj, spare); this.pastimes = new Pastimes(obj, hand.cigarette, hand.vape, hand.slots, (data, n) => this.fx.setSmokers(data, n)); this.pastimes.more = (data, n) => this.serving!.smoke(data, n); this.serving!.dry = () => this.fx.roof;
     } this.fleet = new Fleet(obj, this.vehicleSlots, World.MAX_VEHICLES, this.vehicleModels); this.finest = new Finest(obj, this.vehicleModels, this.fleet.kindOf);
-    await rest(); if (this.crowd && people) { const { anim, meshes, base } = this.crowd; this.occupants = new Occupants(device, r.frame.buffer, { assets: people.a, anim, meshes, base, pictures: this.crowd.pictures }, vehicles, obj, () => r.images.depth); r.prePasses.push(this.occupants.pass); }
+    await rest(); if (this.crowd && people) { const { anim, meshes, base } = this.crowd; this.occupants = new Occupants(device, r.frame.buffer, { assets: people.a, anim, meshes, base, pictures: this.crowd.pictures }, vehicles, obj, () => r.images.depth, await inTurns(Passengers.seated(people.a.people, people.a.wardrobe!.looks.worn))); r.prePasses.push(this.occupants.pass); }
     const { laid, sim } = await (early ?? streetLife()); this.sim = sim; if (this.knocked && sim) { sim.strew(this.knocked.lying); this.knocked.onSeats = (x, z, r, gone) => sim.seats(x, z, r, gone); } if (sim) sim.takeover.solid = (x, z, r, y) => this.collider.bars(x, z, r, y); if (LEAN && this.sim) this.calmer(this.sim); if (this.sim?.works && this.crowd) this.works = new WorksView(obj, worksFixed, worksMoving, this.collider, this.sim.works, this.knocked); await rest(); if (this.sim?.far) { this.farTraffic = new FarTraffic(device, r, this.sim.far, wb.mats, vehicles, this.fleet.palettes); this.fleet.beyond = true; } await rest(); this.sim?.lowWires(this.extras?.file.low ?? []); if (this.metro) this.sim?.stairs(this.metro.climbs); { const rails = ['patio_rail', 'patio_box', 'patio_heater'].flatMap((k) => this.extras?.file.things[k] ?? []); this.sim?.nights?.avoid(rails); this.sim?.heaps?.avoid(rails); } if (this.den && this.sim?.wild) this.sim.wild.den.bins = this.den.bins; if (this.sim && this.crowd) this.sim.abstains = (id) => { const q = this.crowd!.twin(id); return !q || abstains(this.crowd!.assets.people[q.person]!); }; if (this.sim && this.crowd?.rides) this.riders = new Riders(this.sim.peds, World.MAX_VEHICLES, this.crowd, obj, helmets, helmetSlots);
     await rest(); if (this.sim?.entries) this.doorways = new Doorways(this.sim.entries, this.city.shops, fronts.shops, this.rooms, this.guests, doors, this.umbrellas); if (this.guests) this.guests.onVisitors = (a, b) => { walls.setParameter('visitA', a); walls.setParameter('visitB', b); };
 

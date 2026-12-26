@@ -2,6 +2,7 @@
  * The sound of the city: recordings under CC0 (docs/credits/audio.md, cut and woven by tools/audio), played, bent and mixed here
  * after what the simulation does. Call `resume()` from a click, then `update()` every frame.
  */
+import { page, waiting } from '../shared/behind.ts';
 import { rng } from '../core/geo.ts';
 import { Bank, RATE } from './bank.ts';
 import { Desk, Head } from './desk.ts';
@@ -27,6 +28,10 @@ const SOMEWHERE: Around = { closed: 0.55, deep: 0.35, roof: 0, walls: [99, 99, 9
 
 /** The echo of a station, and of the inside of a train. */ const HALL: Around = { closed: 1, deep: 0.9, roof: 1, walls: [6, 40, 6, 40] }, CAR: Around = { closed: 1, deep: 0.6, roof: 0, walls: [1.4, 12, 1.4, 12] };
 
+/** The one way to the speakers. It belongs to the window with the address, so that the next city goes on using it: opening another one holds up everything for a twentieth of a second. */
+function speakers(): AudioContext { const w = page() as unknown as { AudioContext: typeof AudioContext; speakers?: AudioContext }; if (w.speakers && w.speakers.state !== 'closed') return w.speakers; try { return (w.speakers = new w.AudioContext({ latencyHint: 'playback', sampleRate: RATE })); } catch { return (w.speakers = new w.AudioContext()); } }
+/** It goes to the speakers and not into a file. */ const live = (c: BaseAudioContext): c is AudioContext => 'baseLatency' in c;
+
 export class Soundscape {
   private readonly bank: Bank; private readonly head = new Head(); private readonly scene = new Scene(this.head); private readonly rnd: () => number;
   private ctx: BaseAudioContext | null; private rig: { desk: Desk; steps: Steps; street: Street; town: Town; weather: Weather; wild: Wildlife; birds: Birds; night: Nightlife; spots: Spots; fair: Fairground; rotor: Rotor; under: Under; wheel: Wheel } | null = null;
@@ -40,8 +45,13 @@ export class Soundscape {
 
   /** Start or wake the sound. The first call must come from a click or key press. */
   async resume(): Promise<void> {
-    if (!this.ctx) { try { this.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: RATE }); } catch { this.ctx = new AudioContext(); } this.build(); }
-    const c = this.ctx; if (c instanceof AudioContext && c.state !== 'running') await c.resume(); this.settle();
+    if (this.over) return; if (!this.ctx) { this.ctx = speakers(); this.build(); }
+    const c = this.ctx; if (live(c) && c.state !== 'running') await c.resume(); this.settle();
+  }
+  /** Its city has gone, but not the way to the speakers: nothing may go on playing there. */ private over = false;
+  end(): void {
+    if (this.over) return; this.over = true; clearTimeout(this.asleep); const seen = new Set<unknown>([this.ctx, this.bank]), all: unknown[] = [this.rig]; this.rig = null;
+    for (let i = 0; i < all.length; i++) { const o = all[i]; if (!o || typeof o !== 'object' || seen.has(o) || ArrayBuffer.isView(o)) continue; seen.add(o); if ('disconnect' in o) { try { (o as Partial<AudioScheduledSourceNode>).stop?.(); } catch { /* not started */ } try { (o as unknown as AudioNode).disconnect(); } catch { /* nothing hangs on it */ } } else all.push(...(o instanceof Map || Array.isArray(o) ? o.values() : Object.values(o))); }
   }
   /** 0 silent … 1 full; follows how loudness is felt. */
   setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v || 0)); this.settle(); }
@@ -50,7 +60,7 @@ export class Soundscape {
   update(dt: number, f: AudioFrame): void {
     const g = this.rig, s = this.scene; if (!g || !(dt >= 0) || !Number.isFinite(f.x + f.z + f.yaw)) return;
     const d = g.desk, clock = d.ctx.currentTime;
-    if (d.ctx instanceof AudioContext) {
+    if (live(d.ctx)) {
       // a context can call itself running while its output device is stuck; whatever is scheduled then would only pile up
       if (clock !== this.clock) { this.clock = clock; this.stuck = 0; } else if ((this.stuck += dt) > 0.3) return;
       if (d.ctx.state !== 'running') return; d.now = this.even(clock, d.ctx.baseLatency);
@@ -85,8 +95,8 @@ export class Soundscape {
   }
   /** Bring the output level to where it should be, and let the audio thread sleep while nobody can hear it. */
   private settle(tau?: number): void {
-    const c = this.ctx, d = this.rig?.desk; if (!c || !d) return; const live = !(c instanceof AudioContext), away = !live && document.hidden, v = away ? 0 : this.volume; d.now = c.currentTime + 0.01;
-    d.setVolume(v ** 1.6, tau); clearTimeout(this.asleep); if (live) return;
+    const c = this.ctx, d = this.rig?.desk; if (!c || !d) return; if (this.over) return; const made = !live(c), away = !made && document.hidden, v = away ? 0 : this.volume; d.now = c.currentTime + 0.01;
+    d.setVolume(v ** 1.6, tau); clearTimeout(this.asleep); if (made || waiting()) return; // (behind another city: that one uses the same way out)
     if (v > 0) { if (c.state !== 'running') void c.resume(); } else this.asleep = window.setTimeout(() => void c.suspend(), 700); // (a phone call leaves it "interrupted")
   }
 }

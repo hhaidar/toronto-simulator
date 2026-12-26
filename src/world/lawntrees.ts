@@ -4,6 +4,7 @@
  * Petrol stations bring their own. Where the ground between the houses is known (yards.bin), so are its trees: tools/data/yards.ts has them from the City's survey, and none is made up here.
  */
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
+import { atOnce } from '../shared/breathe.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { belowDecks } from './overhead.ts';
 import { boundsOf, hash2 } from '../sim/util.ts';
@@ -17,15 +18,18 @@ const inside = (r: readonly number[], x: number, z: number): boolean => { let c 
 const near = (r: readonly number[], x: number, z: number): number => { let b = 1e9; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, ax = r[i]!, az = r[i + 1]!, dx = r[j]! - ax, dz = r[j + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = ax + dx * t - x, ez = az + dz * t - z; b = Math.min(b, ex * ex + ez * ez); } return Math.sqrt(b); };
 
 /** Adds them to `s.trees`. Everybody who loads the map has to call this, or trees get mixed up. */
-export function moreTrees(s: StreetsFile, b: BuildingsFile): number {
+export const moreTrees = (s: StreetsFile, b: BuildingsFile): number => atOnce(planting(s, b));
+/** The same bit by bit. */
+export function* planting(s: StreetsFile, b: BuildingsFile): Generator<void, number> {
   if (s.yards) { const own = downtown(STATION_TREES); s.trees.push(...own); return own.length; }
   const above = belowDecks(s);
   const old = s.trees.length, B = 16, grid = new Map<number, Tree[]>(), key = (x: number, z: number) => Math.floor(x / B) * 4096 + Math.floor(z / B), put = (t: Tree) => { const k = key(t[0], t[1]), l = grid.get(k); if (l) l.push(t); else grid.set(k, [t]); }, about = (x: number, z: number, r: number): Tree | null => { let best: Tree | null = null, d = r; const n = Math.ceil(r / B); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const t of grid.get(key(x + i * B, z + j * B)) ?? []) { const e = Math.hypot(t[0] - x, t[1] - z); if (e < d) { d = e; best = t; } } return best; };
-  for (const t of s.trees) put(t); const houses = b.buildings.filter((q) => q.y0 < 4).map((q) => ({ r: q.outer, b: boundsOf(q.outer) }));
+  for (const t of s.trees) put(t); /* those of the inventory, and all that stands around, looked up by place: the map has thousands of lawns */ const own = new Map([...grid].map(([k, l]) => [k, [...l]])), solid = [...s.furniture.map((f) => [f[1], f[2]] as const), ...s.lamps.map((l) => [l[0], l[1]] as const)], ways = s.walkEdges.map((e) => { const u = s.walkNodes[e.a]!, v = s.walkNodes[e.b]!; return { e, x0: Math.min(u.x, v.x), x1: Math.max(u.x, v.x), z0: Math.min(u.z, v.z), z1: Math.max(u.z, v.z) }; }); const houses = b.buildings.filter((q) => q.y0 < 4).map((q) => ({ r: q.outer, b: boundsOf(q.outer) }));
   for (const p of s.grass) {
+    yield;
     const r = p.outer, [x0, z0, x1, z1] = boundsOf(r); if (x1 < WORLD.minX + 10 || x0 > WORLD.maxX - 10 || z1 < WORLD.minZ + 10 || z0 > WORLD.maxZ - 10) continue; let a = 0, len = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; len += Math.hypot(r[j]! - r[i]!, r[j + 1]! - r[i + 1]!); } a /= 2; const size = Math.abs(a); if (size < 300 || size > 30000 || (2 * size) / len < 4) continue;
-    let have = 0; for (let i = 0; i < old; i++) { const t = s.trees[i]!; if (t[0] > x0 && t[0] < x1 && t[1] > z0 && t[1] < z1 && inside(r, t[0], t[1])) have++; } let want = Math.round(size * 0.0036) - have; if (want < 2) continue; want = Math.min(want, 26);
-    const local = houses.filter((h) => h.b[2] > x0 - 4 && h.b[0] < x1 + 4 && h.b[3] > z0 - 4 && h.b[1] < z1 + 4), paths = s.walkEdges.filter((e) => { const u = s.walkNodes[e.a]!, v = s.walkNodes[e.b]!; return Math.max(u.x, v.x) > x0 - 3 && Math.min(u.x, v.x) < x1 + 3 && Math.max(u.z, v.z) > z0 - 3 && Math.min(u.z, v.z) < z1 + 3; }), things = [...s.furniture.map((f) => [f[1], f[2]] as const), ...s.lamps.map((l) => [l[0], l[1]] as const)].filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
+    let have = 0; for (let i = Math.floor(x0 / B); i <= Math.floor(x1 / B); i++) for (let j = Math.floor(z0 / B); j <= Math.floor(z1 / B); j++) for (const t of own.get(i * 4096 + j) ?? []) if (t[0] > x0 && t[0] < x1 && t[1] > z0 && t[1] < z1 && inside(r, t[0], t[1])) have++; let want = Math.round(size * 0.0036) - have; if (want < 2) continue; want = Math.min(want, 26);
+    const local = houses.filter((h) => h.b[2] > x0 - 4 && h.b[0] < x1 + 4 && h.b[3] > z0 - 4 && h.b[1] < z1 + 4), paths = ways.filter((w) => w.x1 > x0 - 3 && w.x0 < x1 + 3 && w.z1 > z0 - 3 && w.z0 < z1 + 3).map((w) => w.e), things = solid.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
     const like = about((x0 + x1) / 2, (z0 + z1) / 2, 130), sign = a > 0 ? 1 : -1; let left = want, walked = 4.5;
     for (let round = 0; round < 2 && left > 0; round++) for (let i = 0, n = r.length; i < n && left > 0; i += 2) {
       const j = (i + 2) % n, dx = r[j]! - r[i]!, dz = r[j + 1]! - r[i + 1]!, L = Math.hypot(dx, dz); for (; walked < L && left > 0; walked += 9 + 3.5 * hash2(i, round + 5)) {

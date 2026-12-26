@@ -6,7 +6,7 @@ import { VALLEY } from '../../shared/valley.ts';
 import { SIDE } from '../../shared/valley-side.ts';
 import { addWoods } from '../../world/woods.ts';
 import { ask } from '../../shared/ask.ts';
-import { rest } from '../../shared/breathe.ts';
+import { inTurns, rest } from '../../shared/breathe.ts';
 import * as pc from 'playcanvas';
 import earcut from 'earcut';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
@@ -21,7 +21,7 @@ import { Wood } from './wood.ts';
 import { Boats } from './boats.ts';
 import type { Wakes } from './wakes.ts';
 import { at } from '../../shared/at.ts';
-import { cutToLand } from '../../shared/rise.ts';
+import { cuttingToLand } from '../../shared/rise.ts';
 import { DOWNTOWN, SHEET } from '../../shared/sheets.ts';
 import type { Sea } from './waves.ts';
 import { Works } from './works.ts';
@@ -142,7 +142,7 @@ export class Land {
     const { town } = maps, plan = town ? { plan: tex('plan', TOWN[3] / HALF, TOWN[4] / HALF, town.plan), planBox: box(TOWN) } : { plan: tex('plan', 1, 1, new Uint8Array(4)), planBox: [0, 0, 0, 0] };
     const bind: Record<string, unknown> = { ...plan, frame: r.frame.buffer, ...pair('Wide', maps.wide), ...pair('Fine', maps.fine), wideBox: box(WIDE), fineBox: box(FINE), leafNoise: this.noise, skyMap: r.sky.map };
     await rest(); const mat = wgslMaterial('Land', landSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aBank: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE }); for (const k in bind) mat.setParameter(k, bind[k] as any);
-    await rest(); const made = ground(file); await rest(); const g = cutToLand(made.v, 5, made.idx), mesh = rawMesh(device, g.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }], g.v.length / 5, g.idx, [-7e4, -3, -7e4], [7e4, 1, 7e4]);
+    await rest(); const made = ground(file); await rest(); const g = await inTurns(cuttingToLand(made.v, 5, made.idx)); await rest(); const mesh = rawMesh(device, g.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }], g.v.length / 5, g.idx, [-7e4, -3, -7e4], [7e4, 1, 7e4]);
     const mi = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Land')); mi.cull = false; mi.drawBucket = 250; this.parts.push(mi); // late: most of it lies behind the city
     await rest(); if (town) { this.homes = new Homes(device, town, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map }); this.parts.push(this.homes.mesh); }
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
