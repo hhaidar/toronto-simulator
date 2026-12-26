@@ -2,7 +2,7 @@
  * Plays with fingers: walks with the fixed stick and looks around at the same time, runs, jumps, gets on a bicycle and off again, flies, opens the
  * panel, the map and the help, rotates the device and back, and picks up a mouse and keys in between. Says what worked, and leaves pictures.
  *
- *   bun tools/touch.ts [--out folder] [--device phone|tablet|small] [--landscape] [--place union] [--hour 14]
+ *   bun tools/touch.ts [--out folder] [--device phone|tablet|small] [--landscape] [--gyro] [--place union] [--hour 14]
  *
  * This is the touch emulation of a browser on a computer. It proves that the controls work together, not how they feel in a hand.
  */
@@ -30,6 +30,26 @@ const middle = (sel: string) => page.evaluate((s: string) => { const e = documen
 const tap = async (sel: string, id = 9) => { const m = await middle(sel); if (!m) { ok(`${sel} can be tapped`, false); return; } await down(id, ...m); await wait(60); await up(id); };
 const shot = async (name: string) => { if (out) { await Bun.write(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, Buffer.from(await page.screenshot({ type: 'png' }))); } };
 const frames = (k: number) => page.evaluate((k: number) => new Promise<void>((done) => { const S = (window as any).__sim, end = S.frames + k, see = () => (S.frames >= end ? done() : requestAnimationFrame(see)); see(); }), k);
+
+// Simulate a phone that asks for permission. Deny once, then grant on retry.
+if (f.gyro) await page.evaluateOnNewDocument(() => {
+  if (!window.DeviceOrientationEvent) return; // initial empty document
+  let asks = 0;
+  Object.defineProperty(DeviceOrientationEvent, 'requestPermission', { value: async () => ++asks === 1 ? 'denied' : 'granted' });
+});
+const turn = async (alpha: number, beta: number, gamma = 0) => {
+  await page.evaluate((alpha, beta, gamma) => {
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha, beta, gamma }));
+  }, alpha, beta, gamma);
+  await frames(5);
+};
+const gyro = '[aria-label="Gyroscope"]';
+const look = async (yaw: number) => {
+  const angle = await page.evaluate(() => screen.orientation.angle);
+  const side = angle === 90 ? 1 : angle === 270 ? -1 : 0;
+  await turn(yaw + side * 90, side ? 0 : 90, side * -90);
+  await wait(200); // let the camera settle at high frame rates
+};
 
 // the way back of Android is a button of the system; its answer can be asked for by hand
 await page.evaluateOnNewDocument(() => { const w = window as any, W = w.CloseWatcher; if (W) w.CloseWatcher = class extends W { constructor() { super(); w.__back = this; } }; });
@@ -66,6 +86,36 @@ try {
   await wait(700); const at = (await middle('.k-jump'))!, w0 = await me(); /* (the view glides on for a moment after the last drag) */ await down(3, ...at); await drag([[at[0] + 5, at[1] + 4, 3]], 60); await up(3); await wait(900); const w1 = await me(); ok('a tap that slips a little does not turn the view', Math.abs(w1.yaw - w0.yaw) < 0.005);
   const mid = (await middle('.th-way'))!; await down(2, ...mid); await drag([[mid[0] - 90, mid[1] - 20, 2]], 250); await up(2); await wait(400); const q0 = await me(); ok('drawn over the compass it looks around too, and opens nothing', Math.abs(q0.yaw - w1.yaw) > 0.1 && q0.over === 'none');
 
+  if (f.gyro) {
+    await tap('.k-menu'); await wait(700); await tap('.th-tabs button:last-child'); await wait(350);
+    await tap(gyro); await wait(300);
+    ok('motion is optional and a denial explains how to retry', await page.evaluate(() => document.querySelector('#th-motion-note')!.textContent!.includes('Allow motion')));
+    await tap(gyro); await wait(200);
+    await page.evaluate(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation')));
+    ok('an empty reading cannot enable motion', !await middle('[aria-label="Gyroscope sensitivity"]'));
+    await turn(0, 90); await shot('gyro-settings');
+    ok('a reading enables sensitivity', !!await middle('[aria-label="Gyroscope sensitivity"]'));
+    const still = await me(); await turn(15, 90);
+    ok('motion is paused in menus', Math.abs((await me()).yaw - still.yaw) < .01);
+    await tap('.k-menu'); await wait(600);
+    ok('the recenter button is clear of the other controls', clear([...all, await box('.k-center')]));
+    await shot('gyro-street');
+    await look(0); const first = await me(); await look(15); const second = await me();
+    const moved = second.yaw - first.yaw;
+    ok('a 15° turn moves the view by 15°', Math.abs(moved - Math.PI / 12) < .015, String(moved));
+    await look(15);
+    ok('holding still stops turning', Math.abs((await me()).yaw - second.yaw) < .015);
+    await tap('.k-center'); await wait(350);
+    ok('recentering levels the view', Math.abs((await me()).pitch) < .01);
+    await down(1, rx, ry); await drag([[rx - 90, ry, 1]], 250); await up(1); await wait(200);
+    ok('drag still adjusts the view', Math.abs((await me()).yaw - second.yaw) > .15);
+    const beforeTurn = await me();
+    await hold(!flat); await wait(800); await turn(180, 10, 30);
+    const afterTurn = await me();
+    ok('turning the screen establishes a new reference', Math.abs(afterTurn.yaw - beforeTurn.yaw) + Math.abs(afterTurn.pitch - beforeTurn.pitch) < .01);
+    await hold(flat); await wait(800);
+  }
+
   // onto a bicycle and off again
   const bike = await page.evaluate(() => {
     const S = (window as any).__sim, p = S.player, col = S.world.collider, list = S.world.streets.furniture.filter((q: any) => q[0] === 'bike_share' || q[0] === 'bike_ebike').sort((a: any, b: any) => Math.hypot(a[1] - p.x, a[2] - p.z) - Math.hypot(b[1] - p.x, b[2] - p.z));
@@ -76,6 +126,15 @@ try {
     await tap('.k-jump'); await wait(1300); const o = await me(); ok('a tap gets on the bike', o.mode === 'drive' && o.bike, o.mode);
     const riding = await Promise.all(['.th-stick', '.th-gplate', '.k-out', '.k-view', '.k-horn'].map(box));
     ok('the speedometer and riding controls are visible and separate', clear(riding)); await shot('on-bicycle');
+    if (f.gyro) {
+      const steer = () => page.evaluate(() => (window as any).__sim.player.wheel().right);
+      await turn(0, 0); await turn(340, 0);
+      ok('clockwise tilt steers right', await steer() > .5);
+      await tap('.k-center'); await wait(300);
+      ok('recentering straightens the wheel', await steer() === 0);
+      await turn(0, 0);
+      ok('counterclockwise tilt steers left', await steer() < -.5);
+    }
     await tap('.k-out'); await wait(1500); ok('the exit button gets off the bike', (await me()).mode === 'walk');
   }
 
@@ -86,7 +145,16 @@ try {
   await tap('.th-way'); await wait(1000); ok('a tap on the compass opens the map', (await me()).over === 'map'); const scale = () => page.evaluate(() => (window as any).__sim.hud.atlas.scale as number), z0 = await scale(); await down(5, W * 0.64, H * 0.5); await down(6, W * 0.74, H * 0.5); await drag([[W * 0.56, H * 0.42, 5], [W * 0.84, H * 0.56, 6]], 300); await up(5); await up(6); await wait(500); const z1 = await scale(); ok('two fingers enlarge it', z1 > z0 * 1.6, `${z0.toFixed(2)} to ${z1.toFixed(2)}`); await shot('map'); await page.evaluate(() => (window as any).__back?.requestClose()); await wait(600); ok('the way back of Android closes it instead of leaving', (await me()).over === 'none');
 
   // up into the air: two buttons beside the small map, and one to land above it
-  await page.evaluate(() => (window as any).__sim.setMode('fly')); await wait(500); const air = await Promise.all(['.k-up', '.k-down', '.k-land', '.th-way', '.th-stick'].map(box)), upAt = (await middle('.k-up'))!; await down(3, ...upAt); await wait(900); await up(3); const h = await me(); ok('flying: up, down and land stand clear of each other, and up goes up', clear(air) && h.y > 3, `${h.y.toFixed(0)} m`); await shot('fly'); await tap('.k-land'); await wait(2500); ok('and lands', (await page.evaluate(() => (window as any).__sim.state.mode)) === 'walk');
+  await page.evaluate(() => (window as any).__sim.setMode('fly')); await wait(500); const air = await Promise.all(['.k-up', '.k-down', '.k-land', '.th-way', '.th-stick'].map(box)), upAt = (await middle('.k-up'))!; await down(3, ...upAt); await wait(900); await up(3); const h = await me(); ok('flying: up, down and land stand clear of each other, and up goes up', clear(air) && h.y > 3, `${h.y.toFixed(0)} m`); await shot('fly');
+  if (f.gyro) {
+    await look(5); const first = await me(); await look(20);
+    ok('turning the phone looks around in flight', Math.abs((await me()).yaw - first.yaw - Math.PI / 12) < .015);
+    await tap('.k-menu'); await wait(600); await tap('.th-tabs button:last-child'); await wait(250);
+    await tap(gyro); await wait(300); await tap('.k-menu'); await wait(600);
+    const still = await me(); await look(35);
+    ok('switching off motion removes recenter and stops listening', !await middle('.k-center') && Math.abs((await me()).yaw - still.yaw) < .01);
+  }
+  await tap('.k-land'); await wait(2500); ok('and lands', (await page.evaluate(() => (window as any).__sim.state.mode)) === 'walk');
 
   // held the other way, and back
   for (const landscape of [!flat, flat]) {

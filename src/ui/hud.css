@@ -495,7 +495,7 @@
 .th-label { display: flex; justify-content: space-between; gap: var(--s4); font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .th-label span + * { font-weight: 500; color: var(--soft); }
 .th-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * .6); }
-.th-group + .th-group { padding-top: calc(var(--u) * .85); border-top: 1px solid var(--line); }
+.th-group:not(.k-touch) + .th-group, .is-touch .k-touch.th-group + .th-group { padding-top: calc(var(--u) * .85); border-top: 1px solid var(--line); }
 .th h2 { color: var(--soft); }
 .th-weather { display: grid; gap: var(--s1); }
 .th-skies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
@@ -625,6 +625,7 @@
 .k-shoot:active i { transform: scale(.88); }
 .th-mid:is(.for-tour, .for-photo) { left: auto; right: var(--er); gap: 10px; } /* under the right thumb, where the button is that does things */
 .is-touch.is-in button.th-key.k-menu { --disc: 5px; display: grid; width: var(--door); padding: 0; position: absolute; top: calc(var(--st) + 6px); left: calc(var(--el) - 5px); border-radius: 50%; }
+.th button.th-key.k-center { --disc: 5px; position: absolute; top: calc(var(--st) + 6px + var(--key)); left: calc(var(--el) - 5px); }
 .k-menu .th-cap { display: none; }
 /* open, it closes what lies beside it or under it, and looks like a piece of that */
 .is-touch button.th-key.k-menu.is-open { color: var(--ink); }

@@ -11,6 +11,7 @@ import { degrees, WEATHER_LABEL } from './format.ts';
 import { ICON, MODE_ICON, WEATHER_ICON } from './icons.ts';
 import { padSwitches } from './padhands.ts';
 import { full } from './phone.ts';
+import { recall, remember } from './visit.ts';
 import { TimeBar } from './timebar.ts';
 
 export interface PanelActions { close(): void; map(): void; photo(): void; hide(): void; help(): void; mini(on: boolean): void; /** The small counter in the corner. */ fps(on: boolean): void; /** Walk, fly or go on tour: at once, the menu gets out of the way. */ move(m: MoveMode): void }
@@ -35,7 +36,47 @@ function toggle(label: string, fn: (on: boolean) => void, note = ''): HTMLButton
   const b = el('button', 'th-switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label }, el('span', '', null, label, note ? el('small', '', null, note) : null), el('i')); b.addEventListener('click', () => fn(b.getAttribute('aria-checked') !== 'true')); return b;
 }
 
+function motionControls(gyro: HudState['touch']['gyro']) {
+  const notes = {
+    off: 'Turn your phone to look. Tilt to steer.',
+    waiting: 'Move your phone to check the sensor.',
+    on: 'Turn to look. Tilt to steer. Tap the target to recenter.',
+    denied: 'Allow motion access in your browser, then try again.',
+    unavailable: window.isSecureContext ? 'No motion readings. Check your device settings.' : 'Open the simulator over HTTPS to use motion controls.',
+  };
+  const button = toggle('Gyroscope', (on) => void gyro.enable(on), notes.off);
+  const note = button.querySelector('small')!;
+  note.setAttribute('role', 'status');
+  note.id = 'th-motion-note';
+  button.setAttribute('aria-describedby', note.id);
+  const slider = el('input', '', { type: 'range', min: 50, max: 200, step: 5, 'aria-label': 'Gyroscope sensitivity' });
+  const value = el('output');
+  const row = el('label', 'th-volume', null, el('span', '', null, 'Sensitivity'), slider, value);
+  const show = () => {
+    gyro.sensitivity = slider.valueAsNumber / 100;
+    value.value = slider.value + '%';
+    slider.style.setProperty('--v', ((slider.valueAsNumber - 50) / 150) * 100 + '%');
+  };
+  slider.value = recall('to.gyroSensitivity') ?? '100';
+  show();
+  slider.addEventListener('input', () => { show(); remember('to.gyroSensitivity', slider.value); });
+  const root = group('Motion controls', button, row);
+  root.classList.add('k-touch');
+  let last = '';
+  const sync = () => {
+    const status = gyro.status;
+    if (status === last) return;
+    last = status;
+    mark(button, 'aria-checked', status === 'waiting' || status === 'on');
+    note.textContent = notes[status];
+    row.hidden = status !== 'on';
+  };
+  sync();
+  return { root, sync };
+}
+
 export class Panel {
+  private readonly motion: ReturnType<typeof motionControls>;
   readonly root: HTMLElement; open = false; private side: Page = 'world';
   private readonly time: TimeBar; private readonly tabs: HTMLButtonElement[]; private readonly pages: HTMLElement[]; private readonly scroll: HTMLElement; private back: Element | null = null;
   private readonly rates: HTMLButtonElement[]; private readonly weather = new Map<WeatherKind, HTMLButtonElement>(); private readonly auto: HTMLButtonElement; private readonly seasons: HTMLButtonElement[]; private readonly evenings: HTMLButtonElement[]; private readonly modes: HTMLButtonElement[]; private readonly quality: HTMLButtonElement[]; private readonly rays: HTMLButtonElement[];
@@ -63,7 +104,8 @@ export class Panel {
     this.volume = el('input', '', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': 'Volume' }); this.volume.addEventListener('input', () => { api.setVolume(this.volume.valueAsNumber / 100); if (api.state.muted) api.toggleMute(); });
     this.many = toggle('Automatic', (on) => api.setCrowdAuto(on), 'As many as run smoothly on this device'); const most = Math.round(api.state.crowd.most * 100);
     this.crowd = MANY.map(([k, t]) => { const c = el('input', '', { type: 'range', min: 0, max: most, step: 10, 'aria-label': t }); c.addEventListener('input', () => api.setCrowd(k, c.valueAsNumber / 100)); return c; });
-    const settings = el('div', 'th-page', null,
+    this.motion = motionControls(api.state.touch.gyro);
+    const settings = el('div', 'th-page', null, this.motion.root,
       group('Graphics', el('div', 'th-rate', null, el('p', '', null, el('b', '', null, this.fps.node), ' FPS'), this.count), field('Quality', seg('Quality', this.quality), this.level.node), ...this.rays),
       group('People and vehicles', this.many, ...MANY.map(([, t], i) => el('label', 'th-volume th-many', null, el('span', '', null, t), this.crowd[i]!, el('output', '', null, this.much[i]!.node)))),
       group('Sound', this.sound, el('label', 'th-volume', null, el('span', '', null, 'Volume'), this.volume, el('output', '', null, this.loud.node))), group('Display', this.mini, this.whole));
@@ -91,7 +133,7 @@ export class Panel {
   setCount(on: boolean): void { mark(this.count, 'aria-checked', on); }
 
   frame(s: HudState, now: number): void {
-    if (!this.open) return; if (this.side === 'world') this.time.frame(s.env.hour, s.env.day);
+    if (!this.open) return; if (this.side === 'world') this.time.frame(s.env.hour, s.env.day); else this.motion.sync();
     if (now > this.due) { this.due = now + 500; this.stale = true; if (this.side === 'world') this.sky.set(`${WEATHER_LABEL[s.weather]}, ${degrees(s.env.temperature)}`); else this.fps.set(s.fps > 0 ? String(Math.round(s.fps)) : '–'); }
     if (this.stale) { this.stale = false; this.sync(s); }
   }

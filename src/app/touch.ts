@@ -5,6 +5,7 @@
  * puts it away again.
  */
 import type { Fingers, Leap, Thumb } from '../ui/api.ts';
+import { Gyroscope } from './gyro.ts';
 import { buzz } from '../ui/phone.ts';
 
 /** Shares of the radius of the rim: up to where the thumb rests, where one walks at full pace, back to where running stops, and how far from the middle a finger still gets hold of the stick. */
@@ -19,6 +20,7 @@ const KEYS = 3000;
 const between = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 export class Touch implements Fingers {
+  readonly gyro = new Gyroscope();
   on = matchMedia('(pointer: coarse)').matches; looked = false; leap: Leap = 'jump';
   readonly thumb: Thumb = { on: false, x: 0, y: 0, tx: 0, ty: 0, r: 0, run: false };
   /** How far the stick is pushed, −1 to 1: to the right, and away from oneself. */ right = 0; ahead = 0; /** Pushed past the rim. */ rim = false;

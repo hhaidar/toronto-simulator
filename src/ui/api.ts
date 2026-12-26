@@ -20,8 +20,15 @@ export interface Stand { x: number; z: number; yaw: number; pitch?: number; y?: 
 export interface Thumb { on: boolean; x: number; y: number; tx: number; ty: number; r: number; run: boolean }
 /** What the jump button would do right now: jump, climb onto what is in front, leap off what one stands on, or work the elevator. */
 export type Leap = 'jump' | 'climb' | 'down' | 'lift' | /** gets into what stands there */ 'car' | 'bike' | /** on into the next part of the city */ 'way';
+export interface GyroControls {
+  readonly status: 'off' | 'waiting' | 'on' | 'denied' | 'unavailable';
+  sensitivity: number;
+  enable(on: boolean): Promise<void>;
+  play(mode: MoveMode | null): void;
+  recenter(): void;
+}
 /** Played with fingers on the glass. `on` changes live: a touch sets it, a mouse or a key takes it back. */
-export interface Fingers { on: boolean; readonly thumb: Readonly<Thumb>; leap: Leap; /** A finger has looked around. */ looked: boolean; /** The HUD says where the stick stands; a rim of 0 = there is none right now. */ home(x: number, y: number, r: number): void }
+export interface Fingers { readonly gyro: GyroControls; on: boolean; readonly thumb: Readonly<Thumb>; leap: Leap; /** A finger has looked around. */ looked: boolean; /** The HUD says where the stick stands; a rim of 0 = there is none right now. */ home(x: number, y: number, r: number): void }
 /** The symbols on the buttons of a controller. */ export type PadKind = 'playstation' | 'xbox' | 'nintendo';
 /** By place, not by name: `south` is the cross of a PlayStation controller and the A of an Xbox one. `back` is Create or View, `start` Options or Menu, `touch` the touchpad where it clicks. */
 export type PadButton = 'south' | 'east' | 'west' | 'north' | 'l1' | 'r1' | 'l2' | 'r2' | 'l3' | 'r3' | 'up' | 'down' | 'left' | 'right' | 'back' | 'start' | 'home' | 'touch';

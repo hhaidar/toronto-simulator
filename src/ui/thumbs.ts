@@ -17,6 +17,7 @@ const button = (cls: string, label: string, ...kids: Node[]): HTMLButtonElement 
 
 export class Thumbs {
   /** Under every other layer. */ readonly root: HTMLElement; /** Above them, because it also closes them. */ readonly menu: HTMLButtonElement;
+  private readonly center = button('k-center', 'Recenter gyroscope', svg(ICON.recenter));
   private readonly ring = el('div', 'th-well'); private readonly knob = el('div', 'th-knob'); private readonly stick = el('div', 'th-stick', null, this.ring, this.knob);
   private readonly jump: HTMLButtonElement; /** The word under the arrow. */ private readonly does = new Txt(LEAP.jump); private readonly way = new Txt('Menu'); /** At the wheel, the button that otherwise lets one get out. */ private readonly leave = new Txt('Get out'); private readonly out: HTMLButtonElement; private readonly held = new Map<HoldKey, HTMLElement>();
   private readonly fStick: Flag; private readonly fRun: Flag; private readonly fOpen: Flag; private readonly tips: { flag: Flag; key: string; left: number }[];
@@ -27,7 +28,8 @@ export class Thumbs {
     this.jump = this.hold(button('k-jump', LEAP.jump, svg(ICON.jump, 'i-jump'), svg(ICON.climb, 'i-climb'), svg(ICON.leap, 'i-down'), svg(ICON.lift, 'i-lift'), svg(ICON.car, 'i-car'), svg(ICON.bike, 'i-bike'), svg(ICON.out, 'i-way'), word(this.does.node)), 'Space');
     this.out = this.hold(button('k-word k-out', 'Get out', svg(ICON.out), word(this.leave.node)), 'Space');
     const walk = () => api.setMode('walk'), tip = (cls: string, t: string) => el('div', `th-tip ${cls}`, { 'aria-hidden': 'true' }, t);
-    this.root = el('div', 'th-pad', null, this.stick, tip('to-walk', 'Walk'), tip('to-look', 'Look around'),
+    this.center.hidden = true;
+    this.root = el('div', 'th-pad', null, this.stick, tap(this.center, () => api.state.touch.gyro.recenter()), tip('to-walk', 'Walk'), tip('to-look', 'Look around'),
       el('div', 'th-right for-walk', null, this.jump),
       el('div', 'th-right for-fly', null, tap(button('k-word k-land', 'Land', svg(MODE_ICON.walk), word('Land')), walk), this.hold(button('k-up', 'Up', svg(ICON.up), word('Up')), 'KeyE'), this.hold(button('k-down', 'Down', svg(ICON.down), word('Down')), 'KeyQ')),
       el('div', 'th-right for-drive', null, this.out, this.hold(button('k-horn', 'Horn', svg(ICON.horn), word('Horn')), 'KeyQ'), this.hold(button('k-view', 'Other view', svg(ICON.view), word('View')), 'KeyC')),
@@ -60,6 +62,8 @@ export class Thumbs {
   /** Only while fingers are in use. */
   frame(s: HudState, dt: number): void {
     const { thumb: t, leap, looked } = s.touch, mode = s.photo ? 'photo' : s.mode;
+    const center = s.touch.gyro.status === 'on' && mode !== 'tour' && mode !== 'photo';
+    if (this.center.hidden === center) this.center.hidden = !center;
     if (mode !== this.mode) { this.mode = mode; this.root.dataset.mode = mode; this.letGo(); this.give(); }
     if (leap !== this.leap) { this.leap = leap; this.jump.dataset.leap = leap; this.does.set(LEAP[leap]); this.jump.setAttribute('aria-label', LEAP[leap]); }
     if (mode === 'drive' && this.leave.set(s.prompt ? LEAP.way : 'Get out')) this.out.setAttribute('aria-label', s.prompt ? LEAP.way : 'Get out');
