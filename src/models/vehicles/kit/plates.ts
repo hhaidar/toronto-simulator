@@ -15,7 +15,8 @@ const LETTERS = 'BCDFHJKLMNPRSTVWXZ';
 
 export function platesWgsl(): string {
   const all: [string, number[][]][] = [...Object.entries(GLYPH), ['É', [[0.55, 0.78, 0.05, 0.78], [0.05, 0.78, 0.05, 0], [0.05, 0, 0.55, 0], [0.05, 0.4, 0.45, 0.4], [0.24, 0.9, 0.44, 1]]]];
-  return `fn glyphAt(c: u32) -> vec4u { switch (c) { ${all.map(([c, l]) => `case ${code(c)}u: { return ${strokes(l)}; }`).join(' ')} default: { return vec4u(0u); } } }
+  return `const PURRARI = ${word('PURRARI')};
+fn glyphAt(c: u32) -> vec4u { switch (c) { ${all.map(([c, l]) => `case ${code(c)}u: { return ${strokes(l)}; }`).join(' ')} default: { return vec4u(0u); } } }
 fn plateWord(k: u32) -> vec4u { switch (k) { ${WORDS.flat().map((s, i) => `case ${i}u: { return ${word(s)}; }`).join(' ')} default: { return ${word(LETTERS)}; } } }
 fn plateLen(k: u32) -> f32 { switch (k) { ${WORDS.flat().map((s, i) => `case ${i}u: { return ${s.length}.0; }`).join(' ')} default: { return ${LETTERS.length}.0; } } }`;
 }

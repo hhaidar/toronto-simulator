@@ -77,10 +77,10 @@ export function wheelFine(s: WheelStyle): Geo {
   const xh = hw * 0.74, rh = rim * 0.2, one = (a0: number, a1: number, w0: number, w1: number, deep: number, two = false): void => spoke(g, { a0, a1, r0: rh * 0.92, r1: rim - 0.011, x0: xh, x1: lip, w0, w1, deep, dish: 0.012, face: two ? VM.alloy : metal, side: two || s.dark ? VM.alloyDark : metal });
   if (s.kind === 'multi') for (let i = 0; i < 10; i++) one((i / 10) * TAU, (i / 10) * TAU, 0.0125, 0.0155, 0.032);
   else if (s.kind === 'twin') for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; one(a - 0.12, a - 0.2, 0.0115, 0.0145, 0.034); one(a + 0.12, a + 0.2, 0.0115, 0.0145, 0.034); }
-  else for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; one(a, a + 0.1, 0.025, 0.036, 0.038, !!s.dark); }
+  else for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; one(a, a + 0.1, 0.025, 0.036, 0.038, s.polished ?? !!s.dark); }
   // hub with its nuts in a ring of pockets, a plain cap, a valve
   g.use(metal); spin([[xh - 0.03, rh * 1.42], [xh - 0.004, rh * 1.32], [xh + 0.001, rh * 1.22], [xh + 0.002, rh * 0.66]], 30); g.use(VM.gap); for (let i = 0; i < 5; i++) { const c = point(xh + 0.0026, rh * 0.95, ((i + 0.5) / 5) * TAU); g.disc(c, [1, 0, 0], 0.0095, 12); } nuts(g, xh + 0.003, rh * 0.95, 5, 0.0072, 0.004, VM.steel, TAU / 10);
-  g.use(VM.chrome); spin([[xh + 0.002, rh * 0.66], [xh + 0.0065, rh * 0.63], [xh + 0.0065, rh * 0.57]], 26); g.use(VM.alloyDark); spin([[xh + 0.0065, rh * 0.57], [xh + 0.0085, rh * 0.3], [xh + 0.009, 0]], 26);
+  g.use(VM.chrome); spin([[xh + 0.002, rh * 0.66], [xh + 0.0065, rh * 0.63], [xh + 0.0065, rh * 0.57]], 26); g.use(s.centre ?? VM.alloyDark); spin([[xh + 0.0065, rh * 0.57], [xh + 0.0085, rh * 0.3], [xh + 0.009, 0]], 26);
   g.use(VM.rubber).cylinder(point(lip - 0.03, rim * 0.9, TAU * 0.13), point(lip - 0.002, rim * 0.87, TAU * 0.13), 0.004, 0.0032, 6, 'top'); return g;
 }
 /** Which wheels leave a view of the brakes behind them. */

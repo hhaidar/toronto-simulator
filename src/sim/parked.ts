@@ -7,6 +7,7 @@ import type { Ctx } from './ctx.ts';
 import { DIMS, VT, type VehicleState } from './types.ts';
 import { Buckets, along, clamp, hash2, hypot, polyLength } from './util.ts';
 import { mixColours } from './colours.ts';
+import { PURRARI_SHARE } from '../shared/paint.ts';
 import { EXOTIC, garaged, parkRare } from './rare.ts';
 import type { Doors } from './doors.ts';
 import { older } from './older.ts';
@@ -59,7 +60,9 @@ export class Parked {
     this.lots = X.length; const rank: number[] = []; (S.stalls ?? []).forEach(([x, z, yaw, r], k) => { const h = (q: number) => hash2(900001 + k, seed + q); if (r === undefined && h(1) > 0.7) return; rank[X.length] = r ?? -1; X.push(x + (h(2) - 0.5) * 0.3); Z.push(z + (h(4) - 0.5) * 0.4); Y.push(yaw + (h(5) < 0.25 ? Math.PI : 0) + (h(7) - 0.5) * 0.05); T.push(model(h(3) * 0.97)); C.push(h(6)); W.push(0); });
     mixColours(X, Z, T, C);
     T.forEach((k, i) => { T[i] = older(k, i); });
-    this.count = X.length; this.x = Float32Array.from(X); this.z = Float32Array.from(Z); this.yaw = Float32Array.from(Y); this.type = Uint8Array.from(T); parkRare(this.lots, this.x, this.z, this.type, doors, seed); this.tint = Float32Array.from(C); this.steer = Float32Array.from(W);
+    this.count = X.length; this.x = Float32Array.from(X); this.z = Float32Array.from(Z); this.yaw = Float32Array.from(Y); this.type = Uint8Array.from(T); parkRare(this.lots, this.x, this.z, this.type, doors, seed);
+    // Only moving traffic can spawn the Purrari.
+    this.tint = Float32Array.from(C, (c, i) => this.type[i] === VT.Supercar ? c * (1 - PURRARI_SHARE) : c); this.steer = Float32Array.from(W);
     this.rank = Float32Array.from({ length: this.count }, (_, i) => rank[i] ?? -1);
     this.on = new Uint8Array(this.count); this.shown = new Int32Array(Math.max(1, cap)); this.heap = new Int32Array(this.count); this.score = new Float32Array(this.count);
     // grid

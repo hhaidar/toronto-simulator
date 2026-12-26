@@ -2,7 +2,7 @@
 import type { EnvState } from '../shared/env.ts';
 import { CALM } from './director.ts';
 import { DOOR } from '../shared/cab.ts';
-import { washed } from '../sim/rare.ts';
+import { isPurrari, washed } from '../sim/rare.ts';
 import { ACT, LIGHT, PFLAG, VFLAG, VT, type VehicleState, type PedState } from '../sim/types.ts';
 import { Geo } from '../core/geo.ts';
 import { defineMaterial, M } from '../core/materials.ts';
@@ -39,6 +39,7 @@ export class Fleet {
   /** 64 colours per type, picked by VehicleState.tint. */ readonly palettes: Uint32Array[]; /** Somebody else draws who is farther away (world/fartraffic.ts): vehicles that come from there or go there are simply there. */ beyond = false;
 
   constructor(private readonly obj: Objects, private readonly first: number, private readonly max: number, private readonly models: { model: number; v: PackedVehicle }[]) {
+    this.purrari = models.findIndex(({ v }) => v.id === 'purrari');
     this.clad = models.findIndex(({ v }) => v.id === 'tallhatch_clad');
     this.boxes = new Float32Array(max * 16); this.old = new Float32Array(max * 4); this.order = new Int32Array(max); this.ajar = new Float32Array(max); this.wasAjar = new Float32Array(max); this.door = new Float32Array(max); this.wasDoor = new Float32Array(max); this.age = new Float32Array(max); this.wasAge = new Float32Array(max);
     this.tyres = models.map(({ v }) => { const w = v.lods[0]!.parts.filter((p) => p.kind === 'wheel' || p.kind === 'steer'), z = w.map((p) => p.pivot[2]); return w.length ? [Math.min(...z), Math.max(...z), Math.max(...w.map((p) => Math.abs(p.pivot[0]))), w[0]!.radius ?? 0.33] : [0, 0, 0, 0]; });
@@ -48,13 +49,19 @@ export class Fleet {
     });
   }
 
-  /** Which model a vehicle is drawn with. */ readonly kindOf = (type: number, id: number): number => (type === VT.TallHatch && this.clad > 0 && id % 5 < 2 ? this.clad : type); private readonly clad: number;
+  private readonly clad: number;
+  private readonly purrari: number;
+  /** Which model a vehicle is drawn with. */
+  readonly kindOf = (type: number, id: number, tint: number): number => {
+    if (isPurrari(type, tint) && this.purrari >= 0) return this.purrari;
+    return type === VT.TallHatch && this.clad > 0 && id % 5 < 2 ? this.clad : type;
+  };
   /** The instance of a vehicle by its number, -1 if it is not there. */ readonly find = (id: number): number => { const i = this.prev.get(id); return i === undefined ? -1 : this.slot(i); };
   /** The instance of a vehicle, by its place in the state of the simulation. */ readonly slot = (i: number): number => this.first + this.order[i]!;
   /** Instance bits: 0-6 lamps (LIGHT), 7 and 8 the cabin door on the right and on the left is not shut, 9 and 10 one passenger behind on the right, on the left, 11 nobody inside (see cabin.wgsl), 12-19 dip and 20-28 lean of the body, 29 leans as a whole (bikes; see `sprung` in inst.wgsl), 30 vehicle. The byte above the tint says how far the cargo door is open, or the cabin door while there is one of bits 7 and 8; the height scale less 1 says how far it was in the last frame (a vehicle has one size). */
   /** `riders`: which bikes are drawn without their built-in rider (the models behind the vehicles, see BIKE_IDS), and how far wheels have turned. */
   update(s: VehicleState, cam: { x: number; y: number; z: number }, env: EnvState, riders: { alone: Uint8Array; dist: Float32Array } | null = null): void {
-    const bikes = this.models.findIndex(({ v }) => v.id === 'bicycle') - 1, kind = (i: number): number => (riders && riders.alone[i] ? bikes + riders.alone[i]! : this.kindOf(s.type[i]!, looksOf(s.id[i]!)));
+    const bikes = this.models.findIndex(({ v }) => v.id === 'bicycle') - 1, kind = (i: number): number => (riders && riders.alone[i] ? bikes + riders.alone[i]! : this.kindOf(s.type[i]!, looksOf(s.id[i]!), s.tint[i]!));
     const n = Math.min(s.count, this.max), f = this.obj.floats, u = this.obj.uints, start = new Int32Array(this.models.length + 1);
     for (let i = 0; i < n; i++) start[kind(i) + 1]!++; for (let t = 0; t < this.models.length; t++) start[t + 1]! += start[t]!;
     this.models.forEach((m, t) => this.obj.setDynamic(m.model, this.first + start[t]!, start[t + 1]! - start[t]!));
@@ -99,7 +106,7 @@ export class Fleet {
     if (!near.length) return;
     near.sort((a, b) => a[0] - b[0]);
     for (const [d, i] of near) {
-      const v = this.models[s.type[i]!]!.v, yaw = s.yaw[i]!, sn = Math.sin(yaw), cs = Math.cos(yaw), hl = v.headlights; if (!hl.length) continue;
+      const v = this.models[kind(i)]!.v, yaw = s.yaw[i]!, sn = Math.sin(yaw), cs = Math.cos(yaw), hl = v.headlights; if (!hl.length) continue;
       // two beams up close, one combined further away
       const pair = d < 24 && hl.length > 1 && this.lightCount + 2 <= MAX_LIGHTS, lamps = pair ? [hl[0]!, hl[1]!] : [[0, hl[0]![1], hl[0]![2]] as [number, number, number]], fade = Math.min(1, (95 - d) / 25) * env.night * (pair ? 1 : 1.8);
       for (const [lx, ly, lz] of lamps) { if (this.lightCount >= MAX_LIGHTS) return; this.put(s.x[i]! + cs * lx + sn * (lz - 0.1), s.y[i]! + ly, s.z[i]! - sn * lx + cs * (lz - 0.1), 34, 1, 0.93, 0.82, 26 * fade, 0.87, -sn, s.rock[i]! - 0.09, -cs, pair || hl.length < 2 ? 0 : Math.abs(hl[0]![0])); }

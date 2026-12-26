@@ -15,6 +15,7 @@ import type { EnvState } from '../shared/env.ts';
 import type { Ridden } from '../ui/api.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Own, Owned } from '../sim/own.ts';
+import { isPurrari } from '../sim/rare.ts';
 import { BACK } from '../sim/takeover.ts';
 import { K } from '../world/ground.ts';
 import type { Knocked } from '../world/knocked.ts';
@@ -38,7 +39,7 @@ const turn = (a: number): number => a - Math.round(a / (2 * Math.PI)) * 2 * Math
 export interface Docked { x: number; z: number; yaw: number; kind: BikeKind; /** Somebody is riding it. */ out?: boolean; away(on: boolean): void }
 /** What driving needs of the city. */
 export interface Streets {
-  readonly collider: Collider; readonly docked: readonly Docked[]; /** What is around the driver. */ readonly interior: Interior | null; /** The shape of their vehicle, see app/finest.ts. */ readonly finest?: { want(type: number): void } | null;
+  readonly collider: Collider; readonly docked: readonly Docked[]; /** What is around the driver. */ readonly interior: Interior | null; /** The shape of their vehicle, see app/finest.ts. */ readonly finest?: { want(type: number, id: number, tint: number): void } | null;
   readonly sim: { readonly own: Owned; readonly vehicles: VehicleState; readonly peds: PedState; readonly parked: { readonly n: number; readonly shown: Int32Array; readonly x: Float32Array; readonly z: Float32Array; readonly yaw: Float32Array; readonly type: Uint8Array }; relieve(id: number): Own | null; /** Whoever is waved at stops (sim/takeover.ts). */ readonly takeover: { can(id: number): boolean; hail(id: number): boolean; calls(id: number): boolean; loosen(id: number): Own | null; forget(): void }; /** Somebody's car has been run into. */ offend(id: number): void } | null;
   cut(share?: number): void; /** What gives way when it is driven into. */ readonly loose?: Knocked | null;
 }
@@ -46,7 +47,8 @@ export interface Streets {
 export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
 /** Something to hear once: how hard, 0..1. */
 export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }
-type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
+type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; id?: number; tint?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
+const carName = (type: number, tint: number): string => isPurrari(type, tint) ? 'Purrari' : CARS[type]!.name;
 const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as CabinKind; return id in CABINS ? id : 'sedan'; };
 
 export class Driving {
@@ -69,23 +71,23 @@ export class Driving {
     const ahead = (x: number, z: number): number => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1; return 0.35 * (1 - (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d); }; // of two, the one that one looks at
     const shy = (d: number, x: number, z: number): boolean => d > REACH && ahead(x, z) > 0.03; // farther away one has to look at it
     const try_ = (d: number, t: () => Target): void => { if (d < bd) { bd = d; best = t(); } };
-    for (let k = 0; k < s.parked.n; k++) { const i = s.parked.shown[k]!, x = s.parked.x[i]!, z = s.parked.z[i]!, type = s.parked.type[i]!; if (Math.abs(x - p.x) > 9 || Math.abs(z - p.z) > 9 || Math.abs(p.feet) > 2.5 || !CARS[type]) continue; const d = box(x, z, s.parked.yaw[i]!, type); if (d < NEAR) try_(d + ahead(x, z) * 1.2, () => ({ name: CARS[type]!.name, bike: false, type, still: shy(d, x, z), take: () => s.own.take(i) })); }
-    for (const o of s.own.list) if (!o.driven && !o.loose && Math.abs(o.y - p.feet) < 2) { const bike = o.type === VT.Cyclist, d = box(o.x, o.z, o.yaw, o.type); if (d < (bike ? REACH : NEAR)) try_(d, () => ({ name: bike ? (o.tint < 0.5 ? BIKES.share.name : BIKES.ebike.name) : CARS[o.type]!.name, bike, type: o.type, kind: o.tint < 0.5 ? 'share' : 'ebike', take: () => s.relieve(o.id) })); }
+    for (let k = 0; k < s.parked.n; k++) { const i = s.parked.shown[k]!, x = s.parked.x[i]!, z = s.parked.z[i]!, type = s.parked.type[i]!; if (Math.abs(x - p.x) > 9 || Math.abs(z - p.z) > 9 || Math.abs(p.feet) > 2.5 || !CARS[type]) continue; const d = box(x, z, s.parked.yaw[i]!, type); if (d < NEAR) try_(d + ahead(x, z) * 1.2, () => ({ name: CARS[type]!.name, bike: false, type, id: (0x80000000 | i) >>> 0, still: shy(d, x, z), take: () => s.own.take(i) })); }
+    for (const o of s.own.list) if (!o.driven && !o.loose && Math.abs(o.y - p.feet) < 2) { const bike = o.type === VT.Cyclist, d = box(o.x, o.z, o.yaw, o.type); if (d < (bike ? REACH : NEAR)) try_(d, () => ({ name: bike ? (o.tint < 0.5 ? BIKES.share.name : BIKES.ebike.name) : carName(o.type, o.tint), bike, type: o.type, id: o.id, tint: o.tint, kind: o.tint < 0.5 ? 'share' : 'ebike', take: () => s.relieve(o.id) })); }
     // whoever is on their way: it counts where they would come to a stop. On the road, or looking straight at them, it is also written on the screen
     const v = s.vehicles, street = this.city.collider.surface(p.x, p.z) === K.Road || Math.abs(p.feet) > 2.5; if (this.called && !s.takeover.calls(this.called)) this.called = 0;
     for (let i = 0; i < v.count; i++) {
       const id = v.id[i]!, type = v.type[i]!, x = v.x[i]!, z = v.z[i]!, V = v.speed[i]!; if (id >= 0x80000000 || !CARS[type] || Math.abs(x - p.x) > 34 || Math.abs(z - p.z) > 34 || Math.abs(v.y[i]! - p.feet) > 2 || v.flags[i]! & (VFLAG.Siren | VFLAG.Empty)) continue;
       const yaw = v.yaw[i]!, moves = Math.abs(V) > 0.15, on = (V * Math.abs(V)) / (2 * BRAKES) + V * 0.25, d = moves ? box(x - Math.sin(yaw) * on, z - Math.cos(yaw) * on, yaw, type) : box(x, z, yaw, type);
-      if (this.called === id) { if (!moves && d < CALLED) { this.called = 0; this.enter({ name: CARS[type]!.name, bike: false, type, take: () => s.relieve(id) }); return; } continue; }
+      if (this.called === id) { if (!moves && d < CALLED) { this.called = 0; this.enter({ name: carName(type, v.tint[i]!), bike: false, type, take: () => s.relieve(id) }); return; } continue; }
       if (d > (moves ? NEAR + 1.2 : NEAR) || !s.takeover.can(id)) continue; const w = ahead(x, z);
-      try_(d + 0.25 + w * 1.2, () => ({ name: CARS[type]!.name, bike: false, type, theirs: true, still: moves ? !street && !(w < 0.02 && V < 6) : !street && shy(d, x, z), ...(moves ? { stop: id } : {}), take: () => s.relieve(id) }));
+      try_(d + 0.25 + w * 1.2, () => ({ name: carName(type, v.tint[i]!), bike: false, type, id, tint: v.tint[i]!, theirs: true, still: moves ? !street && !(w < 0.02 && V < 6) : !street && shy(d, x, z), ...(moves ? { stop: id } : {}), take: () => s.relieve(id) }));
     }
     for (const b of this.city.docked) if (!b.out && Math.abs(b.x - p.x) < 2 && Math.abs(b.z - p.z) < 2) { const d = Math.hypot(b.x - p.x, b.z - p.z) - 0.5; if (d < REACH) try_(d + ahead(b.x, b.z), () => ({ name: BIKES[b.kind].name, bike: true, kind: b.kind, take: () => this.undock(b) })); }
     this.offer(best);
   }
-  private offer(t: Target | null): void { this.near = t ? (t.bike ? 'bike' : 'car') : null; this.prompt = t && !t.still ? `${t.bike ? 'Ride' : t.theirs ? 'Take' : 'Drive'} the ${t.name}: press E` : ''; this.deed = t ? () => (t.stop ? this.wave(t.stop) : this.enter(t)) : null; const type = t && !t.bike ? t.type! : -1; this.looks = type === this.liked ? this.looks + 1 : 0; this.liked = type; if (type >= 0 && this.looks === LINGER) this.prepare(type); }
+  private offer(t: Target | null): void { this.near = t ? (t.bike ? 'bike' : 'car') : null; this.prompt = t && !t.still ? `${t.bike ? 'Ride' : t.theirs ? 'Take' : 'Drive'} the ${t.name}: press E` : ''; this.deed = t ? () => (t.stop ? this.wave(t.stop) : this.enter(t)) : null; const type = t && !t.bike ? t.type! : -1; this.looks = type === this.liked ? this.looks + 1 : 0; this.liked = type; if (type >= 0 && this.looks === LINGER && t?.id !== undefined) this.prepare(type, t.id, t.tint ?? 0); }
   /** Its inside and its finer body are only built for those who stay beside it: whoever just walks past a row of parked cars pays nothing. */ private liked = -1; private looks = 0;
-  private prepare(type: number): void { this.city.interior?.ready(inside(type)); this.city.finest?.want(type); }
+  private prepare(type: number, id: number, tint: number): void { this.city.interior?.ready(inside(type)); this.city.finest?.want(type, id, tint); }
   /** Stop! As soon as it stands one gets in. */
   private wave(id: number): void { if (this.city.sim!.takeover.hail(id)) this.called = id; this.wait = 0; this.offer(null); }
   /** Out of the dock backwards, and round to where there is most room. */
@@ -97,7 +99,7 @@ export class Driving {
   private enter(t: Target): void {
     const o = t.take(); if (!o) { this.offer(null); return; } const d = DIMS[o.type]!, kind = t.kind ?? 'share'; this.own = o; o.driven = o.mine = true; o.loose = false; o.flags = 0; const from = Math.hypot(o.x - this.me.x, o.z - this.me.z);
     if (t.bike) { this.city.sim!.takeover.forget(); const m = new Bike(BIKES[kind], d.wheelbase); m.put(o.x, o.z, o.yaw, o.y); m.dist = o.dist; this.motion = m; this.cab = null; this.r = 0.27; this.discs = [0.55, 0, 0, 0, -0.5, 0]; }
-    else { this.prepare(o.type); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width); this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
+    else { this.prepare(o.type, o.id, o.tint); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width); this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
     const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
     this.stopping = false; this.offer(null); this.wasYaw = o.yaw; this.far = this.back(); this.glide(Math.max(IN, Math.min(1.7, from / 5.5))); this.me.board(o.yaw, this.seat ? this.gaze : this.tilt);
   }
