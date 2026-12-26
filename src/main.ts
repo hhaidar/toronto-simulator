@@ -2,7 +2,7 @@
  * Entry point.
  *
  * URL switches, mostly for testing: ?place=<id> (metro.<station>.<track>: on a platform) or ?x&z&yaw&pitch[&y][&level] (y flies, level is a floor below the street), ?hour, ?weather, ?season, ?day (of the year), ?weekday (0 Sunday to 6 Saturday; left out, it is what it is in Toronto), ?date (2027-03-29: decides about the weekday, traffic jams and works in the street), ?mood (golden, hazy, burning, violet: the evening sky),
- * ?clock (sim seconds per second), ?mode, ?ui=0 (no interface, enter at once), ?scale (fixed internal resolution), ?view (debug view 1..8), ?look, ?debug.
+ * ?clock (sim seconds per second), ?mode, ?ui=0 (no interface, enter at once), ?scale (fixed internal resolution), ?view (debug view 1..8), ?look, ?debug, ?darwin=1 (the IKEA encounter).
  */
 import { building, comeBack, cutOff, sendAway, startAnew, untilThen } from './app/again.ts';
 import { createEngine, NoWebGpu, sight } from './app/engine.ts';
@@ -16,6 +16,7 @@ import { unanswered } from './shared/ask.ts';
 import { breathe } from './shared/breathe.ts';
 import { LEAN } from './shared/device.ts';
 import { MOODS, Season, WEATHER_KINDS, type SeasonId } from './shared/env.ts';
+import { ikea } from './sim/darwin.ts';
 import { moving } from './shared/pulse.ts';
 import { heavyThings, isGone, whenGone } from './shared/room.ts';
 import type { MoveMode, QualityId, RtFeature } from './ui/api.ts';
@@ -34,9 +35,16 @@ async function boot(): Promise<void> {
     building('Starting the city');
     addEventListener('pagehide', () => building(false));
   }
-  sendAway(); const back = comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined), asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place }), start = asked ?? { ...PLACES[0]! };
+  sendAway(); const back = comeBack(), id = q.get('place') ?? '', place = PLACES.find((p) => p.id === id) ?? (id.startsWith('metro.') ? { ...PLACES[0]!, id } : undefined);
+  let asked: Spot | undefined = back?.spot ?? (q.has('x') ? { ...(place ?? PLACES[0]!), x: num('x', 0), z: num('z', 0), yaw: num('yaw', 0), pitch: num('pitch', 0), y: q.has('y') ? num('y', 30) : undefined, level: q.has('level') ? num('level', -8) : undefined } : place && { ...place });
   if (!navigator.gpu) throw new NoWebGpu('This browser has no WebGPU'); // before it loads a city that it cannot show
-  if (!pocket) fetchFirst(); const files = fetchCity(); if (q.get('ui') !== '0') openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
+  if (!pocket) fetchFirst(); const files = fetchCity();
+  if (!asked && q.get('darwin') === '1') {
+    const f = ikea((await files).buildings);
+    if (f) asked = { ...PLACES[0]!, x: f.door.x + 3.8 * f.nx + 0.65 * f.tx, z: f.door.z + 3.8 * f.nz + 0.65 * f.tz, yaw: Math.atan2(f.nx, f.nz), pitch: -0.455 };
+  }
+  const start = asked ?? { ...PLACES[0]! };
+  if (q.get('ui') !== '0') openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
   const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), W = window as unknown as Record<string, unknown>;
   const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone(() => { untilThen(sim); engine.device.fire('destroy'); chip.destroy(); });
   if (q.has('debug')) (await import('./dev/gpu-debug.ts')).traceGpuErrors((engine.device as unknown as { wgpu: GPUDevice }).wgpu);
