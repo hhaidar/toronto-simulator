@@ -40,7 +40,7 @@ export const TOWER_NAMES: TowerName[] = [
   { of: 'w366234303', t: 'S', cut: 'black', ink: 'white', h: 6, on: [], spots: [[201.4, 266, -269.8, 0], [181.8, 266, -192.3, 180]] }, { of: 'w366234303', t: 'Scotiabank', cut: 'sans', ink: 'white', h: 1.1, on: [], spots: [[201.4, 262.9, -269.8, 0], [181.8, 262.9, -192.3, 180]] },
   { of: 'w176969075', t: 'Scotiabank', cut: 'black', ink: 'red', h: 2.6, on: ['N', 'W'], u: -1 },
   { of: 'w680567507', t: 'CIBC', cut: 'black', ink: 'red', h: 3.4, on: ['S', 'E'], u: 0.8, drop: 3.6, top: 236 },
-  { of: 'w27767634', ...TD, h: 3.5, on: ['S'], u: -0.96, drop: 2.6 }, { of: 'w141693951', ...TD, h: 3.5, on: ['N'], u: 0.96, drop: 2.6 }, { of: 'w686163960', ...TD, h: 4.4, on: [], spots: [[-354, 225, 130.3, 180], [-354, 225, 90.6, 0]] },
+  { of: 'w27767634', ...TD, h: 3.5, on: ['S'], u: -0.96, drop: 2.6 }, { of: 'w141693951', ...TD, h: 3.5, on: ['N'], u: 0.96, drop: 2.6 }, { of: 'w686163960', ...TD, h: 4.4, on: [], spots: [[-353, 222.5, 130.4, 180], [-353, 222.5, 90.5, 0], [-363.1, 222.5, 108, 270], [-304.6, 176, 110.4, 90]] },
   { of: 'w44076453', t: 'RBC', cut: 'black', ink: 'white', h: 3, on: ['S', 'N'], u: -0.92, drop: 3, top: 175, board: ['blue', 0.5] }, { of: 'w231268036', t: 'RBC', cut: 'black', ink: 'white', h: 2.6, on: ['S', 'N'], u: -0.92, drop: 2.6, board: ['blue', 0.5] },
   { of: 'w25108215', t: 'KPMG', cut: 'black', ink: 'white', h: 3.4, on: ['N', 'S', 'W'], u: -0.7, drop: 2.6 }, { of: 'w300884213', t: 'Deloitte', cut: 'sans', ink: 'white', h: 3, on: ['N', 'S', 'E'], u: -0.7, drop: 2.6, tail: ['.', 'green'] },
   { of: 'w367347131', t: 'EY', cut: 'black', ink: 'gold', h: 4, on: ['E', 'S'], u: 0.7, drop: 3, top: 180 },
