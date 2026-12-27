@@ -15,6 +15,11 @@ varying @interpolate(flat, either) vN: vec3f;
 varying @interpolate(flat, either) vA: vec4f; // plant colour, card seed, share in the blend, 0 leaves 1 wood 2 twigs 3 grass
 varying @interpolate(flat, either) vB: vec4f; // light from the sun, shade (leaves: how squarely their mass is seen there), kind, half size in metres
 varying @interpolate(flat, either) vC: vec4f; // middle of the crown, height of the plant
+/** No part of a ball of radius r around c can be in the picture. */
+fn outside(c: vec3f, r: f32) -> bool {
+  let m = frame.viewProj; let p = m * onLand(c); let wide = vec2f(length(vec3f(m[0].x, m[1].x, m[2].x)), length(vec3f(m[0].y, m[1].y, m[2].y)));
+  return p.w < -r || any(abs(p.xy) > vec2f(p.w) + r * (1.0 + wide));
+}
 fn turned(m: vec3f, a: vec2f) -> vec3f { return vec3f(m.x * a.x - m.z * a.y, m.y, m.x * a.y + m.z * a.x); }
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
@@ -22,7 +27,7 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
   let foot = vec3f(t.x, treeFoot(trees[id]), t.y); let c = foot + vec3f(0.0, k.z * h, 0.0); let q = u32(input.aCorner.z); let seed = hashU2(id, q); let bare = frame.misc.z > 2.5 && kind != 2u; let near = select(uniform.reach, uniform.reachLow, isLow(kind)); let share = 1.0 - smoothstep(near * CHANGE.y, near, distance(frame.camPos.xz, foot.xz));
   let sway = vec3f(cos(frame.wx1.w), 0.0, sin(frame.wx1.w)) * frame.wx1.z * (0.6 + 0.4 * sin(frame.camPos.w * 1.7 + turn));
   var w = vec3f(0.0); o.vC = vec4f(c, h); o.vUv = input.aCorner.xy; o.vA = vec4f(hue, hash1(seed, 9u), share, 1.0); o.vB = vec4f(0.7, 0.8, f32(kind), 0.1); o.vN = vec3f(0.0, 1.0, 0.0);
-  if (share <= 0.0 || (kind == 7u && q >= TUFTS)) { o.position = vec4f(0.0, 0.0, -1.0, 1.0); o.vW = foot; return o; }
+  if (share <= 0.0 || (kind == 7u && q >= TUFTS) || outside(c, 1.2 * h + 1.0)) { o.position = vec4f(0.0, 0.0, -1.0, 1.0); o.vW = foot; return o; }
   if (kind == 7u) { let f = TAU * hash1(seed, 1u); let side = vec3f(cos(f), 0.0, sin(f)); let out_ = vec3f(-side.z, 0.0, side.x) * (2.0 * hash1(seed, 2u) - 1.0); let e = input.aCorner.y * 0.5 + 0.5; let tall = h * (0.72 + 0.34 * hash1(seed, 3u)); let wide = 0.42 * h * (0.7 + 0.5 * hash1(seed, 4u));
     w = foot + out_ * 0.55 * h + side * (input.aCorner.x * wide + (hash1(seed, 5u) - 0.5) * 0.7 * h) + vec3f(0.0, tall * e - 0.04, 0.0) + (out_ * 0.35 * h + sway * 0.035 * h) * e * e; o.vA = vec4f(rnd, hash1(seed, 9u), share, 3.0); o.vB = vec4f(0.55 + 0.45 * e, 0.45 + 0.55 * e, hue, wide); o.vN = normalize(vec3f(0.0, 1.0, 0.0) + normalize(frame.camPos.xyz - foot) * 0.6); o.vW = w; o.position = frame.viewProj * onLand(w); return o; }
   let y0 = select(0.30, 0.06, kind == 2u || kind == 4u || kind == 5u); let top = foot + vec3f((hash1(id, 1u) - 0.5) * 0.06 * h, h * (k.z + select(0.02, 0.36, kind == 2u || kind == 3u)), (hash1(id, 2u) - 0.5) * 0.06 * h);
@@ -67,12 +72,13 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     var cover = sat(stem / px * 2.0) * smoothstep(px, 0.0, x * 0.42 - stem); if (x < reach) { cover = max(cover, sat(0.0065 / px) * smoothstep(px, 0.0, shoot - 0.0045)); cover = max(cover, 0.7 * sat(0.0045 / px) * smoothstep(px, 0.0, fine - 0.002) * smoothstep(0.05, 0.3, x)); }
     if (fract(dither / max(input.vA.z, 1e-3) * 7.13) > cover) { discard; } s.albedo = wildColour(rnd, 0u, 3u); s.sun = 0.85; s.ao = 0.9;
   } else if (part < 0.5) { // a spray of leaves
+    if (dot(uv, uv) > 1.16) { discard; } // (whatever the noise says below)
     let C = input.vC.xyz; let h = input.vC.w; let k = KIND[kind]; let at = input.vW - C; var ww = normalize(frame.camPos.xyz - C); ww *= ww; ww *= ww; ww /= ww.x + ww.y + ww.z; let clump = select(0.15, 0.42, isLow(kind)) * (0.85 + 0.3 * rnd); let tone = leaves(input.vW, clump, fp, ww);
     if (1.0 - dot(uv, uv) < 0.85 * tone.y - 0.16) { discard; } // ragged at the rim
     let grid = max(select(7.0, 9.0, kind == 2u), input.vB.w / 0.145); let q = uv * grid + input.vA.y * 31.0; let small = input.vB.w / grid; let whole = smoothstep(small * 0.45, small * 0.75, fp); var shade = 1.0; var hit = 0.0; // from where a leaf is a pixel on it is a surface with a pattern
     if (whole < 1.0) {
-      for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { let g = floor(q) + vec2f(f32(i), f32(j)); let hh = hashU2(bitcast<u32>(i32(g.x)), bitcast<u32>(i32(g.y))); let a = TAU * hash1(hh, 1u); let d = q - g - vec2f(0.15 + 0.7 * hash1(hh, 2u), 0.15 + 0.7 * hash1(hh, 3u)); let e = vec2f(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
-        let mid = (g + 0.5 - input.vA.y * 31.0) / grid; if (length(mid) > 0.93 - 0.35 * hash1(hh, 4u)) { continue; } let slim = select(0.42, 0.13, kind == 2u || kind == 1u); if (abs(e.y) < slim * (1.0 - sq(e.x / 0.78)) && abs(e.x) < 0.78 && hash1(hh, 5u) >= hit * 0.999) { hit = hash1(hh, 5u) + 0.001; shade = 0.75 + 0.5 * hash1(hh, 6u) + 0.25 * e.y / slim; } } }
+      for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { let g = floor(q) + vec2f(f32(i), f32(j)); let mid = (g + 0.5 - input.vA.y * 31.0) / grid; if (dot(mid, mid) > 0.8649) { continue; } let hh = hashU2(bitcast<u32>(i32(g.x)), bitcast<u32>(i32(g.y))); let d = q - g - vec2f(0.15 + 0.7 * hash1(hh, 2u), 0.15 + 0.7 * hash1(hh, 3u)); if (dot(d, d) > 0.609) { continue; } let a = TAU * hash1(hh, 1u); let e = vec2f(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
+        if (length(mid) > 0.93 - 0.35 * hash1(hh, 4u)) { continue; } let slim = select(0.42, 0.13, kind == 2u || kind == 1u); if (abs(e.y) < slim * (1.0 - sq(e.x / 0.78)) && abs(e.x) < 0.78 && hash1(hh, 5u) >= hit * 0.999) { hit = hash1(hh, 5u) + 0.001; shade = 0.75 + 0.5 * hash1(hh, 6u) + 0.25 * e.y / slim; } } }
       if (hit <= 0.0) { if (fract(dither / max(input.vA.z, 1e-3) * 7.13) >= whole) { discard; } } shade = mix(shade, 1.0, whole);
     }
     // from here on as on the plain plant: colour, the side away from the sun, the underside, the gaps between the masses

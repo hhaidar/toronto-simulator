@@ -11,8 +11,9 @@ import type { RoadSignsFile } from '../../src/world/roadsigns-types.ts';
 import { VALLEY } from '../../src/shared/valley.ts';
 import { ARMS, loadScene } from '../data/extras/scene.ts';
 import { loadSite } from '../data/extras/site.ts';
-import { Ways } from '../data/drive-clear.ts';
-import { buffer, diff, fromPath, inter, pieces, PointGrid, polySet, r2, setArea, shoelace, type Paths } from '../data/streets-geom.ts';
+import { drive, Ways } from '../data/drive-clear.ts';
+import { F } from '../../src/sim/lanes.ts';
+import { buffer, closing, diff, disc, fromPath, inter, pieces, PointGrid, polySet, polysToSet, r2, setArea, shoelace, toPolys, union, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 
 if (!VALLEY) throw new Error('only for SHEET=valley');
@@ -39,7 +40,8 @@ if (process.argv.includes('--late')) {
   /** A road up there that something as high as y would come through. */ const under = (x: number, z: number, y: number): boolean => { for (const q of axis.within(x, z, 3)) if (q.v > 3 && q.v < y + 0.3) return true; return false; };
   const off: [number, number][] = []; for (const [id, l] of Object.entries(extras.things)) if (/tram_pole/.test(id)) extras.things[id] = l.filter((q) => { if (!under(q[0]!, q[2]!, 8)) return true; off.push([q[0]!, q[2]!]); poles++; return false; });
   extras.wires = extras.wires.filter((w) => { for (let i = 3; i + 2 < w.length; i += 3) if (off.some(([x, z]) => Math.hypot(w[i]! - x, w[i + 2]! - z) < 0.6)) { wires++; return false; } return true; });
-  if (!process.argv.includes('--dry')) { await Bun.write(file, JSON.stringify(signs)); await Bun.write(baked('extras.json'), JSON.stringify(extras)); await Bun.write(path, JSON.stringify(s)); } console.log(`${moved} sign posts moved, ${poles} poles and ${wires} wires taken away under ramps`); process.exit(0);
+  let carts = 0; for (const [id, l] of Object.entries(extras.things)) if (/^(cart|dumpster|bin|crate)/.test(id)) extras.things[id] = l.filter((q) => { const n = nearest(q[0]!, q[2]!), ok = !n || n.d > 2.2; if (!ok) carts++; return ok; });
+  if (!process.argv.includes('--dry')) { await Bun.write(file, JSON.stringify(signs)); await Bun.write(baked('extras.json'), JSON.stringify(extras)); await Bun.write(path, JSON.stringify(s)); } console.log(`${moved} sign posts moved, ${poles} poles and ${wires} wires taken away under ramps, ${carts} carts out of the street`); process.exit(0);
 }
 const gone = { signals: new Set<number>(), furniture: new Set<number>(), lamps: new Set<number>(), trees: new Set<number>() };
 s.signals.forEach((q, i) => {
@@ -53,7 +55,9 @@ s.furniture.forEach((q, i) => {
   gone.furniture.add(i);
 });
 s.lamps.forEach((q, i) => {
-  const [x, z] = q; if (!near(x, z, 2)) return; const [ax, az] = away(x, z), d = Math.min(...[...axis.within(x, z, 3)].map((p) => p.d)), need = 1.3 + 0.14 + 0.32; if (d >= need) return; q[0] = r2(x + ax * (need - d)); q[1] = r2(z + az * (need - d)); said.push(`lamp ${i} by ${(need - d).toFixed(2)} m`);
+  const [x, z] = q; if (!near(x, z, 2)) return; const [ax, az] = away(x, z), d = Math.min(...[...axis.within(x, z, 3)].map((p) => p.d)), need = 1.3 + 0.14 + 0.5; if (d >= need) return; const least = (u: number, v: number): number => Math.min(99, ...[...axis.within(u, v, 4)].map((p) => p.d)); let px = r2(x + ax * (need - d)), pz = r2(z + az * (need - d));
+  if (least(px, pz) < need - 0.06) { let far = Infinity; for (let r = 2; r < 9 && far === Infinity; r += 0.5) for (let k = 0; k < 24; k++) { const u = x + Math.cos(k * Math.PI / 12) * r, v = z + Math.sin(k * Math.PI / 12) * r; if (least(u, v) > need + 0.4 && ground(u, v, 0.8)) { far = r; px = r2(u); pz = r2(v); break; } } if (far === Infinity) { gone.lamps.add(i); return; } } // it stood between two lanes
+  q[0] = px; q[1] = pz; said.push(`lamp ${i} by ${Math.hypot(px - x, pz - z).toFixed(2)} m`);
 });
 
 // ---- what belongs to the roads themselves: feet of bridges, barrels, rails and walls beside a lane, the towers of the power line
@@ -70,6 +74,14 @@ const barrels = s.barrels?.length ?? 0; if (s.barrels) s.barrels = s.barrels.fil
 /** Moves the corners of a line that come too close to a lane, straight away from it. */
 const push = (l: number[], from: number, step: number, wide: number): void => { for (let i = from; i < l.length; i += step) for (let k = 0; k < 3; k++) { const b = lane(l[i]!, l[i + 2]!, l[i + 1]! - 0.9, l[i + 1]! + 0.9, HALF + wide); if (!b || b.d < 0.3) break; const by = (HALF + wide + 0.02) / b.d; l[i] = r2(b.x + (l[i]! - b.x) * by); l[i + 2] = r2(b.z + (l[i + 2]! - b.z) * by); if (!k) bent++; } };
 for (const g of s.guards ?? []) push(g as number[], 1, 4, 0.14); for (const b of s.barriers ?? []) push(b as number[], 0, 3, 0.34);
+/** The striped head of a rail that ends at a street stands farther out than the rail: where a lane passes it, the rail ends a little earlier. Two metres of it stay in any case. */
+let heads = 0; for (const g of (s.guards ?? []) as number[][]) for (const last of [false, true]) {
+  if (((last ? g[0]! >> 2 : g[0]!) & 3) !== 2 || g[0]! & (last ? 32 : 16)) continue; const at = (k: number): number => 1 + 4 * (last ? (g.length - 1) / 4 - 1 - k : k); let cut = 0;
+  const was = [...g], bad = (): boolean => !!lane(g[at(0)]!, g[at(0) + 2]!, g[at(0) + 1]! - 0.9, g[at(0) + 1]! + 0.9, HALF + 0.95); if (!bad()) continue;
+  for (; cut < 10 && bad(); cut++) { const a = at(0), b = at(1), x = g[a]!, z = g[a + 2]!, L = Math.hypot(g[b]! - x, g[b + 2]! - z), n = (g.length - 1) / 4; if (L < 0.4) { if (n <= 3) break; g.splice(a, 4); continue; } if (n <= 2 && L < 2.3) break; const t = 0.3 / L; for (const k of [0, 1, 2]) g[a + k] = r2(g[a + k]! + (g[b + k]! - g[a + k]!) * t); }
+  if (bad()) { g.splice(0, g.length, ...was); const a = at(0), n = lane(g[a]!, g[a + 2]!, g[a + 1]! - 0.9, g[a + 1]! + 0.9, HALF + 0.55); g[0] = g[0]! | (last ? 32 : 16); if (n && n.d > 0.3) { const by = (HALF + 0.57) / n.d; g[a] = r2(n.x + (g[a]! - n.x) * by); g[a + 2] = r2(n.z + (g[a + 2]! - n.z) * by); } } // it runs beside the lane: only its end leans away
+  heads++;
+}
 for (const l of s.power ?? []) for (let i = 0; i < l.pts.length; i += 2) for (let k = 0; k < 4; k++) { const b = lane(l.pts[i]!, l.pts[i + 1]!, -Infinity, Infinity, 5.4); if (!b || b.d < 0.3) break; const by = 5.45 / b.d; l.pts[i] = r2(b.x + (l.pts[i]! - b.x) * by); l.pts[i + 1] = r2(b.z + (l.pts[i + 1]! - b.z) * by); if (!k) said.push('a tower of the power line'); }
 
 type Tree = StreetsFile['trees'][number];
@@ -99,9 +111,33 @@ for (const e of s.edges) {
     b.outer = ring; b.frontage = front; cut.push(`${e.name || e.cls} ${(all - setArea(left)).toFixed(0)} m²`);
   }
 }
+// ---- where a wheel would run over a kerb, a lawn or a car park, the street gets the piece that it lacks, and what lies there gives way
+const run = drive(s, scene, { width: 2.6, tall: 3.4, margin: 0.14 }), open = new Set(run.ends.map((q) => q.lane)), patch: Paths[] = []; let pave = 0;
+for (const q of run.flaws) {
+  if (q.kind !== 'kerb' || !/Walk|Grass|Lot|Kerb|Plaza/.test(q.on) || run.net.flag[q.lane]! & (F.Elevated | F.Bike | F.Rail)) continue; const L = Math.hypot(q.x1 - q.x, q.z1 - q.z);
+  if (open.has(q.lane) && L < 3) { const n = run.net, a = n.p0[q.lane]!, b = a + n.pn[q.lane]! - 1; if ([a, b].some((k) => Math.hypot(n.X[k]! - q.x, n.Z[k]! - q.z) < 2)) continue; } // (the edge of the map)
+  let dx = (q.x1 - q.x) / (L || 1), dz = (q.z1 - q.z) / (L || 1), mid: number[] = []; for (let i = 0; i < way.N; i++) if (way.el[i] === q.lane) { const d = Math.min(Math.hypot(way.px[i]! - q.x, way.pz[i]! - q.z), Math.hypot(way.px[i]! - q.x1, way.pz[i]! - q.z1)); if (d < 1.6 || (L > 1 && (way.px[i]! - q.x) * dx + (way.pz[i]! - q.z) * dz > 0 && (way.px[i]! - q.x1) * dx + (way.pz[i]! - q.z1) * dz < 0 && Math.abs((way.px[i]! - q.x) * dz - (way.pz[i]! - q.z) * dx) < 3)) mid.push(way.px[i]!, way.pz[i]!); }
+  if (mid.length >= 4) { patch.push(buffer([mid], 1.55, 'round')); pave++; }
+}
+if (patch.length) {
+  const all = union(...patch); type P = { outer: number[]; holes?: number[][] }; const box = pieces(all).map((p) => { const [a, b, c, d] = around(fromPath(p[0]!)); return { p, a, b, c, d }; });
+  const meets = (q: P): Paths => { const [a, b, c, d] = around(q.outer), l = box.filter((o) => o.a < b && o.b > a && o.c < d && o.d > c).map((o) => o.p); return l.length ? union(...l) : []; };
+  const road = s.road as P[], left = new Set(box); let into = 0;
+  for (let i = 0; i < road.length; i++) { const was = polySet([[road[i]!.outer, ...(road[i]!.holes ?? [])]]), mine = [...left].filter((o) => { const [a, b, c, d] = around(road[i]!.outer); return o.a < b && o.b > a && o.c < d && o.d > c && setArea(inter(o.p, was)) > 0.05; }); if (!mine.length) continue; for (const o of mine) left.delete(o); const now = toPolys(union(was, ...mine.map((o) => o.p))) as P[]; into += mine.length; road.splice(i, 1, ...now); i += now.length - 1; }
+  for (const key of ['sidewalk', 'plaza', 'grass', 'lot'] as const) { const l = (s[key] ?? []) as P[], out: P[] = []; for (const q of l) { const m = meets(q); if (!m.length || setArea(inter(polySet([[q.outer]]), m)) < 0.01) out.push(q); else out.push(...(toPolys(diff(polySet([[q.outer, ...(q.holes ?? [])]]), m)) as P[]).filter((r) => Math.abs(shoelace(r.outer)) > 0.3)); } (s as unknown as Record<string, P[]>)[key] = out; }
+  said.push(`${pave} pieces of street laid (${setArea(all).toFixed(0)} m², ${into} joined on)`);
+}
+// two pavements that end hardly more than a step apart leave a slit with nothing in it, whose kerb makes a spike out into the lane: it is filled
+let gaps = 0; for (const h of run.hits) {
+  if (h.y1 > 0.5 || h.road > 2 || !/^ground/.test(h.what)) continue; const here = disc(h.x, h.z, 6); type P = { outer: number[]; holes?: number[][] };
+  const set = (l: P[] | undefined): Paths => inter(union(polysToSet((l ?? []).filter((q) => { const [a, b, c, d] = around(q.outer); return h.x > a - 6 && h.x < b + 6 && h.z > c - 6 && h.z < d + 6; }))), here), road = set(s.road), land = union(set(s.sidewalk), set(s.grass), set(s.plaza)); if (!land.length) continue;
+  const slits = pieces(inter(diff(closing(land, 1.1), land, road), disc(h.x, h.z, 3))).filter((p) => { const A = setArea(p), [u, v, w, e] = around(fromPath(p[0]!)); return A > 0.03 && A < 4 && !lane((u + v) / 2, (w + e) / 2, -1, 1, 1.35); }); if (!slits.length) continue;
+  s.sidewalk.push(...(toPolys(union(...slits), 0.02) as typeof s.sidewalk)); gaps += slits.length;
+}
+if (gaps) said.push(`${gaps} slits between pavements filled`);
 const without = <T>(l: T[], g: Set<number>): T[] => l.filter((_, i) => !g.has(i));
-s.signals = without(s.signals, gone.signals); s.furniture = without(s.furniture, gone.furniture); s.trees = without(s.trees, gone.trees);
+s.signals = without(s.signals, gone.signals); s.lamps = without(s.lamps, gone.lamps); s.furniture = without(s.furniture, gone.furniture); s.trees = without(s.trees, gone.trees);
 if (!process.argv.includes('--dry')) await Bun.write(path, JSON.stringify(s));
 if (cut.length && !process.argv.includes('--dry')) await Bun.write(baked('buildings.json'), JSON.stringify(houses));
-console.log(`${feet} feet and ${ends} beams of bridges, ${barrels - (s.barrels?.length ?? 0)} barrels, ${bent} corners of rails and walls`);
+console.log(`${feet} feet and ${ends} beams of bridges, ${barrels - (s.barrels?.length ?? 0)} barrels, ${bent} corners of rails and walls, ${heads} heads of rails`);
 console.log(`${said.join(', ')}; houses: ${cut.join(', ') || 'none'}\nin the way of a lane: ${said.length} things moved, ${gone.signals.size} signals and ${gone.furniture.size} other things taken away; ${bad.length} trees, of which ${turned} turned round, ${stepped} moved, ${smaller} smaller, ${gone.trees.size} felled`);

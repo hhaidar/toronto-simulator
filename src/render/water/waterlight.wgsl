@@ -117,7 +117,8 @@ fn water(px: vec2i, gn: vec4f) -> Water {
   // already on screen. Open water still mirrors the sky, sun and moon.
   let lake = textureLoad(gbV, px, 0).w > 0.5; let rays = (frame.count.y & 16u) == 0u || (frame.count.y & 1u) != 0u;
 #ifdef WOODS
-  if (!lake) { traced = overTheRiver(ro, rd, sky, pixel, sd, seed.y, rays) * fm; } else
+  // (the map of the shore knows neither the mouth of the river nor the banks and trees around it: there the harbour mirrors like the river, and farther out one pixel after the other goes over)
+  if (!lake || distance(P.xz, vec2f(-1620.0, 4745.0)) < 500.0 + 400.0 * turn) { traced = overTheRiver(ro, rd, sky, pixel, sd, seed.y, rays) * fm; } else
 #endif
   if (rays) {
     traced = inTheWay(ro, rd, sky, pixel, sd, seed.y, shore) * fm;
@@ -136,6 +137,10 @@ fn water(px: vec2i, gn: vec4f) -> Water {
     // light that went in and came back out: green when clear, grey once the wind has stirred up silt and bubbles
     let sun = frame.keyCol.rgb * max(L.y, 0.0) / PI * lit * mix(0.2, 1.0, disc); let murk = exp(-max(shore, 0.0) / 45.0); let stir = smoothstep(4.5, 13.0, frame.wx1.z);
     var body = (frame.ambUp.rgb + sun * 0.7) * mix(mix(vec3f(0.0085, 0.0315, 0.0335), vec3f(0.016, 0.036, 0.028), murk), vec3f(0.0175, 0.0225, 0.0205), stir);
+#ifdef WOODS
+    // the Don brings its silt along: before its mouth the harbour is as brown as the river, and clears farther out
+    body = mix(body, (frame.ambUp.rgb + sun * 0.63) * vec3f(0.049, 0.046, 0.025), exp(-sq(max(distance(P.xz, vec2f(-1620.0, 4745.0)) - 150.0, 0.0) / 330.0)));
+#endif
     body += frame.keyCol.rgb * lit * vec3f(0.004, 0.022, 0.017) * sat((P.y - LAKE_Y) * 4.0) * sq(sat(dot(-V.xz, L.xz))); c += body * (1.0 - fm);
     c = mix(c, (sun + frame.ambUp.rgb) * 0.72, foam);
   }

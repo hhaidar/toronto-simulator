@@ -137,7 +137,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const farLand = tidy(opening(diff(big, sea), 4), 3, 900), water = diff(big, farLand, near), farWater = inter(water, offset(opening(water, 2), 2.5, 'miter')); // (without slivers along the frame)
   const heads = polySet(HEADS.map(([x0, z0, x1, z1]) => [[x0, z0, x1, z0, x1, z1 + 1, x0, z1 + 1]])); // decks over the heads of the slips are no land (shared/slips.ts)
   let lake = dropSmall(closing(union(slips, AROUND.own ? farWater : [], heads), 0.3, 'miter'), 30, 12); // (a sheet inland gets all that lies around it from tools/data/harbour.ts)
-  const inland = VALLEY ? diff(lake, rect(-HZ, INLAND, HZ, 9000)) : []; if (VALLEY) lake = diff(lake, inland); // (rivers and ponds of the valley: tools/valley/ponds.ts)
+  const inland = VALLEY ? diff(lake, rect(-HZ, INLAND, HZ, 9000)) : []; if (VALLEY) lake = diff(closing(union(lake, inter(union(...areas(o, (t) => t.natural === 'water' && t.amenity !== 'fountain' && !below(t) && !aboveGround(t) && (/^(river|canal|harbour)$/.test(t.water ?? '') || !t.water)).filter((a) => a.tags.water || setArea(a.set) > 2000).map((a) => a.set)), inter(near, rect(-HZ, INLAND, HZ, 9000)))), 0.8, 'miter'), inland); // (rivers and ponds of the valley: tools/valley/ponds.ts)
   const land = union(diff(near, lake), road, cyclePaths(o, true)); // Queens Quay and the trail beside it bridge the heads of the slips
 
   // --- narrow land sticking out into the harbour is a pier or a dock, not pavement
@@ -166,7 +166,8 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   // --- squares
   const plazaAreas = areas(o, (t) => !aboveGround(t) && (!below(t) || campus(t)) && t.surface !== 'grass' && t.surface !== 'wood' && !t.building && ((t.highway === 'pedestrian' && (t.area === 'yes' || t.type === 'multipolygon')) || t.place === 'square' || t.leisure === 'plaza'));
   const pool0 = areas(o, (t) => !aboveGround(t) && !below(t) && (t.natural === 'water' || t.amenity === 'fountain' || !!t.water) && t.water !== 'basin' && t.leisure !== 'swimming_pool' && !t.building);
-  const pool = dropSmall(tidy(diff(inter(union(...pool0.map((a) => a.set), polySet(MEDIAN_POOLS.map((l) => [l]))), land), road, offset(lake, 1), buildings), 0.05), 6, 0.5);
+  const wild = VALLEY ? union(...pool0.filter((a) => /^(river|canal|harbour|pond)$/.test(a.tags.water ?? '') && a.tags.amenity !== 'fountain').map((a) => a.set)) : []; // (the Don, the harbour and ponds are no basins: tools/valley digs them, and a scrap that it leaves out is a meadow)
+  const pool = dropSmall(tidy(diff(inter(union(...pool0.map((a) => a.set), polySet(MEDIAN_POOLS.map((l) => [l]))), land), wild, road, offset(lake, 1), buildings), 0.05), 6, 0.5);
   boardwalk = diff(boardwalk, pool);
 
   // --- lawns: mapped grass, plus parks whose inside is not mapped in detail (minus their paths)
@@ -189,7 +190,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
   const laid = union(greenSet, polySet(LAWNS.map((l) => [l]))), onIsle = diff(inter(laid, isles), offset(walled, 0.35, 'miter'), offset(road, 0.5), boardwalk, pool, buildings, fixed), deep = offset(onIsle, -0.6, 'miter');
   const through = deep.length ? paths.flat().filter((l) => setArea(inter(buffer([l], 0.05), deep)) > 0.15) : [];
   let grass = diff(union(laid, diff(union(...lawns), plaza0)), isles, pathSet, road, offset(road, 0.25), boardwalk, pool, buildings, fixed);
-  if (VALLEY) grass = union(grass, diff(inland, road, plaza0, buildings, boardwalk, pool));
+  if (VALLEY) grass = union(grass, diff(inter(union(inland, wild), land), road, plaza0, buildings, boardwalk, pool));
   grass = dropSmall(tidy(opening(inter(grass, land), 0.35), 0.07), 4, 1.5);
   grass = union(grass, dropSmall(tidy(diff(onIsle, buffer(through, 1.1)), 0.04), 4, 1.5), walled);
 

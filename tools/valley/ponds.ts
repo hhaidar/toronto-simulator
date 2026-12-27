@@ -11,7 +11,7 @@ import { diff, dropSmall, Field, inter, offset, rect, setArea, tidy, toPolys, un
 import { groundAt } from './ground.ts';
 
 /** Height above the sea that counts as zero (as in heights.ts), square metres from which on it is a pond, metres that the drawn water reaches under its banks, and how far the banks reach. */
-const SHORE = 76.6, LEAST = 260, UNDER = 1.6, R = 9;
+const SHORE = 76.6, LEAST = 120, UNDER = 1.6, R = 9;
 export interface Pond { y: number; set: Paths }
 
 export function ponds(osm: Osm): Pond[] {

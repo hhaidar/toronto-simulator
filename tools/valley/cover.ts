@@ -8,8 +8,9 @@ import type { StreetsFile } from '../../src/shared/city-types.ts';
 import type { RiseFile } from '../../src/shared/rise.ts';
 import { F } from '../../src/sim/lanes.ts';
 import { setValley, valley, VALLEY, valleyAt, type ValleyFile } from '../../src/shared/valley.ts';
-import { buffer, closing, diff, disc, dropSmall, inter, offset, polysToSet, polySet, setArea, tidy, toPolys, union, type Line, type Paths } from '../data/streets-geom.ts';
+import { buffer, closing, diff, disc, dropSmall, inter, offset, opening, polysToSet, polySet, setArea, tidy, toPolys, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { layRoads } from '../../src/sim/prebuilt.ts';
+import { corePaths } from '../lib/core.ts';
 import { baked } from '../lib/where.ts';
 import { hollow } from './mesh.ts';
 
@@ -48,5 +49,7 @@ const within = (set: Paths): ((x: number, z: number) => boolean) => { const l = 
 const still = [s.trees.length, s.lamps.length], paving = polysToSet(s.road), root = within(offset(paving, 0.7)), foot_ = within(offset(paving, 0.2)); s.trees = s.trees.filter(([x, z]) => !root(x, z)); s.lamps = s.lamps.filter(([x, z]) => !foot_(x, z));
 // pieces of pavement that touch are one: each has a kerb all round
 const apart = s.road.length; s.road = toPolys(tidy(closing(union(polysToSet(s.road)), 0.04), 0.005), 0.3);
+// below a ramp that has risen a little there is ground again: without it one looks through to the lake, whose water runs on below the city
+const bare = dropSmall(opening(diff(corePaths(0), union(...(['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool', 'lake'] as const).map((k) => polysToSet(s[k]))), deep, ribbons((y) => Math.abs(y) < 0.5)), 0.05, 'miter'), 0.3); s.grass.push(...toPolys(bare, 0.3));
 await Bun.write(baked('streets.json'), JSON.stringify(s)); await Bun.write(baked('rise.json'), JSON.stringify(rise));
-console.log(`${setArea(floor).toFixed(0)} m² of pavement got a floor in ${more.length} pieces, ${setArea(slits).toFixed(1)} m² of slits closed, ${setArea(funnel).toFixed(0)} m² at the mouths of ramps, ${apart} pieces of road joined to ${s.road.length}, ${wider.toFixed(0)} m² for turns, ${setArea(laid).toFixed(0)} m² where a road passes the height of the street, ${gone.toFixed(0)} m² of street taken off low roads; ${had[0]! - still[0]!} trees and ${had[1]! - still[1]!} lamps below high roads left out, ${still[0]! - s.trees.length} and ${still[1]! - s.lamps.length} that stood in the pavement`); process.exit(0);
+console.log(`${setArea(bare).toFixed(0)} m² of ground below ramps, ${setArea(floor).toFixed(0)} m² of pavement got a floor in ${more.length} pieces, ${setArea(slits).toFixed(1)} m² of slits closed, ${setArea(funnel).toFixed(0)} m² at the mouths of ramps, ${apart} pieces of road joined to ${s.road.length}, ${wider.toFixed(0)} m² for turns, ${setArea(laid).toFixed(0)} m² where a road passes the height of the street, ${gone.toFixed(0)} m² of street taken off low roads; ${had[0]! - still[0]!} trees and ${had[1]! - still[1]!} lamps below high roads left out, ${still[0]! - s.trees.length} and ${still[1]! - s.lamps.length} that stood in the pavement`); process.exit(0);

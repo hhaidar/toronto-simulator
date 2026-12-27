@@ -81,6 +81,7 @@ export class Wood {
     };
     // where fewer stand again the line goes out as slowly as one walks away from it, or a whole slope would change at once
     const calm = (k: number, R: number): number => (this.now[k] = gone > 60 ? R : Math.min(R, this.now[k]! + gone * 0.4)), reach = calm(0, pick(false, NEAREST, REACH)), low = LOWEST ? calm(1, pick(true, LOWEST, REACH_LOW)) : 0;
+    if (LOWEST && m) { const far2 = (i: number): number => (t[i * 4]! - cam.x) ** 2 + (t[i * 4 + 1]! - cam.z) ** 2; this.list.subarray(0, m).sort((a, b) => far2(a) - far2(b)); } // grass at one's feet before the trees that it hides
     if (m) upload(this.picked, this.list); this.near.visible = m > 0; this.near.instancingCount = m; for (const q of [this.near, this.plain]) { q.setParameter('reach', reach); if (LOWEST) q.setParameter('reachLow', low); }
   }
 }

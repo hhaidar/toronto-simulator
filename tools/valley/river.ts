@@ -13,6 +13,8 @@ import { reliefAt } from './relief.ts';
 
 /** Height above the sea that counts as zero (as in heights.ts), metres between two stations, metres that the drawn water reaches under its banks. */
 const SHORE = 76.6, EVERY = 12, UNDER = 2.4;
+/** From here to where the harbour begins the river is as wide as the map has it, up to so many metres on each side of its middle; further up its outline and its line do not always fit together. */
+const WIDE = { from: INLAND - 30, to: 4725, most: 95, else: 34 };
 /** Half its width where the map has no outline. */
 const HALF = (name: string): number => (/Creek/.test(name) ? 2.6 : /Branch/.test(name) ? 6.2 : 11.5);
 /** x, z, height of the water, metres of it to the left and to the right of the line, looking downstream. */
@@ -33,7 +35,7 @@ export function rivers(osm: Osm): Station[][] {
     for (let k = 0, i = 0; k <= n; k++) {
       const s = (L * k) / n; while (i < refs.length - 2 && run[i + 1]! < s) i++; const t = run[i + 1]! > run[i]! ? Math.min(1, (s - run[i]!) / (run[i + 1]! - run[i]!)) : 0, p = pointAt(line, s), a = pointAt(line, Math.max(0, s - 5)), b = pointAt(line, Math.min(L, s + 5)), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
       const high = level(refs[i]!) + (level(refs[i + 1]!) - level(refs[i]!)) * t, lake = LAKE_Y + 0.08 - riseAt(p.x, p.z), mouth = p.z > INLAND, y = mouth ? lake : Math.max(lake, (high - SHORE - riseAt(p.x, p.z)) * LOW_FREE(p.x, p.z)); /* (never lower than the lake it runs into) */ if (!(y < -0.8) || (!mouth && reliefAt(p.x, p.z) > -0.8)) { if (open.length > 1) out.push(open); open = []; continue; }
-      const reach = (sx: number, sz: number): number => { if (!wet.inside(p.x, p.z)) return half; for (let d = 1; d < 34; d++) if (!wet.inside(p.x + sx * d, p.z + sz * d)) return Math.max(half * 0.6, d - 0.5); return half; }; // (downstream along dx, dz: left is where z runs into x)
+      const reach = (sx: number, sz: number): number => { if (!wet.inside(p.x, p.z)) return half; const most = p.z > WIDE.from && p.z < WIDE.to ? WIDE.most : WIDE.else; for (let d = 1; d < most; d++) if (!wet.inside(p.x + sx * d, p.z + sz * d)) return Math.max(half * 0.6, d - 0.5); return half; }; // (downstream along dx, dz: left is where z runs into x)
       open.push([p.x, p.z, y, reach(dz, -dx), reach(-dz, dx)]);
     }
     if (open.length > 1) out.push(open);
