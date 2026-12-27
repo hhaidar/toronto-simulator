@@ -44,6 +44,7 @@ export interface Streets {
   cut(share?: number): void; /** What gives way when it is driven into. */ readonly loose?: Knocked | null;
 }
 /** For the instruments and the ears. */
+/** Vehicles with a light bar: it flashes, without the siren, for as long as somebody drives them. */ const BARS: ReadonlySet<number> = new Set([VT.Police, VT.Ambulance, VT.FireEngine]);
 export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
 /** Something to hear once: how hard, 0..1. */
 export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }
@@ -151,7 +152,7 @@ export class Driving {
   private write(o: Own, m: Car | Bike, env: EnvState): void {
     const car = m instanceof Car, s = Math.sin(m.yaw), c = Math.cos(m.yaw); o.x = car ? m.mx : m.x; o.z = car ? m.mz : m.z; o.y = m.y; o.yaw = turn(m.yaw); o.pitch = m.pitch; o.rock = Math.round(m.rock * 2800) / 2800; o.roll = Math.round(m.roll * (car ? 5600 : 700)) / (car ? 5600 : 700); // (as the shader gets them, so that the cabin does not tremble around the eyes)
     o.speed = m.u; o.dist = m.dist; o.steer = m.steer; o.vx = -s * m.u - c * m.v; o.vz = -c * m.u + s * m.v; const dark = Math.max(env.night, 0.9 * env.storm, env.rain * 0.8, env.snow, env.fog * 1.4) > 0.2;
-    o.lights = (dark ? LIGHT.Head : 0) | (m.braking ? LIGHT.Brake : 0); if (this.seat && this.left < IN * 0.5 && (!car || Math.max(env.rain, env.snow) < 0.02)) o.flags |= VFLAG.Empty; else o.flags &= ~VFLAG.Empty; // (in a car that counts as empty the wipers rest)
+    o.lights = (dark ? LIGHT.Head : 0) | (m.braking ? LIGHT.Brake : 0) | (BARS.has(o.type) ? LIGHT.Beacon : 0); if (this.seat && this.left < IN * 0.5 && (!car || Math.max(env.rain, env.snow) < 0.02)) o.flags |= VFLAG.Empty; else o.flags &= ~VFLAG.Empty; // (in a car that counts as empty the wipers rest)
     const D = this.dash; D.kmh = Math.abs(m.u) * 3.6; D.slide = m.slide; D.strain = m.strain; D.skid = Math.max(m.skid, this.shove.scrub); D.brake = m.brake; D.rough = this.under.rough; D.hand = this.hands.hand; D.seat = this.seat; if (car) { D.rpm = m.rpm; D.load = m.load; D.gear = m.gear < 0 ? 'R' : m.spec.gears.length < 2 ? 'D' : String(m.gear); } else { D.rpm = m.cadence * 60; D.load = m.effort; D.gear = m.spec.gears.length < 2 ? '' : String(m.gear); }
   }
 

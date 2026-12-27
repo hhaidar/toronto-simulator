@@ -267,7 +267,7 @@ export class Objects {
   /** Cull, choose LODs, upload. `planes` = 5 inward world-space planes (left, right, bottom, top, near) as [nx, ny, nz, d]. */
   update(cam: { x: number; y: number; z: number }, planes: Float32Array, lodScale: number, casc: { x: number; z: number; r: number }[]): void {
     if (LEAN && (this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z);
-    const views = this.r.phone60 ? 2 : VIEWS; // main view and the enabled shadow maps
+    const views = Math.min(VIEWS, 1 + this.r.sunShadows); // main view and the shadow maps that are drawn
     const f = this.f, V = this.visData, tmp = this.lodTmp, live = this.live, cnt = this.cnt, off = this.off; let top = 0, tris = 0, inst = 0, n = 0;
     const put = (entry: number | null, level: number, part: boolean): void => { if (entry === null) return; const at = level * 2 + (part ? 1 : 0); live[n] = entry; tmp[n++] = at; cnt[at]!++; };
     for (const m of this.models) {
