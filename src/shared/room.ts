@@ -70,12 +70,12 @@ function over(): void { gone = true; for (const t of ['error', 'unhandledrejecti
  * back, in the same four gigabytes. And after a reload it looks through its own stack for what is still in use and takes any leftover number there that could be a place in memory for one:
  * a single buffer of the old page, found that way, leads to its window, from there to the next frame it had asked for, and so to the whole city, 400 megabytes.
  */
-export function whenGone(last: (/** The page itself stays. */ stays: boolean) => void): void {
-  bye = last; window.addEventListener('pagehide', () => { if (gone) return; over(); last(false); for (const w of hired) w.terminate(); for (const _ of emptying(heavy.splice(0))); /* the list must not outlive this: it ends up with everything in it */ hush(); });
+export function whenGone(last: (/** The page itself stays. */ stays: boolean) => void | Promise<void>): void {
+  bye = last; window.addEventListener('pagehide', () => { if (gone) return; over(); void last(false); for (const w of hired) w.terminate(); for (const _ of emptying(heavy.splice(0))); /* the list must not outlive this: it ends up with everything in it */ hush(); });
 }
-let bye: (stays: boolean) => void = () => {};
+let bye: (stays: boolean) => void | Promise<void> = () => {};
 /** The same for a page whose visitor has gone on into the city in front of it (app/onward.ts). They are still driving, so it takes its time: a little between any two pictures. */
 export async function giveAway(): Promise<void> {
   if (gone) return; over(); const rest = (ms = 40): Promise<void> => new Promise((ok) => setTimeout(ok, ms)); hush();
-  for (const w of [...hired]) { w.terminate(); await rest(); } bye(true); await rest(); for (const _ of emptying(heavy.splice(0))) await rest(8); hush();
+  for (const w of [...hired]) { w.terminate(); await rest(); } await bye(true); await rest(); for (const _ of emptying(heavy.splice(0))) await rest(8); hush();
 }

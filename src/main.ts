@@ -7,7 +7,7 @@
 import { building, comeBack, cutOff, sendAway, startAnew, untilThen, type Visit } from './app/again.ts';
 import { createEngine, NoWebGpu, sight } from './app/engine.ts';
 import { watchChip } from './app/guard.ts';
-import { endChip } from './render/chip.ts';
+import { endChip, freeSlowly } from './render/chip.ts';
 import { offer } from './app/onward.ts';
 import { BEYOND, PLACES, type Spot } from './app/places.ts';
 import { fetchCity } from './app/world.ts';
@@ -52,7 +52,7 @@ async function boot(): Promise<void> {
   const start = asked ?? { ...PLACES[0]! };
   if (!direct) openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else if (link) root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
   const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), hooks = () => (waiting() ? window : page()) as unknown as Record<string, unknown>;
-  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone((stays) => { if (!stays) untilThen(sim); engine.device.fire('destroy'); chip.destroy(); if (!stays) endChip(); });
+  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone((stays) => { if (!stays) untilThen(sim); engine.device.fire('destroy'); if (stays) return freeSlowly(); chip.destroy(); endChip(); });
   if (q.has('debug')) (await import('./dev/gpu-debug.ts')).traceGpuErrors((engine.device as unknown as { wgpu: GPUDevice }).wgpu);
   if (!direct) sim.hud = createHud(root, sim, sim.mapData);
   engine.device.on('devicelost', () => { if (isGone()) return; if (waiting()) { link!.failed('the graphics chip has gone'); return; } if (!startAnew(sim)) showUnsupported(root, 'The graphics chip has stopped several times in a row. It often helps to close other tabs and programs first.'); });

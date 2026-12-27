@@ -14,7 +14,7 @@ import type { Station } from './river.ts';
 
 /** Height of the expressway downtown (tools/data/streets-ground.ts), and how far from the edge of the sheet it is that high here too. */ const SKY = 9, SHARED = 130;
 /** Metres from the bed of a railway to the asphalt of a bridge over it. */ const TRAIN = 6.4;
-/** Places where a road lies as level as the street whose pavement it shares there once more: x, z, radius. */ const FLAT = [[-1696, 3946, 16]] as const;
+/** Bridges that lie level from one bank to the other, so that nobody drives up and down over the parkway, the river and the rails in turn: the street, and the box that they are in. */ const FLAT = [['Eastern Avenue', -1888, 3930, -1660, 3956]] as const;
 const SHORE = 76.6, STEP = 6, /** the steepest that a road may be: the parkway, everything else */ STEEP = 0.05, RAMP = 0.075;
 /** Where a road of the valley and another cross without meeting. `under`: the first passes below. `street`: the other one is a street of the table land. */
 export interface Crossing { e: Edge; s: number; g: Edge; t: number; under: boolean; street: boolean; x: number; z: number; sin: number }
@@ -53,7 +53,7 @@ export function heights(net: Network, osm: Osm, water: readonly Station[][] = []
   for (const e of low) { const n = count.get(e)!, L = len.get(e)!, ds = L / n, own = spans.get(e)!; for (let i = 0; i <= n; i++) { const s = i * ds, p = pointAt(e.pts, s), k = id(e, i), free = own.some(([a, b]) => s > a - 4 && s < b + 4); const g = lie(p.x, p.z); if (!hold[k]) want[k] = g; if (!free) { hold[k] = Math.max(hold[k]!, 1); want[k] = g; } if (i > 0 && i < n) { const w = 50 * Math.min(3, (STEP / ds) ** 3); terms.push([[id(e, i - 1), k, id(e, i + 1)], [1, -2, 1], w, 0]); } } }
   // where a ramp meets a street it is part of the crossing already, level and paved like that
   for (const e of low) for (const end of [0, 1] as const) { const f = landing(net, e, end, len.get(e)!), n = count.get(e)!, L = len.get(e)!; for (let i = 0; f && i <= n && (L * i) / n < f + 0.5; i++) { const k = id(e, end ? n - i : i); hold[k] = 1e4; want[k] = 0; } }
-  for (const e of low) { const n = count.get(e)!, L = len.get(e)!; for (let i = 0; i <= n; i++) { const p = pointAt(e.pts, (L * i) / n); if (e.name === 'Eastern Avenue' && FLAT.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r)) { hold[id(e, i)] = 1e4; want[id(e, i)] = 0; } } }
+  for (const e of low) { const n = count.get(e)!, L = len.get(e)!; for (let i = 0; i <= n; i++) { const p = pointAt(e.pts, (L * i) / n); if (FLAT.some(([name, x0, z0, x1, z1]) => e.name === name && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1)) { hold[id(e, i)] = 1e4; want[id(e, i)] = 0; } } }
   // where the map goes on into that of downtown the expressway is a deck as level and as high as over there, with the ramp beside it that comes up from the west; one that comes down to a street is left to itself
   for (const e of low) if (e.cls === 'motorway' && !nodes[e.a]!.ground && !nodes[e.b]!.ground) { const n = count.get(e)!, L = len.get(e)!; for (let i = 0; i <= n; i++) if (pointAt(e.pts, (L * i) / n).x < WORLD.minX + SHARED) { hold[id(e, i)] = 1e4; want[id(e, i)] = SKY; } }
   for (const [i, n] of nodes.entries()) if (n.ground) { hold[i] = 1e4; want[i] = 0; } else { // smoothly on over a node

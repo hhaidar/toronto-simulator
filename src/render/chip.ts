@@ -33,6 +33,9 @@ function lay(device: GPUDevice, adapter: GPUAdapter): Bench {
   return { device, adapter, shelf, put: (key, texture, placed) => { Object.defineProperty(texture, 'destroy', { value: stays, enumerable: false, configurable: true, writable: true }); const s: Shelved = { texture, placed: new Set(placed ? placed.split('\n') : []) }; shelf.set(key, s); return s; } };
 }
 
+/** What this city has made, a little at a time: whoever has gone on into the next one is driving there, and some fourteen thousand pieces at once would hold up a picture. */
+export async function freeSlowly(): Promise<void> { let n = 0; for (const r of [...own.values()]) { r.deref()?.destroy(); if (!(++n % 150)) await new Promise((ok) => setTimeout(ok, 12)); } own.clear(); }
+
 /** Before the engine asks for a device: it gets a stand-in, for the borrowed one if there is one. The canvas has to be given the real one. */
 export function shareChip(canvas: HTMLCanvasElement): void {
   const gpu = navigator.gpu, ask = gpu.requestAdapter.bind(gpu), ready = framed ? bench() : undefined; let real: GPUDevice | undefined = ready?.device;
