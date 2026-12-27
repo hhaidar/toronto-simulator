@@ -6,7 +6,7 @@
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { atOnce } from '../shared/breathe.ts';
 import { WORLD } from '../shared/geo-ref.ts';
-import { belowDecks } from './overhead.ts';
+import { belowDecks, SPARE } from './overhead.ts';
 import { boundsOf, hash2 } from '../sim/util.ts';
 import { STATION_TREES } from '../models/landmarks/stations-plan.ts';
 import { downtown } from '../shared/sheets.ts';
@@ -33,7 +33,7 @@ export function* planting(s: StreetsFile, b: BuildingsFile): Generator<void, num
     const like = about((x0 + x1) / 2, (z0 + z1) / 2, 130), sign = a > 0 ? 1 : -1; let left = want, walked = 4.5;
     for (let round = 0; round < 2 && left > 0; round++) for (let i = 0, n = r.length; i < n && left > 0; i += 2) {
       const j = (i + 2) % n, dx = r[j]! - r[i]!, dz = r[j + 1]! - r[i + 1]!, L = Math.hypot(dx, dz); for (; walked < L && left > 0; walked += 9 + 3.5 * hash2(i, round + 5)) {
-        const h = hash2(Math.round(r[i]! * 3 + walked * 7), Math.round(r[i + 1]! * 3) + round), o = 3.4 + 2.4 * h + round * 8, x = r[i]! + (dx * walked) / L - (dz / L) * o * sign, z = r[i + 1]! + (dz * walked) / L + (dx / L) * o * sign; if (!inside(r, x, z) || near(r, x, z) < 2.4 || above(x, z, 4) || about(x, z, 7.5) || OPEN.some(([u, v, q]) => Math.hypot(u - x, v - z) < q)) continue;
+        const h = hash2(Math.round(r[i]! * 3 + walked * 7), Math.round(r[i + 1]! * 3) + round), o = 3.4 + 2.4 * h + round * 8, x = r[i]! + (dx * walked) / L - (dz / L) * o * sign, z = r[i + 1]! + (dz * walked) / L + (dx / L) * o * sign; if (!inside(r, x, z) || near(r, x, z) < 2.4 || above(x, z, SPARE) || about(x, z, 7.5) || OPEN.some(([u, v, q]) => Math.hypot(u - x, v - z) < q)) continue;
         if (local.some((q) => inside(q.r, x, z) || near(q.r, x, z) < 4.2) || things.some(([u, v]) => Math.hypot(u - x, v - z) < 2.2) || paths.some((e) => { const u = s.walkNodes[e.a]!, v = s.walkNodes[e.b]!, ex = v.x - u.x, ez = v.z - u.z, t = Math.max(0, Math.min(1, ((x - u.x) * ex + (z - u.z) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(u.x + ex * t - x, u.z + ez * t - z) < 1.6 + (e.width ?? 1.6) / 2; })) continue;
         const k = hash2(Math.round(x * 5), Math.round(z * 5)), high = 8 + 8.5 * k, sp = (hash2(Math.round(x), Math.round(z) + 3) < 0.55 ? (like?.[4] ?? 0) : Math.floor(k * 4.99)) as Tree[4], t = [x, z, high, high * (0.25 + 0.09 * h), sp] as unknown as Tree; s.trees.push(t); put(t); left--;
       } walked -= L; if (walked < 0) walked = 2;

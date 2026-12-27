@@ -3,7 +3,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { VALLEY } from '../shared/valley.ts';
 
-/** The city is asked in squares of this size: one that no edge of a deck comes closer to than SPARE has a single answer for all of it. */ const CELL = 16, SPARE = 4;
+/** The city is asked in squares of this size: one that no edge of a deck comes closer to than SPARE has a single answer for all of it. */ const CELL = 16; export const SPARE = VALLEY ? 7 : 4;
 const UNKNOWN = 0, NO = 1, YES = 2, EDGE = 3;
 
 /** In the valley the raised roads and the parkway are not in the list of decks, only their middle lines are known: each becomes a strip as wide as the road. */

@@ -7,6 +7,7 @@ import { lineLen, type Line } from '../data/streets-geom.ts';
 interface Way { a: number; b: number; pts: Line; tags: Record<string, string | undefined>; cls: string; elevated: boolean }
 /** Metres that a street needs to rise by six. */
 const ROOM = 105;
+/** Streets that climb onto a bridge for a railway, which is no street and is not found here: the name, and the box around the middle of the piece. */ const OVER_RAILS = [['Eastern Avenue', -1944, 3944, -1704, 3984]] as const;
 const layer = (w: Way): number => Number(w.tags.layer) || (w.tags.bridge && w.tags.bridge !== 'no' ? 1 : w.tags.tunnel && w.tags.tunnel !== 'no' ? -1 : 0);
 
 export function passes(raw: readonly Way[]): string[] {
@@ -20,6 +21,7 @@ export function passes(raw: readonly Way[]): string[] {
   // on along the street, away from the crossing in both directions; whatever else it passes over on the way counts too
   const rest = (r: Way, from: number, left: number): number => { const L = lineLen(r.pts); let v = left - L; for (const s of over.get(r) ?? []) v = Math.max(v, ROOM - (from === r.a ? L - s : s)); return v; };
   const go = (r: Way, n: number, left: number, seen: Set<Way>): void => { if (left <= 0) return; const l = (at.get(n) ?? []).filter((q) => q !== r && !seen.has(q)); if (!l.length || l.some((q) => q.tags.name !== r.tags.name && !(q.tags.highway ?? '').endsWith('_link'))) return; for (const q of l) { seen.add(q); if (q.elevated && q.cls === 'motorway') continue; q.elevated = true; go(q, q.a === n ? q.b : q.a, rest(q, n, left), seen); } };
+  for (const r of all) { const m = r.pts.length >> 2, x = (r.pts[0]! + r.pts.at(-2)!) / 2, z = r.pts[m * 2 + 1] ?? r.pts[1]!; if (!r.elevated && OVER_RAILS.some(([name, x0, z0, x1, z1]) => r.tags.name === name && x > x0 && x < x1 && z > z0 && z < z1)) { r.elevated = true; found.push(`${r.tags.name} over the railway at ${x.toFixed(0)}, ${z.toFixed(0)}`); } }
   for (const r of lift) { r.elevated = true; const seen = new Set([r]); go(r, r.b, rest(r, r.a, 0), seen); go(r, r.a, rest(r, r.b, 0), seen); }
   return found;
 }

@@ -53,7 +53,7 @@ s.furniture.forEach((q, i) => {
   gone.furniture.add(i);
 });
 s.lamps.forEach((q, i) => {
-  const [x, z] = q; if (!near(x, z, 1.5)) return; const [ax, az] = away(x, z), d = Math.min(...[...axis.within(x, z, 3)].map((p) => p.d)), need = 1.3 + 0.14 + 0.16; if (d >= need) return; q[0] = r2(x + ax * (need - d)); q[1] = r2(z + az * (need - d)); said.push(`lamp ${i} by ${(need - d).toFixed(2)} m`);
+  const [x, z] = q; if (!near(x, z, 2)) return; const [ax, az] = away(x, z), d = Math.min(...[...axis.within(x, z, 3)].map((p) => p.d)), need = 1.3 + 0.14 + 0.32; if (d >= need) return; q[0] = r2(x + ax * (need - d)); q[1] = r2(z + az * (need - d)); said.push(`lamp ${i} by ${(need - d).toFixed(2)} m`);
 });
 
 // ---- what belongs to the roads themselves: feet of bridges, barrels, rails and walls beside a lane, the towers of the power line
@@ -92,7 +92,7 @@ const houses = (await Bun.file(baked('buildings.json')).json()) as BuildingsFile
 for (const e of s.edges) {
   if (e.elev) continue; let lane: Paths | null = null; const [x0, x1, z0, z1] = around(e.pts);
   for (const b of houses.buildings) {
-    const [a, c, d, f] = around(b.outer); if (b.y0 > 3.6 || c < x0 - 5 || a > x1 + 5 || f < z0 - 5 || d > z1 + 5) continue; lane ??= buffer([e.pts], Math.max(1.7, e.width / 2) + 0.35, 'butt');
+    const [a, c, d, f] = around(b.outer); if (b.y0 > 3.6 || c < x0 - 5 || a > x1 + 5 || f < z0 - 5 || d > z1 + 5) continue; lane ??= buffer([e.pts], Math.max(1.7, e.width / 2) + 0.7, 'butt');
     const was = polySet([[b.outer]]), all = setArea(was); if (setArea(inter(was, lane)) < 0.6) continue; const left = pieces(diff(was, lane)).sort((p, q) => setArea(q) - setArea(p))[0]; if (!left || setArea(left) < all * 0.55) { cut.push(`not ${b.osm}`); continue; }
     const ring = fromPath(left[0]!).map(r2), old = b.outer, ccw = shoelace(ring) > 0 === shoelace(old) > 0; if (!ccw) { const l: number[] = []; for (let i = ring.length - 2; i >= 0; i -= 2) l.push(ring[i]!, ring[i + 1]!); ring.splice(0, ring.length, ...l); }
     const n = old.length / 2, front: number[] = []; for (let i = 0; i < ring.length / 2; i++) { const j = (i + 1) % (ring.length / 2), mx = (ring[i * 2]! + ring[j * 2]!) / 2, mz = (ring[i * 2 + 1]! + ring[j * 2 + 1]!) / 2; if (b.frontage.some((k) => project(mx, mz, old[k * 2]!, old[k * 2 + 1]!, old[((k + 1) % n) * 2]!, old[((k + 1) % n) * 2 + 1]!) < 0.05)) front.push(i); }
