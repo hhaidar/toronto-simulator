@@ -15,7 +15,7 @@ import { heights } from './heights.ts';
 import { bridged, lay } from './mesh.ts';
 import { pondArea, ponds } from './ponds.ts';
 import { power } from './power.ts';
-import { rivers } from './river.ts';
+import { basin, rivers } from './river.ts';
 import { tracks } from './tracks.ts';
 
 /** Thickness of a street bridge, and its sidewalk beside the kerb. */
@@ -25,7 +25,7 @@ export interface Hollow { mask: Paths; over: Paths; /** where low roads run leve
 
 export async function lowRoads(net: Network, sv: Survey, osm: Osm, log: (s: string) => void): Promise<Hollow> {
   if (!BAND) throw new Error('the valley has no band'); setLand(await Bun.file(baked('rise.json')).json());
-  const laid = align(net, sv), water = rivers(osm), still = ponds(osm), h = heights(net, osm, water), low = net.edges.filter((e) => e.elevated), flat = net.edges.filter((e) => !e.elevated && e.cls !== 'pedestrian'), paved = new Field(union(...flat.map((e) => buffer([e.pts], e.width / 2 + WALK, 'butt')))), ways = tracks(osm, low, flat, log), g = await lay(low, h.spans, water, still, ways, (x, z) => paved.inside(x, z));
+  const laid = align(net, sv), water = rivers(osm), still = ponds(osm), h = heights(net, osm, water), low = net.edges.filter((e) => e.elevated), flat = net.edges.filter((e) => !e.elevated && e.cls !== 'pedestrian'), paved = new Field(union(...flat.map((e) => buffer([e.pts], e.width / 2 + WALK, 'butt')))), ways = tracks(osm, low, flat, log), g = await lay(low, h.spans, water, still, ways, (x, z) => paved.inside(x, z), basin(osm));
   const  beside = inter(sv.walk, union(...flat.map((e) => buffer([e.pts], e.width / 2 + 7, 'butt')))); // (the sidewalks of a bridge as wide as the survey has them)
   // a ramp that goes down beside a bridge has the sky above it, and the bridge ends beside it
   const dips = diff(union(...low.flatMap((e) => { const out: Paths[] = []; for (let i = 1; i < e.elev!.length; i++) { const y = (e.elev![i]! + e.elev![i - 1]!) / 2; if (y > -5.4 && y < 4.4 && Math.abs(y) > 0.03) out.push(buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2 + 0.35, 'round')); } return out; })), union(...flat.map((e) => buffer([e.pts], e.width / 2, 'butt'))));

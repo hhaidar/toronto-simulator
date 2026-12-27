@@ -11,6 +11,10 @@ import { SHEET } from './sheets.ts';
 /** Only this sheet has one. */
 export const VALLEY = SHEET.id === 'valley';
 /** Metres between two heights, cells along the edge of the squares that the triangles are cut from, heights across and down. */
+/** Where the Don leaves the grid of heights for the last 60 m of the streets' data: x and z of both corners. There its banks are drawn along the shore (src/world/valley-bank.ts). */
+export const LAST_REACH = [-1735, WORLD.maxZ, -1535, WORLD.maxZ + 60] as const;
+/** How far the rim of the bank stands back from the water there, and how wide the slope is: as the valley's own at the northern end, as the piled rock of the land beyond at the other. */
+export const bankAt = (z: number): [back: number, wide: number] => { const t = Math.max(0, Math.min(1, (z - WORLD.maxZ) / 60)); return [8.6 * (1 - t), 15 - 8.2 * t]; };
 export const V_CELL = 5, V_TILE = 128, V_W = WORLD.sizeX / V_CELL + 1, V_H = WORLD.sizeZ / V_CELL + 1;
 /** North of this line no water is the lake: rivers and ponds have a height of their own. */
 export const INLAND = 4560;
@@ -43,7 +47,9 @@ export function setValley(from: ValleyFile | null): void {
   const [bits, count] = new Uint32Array(file, 0, 2) as unknown as [number, number], flags = new Uint8Array(file, 8, (bits + 7) >> 3), lo = new Uint8Array(file, 8 + flags.length, count), hi = new Uint8Array(file, 8 + flags.length + count, count), used = new Uint8Array(V_W * V_H), tri: number[] = []; let bit = 0;
   walkValley(() => { const on = (flags[bit >> 3]! >> (bit & 7)) & 1; bit++; return !!on; }, (ax, ay, bx, by, cx, cy) => { const a = ay * V_W + ax, b = by * V_W + bx, c = cy * V_W + cx; used[a] = used[b] = used[c] = 1; tri.push(a, b, c); });
   const h = new Float32Array(V_W * V_H); for (let o = 0, k = 0, y = 0; o < h.length; o++) if (used[o]) { y += ((lo[k]! | (hi[k]! << 8)) << 16) >> 16; k++; h[o] = y / 100; }
-  const keep: number[] = []; for (let t = 0; t < tri.length; t += 3) { const a = tri[t]!, b = tri[t + 1]!, c = tri[t + 2]!; if (!h[a] && !h[b] && !h[c]) continue; keep.push(a, b, c); flatten(h, a, b, c); }
+  // Where the bed of the river meets the open water of the harbour, one step from the bottom to the level of the street would be a dam: there the ground simply ends, below the water.
+  const dam = (a: number, b: number, c: number): boolean => Math.min(a, b, c) > V_W * Math.floor((4690 - WORLD.minZ) / V_CELL) && (!h[a] || !h[b] || !h[c]) && Math.min(h[a]!, h[b]!, h[c]!) < -2.1;
+  const keep: number[] = []; for (let t = 0; t < tri.length; t += 3) { const a = tri[t]!, b = tri[t + 1]!, c = tri[t + 2]!; if ((!h[a] && !h[b] && !h[c]) || dam(a, b, c)) continue; keep.push(a, b, c); flatten(h, a, b, c); }
   valley = h; valleyTris = Uint32Array.from(keep);
 }
 /** Gives the grid inside a large triangle the heights of its plane. */

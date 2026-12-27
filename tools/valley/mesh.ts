@@ -5,7 +5,7 @@
 import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt, type RiseFile } from '../../src/shared/rise.ts';
 import { V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
-import { diff, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
+import { diff, type Field, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import type { Edge } from './align.ts';
 import type { Span } from './heights.ts';
@@ -21,9 +21,16 @@ const BED = 0.42, /* (it is drawn a kerb higher than the number says, like all g
 /** Metres that the drawn ground may be off, near a road and elsewhere. */
 const FINE = 0.05, ROUGH = 0.28;
 
+/** The rim of the valley without steps: as measured it begins from one point of the grid to the next, and its outline ran in squares. Here it goes down over a few metres, along a rounded line. */
+function rounded(g: Float32Array): Float32Array {
+  const W = [0.054, 0.242, 0.408, 0.242, 0.054], R = 2; let a = new Float32Array(g.length), b = new Float32Array(g.length); for (let o = 0; o < g.length; o++) a[o] = Math.abs(g[o]!) > (WORLD.minZ + Math.floor(o / V_W) * V_CELL > 4690 ? 0.3 : 0.05) ? 1 : 0; // (at the harbour a hand's breadth of old bank would keep the water out)
+  for (let round = 0; round < 2; round++) for (const [dx, dz] of [[1, 0], [0, 1]] as const) { for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { let s = 0; for (let k = -R; k <= R; k++) s += W[k + R]! * a[Math.max(0, Math.min(V_H - 1, j + k * dz)) * V_W + Math.max(0, Math.min(V_W - 1, i + k * dx))]!; b[j * V_W + i] = s; } [a, b] = [b, a]; }
+  return g.map((v, o) => { const t = Math.max(0, Math.min(1, (a[o]! - 0.4) / 0.5)); return v * t * t * (3 - 2 * t); });
+}
+
 /** Heights of the ground after the roads went in, and how close to a road each place is. */
-export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = [], ways: readonly Track[] = [], street: (x: number, z: number) => boolean = () => false): { h: Float32Array; tol: Float32Array } {
-  const h = relief().slice(), n = h.length, cut = new Float32Array(n).fill(1e6), fill = new Float32Array(n).fill(-1e6), near = new Float32Array(n).fill(1e6), R = 60;
+export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = [], ways: readonly Track[] = [], street: (x: number, z: number) => boolean = () => false, open?: Field): { h: Float32Array; tol: Float32Array } {
+  const h = rounded(relief()), n = h.length, cut = new Float32Array(n).fill(1e6), fill = new Float32Array(n).fill(-1e6), near = new Float32Array(n).fill(1e6), R = 60;
   const met = new Map<number, Edge[]>(); for (const e of low) for (const n of [e.a, e.b]) (met.get(n) ?? met.set(n, []).get(n)!).push(e);
   for (const e of low) {
     const long = lineLen(e.pts), wide = spread(e, (k) => met.get(k)!, long), half = e.width / 2 + 0.35, own = spans.get(e) ?? [], best = new Map<number, [d: number, y: number, open: boolean, x: number, z: number]>(); let run = 0; // (of every road the nearest place counts: farther along it is higher or lower)
@@ -43,7 +50,7 @@ export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Sp
   const tol = new Float32Array(n); for (let o = 0; o < n; o++) { h[o] = Math.min(cut[o]!, Math.max(fill[o]!, h[o]!)); tol[o] = near[o]! < 9 || Math.abs(h[o]!) < 0.8 ? FINE : ROUGH; }
   // apart from the river nothing is lower than the lake, or the lake would stand there
   for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (h[o]! < LAKE_Y - 0.1) h[o] = Math.max(h[o]!, LAKE_Y + 0.3 - riseAt(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL)); }
-  bank(h, near, tol, ways, street, FINE); dig(h, near, tol, water); digPonds(h, near, tol, still); shelve(h, near, tol, FINE); return { h, tol };
+  bank(h, near, tol, ways, street, FINE); dig(h, near, tol, water, open); digPonds(h, near, tol, still); shelve(h, near, tol, FINE); return { h, tol };
 }
 
 /** How far the ground would be off if a triangle's long side were not halved there, the worst of everything below it included, as a share of what is allowed. */
@@ -84,8 +91,8 @@ export function hollow(h: Float32Array, least = 0.05): Paths {
 }
 
 /** Writes the valley into rise.json and makes it the land of this process; `spans`: outlines of the street bridges over it. */
-export async function lay(low: readonly Edge[], bridges: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = [], ways: readonly Track[] = [], street?: (x: number, z: number) => boolean): Promise<{ mask: Paths; triangles: number; corners: number; bytes: number }> {
-  const { h, tol } = carve(low, bridges, water, still, ways, street), file = packed(h, tol), rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley?: ValleyFile }; rise.valley = { mesh: Buffer.from(file).toString('base64'), spans: [], river: packRivers(water), ponds: packPonds(still) };
+export async function lay(low: readonly Edge[], bridges: ReadonlyMap<Edge, readonly Span[]>, water: readonly Station[][] = [], still: readonly Pond[] = [], ways: readonly Track[] = [], street?: (x: number, z: number) => boolean, open?: Field): Promise<{ mask: Paths; triangles: number; corners: number; bytes: number }> {
+  const { h, tol } = carve(low, bridges, water, still, ways, street, open), file = packed(h, tol), rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley?: ValleyFile }; rise.valley = { mesh: Buffer.from(file).toString('base64'), spans: [], river: packRivers(water), ponds: packPonds(still) };
   await Bun.write(baked('rise.json'), JSON.stringify(rise)); setValley(rise.valley); const { valleyTris } = await import('../../src/shared/valley.ts');
   return { mask: hollow(valley!), triangles: valleyTris.length / 3, corners: (file.byteLength - 8) / 2, bytes: file.byteLength };
 }

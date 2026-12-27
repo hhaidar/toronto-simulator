@@ -9,9 +9,10 @@ import { areas } from '../data/streets-ground.ts';
 import type { Osm } from '../data/streets-osm.ts';
 import { diff, dropSmall, Field, inter, offset, rect, setArea, tidy, toPolys, union, type Paths } from '../data/streets-geom.ts';
 import { groundAt } from './ground.ts';
+import { winding } from './river.ts';
 
 /** Height above the sea that counts as zero (as in heights.ts), square metres from which on it is a pond, metres that the drawn water reaches under its banks, and how far the banks reach. */
-const SHORE = 76.6, LEAST = 120, UNDER = 1.6, R = 9;
+const SHORE = 76.6, LEAST = 120, UNDER = 3.6, R = 12;
 export interface Pond { y: number; set: Paths }
 
 export function ponds(osm: Osm): Pond[] {
@@ -33,7 +34,9 @@ export function digPonds(h: Float32Array, near: Float32Array, tol: Float32Array,
     for (let j = Math.max(0, Math.ceil((b - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (d + R - WORLD.minZ) / V_CELL); j++) for (let i = Math.max(0, Math.ceil((a - R - WORLD.minX) / V_CELL)); i <= Math.min(V_W - 1, (c + R - WORLD.minX) / V_CELL); i++) {
       const x = WORLD.minX + i * V_CELL, z = WORLD.minZ + j * V_CELL, o = j * V_W + i; if (near[o]! < 2.6) continue;
       let e = R; for (let k = 0; k < f.seg.length; k += 4) { const px = f.seg[k]!, pz = f.seg[k + 1]!, dx = f.seg[k + 2]! - px, dz = f.seg[k + 3]! - pz, t = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz || 1))); e = Math.min(e, Math.hypot(x - px - dx * t, z - pz - dz * t)); }
-      const inside = f.inside(x, z), at = inside ? Math.max(y - 1.1, y - 0.15 - e * 0.3) : e >= R ? Infinity : Math.max(y - 0.15 + e * 0.3, y + e * 0.7 - 1.2); const free = Math.min(1, (near[o]! - 2.6) / 4); if (at < h[o]!) h[o] = h[o]! + (at - h[o]!) * free; if (inside || e < 7) tol[o] = Math.min(tol[o]!, 0.05);
+      const wet = f.inside(x, z), bent = (wet ? -e : e) + winding(x, z) * 0.45; e = Math.abs(bent);
+      const inside = bent < 0, at = inside ? Math.max(y - 1.1, y - 0.15 - e * 0.19) : e >= R ? Infinity : y - 0.15 + Math.min(e, 6) * 0.19 + Math.max(0, e - 6) * 0.8; // (even for longer than a square of the grid is wide, or the shore has teeth)
+      const free = Math.min(1, (near[o]! - 2.6) / 4); if (at < h[o]!) h[o] = h[o]! + (at - h[o]!) * free; if (inside || e < 9) tol[o] = Math.min(tol[o]!, 0.03);
     }
   }
 }

@@ -7,12 +7,12 @@ import { riseAt } from '../../src/shared/rise.ts';
 import { INLAND, LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { areas } from '../data/streets-ground.ts';
 import type { Osm } from '../data/streets-osm.ts';
-import { Field, inter, pointAt, rect, union, type Line } from '../data/streets-geom.ts';
+import { Field, inter, pointAt, rect, union, setArea, tidy, type Line } from '../data/streets-geom.ts';
 import { groundAt } from './ground.ts';
 import { reliefAt } from './relief.ts';
 
 /** Height above the sea that counts as zero (as in heights.ts), metres between two stations, metres that the drawn water reaches under its banks. */
-const SHORE = 76.6, EVERY = 12, UNDER = 2.4;
+const SHORE = 76.6, EVERY = 12, UNDER = 7.5;
 /** From here to where the harbour begins the river is as wide as the map has it, up to so many metres on each side of its middle; further up its outline and its line do not always fit together. */
 const WIDE = { from: INLAND - 30, to: 4725, most: 95, else: 34 };
 /** Half its width where the map has no outline. */
@@ -45,19 +45,40 @@ export function rivers(osm: Osm): Station[][] {
   return out;
 }
 
+/** The open water at the mouth of the Don as the map has it, from the bridges of Lake Shore Boulevard to the edge of the sheet: there the river has no line any more that its width could be measured from. */
+export function basin(osm: Osm): Field {
+  return new Field(tidy(inter(union(...areas(osm, (t) => t.natural === 'water' && t.amenity !== 'fountain' && t.water !== 'pond').filter((a) => a.tags.water || setArea(a.set) > 2000).map((a) => a.set)), rect(MOUTH[0] - 60, MOUTH[1] - 60, MOUTH[2] + 60, 9000)), 0.3));
+}
+/** x0, z0, x1 of that stretch; it ends in the south with the sheet. */
+const MOUTH = [-1690, 4705, -1500] as const;
+/** Smooth noise between 0 and 1, `size` metres from one hill to the next. */
+function wave(x: number, z: number, size: number): number {
+  const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, a = p * p * (3 - 2 * p), b = q * q * (3 - 2 * q), r = (m: number, n: number): number => { const s = Math.sin(m * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s); };
+  return (r(i, j) * (1 - a) + r(i + 1, j) * a) * (1 - b) + (r(i, j + 1) * (1 - a) + r(i + 1, j + 1) * a) * b;
+}
+/** No bank of a river is a line drawn with a ruler: by so many metres the edge of the water leaves the outline of the map, in long bays and points with small ones on them. */
+export const winding = (x: number, z: number): number => (wave(x, z, 47) - 0.5) * 10 + (wave(x + 400, z + 200, 19) - 0.5) * 4.4;
+/** Metres to both sides of the water's edge over which a bank rises evenly, and how much for each of them; the eight neighbours of a point in the grid with their weight. */
+const FLAT = 6, AROUND = [[-1, 2], [1, 2], [-V_W, 2], [V_W, 2], [-V_W - 1, 1], [-V_W + 1, 1], [V_W - 1, 1], [V_W + 1, 1]] as const;
 /** The bed of the river in the grid of the valley: a little deeper than one's knees, banks that stand above the water. `near`: metres to the next road, which goes first. */
-export function dig(h: Float32Array, near: Float32Array, tol: Float32Array, all: readonly Station[][]): void {
-  const best = new Map<number, [d: number, y: number]>(), R = 14;
+export function dig(h: Float32Array, near: Float32Array, tol: Float32Array, all: readonly Station[][], open?: Field): void {
+  const best = new Map<number, [d: number, y: number, half: number]>(), R = 14;
   for (const r of all) for (let i = 1; i < r.length; i++) {
     const [x0, z0, y0, l0, r0] = r[i - 1]!, [x1, z1, y1, l1, r1] = r[i]!, dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz, wide = Math.max(l0, r0, l1, r1) + R; if (L2 < 1e-6) continue;
     for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - wide - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + wide - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - wide - WORLD.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + wide - WORLD.minX) / V_CELL); k++) {
-      const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)), ox = x - x0 - dx * t, oz = z - z0 - dz * t, left = ox * dz - oz * dx > 0, d = Math.hypot(ox, oz) - (left ? l0 + (l1 - l0) * t : r0 + (r1 - r0) * t), o = j * V_W + k; if (d > R) continue;
-      const b = best.get(o); if (!b || d < b[0]) best.set(o, [d, y0 + (y1 - y0) * t]);
+      const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2)), ox = x - x0 - dx * t, oz = z - z0 - dz * t, left = ox * dz - oz * dx > 0, d = Math.hypot(ox, oz) - (left ? l0 + (l1 - l0) * t : r0 + (r1 - r0) * t), half = (l0 + r0 + (l1 + r1 - l0 - r0) * t) / 2, o = j * V_W + k; if (d > R) continue;
+      const b = best.get(o); if (!b || d < b[0]) best.set(o, [d, y0 + (y1 - y0) * t, half]);
     }
   }
-  for (const [o, [d, y]] of best) {
-    if (near[o]! < 2.6) continue; const free = Math.min(1, (near[o]! - 2.6) / 4), was = h[o]!, at = y - 0.15 + d * 0.27, wish = d < 0 ? Math.max(y - 1.15, at) : Math.max(Math.min(at, y + 0.5), Math.min(was, y + 0.1 + d * 0.8)); // (evenly through the level of the water, or the shore has teeth; drawn a kerb's height higher, as everything here)
-    h[o] = was + (wish - was) * free; tol[o] = Math.min(tol[o]!, Math.abs(d) < 7 ? 0.05 : 0.1);
+  if (open) for (let j = Math.ceil((MOUTH[1] - WORLD.minZ) / V_CELL); j < V_H; j++) for (let k = Math.ceil((MOUTH[0] - WORLD.minX) / V_CELL); k <= (MOUTH[2] - WORLD.minX) / V_CELL; k++) {
+    const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, e = open.near(x, z, R).d, d = open.inside(x, z) ? -Math.min(e, R) : e; if (d > R) continue;
+    const o = j * V_W + k, b = best.get(o); if (!b || d < b[0]) best.set(o, [d, LAKE_Y + 0.08 - riseAt(x, z), 40]);
+  }
+  // Where the outline has corners, or its width changes from one station to the next, the distance leaps between two points of the grid: it is evened out with its neighbours, or the shore has teeth. A narrow branch would lose its bed that way: the narrower, the less.
+  let far = new Map([...best].map(([o, [d]]) => [o, d])); for (let round = 0; round < 2; round++) far = new Map([...far].map(([o, d]) => { let s = d * 4, n = 4; for (const [q, w] of AROUND) { const v = far.get(o + q); if (v !== undefined) { s += v * w; n += w; } } const k = Math.max(0, Math.min(1, (best.get(o)![2] - 7) / 7)); return [o, d + (s / n - d) * k]; }));
+  for (const [o, [, y, half]] of best) {
+    if (near[o]! < 2.6) continue; const x = WORLD.minX + (o % V_W) * V_CELL, z = WORLD.minZ + Math.floor(o / V_W) * V_CELL, d = far.get(o)! + winding(x, z) * Math.min(1, half / 13), LEAN = 0.13 + 0.12 * wave(x + 900, z, 34), STEEP = 0.45 + 0.7 * wave(x, z + 900, 26),  free = Math.min(1, (near[o]! - 2.6) / 4), was = h[o]!, at = y - 0.15 + Math.max(-FLAT, Math.min(FLAT, d)) * LEAN, wish = d < FLAT ? at : Math.max(at, Math.min(was, at + (d - FLAT) * STEEP)); // (one even slope through the level of the water, wider than a square of the grid to both sides; drawn a kerb's height higher, as everything here)
+    h[o] = was + (wish - was) * free; tol[o] = Math.min(tol[o]!, Math.abs(d) < 9 ? 0.03 : 0.1);
   }
 }
 

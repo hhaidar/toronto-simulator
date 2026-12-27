@@ -571,6 +571,12 @@ Museum, glass hall and pools on Wynford Drive:
 - Canmenwalker, "The Ismaili Centre 2022", CC BY 4.0, https://commons.wikimedia.org/wiki/File:The_Ismaili_Centre_2022.jpg
 - The far sides, the court inside and what stands on the roof are guessed.
 
+Office towers on Ferrand Drive (`ferrand.ts`):
+
+- Outlines, addresses and number of floors: OpenStreetMap (ODbL); heights: the city's 3D models.
+- Ribbons of windows, margins and the glass slots at the corners after one photograph of number 150 in a letting agent's listing, only looked at: https://www.showcase.com/150-ferrand-dr-toronto-on-m3c-3e5/32409111/
+- Number 250 has the same outline and is taken for its twin. Where the names hang, the entrances and the roofs are guessed; the names are plain letters, not the companies' marks.
+
 Ontario Science Centre:
 
 - BuBZ at English Wikipedia, "0Ontario Science Centre", CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:0Ontario_Science_Centre.jpg

@@ -32,6 +32,8 @@ export const SHEETS = {
     { half: 130, line: [-2430, 1757, -1860, 1745, 150, 1775] }, // Bloor Street East and the Danforth
     { half: 200, line: [1264, -500, 1275, -1166, 1266, -2425, 1290, -2700, 1400, -4500] }, // Don Mills Road
     { half: 330, line: [760, -2050, 1100, -2050] }, // the Science Centre
+    { half: 115, line: [1595, -1480, 1568, -2400, 1600, -2800, 1625, -3050] }, // between Don Mills Road and the parkway, so that Eglinton Avenue, Wynford and St Dennis Drive go through
+    { half: 130, line: [1655, -4404, 1965, -4404] }, // Lawrence Avenue East
   ] },
 } satisfies Record<string, Sheet>;
 export type SheetId = keyof typeof SHEETS;

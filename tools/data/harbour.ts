@@ -15,6 +15,7 @@ import { BAND, beyond } from '../../src/shared/core.ts';
 import { toWorld, WORLD } from '../../src/shared/geo-ref.ts';
 import { corePaths } from '../lib/core.ts';
 import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { readOsm, type Area, type Tags } from './harbour-osm.ts';
 import { baked } from '../lib/where.ts';
@@ -72,6 +73,8 @@ function byMap(): Dry {
   const thin = (r: number[], closed: boolean): number[] => { if (closed) return simplify(r, near(r[0]!, r[1]!) ? 1.2 : 12, true); const out: number[] = []; let run: number[] = [], was = near(r[0]!, r[1]!); for (let i = 0; i < r.length; i += 2) { const now = near(r[i]!, r[i + 1]!); run.push(r[i]!, r[i + 1]!); if (now === was && i < r.length - 2) continue; out.push(...simplify(run, was ? 1.2 : 12, false).slice(out.length ? 2 : 0)); run = [r[i]!, r[i + 1]!]; was = now; } return out; };
   const [shore, ...rest] = readOsm(PBF, [-1e6, -1e6, 1e6, 1e6], (t, k) => k === 'r' && t.natural === 'water' && t.name === 'Lake Ontario').areas[0]!.rings.sort((a, b) => b.length - a.length) as [number[], ...number[][]];
   const own = AROUND.own ? [rect(...AROUND.own)] : [], all = clip(ClipType.Union, clip(ClipType.Difference, [north(thin(eastward(shore), false)), ...rest.map((r) => thin(r, true)).filter((r) => r.length > 5)], own), own.length ? clip(ClipType.Difference, own, [lake.outer, ...(lake.holes ?? [])]) : [], FillRule.NonZero);
+  // The mouth of the Don, its new valley and the channels of the port are no part of the lake on the map: without this they would be painted onto the land, with a dam between them and the water of the sheet.
+  if (VALLEY) { const wet = [...osm.areas, ...osm.ways.filter((w) => w.closed).map((w): Area => ({ tags: w.tags, rings: [w.pts] }))].filter((q) => q.tags.natural === 'water' && /^(river|canal|harbour|basin)?$/.test(q.tags.water ?? '') && q.rings.some((r) => r.some((v, i) => !(i & 1) && within(FINE_BOX, v, r[i + 1]!)))); for (const q of wet) { const cut = q.rings; if (cut.reduce((t, r) => t + areaOf(r), 0) ** 2 > 400 ** 2) all.splice(0, all.length, ...clip(ClipType.Difference, all, cut, FillRule.NonZero)); } log(`${wet.length} waters beside the lake`); }
   // the ground is drawn as rings without holes, and the square may lie in the middle of it: so it comes in two halves
   const land = [rect(-FAR, -FAR, 0, FAR), rect(0, -FAR, FAR, FAR)].flatMap((half) => unholed(clip(ClipType.Difference, clip(ClipType.Intersection, all, [half]), hole()))).filter((r) => areaOf(r) > 60);
   return { main: all, isles: all.filter((r) => areaOf(r) > 0 && areaOf(r) < 3e7), land };

@@ -3,6 +3,7 @@
  * shader; painted markings as instanced quads; and the coarse maps ray-traced light uses to know what the ground looks like.
  */
 import earcut from 'earcut';
+import { lastBanks, lastReach } from './valley-bank.ts';
 import { CURB_H, LAKE_Y, WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { LAND_CELL, landPieces, riseAt } from '../shared/rise.ts';
 import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving } from '../shared/rail.ts';
@@ -280,6 +281,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   // walls along polygon borders. `into` = +1 when the wall faces the polygon's outside.
   const onEdge = (x0: number, z0: number, x1: number, z1: number) => {
     const at = (v0: number, v1: number, lim: number) => Math.abs(v0 - lim) < 0.6 && Math.abs(v1 - lim) < 0.6;
+    if (VALLEY && (at(x0, x1, WORLD.minX - 60) || at(x0, x1, WORLD.maxX + 60) || at(z0, z1, WORLD.minZ - 60) || at(z0, z1, WORLD.maxZ + 60))) return true; // the end of the data: here the land beyond goes on
     return at(x0, x1, WORLD.minX) || at(x0, x1, WORLD.maxX) || at(z0, z1, WORLD.minZ) || at(z0, z1, WORLD.maxZ);
   };
   const wall = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, kind: number, u0: number): number => { // faces the left of p0→p1 seen from above
@@ -321,7 +323,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     const n = ring.length / 2; let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = ring[i * 2]!, z0 = ring[i * 2 + 1]!, x1 = ring[j * 2]!, z1 = ring[j * 2 + 1]!;
-      if (onEdge(x0, z0, x1, z1) || (VALLEY && valleyAt((x0 + x1) / 2, (z0 + z1) / 2) < -0.2)) continue; // (a river has banks)
+      if (onEdge(x0, z0, x1, z1) || (VALLEY && (valleyAt((x0 + x1) / 2, (z0 + z1) / 2) < -0.2 || lastReach((x0 + x1) / 2, (z0 + z1) / 2) || valleyAt((x0 + x1) / 2 - ((z1 - z0) / (Math.hypot(x1 - x0, z1 - z0) || 1)) * 9, (z0 + z1) / 2 + ((x1 - x0) / (Math.hypot(x1 - x0, z1 - z0) || 1)) * 9) < -1.8))) continue; // (a river has banks, and there is no wall between it and the harbour)
       u = wall(x1, z1, x0, z0, -2.8, CURB_H, K.Quay, u);
       prims.push(x0, -2.8, z0, x1 - x0, 0, z1 - z0, 0, 2.8 + CURB_H, 0, primFlags(true, PrimKind.Mesh, M.concreteDark), 0);
     }
@@ -474,7 +476,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     line: (x, y, z, dx, dz, len, colour, rise, dash, phase) => s.deckPaint ? 0 : lines.push([x, z, dx, dz, len, 0.075, y + 0.004, (colour | ((Math.round(rise * 4096) & 0xffff) << 16)) >>> 0, dash ? 3 : 0, dash ? 6 : 0, phase, 0.35]),
   });
   for (const [colour, wide, on, off, ...p] of (s.deckPaint?.lines ?? []) as [number, number, number, number, ...number[]][]) for (let i = 3, run = 0; i < p.length; i += 3) { const dx = p[i]! - p[i - 3]!, dy = p[i + 1]! - p[i - 2]!, dz = p[i + 2]! - p[i - 1]!, len = Math.hypot(dx, dz); if (len < 0.02) continue; lines.push([p[i - 3]!, p[i - 1]!, dx / len, dz / len, len, wide / 2, p[i - 2]! + (VALLEY ? 0.009 : 0.004), (colour | ((Math.round((dy / len) * 4096) & 0xffff) << 16)) >>> 0, on, off, run, 0.35]); run += len; }
-  if (VALLEY) valleyGround((x, y, z, u, v) => m.v(x, y, z, u, v, K.Grass + 0.25), (a, b, c, [ax, ay, az, bx, by, bz, cx, cy, cz]: readonly number[]) => { m.i.push(a, b, c); flatTri(ax!, ay!, az!, bx!, by!, bz!, cx!, cy!, cz!, CURB_H, K.Grass); });
+  if (VALLEY) for (const lay of [valleyGround, lastBanks(s.lake)]) lay((x, y, z, u, v) => m.v(x, y, z, u, v, K.Grass + 0.25), (a, b, c, [ax, ay, az, bx, by, bz, cx, cy, cz]: readonly number[]) => { m.i.push(a, b, c); flatTri(ax!, ay!, az!, bx!, by!, bz!, cx!, cy!, cz!, CURB_H, K.Grass); });
   if (VALLEY) riverWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
   if (VALLEY) pondWater((x, y, z, u, v) => m.v(x, y, z, u, v, K.Pool + 0.25), (a, b, c) => m.i.push(a, b, c));
   if (VALLEY) wayRibbons(s, (x, y, z, u, v, what) => m.v(x, y, z, u, v, what === 'track' ? K.Track : what === 'path' ? K.Lot : K.Ballast), (a, b, c, d) => m.i.push(a, b, c, a, c, d));
