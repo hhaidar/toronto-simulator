@@ -140,7 +140,7 @@ export const HALLS = {
   cityHall: behind([-38.69, -709.83], [-0.93, -709.53], 0.12, 5.6, [1.4, 0.35], ['marble', 0, 37.76, 24]),
   cityHallEast: behind([-0.93, -709.53], [33.63, -685.27], 0.12, 5.6, [1.2, 0.35], ['marble', 0, 42.22]),
   /** Union Building, 212 King Street West: the pub behind its red door and along Simcoe Street, the room west of the porch, the hall behind the porch. */
-  pubKing: behind([-396.1, -171.37], [-388.92, -171.37], 1.95, 6.65, [0.75, 1], ['tavern', 0, 7.18, 3.4]), pubSimcoe: behind([-389.2, -171.01], [-389.2, -226.41], 1.95, 6.65, [0.75, 1], ['tavern', 0, 55.4]),
+  pubKing: behind([-396.1, -171.37], [-388.92, -171.37], 1.95, 6.65, [0.4, 1], ['tavern', 0, 7.18, 3.4]), pubSimcoe: behind([-389.2, -171.01], [-389.2, -226.41], 1.95, 6.65, [0.4, 1], ['tavern', 0, 55.4]),
   kingRoom: behind([-413.85, -171.37], [-406.05, -171.37], 1.95, 6.9, [0.9, 0.85], ['pub', 0, 7.8]), kingHall: behind([-402.92, -172.61], [-399.92, -172.61], 1.8, 6, [0.32, 0.9], ['marble', 0, 3, 1.5]),
   /** 831 Dundas Street West: the bar Dundas Video, and what is behind the windows of the brick house beside it. */
   videoBar: behind([-2031.5, -1138.66], [-2038.55, -1138.79], 0.49, 3.79, [1.1, 0.9], ['videobar', 0, 7.05, 1.85]), dundasNext: behind([-2038.55, -1138.79], [-2062.48, -1139.24], 0.2, 3.5, [1.1, 0.8], ['bureau', 0, 23.93]),

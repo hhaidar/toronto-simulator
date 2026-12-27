@@ -99,6 +99,7 @@ export function strays(l: Lobby, x: number, y: number, z: number, eye: { x: numb
 }
 
 const MIRROR = 1 << 12, WINDOWS = 1 << 28, HOMES = 1 << 29, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Rooms that keep their lamps low. */ const DIM: ReadonlySet<string> = new Set(['tavern']);
 /** The records of the lobbies. Fields that only shops use stay empty. */
 export function lobbyRecords(list: readonly Lobby[], rooms: RoomsFile | null): ArrayBuffer {
   const out = new ArrayBuffer(list.length * SHOP_BYTES), f = new Float32Array(out), u = new Uint32Array(out), order = rooms?.order ?? ROOM_ORDER;
@@ -107,7 +108,7 @@ export function lobbyRecords(list: readonly Lobby[], rooms: RoomsFile | null): A
     // a hall begins where its way in comes to lie behind the doors; closed rooms show their middle where the front is narrower
     const turned = l.room && facts?.mirror !== false && shopRand(l.b.seed, 521) < 0.5, wide = facts?.room[0] ?? 10, way = facts?.way === undefined ? undefined : turned ? wide - facts.way : facts.way, at = l.door < 0 || way === undefined ? shopRand(l.b.seed, 520 + l.e) : (way - l.u0 - l.door) / wide, part = l.room && isHall(l.room) ? at - Math.floor(at) : 0.5;
     f[o] = l.u0; f[o + 1] = l.u1; f[o + 2] = l.door; f[o + 3] = 1.9; u[o + 4] = (Math.max(0, order.indexOf(l.room ?? 'openplan')) | (turned ? MIRROR : 0) | (l.room ? 0 : WINDOWS) | (l.b.use === 1 || l.b.use === 2 ? HOMES : 0)) >>> 0; u[o + 5] = l.seed;
-    u[o + 6] = Math.round(t.open * 8) | (Math.round(Math.min(t.close, 31) * 8) << 8) | (Math.round(90 + 60 * shopRand(l.b.seed, 522)) << 16); u[o + 7] = 0; u[o + 8] = ((r & 255) | ((g & 255) << 8) | ((c & 255) << 16) | ((metal ? 24 : 34) << 24) | (metal ? 0x80000000 : 0)) >>> 0;
+    u[o + 6] = Math.round(t.open * 8) | (Math.round(Math.min(t.close, 31) * 8) << 8) | ((l.room && DIM.has(l.room) ? 0 : Math.round(90 + 60 * shopRand(l.b.seed, 522))) << 16); u[o + 7] = 0; u[o + 8] = ((r & 255) | ((g & 255) << 8) | ((c & 255) << 16) | ((metal ? 24 : 34) << 24) | (metal ? 0x80000000 : 0)) >>> 0;
     u[o + 14] = (Math.round(clamp(part, 0, 1) * 255) << 24) >>> 0;
   });
   return out;
