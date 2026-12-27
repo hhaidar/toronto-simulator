@@ -23,7 +23,8 @@ function standIn(real: GPUDevice): GPUDevice {
   const o = {} as Record<string, unknown>;
   for (const k in real) { const v = (real as unknown as Record<string, unknown>)[k]; if (typeof v === 'function') o[k] = (v as (...a: unknown[]) => unknown).bind(real); else Object.defineProperty(o, k, { configurable: true, enumerable: false, get: () => (real as unknown as Record<string, unknown>)[k], set: (to: unknown) => { (real as unknown as Record<string, unknown>)[k] = to; } }); }
   o.createTexture = (d: GPUTextureDescriptor): GPUTexture => { const t = given; given = undefined; return t ?? mine(real.createTexture(d)); };
-  o.createBuffer = (d: GPUBufferDescriptor): GPUBuffer => mine(real.createBuffer(d)); o.createQuerySet = (d: GPUQuerySetDescriptor): GPUQuerySet => mine(real.createQuerySet(d));
+  o.createBuffer = (d: GPUBufferDescriptor): GPUBuffer => mine(real.createBuffer(framed && !(d.usage & (GPUBufferUsage.MAP_READ | GPUBufferUsage.MAP_WRITE)) ? { ...d, usage: d.usage | GPUBufferUsage.COPY_SRC } : d)); // (`warm` reads from them)
+  o.createQuerySet = (d: GPUQuerySetDescriptor): GPUQuerySet => mine(real.createQuerySet(d));
   o.destroy = () => { for (const r of [...own.values()]) r.deref()?.destroy(); own.clear(); }; return o as unknown as GPUDevice;
 }
 
@@ -32,6 +33,20 @@ function lay(device: GPUDevice, adapter: GPUAdapter): Bench {
   const shelf = new Map<string, Shelved>(), stays = (): void => {};
   return { device, adapter, shelf, put: (key, texture, placed) => { Object.defineProperty(texture, 'destroy', { value: stays, enumerable: false, configurable: true, writable: true }); const s: Shelved = { texture, placed: new Set(placed ? placed.split('\n') : []) }; shelf.set(key, s); return s; } };
 }
+
+/**
+ * A system may let go of graphics memory that nobody has used for about a second. When a city that has stood ready for a while is drawn again, all of its gigabyte is fetched back at once, and the picture stands still
+ * for up to a fifth of a second. So shortly before it is wanted this is called for every picture: it reads a few bytes from some of the larger things, each of them about once in half a second.
+ */
+export function warm(): void {
+  const real = bench()?.device; if (!real) return;
+  if (next >= large.length) { next = 0; large = []; for (const r of own.values()) { const t = r.deref(); if (t && 'usage' in t && sizable(t)) large.push(r as WeakRef<GPUTexture | GPUBuffer>); } share = Math.ceil(large.length / 30); }
+  cup ??= real.createBuffer({ size: 1024, usage: GPUBufferUsage.COPY_DST }); const e = real.createCommandEncoder();
+  for (const end = Math.min(large.length, next + share); next < end; next++) { const t = large[next]!.deref(); if (!t || !own.has(ids.get(t)!)) continue; if ('size' in t) e.copyBufferToBuffer(t, 0, cup, 0, 4); else e.copyTextureToBuffer({ texture: t }, { buffer: cup, bytesPerRow: 256 }, [4, 4]); }
+  real.queue.submit([e.finish()]);
+}
+let large: WeakRef<GPUTexture | GPUBuffer>[] = [], next = 0, share = 0, cup: GPUBuffer | undefined;
+const sizable = (t: GPUTexture | GPUBuffer): boolean => 'size' in t ? t.size > 1e5 && !!(t.usage & GPUBufferUsage.COPY_SRC) && t.mapState === 'unmapped' : t.width * t.height * t.depthOrArrayLayers > 6e4 && t.width >= 4 && t.height >= 4 && t.dimension === '2d' && t.sampleCount === 1 && !!(t.usage & GPUTextureUsage.COPY_SRC) && !/depth|stencil/.test(t.format);
 
 /** What this city has made, a little at a time: whoever has gone on into the next one is driving there, and some fourteen thousand pieces at once would hold up a picture. */
 export async function freeSlowly(): Promise<void> { let n = 0; for (const r of [...own.values()]) { r.deref()?.destroy(); if (!(++n % 150)) await new Promise((ok) => setTimeout(ok, 12)); } own.clear(); }

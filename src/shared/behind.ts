@@ -14,6 +14,7 @@ export interface Handover {
 }
 /** What the city on the screen asks of the one behind it. */
 export interface Waiting {
+  /** They are about to come: for every picture until then, so that its memory is awake (render/chip.ts). */ warm(): void;
   /** The visitor comes: from now on everything moves over there, but still behind the old picture. */ come(h: Handover): void;
   /** Pictures since then. */ readonly drawn: number;
   /** The old picture goes: keys that are held down, and whether the mouse was caught. */ show(keys: readonly string[], drag: boolean): void; /** Catches the mouse once the old city has let go of it. */ grab(): void;

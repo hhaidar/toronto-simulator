@@ -16,6 +16,7 @@ import { fetchAhead } from '../shared/at.ts';
 import { SHEETS, type SheetId } from '../shared/sheets.ts';
 import { addressOf } from '../ui/areas.ts';
 import { company } from '../sim/fellows.ts';
+import { warm } from '../render/chip.ts';
 import { closeHud } from '../ui/hud.ts';
 import { PLACES } from './places.ts';
 import { seen } from './again.ts';
@@ -31,6 +32,7 @@ import type { Simulation } from './simulation.ts';
 const NOTE = 'to.twin', note = (v: string | null): void => { try { if (v) sessionStorage.setItem(NOTE, v); else sessionStorage.removeItem(NOTE); } catch { /* private window */ } }, noted = (): string | null => { try { return sessionStorage.getItem(NOTE); } catch { return null; } };
 if (typeof window !== 'undefined' && !framed && noted() === 'building') note('never');
 
+/** Metres before the change from which on the memory of the city behind is kept awake. */ const NEAR = 300;
 export class Onward {
   private frame: HTMLIFrameElement | null = null; private city: Waiting | null = null; private to: SheetId | null = null;
   /** Somebody at the wheel has come to the end of this map and there is no city behind it: they go on with a new page, without being asked. */ through: Ahead | null = null; private fetched = false;
@@ -45,7 +47,7 @@ export class Onward {
     if (waiting()) return false; const c = this.city; if (!c && (this.wait -= dt) > 0) return false; this.wait = LOOK;
     const s = this.sim, own = s.drive.own, p = s.player, w = own || p.mode === 'walk' ? ahead(own?.x ?? p.x, own?.z ?? p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet, !!own, s.world.collider.sky?.up(p.x, p.z, own?.y ?? p.feet) ?? false) : null, right = !!w && w.joint.to === this.to;
     if (this.frame) { this.away = right ? 0 : this.away + (c ? dt : LOOK); if (this.away > PATIENCE) this.drop(); } else if (w && (own ? own.speed > 1 : p.speed > 0.5 || w.left < 60)) this.build(w);
-    if (!c && w && own && own.speed > 3) { if (w.left <= 0 && !this.through) this.through = w; return true; } if (!c || !right) return false; if (w.left <= 0) this.go(w); return true;
+    if (!c && w && own && own.speed > 3) { if (w.left <= 0 && !this.through) this.through = w; return true; } if (!c || !right) return false; if (w.left <= 0) this.go(w); else if (w.left < NEAR) c.warm(); return true;
   }
 
   /** Has this computer room for a second city? */
@@ -79,6 +81,7 @@ export class Onward {
 export function offer(sim: Simulation): Waiting {
   let from = 0; const e = sim.engine; e.setRest('dozing'); setTimeout(() => sim.standBy(), 400); void sim.world.late.done.then(() => { if (waiting() && !from) e.setRest('asleep'); });
   return {
+    warm,
     come(h) { from = sim.frames + 1; e.setRest('awake'); sim.goOn(structuredClone(h) as Handover); },
     get drawn() { return from ? sim.frames - from : 0; },
     show(keys, drag) { shown(); window.focus(); sim.player.pressed = keys; sim.takeOver(drag); },
