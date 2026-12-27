@@ -220,6 +220,12 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
     const row = (r: number) => (e(r * 4) * g[3]! + e(r * 4 + 1) * g[7]! + e(r * 4 + 2) * g[11]! + e(r * 4 + 3)) * s; turn(row(0), row(1), row(2), out); out[0] += f[o]!; out[1] += f[o + 1]!; out[2] += f[o + 2]!;
     if (look) { const d = (r: number) => -(e(r * 4) * g[2]! + e(r * 4 + 1) * g[6]! + e(r * 4 + 2) * g[10]!); turn(d(0), d(1), d(2), look); }
   }
+  /** Where a place on somebody (in the pose of the mesh, moved by a bone) is in the world, gestures included, and where its front points. For what is worn. */
+  worn(slot: number, bone: number, p: ArrayLike<number>, out: [number, number, number], look: [number, number, number]): void {
+    const m = this.pose(slot, bone, POSES[2]!), t = this.gestures.turned(slot, bone), o = slot * 16, f = this.f, s = f[o + 8]!, sn = Math.sin(f[o + 3]!), cs = Math.cos(f[o + 3]!); let a = [0, 1, 2].map((r) => m[r * 4]! * p[0]! + m[r * 4 + 1]! * p[1]! + m[r * 4 + 2]! * p[2]! + m[r * 4 + 3]!), d = [0, 1, 2].map((r) => -m[r * 4 + 2]!);
+    if (t) { const by = (v: number[], w: number) => [0, 1, 2].map((r) => t[r * 4]! * v[0]! + t[r * 4 + 1]! * v[1]! + t[r * 4 + 2]! * v[2]! + t[r * 4 + 3]! * w); a = by(a, 1); d = by(d, 0); }
+    out[0] = f[o]! + (cs * a[0]! + sn * a[2]!) * s; out[1] = f[o + 1]! + a[1]! * s; out[2] = f[o + 2]! + (cs * a[2]! - sn * a[0]!) * s; look[0] = cs * d[0]! + sn * d[2]!; look[1] = d[1]!; look[2] = cs * d[2]! - sn * d[0]!;
+  }
   /** How large somebody is drawn, and how tall they are before that. */ sizeOf(slot: number): number { return this.f[slot * 16 + 8]!; } tall(slot: number): number { return this.assets.people[this.pickPerson[slot]!]!.height; } tagsOf(slot: number): string[] { return this.assets.people[this.pickPerson[slot]!]!.tags; }
   /** Half the width of a head at the ears and the height of its crown, see hat-fit.ts. */ earFit(slot: number): readonly [number, number] | null { return earFit(this.assets.people[this.pickPerson[slot]!]!, this.assets.sockets.helmet!); }
   /** How a cap has to be stretched for somebody, see hat-fit.ts. */ hatFit(slot: number): readonly [number, number] | null { return hatFit(this.assets.people[this.pickPerson[slot]!]!, this.assets.sockets.helmet!); }

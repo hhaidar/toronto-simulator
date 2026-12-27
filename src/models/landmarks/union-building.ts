@@ -112,7 +112,7 @@ function awning(g: Geo, f: Face, c: number, w: number, v: number, drop: number, 
   for (let i = 0; i < n; i++) { const [d0, v0] = P(i), [d1, v1] = P(i + 1); g.quad2(f.p(a, v1, d1), f.p(b, v1, d1), f.p(b, v0, d0), f.p(a, v0, d0)); for (const u of [a, b]) g.quad2(f.p(u, v - drop, d0), f.p(u, v - drop, d1), f.p(u, v1, d1), f.p(u, v0, d0)); }
   g.quad2(f.p(a, v - drop - e, out), f.p(b, v - drop - e, out), f.p(b, v - drop, out), f.p(a, v - drop, out)); for (const u of [a, b]) g.quad2(f.p(u, v - drop - e, 0), f.p(u, v - drop - e, out), f.p(u, v - drop, out), f.p(u, v - drop, 0));
 }
-/** The telephone box: along King Street, out from the wall. */ const PHONE_AT = [24.72, 0.62] as const;
+/** The telephone box: along King Street, out from the wall; free of the ledge behind it (0.32 m) and of the railing before it (LAND.in). */ const PHONE_AT = [24.62, 0.81] as const;
 /** Middle of the wall lamps, boxes that throw light up and down. */
 const LAMPS: readonly (readonly [Face, number])[] = [[SOUTH, 1.25], [SOUTH, SOUTH.len - 1.25], ...[1, 2, 3, 4, 5, 6].map((i) => [BAYS, B * i] as const), [NORTH, 1.25], [NORTH, NORTH.len - 1.25]];
 /** Cards with plants off the page of leaves, `n` crossing each other at one place; those of `trailing` hang down. */
@@ -136,7 +136,7 @@ function iron(g: Geo, a: V3, b: V3, h = 0.95, step = 0.13): void {
 }
 
 /** Stairs and landing at the pub's door: ends along King Street, how far they stand out, how wide the flight is; steps. */
-const LAND = { u0: C + PORCH, u1: 23.05, u2: 25.95, out: 2.35, in: 1.15, n: 10 } as const, RISE = (Y.porch - Y.walk) / LAND.n;
+const LAND = { u0: C + PORCH, u1: 22.95, u2: 25.56, out: 2.45, in: 1.33, n: 10 } as const, RISE = (Y.porch - Y.walk) / LAND.n;
 /** The porch: how far the floor, the entablature and the steps reach out. */
 const PLAN = { cheek: 2.95, beam: 2.62, floor: 0.75, tread: 0.29, gap: 3.3 } as const, COLUMNS = [-5.05, -3.95, 3.95, 5.05].map((k) => C + k);
 

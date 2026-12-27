@@ -44,6 +44,7 @@
 import { ask } from '../shared/ask.ts';
 import { LEAN } from '../shared/device.ts';
 import { bend, type Figure, type Joints } from './figures.ts';
+import { finer, relax, supple } from './finer.ts';
 import { DENSE, openPerson } from './people-pack.ts';
 
 export interface PeopleLod { vertexCount: number; indexCount: number; positions: Float32Array; normals: Float32Array; uvs: Float32Array; joints: Uint8Array /*4*/; weights: Uint8Array /*4, sum 255*/; indices: Uint32Array }
@@ -249,7 +250,12 @@ export function outwards(P: Float32Array, v: number, height: number): [number, n
 /** Somebody with the figure of `p`, made of the body of the one they are like. */
 function another(m: PeopleManifest, p: PersonRecord, { lods }: PersonParts): PersonParts {
   const o = m.people.find((q) => q.id === p.like)!, J: Joints = {}, k = p.times ?? 1; ['root', ...m.boneNames].forEach((n, i) => { J[n] = [o.bind[i * 7]!, o.bind[i * 7 + 1]!, o.bind[i * 7 + 2]!]; });
-  const b = bend(J, m.boneNames, p.figure ?? {}); return { motion: new Int16Array(0), lods: lods.map((l) => { const { positions, normals } = b.skin(l); for (let i = 0; i < positions.length; i++) positions[i]! *= k; return { ...l, positions, normals }; }) };
+  const b = bend(J, m.boneNames, p.figure ?? {}); return { motion: new Int16Array(0), lods: lods.map((l, lod) => { const { positions, normals } = b.skin(l); for (let i = 0; i < positions.length; i++) positions[i]! *= k; const mine = { ...l, positions, normals }; if (!p.figure?.finer || lod > 1) return mine;
+    const flat = m.boneNames.indexOf('phone'), once = finer(mine, (x, y, _, i) => (y < 1.36 || Math.abs(x) > 0.19) && l.joints[i * 4] !== flat); /* (a phone has no curves) */ const ramp = (a: number, c: number, y: number): number => Math.max(0, Math.min(1, (y - a) / (c - a))); // the legs: shins and seat even, knees and thighs a little
+    const cloth = relax(lod ? once : finer(once, (x, y) => (y < 1 && Math.abs(x) < 0.3) || (y > 0.96 && y < 1.44)), (x, y) => (Math.abs(x) > 0.235 ? ramp(1.07, 1.12, y) : ramp(0.97, 1.02, y)) * (1 - ramp(1.3, 1.4, y)), lod ? 6 : 24, true); // the hoodie: no rolls
+    const front = relax(cloth, (x, y) => ramp(0.98, 1.04, y) * (1 - ramp(1.36, 1.44, y)) * (1 - ramp(0.17, 0.25, Math.abs(x))), lod ? 8 : 36); // it hangs straight down from the chest, with no ledge below it
+    const elbow = J.forearmR!, sleeves = supple(front, (x, y, z) => 1 - ramp(0.07, 0.13, Math.hypot(Math.abs(x) - Math.abs(elbow[0]!), y - elbow[1]!, z - elbow[2]!)), lod ? 4 : 14);
+    return relax(sleeves, (x, y) => (Math.abs(x) < 0.3 ? ramp(0.1, 0.115, y) * (1 - ramp(0.22, 0.34, y)) + (0.18 + 0.5 * ramp(0.7, 0.82, y)) * ramp(0.22, 0.34, y) * (1 - ramp(0.9, 0.97, y)) : 0), lod ? 5 : 16); }) };
 }
 function modelOf(m: PeopleManifest, p: PersonRecord, layer: number, { lods, motion }: PersonParts): PersonModel {
   const clipOffset: number[] = []; let frames = 0; for (const c of m.clips) { clipOffset.push(frames); frames += c.frames; }

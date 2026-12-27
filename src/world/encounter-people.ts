@@ -4,13 +4,14 @@
  */
 import type { Ctx } from '../sim/ctx.ts';
 import type { Entries } from '../sim/entries.ts';
+import type { Deliveries } from '../sim/deliver.ts';
 import type { Kerb } from '../sim/kerb.ts';
 import type { Peds, Room } from '../sim/peds.ts';
 import { ACT, PFLAG, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Rand } from '../sim/util.ts';
 
 export type V3 = [number, number, number];
-/** What this needs of the simulation. */ export interface Town { readonly folk: Peds; readonly ctx: Ctx; readonly peds: PedState; readonly vehicles?: VehicleState; readonly entries: Entries | null; readonly kerb: Kerb | null; /** What there is to hear, see SimEvent. */ readonly events?: { push(e: { kind: string; x: number; z: number }): unknown } }
+/** What this needs of the simulation. */ export interface Town { readonly folk: Peds; readonly ctx: Ctx; readonly peds: PedState; readonly vehicles?: VehicleState; readonly entries: Entries | null; readonly kerb: Kerb | null; readonly loads?: Deliveries | null; /** What there is to hear, see SimEvent. */ readonly events?: { push(e: { kind: string; x: number; z: number }): unknown } }
 export interface Eye { x: number; y: number; z: number; yaw?: number; /** The map or a menu lies over the street: nothing of it is to be seen. */ covered?: boolean }
 
 /** Things to do with arms and head on top of a clip; whoever does one looks there too. Photo and Selfie: with a phone, for which the clip of ACT.Phone is set. */
