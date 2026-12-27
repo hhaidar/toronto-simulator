@@ -12,7 +12,7 @@ import type { HighSpot } from './tower.ts';
 
 const KEY = 'to.again', /** ms */ SPAN = 180_000, TRIES = 2;
 type Seat = HighSpot & Pick<Stand, 'car'>;
-export interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true }
+export interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true; /** How the car was moving: it rolls on. */ pace?: object }
 interface Kept { /** When it has happened, ms. */ at: number[]; visit?: Visit; /** The visitor had left the page by themselves. */ left?: true; /** For the page with this address only. */ url?: string }
 
 const read = (): Kept | null => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null; } catch { return null; /* private window */ } };
@@ -52,8 +52,8 @@ export const seen = (sim: Simulation): Visit => {
 };
 
 /** To another part of the city: a new page, with the same hour, sky and settings. `spot`: where one arrives there; without it one is asked. `place`: the name of that spot, for the address. */
-export function goOver(sim: Simulation, area: string, spot?: Seat, place = ''): void {
-  const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true }, left: true, url }); page().location.assign(url);
+export function goOver(sim: Simulation, area: string, spot?: Seat, place = '', pace?: object): void {
+  const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true, pace }, left: true, url }); page().location.assign(url);
 }
 
 /** Starts the page anew; false where that does not help. */

@@ -6,8 +6,10 @@ import { ask } from '../shared/ask.ts';
 import type * as pc from 'playcanvas';
 import type { Packer } from '../render/bc.ts';
 import { registerChunk, upload } from '../render/gpu.ts';
-import { late, seenFrom } from '../render/late.ts';
-import { at, fetchFile, smallOf } from '../shared/at.ts';
+import { shelved } from '../render/chip.ts';
+import { late, seenFrom, shelfName } from '../render/late.ts';
+import { waiting } from '../shared/behind.ts';
+import { at, cutOf, fetchFile, smallOf } from '../shared/at.ts';
 import { HALL_PAST, ROOM_ORDER, ROOM_SHEET, type RoomFacts, type RoomsFile } from '../shared/rooms.ts';
 import { frontOf } from '../shared/shops.ts';
 import { roomNameOf, slotOffset, type PlacedShop } from './fronts.ts';
@@ -47,27 +49,30 @@ export class Rooms {
   /** Doors that somebody goes through, as the upper half of their shop's slot field. */ private readonly doors = new Map<number, number>(); private readonly solids = new Map<number, number>();
   private readonly slots: Slot[] = []; private readonly fine: { room: string; ready: boolean }[] = []; private spots: Spot[] = []; private buf: pc.StorageBuffer | undefined; private put_ = new Map<number, number>(); private busy = false; private turn = 0; private last = 0;
 
+  private readonly key: string; /** The pictures for the distance were there already. */ private readonly known: boolean;
   private constructor(private readonly pack: Packer, private readonly file: RoomsFile, slots: number) {
-    const skip = pack.light ? pack.reduction : pack.compressed ? 0 : 1; this.far = pack.array('interiors', FAR.w >> skip, FAR.h >> skip, Math.max(file.order.length, 1), 8, 'colour'); this.limit = slots;
+    const skip = pack.light ? pack.reduction : pack.compressed ? 0 : 1; const key = (this.key = shelfName('interiors', file.far.map((f) => DIR + f))), there = shelved(key); this.known = !!there; this.far = there ? pack.shared(there, 'interiors', 'colour') : pack.array('interiors', FAR.w >> skip, FAR.h >> skip, Math.max(file.order.length, 1), 8, 'colour'); this.limit = slots;
+    /** What shows the nearest rooms has the same size in every city. The next one takes it over empty, and writes into it only once its visitor has come: until then the city before it still shows its own rooms there. */
+    const slot = (name: string, w: number, h: number, layers: number, levels: number, kind: 'colour' | 'plain' | 'byte'): pc.Texture => { const k = `${name} ${w} ${h} ${layers}`, s = shelved(k); if (s) return pack.shared(s, name, kind); const t = pack.array(name, w, h, layers, levels, kind); pack.share(k, t); return t; };
     if (slots) {
       const A = [W, HALF] as const;
-      this.near = { roomA: pack.array('roomA', A[0], A[1], slots, 7, 'colour'), roomBC: pack.array('roomBC', HALF, HALF / 2, slots * 2, 6, 'colour'), depthAB: pack.array('depthAB', A[0], A[1], slots, 1, 'plain'), depthMax: pack.array('depthMax', W / 8, A[1] / 8, slots, 5, 'byte') };
+      this.near = { roomA: slot('roomA', A[0], A[1], slots, 7, 'colour'), roomBC: slot('roomBC', HALF, HALF / 2, slots * 2, 6, 'colour'), depthAB: slot('depthAB', A[0], A[1], slots, 1, 'plain'), depthMax: slot('depthMax', W / 8, A[1] / 8, slots, 5, 'byte') };
       for (let i = 0; i < slots; i++) this.slots.push({ room: '', state: 0, fade: 0, keep: false });
       // too large where pictures cannot be packed: there only the place is held
-      this.near.roomFine = pack.compressed ? pack.array('roomFine', A[0] * 2, A[1] * 2, FINE, 8, 'colour') : pack.array('roomFine', 4, 4, 1, 1, 'colour'); if (pack.compressed) for (let i = 0; i < FINE; i++) this.fine.push({ room: '', ready: false });
+      this.near.roomFine = pack.compressed ? slot('roomFine', A[0] * 2, A[1] * 2, FINE, 8, 'colour') : pack.array('roomFine', 4, 4, 1, 1, 'colour'); if (pack.compressed) for (let i = 0; i < FINE; i++) this.fine.push({ room: '', ready: false });
     }
   }
   /** With the pictures for the distance, once all of them have arrived. `deep`: the nearest ones will be shown in depth. */
   static async load(waiting: Promise<Packer>, list: Promise<RoomsFile | null>, deep = true): Promise<Rooms> {
     const [pack, known] = await Promise.all([waiting, list]), file: RoomsFile = known ?? { far: [], order: [...ROOM_ORDER], rooms: {} }, r = new Rooms(pack, file, known && deep ? (pack.compressed ? 14 : 5) : 0), n = FAR.cols * FAR.rows, S = 1 / (1 << pack.reduction); tellSizes(file);
-    if (!pack.light && (await r.farLater(file.far.map((f) => DIR + f), n))) return r;
+    if (!pack.light && (await r.farLater(file.far.map((f) => DIR + f), n))) { if (!r.known) pack.share(r.key, r.far); return r; } if (r.known) return r;
     await pack.each(file.far.map((f) => DIR + f), (src, k) => { for (let i = 0; i < n && k * n + i < file.order.length; i++) { const c = i % FAR.cols, q = Math.floor(i / FAR.cols); pack.colour(src, [c * FAR.w * S, q * FAR.h * S, FAR.w * S, FAR.h * S], r.far, k * n + i, [(FAR.cols * FAR.w + c * FAR.share[0]) * S, q * FAR.share[1] * S, FAR.share[0] * S, FAR.share[1] * S], pack.compressed || pack.light ? 0 : 1); } });
-    return r;
+    pack.share(r.key, r.far, file.far.flatMap((f) => (cutOf(DIR + f) ?? []).filter((u): u is string => !!u))); return r;
   }
   /** Starts from small copies of the sheets; the large pictures follow room by room, those around the visitor first (render/late.ts). False if there are no small copies. */
   private async farLater(sheets: string[], n: number): Promise<boolean> {
     const { pack, far, file } = this, small = sheets.map(smallOf).filter((q) => !!q) as string[], full = pack.compressed ? 0 : 1, over = 2 - full, [sw, sh] = FAR.share; if (!sheets.length || small.length < sheets.length) return false;
-    if (!late.pieces('interiors', sheets, far, (img, k) => { const s = pack.sheet(img); if (k < file.order.length) pack.colour(s, [0, 0, FAR.w, FAR.h], far, k, [0, FAR.h, sw, sh], full); pack.flush(s); img.close(); })) return false;
+    if (!late.pieces('interiors', sheets, far, (img, k) => { const s = pack.sheet(img); if (k < file.order.length) pack.colour(s, [0, 0, FAR.w, FAR.h], far, k, [0, FAR.h, sw, sh], full); pack.flush(s); img.close(); })) return false; if (this.known) return true;
     return pack.each(small, (src, k) => { for (let i = 0; i < n && k * n + i < file.order.length; i++) { const c = i % FAR.cols, q = Math.floor(i / FAR.cols); pack.small(src, [(c * FAR.w) / 4, (q * FAR.h) / 4, FAR.w / 4, FAR.h / 4], far, k * n + i, [(FAR.cols * FAR.w + c * sw) / 4, (q * sh) / 4, sw / 4, sh / 4], over); } });
   }
   /** `buf` = the records of the shops, then of the lobbies, whose slot field tells the shader what stands ready. Numbers in `shown` count both in this order. */
@@ -91,7 +96,7 @@ export class Rooms {
    * see on arriving before a shop. All their files are asked for at once, also those of the furniture (solids.ts), which finds them in the browser afterwards.
    */
   async ahead(x: number, z: number): Promise<void> {
-    if (!this.buf || !this.slots.length) return; const names = [...this.around(x, z).close].sort((a, b) => a[1] - b[1]).map((q) => q[0]).filter((r) => r in this.file.rooms).slice(0, Math.min(FIRST_ROOMS, this.limit)); if (!names.length) return; this.first = true;
+    if (!this.buf || !this.slots.length || waiting()) return; const names = [...this.around(x, z).close].sort((a, b) => a[1] - b[1]).map((q) => q[0]).filter((r) => r in this.file.rooms).slice(0, Math.min(FIRST_ROOMS, this.limit)); if (!names.length) return; this.first = true;
     const ask = (u: string) => fetchFile(DIR + u).then((r) => r.blob()).catch(() => null), files = names.map((r) => { const f = this.file.rooms[r]!; return Promise.all([ask(`${r}.webp`), f.whole ? null : ask(`${r}.d.webp`), f.solid ? ask(`${r}.solid.bin`) : null, f.solid! > 1 ? ask(`${r}.t.webp`) : null]); });
     this.early = true; for (const [i, r] of names.entries()) { await files[i]; while (this.busy) await frame(); const free = this.slots.find((s) => !s.room); if (!free || this.slots.some((s) => s.room === r)) continue; await this.fetch(free, r); if (!this.last && free.state === 2) free.fade = 1; }
     this.early = false;
@@ -100,7 +105,7 @@ export class Rooms {
   /** Which shops are close, which rooms they need, and how far those have faded in. */
   update(x: number, z: number): void {
     const t = performance.now(), dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (!this.buf || !this.slots.length) return; for (const s of this.slots) if (s.state === 2) s.fade = Math.min(1, Math.max(0, s.fade + (s.keep ? dt : -dt) * 2.4));
-    if (this.turn++ % 3) return; // where you stand changes slowly
+    if (this.turn++ % 3 || waiting()) return; // where you stand changes slowly
     const { close, here } = this.around(x, z);
     const want = [...close].sort((a, b) => a[1] - b[1]).slice(0, Math.min(this.limit, this.slots.length)).map((q) => q[0]), kept = new Set(want); for (const s of this.slots) s.keep = kept.has(s.room);
     const lacks = (r: string): boolean => r in this.file.rooms && !this.slots.some((s) => s.room === r && s.state === 2); this.first = want.slice(0, FIRST_ROOMS).some(lacks);

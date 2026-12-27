@@ -5,15 +5,17 @@
  * starts. Then it dozes. At the change it is told everything that moves along, down to the gear, draws a few pictures behind the old one, and the old one, which stands still from then on, fades away over it.
  * What is left of the old city is given away bit by bit while its visitor drives on. From there on the new city is the one that looks ahead, so this goes on for as long as somebody drives.
  *
- * Two cities at a time are too much for phones and tablets, for computers with little memory, and for those who save data. There, or if the next city is not ready in time, the way on is offered as before: a key, and a
- * new page (`goOver` in again.ts).
+ * Two cities at a time are too much for phones and tablets, for computers with little memory, and for those who save data. There, or if the next city is not ready in time, whoever drives goes on by themselves with a
+ * new page, whose map has been fetched on the way, and rolls on there as fast as before; on foot a key offers it (`goOver` in again.ts).
  */
 import { framed, page, shown, waiting, type Handover, type Link, type Waiting } from '../shared/behind.ts';
 import { LEAN } from '../shared/device.ts';
 import { ahead, type Ahead } from '../shared/joints.ts';
 import { giveAway } from '../shared/room.ts';
-import type { SheetId } from '../shared/sheets.ts';
+import { fetchAhead } from '../shared/at.ts';
+import { SHEETS, type SheetId } from '../shared/sheets.ts';
 import { addressOf } from '../ui/areas.ts';
+import { company } from '../sim/fellows.ts';
 import { closeHud } from '../ui/hud.ts';
 import { PLACES } from './places.ts';
 import { seen } from './again.ts';
@@ -31,6 +33,7 @@ if (typeof window !== 'undefined' && !framed && noted() === 'building') note('ne
 
 export class Onward {
   private frame: HTMLIFrameElement | null = null; private city: Waiting | null = null; private to: SheetId | null = null;
+  /** Somebody at the wheel has come to the end of this map and there is no city behind it: they go on with a new page, without being asked. */ through: Ahead | null = null; private fetched = false;
   private wait = 0; private away = 0; /** Seconds since the visitor went over. */ private going = -1; private tried = 0;
   constructor(private readonly sim: Simulation, private readonly canvas: HTMLCanvasElement) {
     if (typeof window !== 'undefined' && !framed) window.addEventListener('pagehide', () => { if (noted() === 'building') note(null); });
@@ -39,19 +42,19 @@ export class Onward {
   /** Every frame. True while the way on needs no key. */
   update(dt: number): boolean {
     if (this.going >= 0) { this.going += dt; if (this.city!.drawn >= HIDDEN || this.going > MOST) this.swap(); return true; }
-    if (LEAN || waiting()) return false; const c = this.city; if (!c && (this.wait -= dt) > 0) return false; this.wait = LOOK;
+    if (waiting()) return false; const c = this.city; if (!c && (this.wait -= dt) > 0) return false; this.wait = LOOK;
     const s = this.sim, own = s.drive.own, p = s.player, w = own || p.mode === 'walk' ? ahead(own?.x ?? p.x, own?.z ?? p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet, !!own, s.world.collider.sky?.up(p.x, p.z, own?.y ?? p.feet) ?? false) : null, right = !!w && w.joint.to === this.to;
     if (this.frame) { this.away = right ? 0 : this.away + (c ? dt : LOOK); if (this.away > PATIENCE) this.drop(); } else if (w && (own ? own.speed > 1 : p.speed > 0.5 || w.left < 60)) this.build(w);
-    if (!c || !right) return false; if (w.left <= 0) this.go(w); return true;
+    if (!c && w && own && own.speed > 3) { if (w.left <= 0 && !this.through) this.through = w; return true; } if (!c || !right) return false; if (w.left <= 0) this.go(w); return true;
   }
 
   /** Has this computer room for a second city? */
   private room(): boolean {
     const nav = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }, used = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
-    return this.tried < 2 && noted() !== 'never' && (nav.deviceMemory ?? (navigator.hardwareConcurrency >= 10 ? ROOMY : 0)) >= ROOMY && !nav.connection?.saveData && used < FULL && this.sim.quality.rung >= 3;
+    return !LEAN && this.tried < 2 && noted() !== 'never' && (nav.deviceMemory ?? (navigator.hardwareConcurrency >= 10 ? ROOMY : 0)) >= ROOMY && !nav.connection?.saveData && used < FULL && this.sim.quality.rung >= 3;
   }
   private build(w: Ahead): void {
-    if (!this.room()) { this.wait = 5; return; } this.tried++; const doc = page().document, f = doc.createElement('iframe'), v = seen(this.sim);
+    if (!this.room()) { if (!this.fetched) { this.fetched = true; if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) fetchAhead(SHEETS[w.joint.to].folder); } return; } this.tried++; const doc = page().document, f = doc.createElement('iframe'), v = seen(this.sim);
     v.spot = { ...PLACES[0]!, x: w.x, z: w.z, yaw: w.yaw, pitch: 0, level: w.level } as typeof v.spot; v.mode = 'walk'; v.over = true;
     const l: Link = { visit: JSON.stringify(v), ready: (city) => { note(null); if (this.frame !== f) return; this.city = city; this.tried = 0; }, failed: (why) => { console.warn(`the next part of the city could not be built: ${why}`); note(null); if (this.frame === f) this.drop(); } };
     (f as { onward?: Link }).onward = l; f.title = 'The next part of the city'; f.tabIndex = -1; f.allow = 'autoplay; fullscreen; gamepad; screen-wake-lock'; f.src = addressOf(w.joint.to);
@@ -61,7 +64,7 @@ export class Onward {
 
   private go(w: Ahead): void {
     const s = this.sim, p = s.player, D = s.drive, own = D.own; this.going = 0;
-    this.city!.come({ x: w.x, z: w.z, yaw: w.yaw, level: w.level, aside: p.yaw - (own?.yaw ?? p.yaw), pitch: p.pitch, stride: p.stride, car: D.ridden ?? undefined, pace: own ? D.pace : undefined, ...s.moving });
+    this.city!.come({ x: w.x, z: w.z, yaw: w.yaw, level: w.level, aside: p.yaw - (own?.yaw ?? p.yaw), pitch: p.pitch, stride: p.stride, car: D.ridden ?? undefined, pace: own ? D.pace : undefined, company: s.world.sim?.traffic && company(s.world.sim.traffic, own?.x ?? p.x, own?.z ?? p.z), ...s.moving });
   }
   /** The old picture stands still and fades. */
   private swap(): void {

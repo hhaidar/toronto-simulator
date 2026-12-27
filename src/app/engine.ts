@@ -3,6 +3,7 @@ import * as pc from 'playcanvas';
 import { computeAhead } from '../render/ahead.ts';
 import { floatMaps } from '../render/floatmap.ts';
 import { preprocessOnce } from '../render/preprocess.ts';
+import { shareChip } from '../render/chip.ts';
 import { waiting } from '../shared/behind.ts';
 import { sweep } from '../shared/room.ts';
 
@@ -18,6 +19,7 @@ const SIGHT = 62, SLIT = 42, WIDE = 92;
 export const sight = (touch: boolean): number => { const up = (across: number) => (Math.atan((Math.tan((across * Math.PI) / 360) * innerHeight) / Math.max(1, innerWidth)) * 360) / Math.PI; return touch ? Math.max(up(SLIT), Math.min(up(WIDE), SIGHT)) : SIGHT; };
 
 export async function createEngine(canvas: HTMLCanvasElement, maxPixels: number): Promise<Engine> {
+  shareChip(canvas);
   const asked = (navigator as { gpu?: GPU }).gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!waiting()) sweep(); // (somebody is looking at the city before this one) after a reload the answer takes 50 to 200 ms: the chip has to let go of the old page's pictures first
   const adapter = await asked, info = adapter?.info;
   if (!adapter) throw new NoWebGpu('This browser has no WebGPU adapter');

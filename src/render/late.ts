@@ -17,6 +17,7 @@ import { withDevice } from '../shared/device.ts';
 import { hire } from '../shared/room.ts';
 import type { Ask, Hold, Order, Placed, Squares } from '../workers/pictures.ts';
 import type { Packer } from './bc.ts';
+import { shelved } from './chip.ts';
 
 /** The small copies are this many levels down. */ const OVER = 2;
 const SIDE = 512, SHARPEN = 1.5;
@@ -28,7 +29,7 @@ const KEY = 'to.large';
 /** What a texture is made of. */
 export interface Want { name: string; paths: readonly string[]; wrap?: boolean; aniso?: number; small?: boolean; blank?: readonly number[]; data?: boolean; /** Those of its paths whose large picture nobody needs before `rouse`. */ asleep?: readonly string[] }
 /** A texture that shows small copies for now. */
-interface Batch { name: string; paths: readonly string[]; texture?: pc.Texture; /** Puts a whole piece in its place itself. */ put?: (img: ImageBitmap, k: number) => void; group: Group; /** Large ones still to come, and how many of them nobody needs yet. */ left: number; asleep: number; failed: boolean; /** Only for pages in squares: how many a page has, and whether everything near the visitor has been in place once. */ cut: number; sharp: boolean }
+interface Batch { name: string; paths: readonly string[]; /** Its name on the shelf that all cities of the page share (chip.ts). */ key: string; texture?: pc.Texture; /** Puts a whole piece in its place itself. */ put?: (img: ImageBitmap, k: number) => void; group: Group; /** Large ones still to come, and how many of them nobody needs yet. */ left: number; asleep: number; failed: boolean; /** Only for pages in squares: how many a page has, and whether everything near the visitor has been in place once. */ cut: number; sharp: boolean }
 /** Textures that get sharp together. */
 interface Group { batches: Batch[]; lod: number }
 /** A large picture, or one square of a page with its corner. */
@@ -37,6 +38,7 @@ interface Large { of: Batch; layer: number; url: string; x: number; y: number; /
 /** Two short sums over the names of the files, which carry a mark of their content. */
 const markOf = (paths: readonly string[]): string => { let a = 5381, b = 0; for (const c of paths.map(at).join()) { a = (a * 33 + c.charCodeAt(0)) >>> 0; b = (b * 131 + c.charCodeAt(0)) >>> 0; } return a.toString(36) + b.toString(36); };
 const known = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string>; } catch { return {}; /* private window */ } };
+/** What a texture is called on the shelf. */ export const shelfName = (name: string, paths: readonly string[]): string => `${name} ${markOf(paths)}`;
 /** Where the visitor is or will begin. */ const here = { x: 0, y: 0, z: 0 };
 export function standAt(x: number, z: number, y = 0): void { here.x = x; here.y = y; here.z = z; }
 export const whereabouts = (): Readonly<typeof here> => here;
@@ -55,20 +57,26 @@ export class Late {
   /** Textures that get sharp together, null for one that cannot be had. They start from the small copies if there are any and the large ones have not been here before; those then follow in the order of these calls. */
   async textures(waiting: Promise<Packer>, wants: readonly Want[]): Promise<(pc.Texture | null)[]> {
     const were = known(), group: Group = { batches: [], lod: OVER }, cuts = wants.map((w) => w.paths.map(cutOf)), inSquares = cuts.map((c) => c.every((l) => !!l)), twice = wants.every((w) => w.paths.every(smallOf)) && !wants.every((w, i) => !inSquares[i] && were[w.name] === markOf(w.paths));
-    const mine = twice ? wants.map(({ name, paths }, i): Batch => ({ name, paths, group, left: 0, asleep: 0, failed: false, cut: inSquares[i] ? cuts[i]![0]!.length : 0, sharp: false })) : [], pack = await waiting; if (!mine.length || pack.light) return Promise.all(wants.map((w) => pack.stream(w.name, w.paths, w)));
+    const pack = await waiting, on = wants.map((w) => shelved(shelfName(w.name, w.paths))), ready = on.every((q) => !!q), urls = (i: number): string[] => wants[i]!.paths.flatMap((p, layer) => (inSquares[i] ? cuts[i]![layer]!.filter((u): u is string => !!u) : [at(p)]));
+    if (!ready && (!twice || pack.light)) return Promise.all(wants.map(async (w, i) => { const t = await pack.stream(w.name, w.paths, w); if (t) pack.share(shelfName(w.name, w.paths), t, urls(i)); return t; }));
+    const mine = wants.map(({ name, paths }, i): Batch => ({ name, paths, key: shelfName(name, paths), group, left: 0, asleep: 0, failed: false, cut: inSquares[i] ? cuts[i]![0]!.length : 0, sharp: false }));
     group.batches.push(...mine); this.groups.push(group);
     for (const [i, of] of mine.entries()) {
-      const all = of.paths.flatMap((p, layer): Large[] => (of.cut ? cuts[i]![layer]!.flatMap((url, n) => { const across = Math.sqrt(of.cut); return url ? [{ of, layer, url, x: (n % across) * SIDE, y: Math.floor(n / across) * SIDE, k: layer * of.cut + n, far: Infinity, placed: false }] : []; }) : [{ of, layer, url: at(p), x: 0, y: 0, k: 0, far: 0, placed: false, asleep: !!wants[i]!.asleep?.includes(p) && !this.slept.has(p) }]));
+      const all = of.paths.flatMap((p, layer): Large[] => (of.cut ? cuts[i]![layer]!.flatMap((url, n) => { const across = Math.sqrt(of.cut); return url ? [{ of, layer, url, x: (n % across) * SIDE, y: Math.floor(n / across) * SIDE, k: layer * of.cut + n, far: Infinity, placed: false }] : []; }) : [{ of, layer, url: at(p), x: 0, y: 0, k: 0, far: 0, placed: false, asleep: !!wants[i]!.asleep?.includes(p) && !this.slept.has(p) }])).filter((l) => !on[i]?.placed.has(l.url));
       of.left = all.length; of.asleep = all.filter((l) => l.asleep).length; this.queue.push(...all);
     }
-    return Promise.all(wants.map(async (w, i) => { const t = await pack.stream(w.name, w.paths.map((p) => smallOf(p)!), { ...w, over: OVER }), b = mine[i]!; if (t) { b.texture = t; this.clamp(pack, t, OVER); } else { b.left = 0; this.queue = this.queue.filter((q) => q.of !== b); } return t; }));
+    if (ready) { // the city that this visitor comes from has them already; what it has not got as large pictures yet follows as ever
+      if (!mine.some((b) => (b.cut ? b.left > 0 : b.left > b.asleep))) group.lod = 0;
+      return wants.map((w, i) => { const t = (mine[i]!.texture = pack.shared(on[i]!, w.name, w.data ? 'data' : 'colour', w)); if (group.lod) this.clamp(pack, t, OVER); return t; });
+    }
+    return Promise.all(wants.map(async (w, i) => { const t = await pack.stream(w.name, w.paths.map((p) => smallOf(p)!), { ...w, over: OVER }), b = mine[i]!; if (t) { b.texture = t; this.clamp(pack, t, OVER); pack.share(b.key, t); } else { b.left = 0; this.queue = this.queue.filter((q) => q.of !== b); } return t; }));
   }
   async texture(waiting: Promise<Packer>, want: Want): Promise<pc.Texture | null> { return (await this.textures(waiting, [want]))[0]!; }
 
   /** The same for pages that are cut into pieces of another kind and whose texture is filled by its owner: small copies are in it already, and `put` replaces piece `k` of all pages together. False if they are not cut. */
   pieces(name: string, paths: readonly string[], texture: pc.Texture, put: (img: ImageBitmap, k: number) => void): boolean {
-    const cuts = paths.map(cutOf); if (!cuts.length || !cuts.every((l) => !!l)) return false; const of: Batch = { name, paths, texture, put, group: { batches: [], lod: 0 }, left: 0, asleep: 0, failed: false, cut: Math.max(...cuts.map((l) => l.length)), sharp: true }; of.group.batches.push(of); this.groups.push(of.group);
-    const all = cuts.flatMap((l, layer) => l.flatMap((url, n): Large[] => (url ? [{ of, layer, url, x: 0, y: 0, k: layer * of.cut + n, far: Infinity, placed: false }] : []))); of.left = all.length; this.queue.push(...all); return true;
+    const cuts = paths.map(cutOf); if (!cuts.length || !cuts.every((l) => !!l)) return false; const of: Batch = { name, paths, key: shelfName(name, paths), texture, put, group: { batches: [], lod: 0 }, left: 0, asleep: 0, failed: false, cut: Math.max(...cuts.map((l) => l.length)), sharp: true }; of.group.batches.push(of); this.groups.push(of.group);
+    const all = cuts.flatMap((l, layer) => l.flatMap((url, n): Large[] => (url ? [{ of, layer, url, x: 0, y: 0, k: layer * of.cut + n, far: Infinity, placed: false }] : []))).filter((l) => !shelved(of.key)?.placed.has(l.url)); of.left = all.length; this.queue.push(...all); return true;
   }
 
   /**
@@ -119,7 +127,7 @@ export class Late {
   private place(): boolean {
     const k = this.squares.findIndex((s) => s.of.of.texture); if (k < 0) return false;
     const { of, x, y, img } = this.squares.splice(k, 1)[0]!, left = this.open.get(of)! - 1; if (of.of.put) of.of.put(img, of.k); else this.pack!.piece(img, of.of.texture!, of.layer, x, y); this.worker?.postMessage({ placed: true } satisfies Placed);
-    if (left) this.open.set(of, left); else { this.open.delete(of); this.complete(of, this.queue.indexOf(of)); } return true;
+    if (left) this.open.set(of, left); else { this.open.delete(of); shelved(of.of.key)?.placed.add(of.url); this.complete(of, this.queue.indexOf(of)); } return true;
   }
   private complete(l: Large, id: number): void {
     const b = l.of; l.placed = true; b.left--; this.due.delete(id); this.settled(); if (!--this.left) { this.worker?.terminate(); this.worker = undefined; this.pack!.rest(); this.finish(); }

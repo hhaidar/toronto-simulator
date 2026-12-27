@@ -7,6 +7,7 @@
 import { building, comeBack, cutOff, sendAway, startAnew, untilThen, type Visit } from './app/again.ts';
 import { createEngine, NoWebGpu, sight } from './app/engine.ts';
 import { watchChip } from './app/guard.ts';
+import { endChip } from './render/chip.ts';
 import { offer } from './app/onward.ts';
 import { BEYOND, PLACES, type Spot } from './app/places.ts';
 import { fetchCity } from './app/world.ts';
@@ -51,7 +52,7 @@ async function boot(): Promise<void> {
   const start = asked ?? { ...PLACES[0]! };
   if (!direct) openStart(root, files, PLACES, asked, () => sight(pocket), BEYOND, !!back?.over); else if (link) root.replaceChildren(); // the map stands there before anybody has asked for the graphics chip
   const canvas = document.getElementById('view') as HTMLCanvasElement, engine = await moving(createEngine(canvas, 2.3e6)), sim = new Simulation(engine, canvas, files), hooks = () => (waiting() ? window : page()) as unknown as Record<string, unknown>;
-  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone((stays) => { if (!stays) untilThen(sim); engine.device.fire('destroy'); chip.destroy(); });
+  const chip = (engine.device as unknown as { wgpu: GPUDevice }).wgpu, stayedBlack = watchChip(chip); heavyThings(sim, engine.app, engine.device, engine.camera, chip); void files.then((f) => heavyThings(f), () => {}); whenGone((stays) => { if (!stays) untilThen(sim); engine.device.fire('destroy'); chip.destroy(); if (!stays) endChip(); });
   if (q.has('debug')) (await import('./dev/gpu-debug.ts')).traceGpuErrors((engine.device as unknown as { wgpu: GPUDevice }).wgpu);
   if (!direct) sim.hud = createHud(root, sim, sim.mapData);
   engine.device.on('devicelost', () => { if (isGone()) return; if (waiting()) { link!.failed('the graphics chip has gone'); return; } if (!startAnew(sim)) showUnsupported(root, 'The graphics chip has stopped several times in a row. It often helps to close other tabs and programs first.'); });
@@ -68,7 +69,7 @@ async function boot(): Promise<void> {
   if (back?.muted) sim.toggleMute(); for (const [f, on] of Object.entries(back?.rt ?? {}) as [RtFeature, boolean][]) if (on !== sim.state.rt[f]) sim.setRt(f, on); void stayedBlack(engine.app, canvas).then((black) => { if (!black || isGone()) return; engine.app.autoRender = false; showUnsupported(root, 'This device couldn\'t draw the picture. An update of the browser often helps, or another device.'); });
   const r = sim.world.renderer; if (sim.fixedScale) r.scale = sim.fixedScale; if (q.has('out')) r.output = num('out', 5.3) * 1e6; r.debugMode = num('view', 0);
   if (q.has('look')) { const l = q.get('look')!.split(',').map(Number); r.look = [l[0]!, l[1]!, l[2]!]; r.saturation = l[3] ?? r.saturation; }
-  const mode = back?.mode ?? oneOf<MoveMode>('mode', ['walk', 'fly', 'tour']); if (mode) sim.setMode(mode); if (back?.spot?.car) sim.drive.resume(back.spot.car);
+  const mode = back?.mode ?? oneOf<MoveMode>('mode', ['walk', 'fly', 'tour']); if (mode) sim.setMode(mode); if (back?.spot?.car) { sim.drive.resume(back.spot.car); if (back.pace) sim.drive.roll(back.pace); }
 
   // hooks for the screenshot and measuring tools
   const prof = engine.device.gpuProfiler as unknown as { _frameTime?: number; passTimings?: Map<string, number> }, passes = new Map<string, number>(); let gpu = 0, n = 0, t0 = performance.now(), slow = 0, last = t0;

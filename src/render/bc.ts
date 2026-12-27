@@ -5,6 +5,7 @@
 import { ask } from '../shared/ask.ts';
 import * as pc from 'playcanvas';
 import { at, smallOf } from '../shared/at.ts';
+import { from, shelve, type Shelved } from './chip.ts';
 import { DEVICE } from '../shared/device.ts';
 import { rest } from '../shared/breathe.ts';
 import { unpacked } from '../shared/bundle.ts';
@@ -34,6 +35,10 @@ export class Packer {
     const format = kind === 'byte' ? pc.PIXELFORMAT_R8 : kind === 'plain' || kind === 'data' ? pc.PIXELFORMAT_RGBA8 : this.blocksAs ? { bc7: pc.PIXELFORMAT_BC7_SRGBA, astc: pc.PIXELFORMAT_ASTC_4x4_SRGB }[this.blocksAs] : pc.PIXELFORMAT_SRGBA8, smooth = kind === 'colour' || kind === 'data', edge = o.wrap ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE;
     return new pc.Texture(this.device, { name, width: w, height: h, arrayLength: layers, format, numLevels: levels, mipmaps: levels > 1, minFilter: smooth ? pc.FILTER_LINEAR_MIPMAP_LINEAR : pc.FILTER_NEAREST, magFilter: smooth ? pc.FILTER_LINEAR : pc.FILTER_NEAREST, addressU: edge, addressV: edge, anisotropy: o.aniso ?? 1 } as any);
   }
+  /** From now on every city of this page may use it. `placed`: see chip.ts. */
+  share(key: string, t: pc.Texture, placed: Iterable<string> = []): void { shelve(key, this.raw(t), placed); }
+  /** One from the shelf. It is as large as whoever put it there has made it. */
+  shared(s: Shelved, name: string, kind: 'colour' | 'data' | 'plain' | 'byte', o: { wrap?: boolean; aniso?: number } = {}): pc.Texture { const { width, height, depthOrArrayLayers, mipLevelCount } = s.texture; return from(s, () => this.array(name, width, height, depthOrArrayLayers, mipLevelCount, kind, o)); }
   /** Colour pictures of one size, each with all its smaller levels. Closes them. */
   pictures(name: string, images: readonly ImageBitmap[], o: { wrap?: boolean; aniso?: number } = {}): pc.Texture {
     const w = images[0]!.width, h = images[0]!.height, t = this.array(name, w, h, images.length, levelsOf(w, h), 'colour', o);

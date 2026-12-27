@@ -17,6 +17,10 @@ export const pageIs = (address: string): void => { page = address; };
 export const smallOf = (path: string): string | null => (FILES[`small${path}`] ? `/small${path}` : null);
 /** Address of the small copy of a large file of the map (shared/columns.ts). Null when there is none, as while developing. */
 export function packedOf(path: string): string | null { const name = `packed${dataPath(path).replace(/json$/, 'bin')}`, m = FILES[name]; return m ? new URL(marked(name, m), page).href : null; }
+/** Has the browser fetch the map of another sheet for later: whoever goes on into it with a new page finds it in the cache. Only in a finished build, where a name stands for one content. */
+export function fetchAhead(folder: string): void {
+  const own = new RegExp(`^(packed/)?data/${folder}[a-z]+\\.(json|png|bin)$`); for (const [name, mark] of Object.entries(FILES)) if (own.test(name) && (name.startsWith('packed/') || !FILES[`packed/${name.replace(/json$/, 'bin')}`])) void fetch(new URL(marked(name, mark), page).href, { priority: 'low' } as RequestInit).then((r) => r.blob()).catch(() => {});
+}
 let lost = (): void => {};
 /** Addresses of the pieces that a large picture was cut into (tools/lib/small.ts), row by row; null for a piece of a single colour, which has no file. Null when the picture is not cut, as while developing. */
 export function cutOf(path: string): (string | null)[] | null {

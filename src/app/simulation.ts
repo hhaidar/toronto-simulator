@@ -1,4 +1,5 @@
 /** The running application: owns the loop and implements everything the HUD can ask for. */
+import { welcome, type Fellow } from '../sim/fellows.ts';
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
 import type { HoldKey, HudState, MoveMode, Place, QualityId, RtFeature, SimApi, Stand } from '../ui/api.ts';
 import type { Engine } from './engine.ts';
@@ -108,7 +109,7 @@ export class Simulation implements SimApi {
     }
     if (live && !waiting()) this.crowds(dt, interval);
     const tower = w.tower; if (tower) { tower.update(live, env.time, p, c, this.touch.on, w.renderer.planes); p.deed = tower.deed; }
-    w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, on = !s.photo && this.onward.update(dt), way = !on && !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: way.yaw ?? own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, level: way.level, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
+    w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, on = !s.photo && this.onward.update(dt), way = !on && !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: way.yaw ?? own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, level: way.level, car: D.ridden ?? undefined }); const far = this.onward.through; if (far && own && !this.left) { this.left = true; goOver(this, far.joint.to, { ...PLACES[0]!, x: far.x, z: far.z, yaw: far.yaw, pitch: 0, level: far.level, car: D.ridden ?? undefined }, '', D.pace); } if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
     if (p.mode === 'walk' && live) { D.look(live); p.deedAs = way ? 'way' : 'lift'; if (!p.deed && D.deed && (D.prompt || !this.touch.on)) { /* (the jump button of a phone only becomes another one where the screen says so) */ p.deed = D.deed; p.deedAs = D.near!; } }
     w.update(env, live, { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on, covered: s.pad.menu }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
 
@@ -175,13 +176,14 @@ export class Simulation implements SimApi {
   /** Chosen on the start screen while the city was still being built. */ private wish: Stand | null = null;
   travel(q: Stand): void { if (!this.player) { this.wish = q; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); return; } this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.world.renderer.cut(); this.changed(); }
   // --- from one map into the next without a stop, see onward.ts ---
-  /** Somebody is on the way here. */ private expected = false;
+  /** Somebody is on the way here. */ private expected = false; /** They are on the way out, to a new page. */ private left = false;
   /** What moves along. */ get moving(): Pick<Handover, 'sky' | 'picture' | 'crowd' | 'rt' | 'volume' | 'muted'> { const s = this.state; return { sky: this.director.sky, picture: this.quality.known, crowd: this.crowding.known, rt: { ...s.rt }, volume: s.volume, muted: s.muted }; }
   /** The visitor of another city goes on here. Nobody sees it yet. */
   goOn(h: Handover): void {
     const s = this.state, p = this.player, q = (h.picture as Quality).id; this.expected = true; this.director.sky = h.sky; if (q !== this.quality.id) this.selectQuality(q); this.quality.known = h.picture; this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); if (!this.fixedScale) { const r = this.world.renderer; r.scale = this.quality.scale; r.base = this.quality.pixels; r.output = this.quality.output; }
     this.crowding.known = h.crowd; this.crowded(); this.world.sim?.dose(...this.crowding.dose, false); for (const [f, on] of Object.entries(h.rt) as [RtFeature, boolean][]) if (on !== s.rt[f]) this.setRt(f, on); s.volume = h.volume; s.muted = h.muted;
-    this.drive.eject(); this.arrive({ x: h.x, z: h.z, yaw: h.yaw, pitch: h.pitch, level: h.level }); if (h.car) { this.drive.resume(h.car); if (h.pace) this.drive.roll(h.pace); } p.go(h.yaw + h.aside, h.pitch, h.stride); this.world.renderer.cut(0.2); void this.sound?.resume(); this.changed();
+    this.drive.eject(); this.arrive({ x: h.x, z: h.z, yaw: h.yaw, pitch: h.pitch, level: h.level }); if (h.car) { this.drive.resume(h.car); if (h.pace) this.drive.roll(h.pace); }
+    if (h.company && this.world.sim?.traffic) welcome(this.world.sim.traffic, h.company as Fellow[], h.x, h.z); p.go(h.yaw + h.aside, h.pitch, h.stride); this.world.renderer.cut(0.2); void this.sound?.resume(); this.changed();
   }
   /** Built, but not wanted yet: the sound starts now, silently, because that takes longer than a picture may. */
   standBy(): void { this.sound?.setVolume(0); void this.sound?.resume(); }

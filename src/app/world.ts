@@ -1,6 +1,7 @@
 /** Loads the baked city, builds every model, uploads it to the GPU and keeps the living parts moving. */
 import { MOST } from './crowding.ts';
 import { ask } from '../shared/ask.ts';
+import type { Traffic } from '../sim/traffic.ts';
 import type { BuskerThings } from '../world/busker.ts';
 import { cartPlaces } from '../shared/stands.ts';
 import * as pc from 'playcanvas';
@@ -445,6 +446,7 @@ export class World {
 /** The part of CitySim the world uses. */
 export interface SimLike {
   /** Does nobody see that place? From `near` metres on, from `far` in any case. */ readonly ctx: { hidden(x: number, z: number, near: number, far: number): boolean };
+  /** Those who drive in the streets around the camera, for whoever goes on into the next map with them (sim/fellows.ts). */ readonly traffic?: Traffic;
   /** Traffic beyond the streets around the camera. */ readonly far?: Far; /** Who is parked. */ readonly parked: Pick<Parked, 'count' | 'x' | 'z' | 'yaw' | 'type' | 'bar' | 'n' | 'shown'>; /** What the visitor drives. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Pick<Takeover, 'solid' | 'can' | 'hail' | 'calls' | 'loosen' | 'forget'>; relieve(id: number): Own | null; /** The visitor has just bumped into this one. */ offend(id: number): void;
   prepare(cam: { x: number; y: number; z: number; yaw: number; pitch: number }, env: EnvState): Promise<void>;
   readonly vehicles: VehicleState; readonly peds: PedState; readonly events: { kind: string; x: number; z: number }[];
