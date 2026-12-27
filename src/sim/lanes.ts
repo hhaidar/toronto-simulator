@@ -424,7 +424,8 @@ export class Net {
    * own, between the kerb and the middle line towards the neighbour, at every vertex of `mid`. Null if there is no such trouble.
    */
   private squeeze(ei: number, mid: number[], boxes: [number, number, number, number][], drivable: (e: RoadEdge) => boolean): [number, number][] | null {
-    const E = this.streets.edges, e = E[ei]!, half = e.width / 2, near: number[] = [], n = mid.length / 2; let hit = 0;
+    const E = this.streets.edges, e = E[ei]!; if (VALLEY && e.elev && e.cls === 'motorway' && e.fwd > 1) return null; // (its lanes stay where its lines are)
+    const half = e.width / 2, near: number[] = [], n = mid.length / 2; let hit = 0;
     E.forEach((f, j) => { const a = boxes[ei]!, b = boxes[j]!, m = e.elev ? half + f.width / 2 : 9; if (j !== ei && drivable(f) && !!f.elev === !!e.elev && !(f.fwd && f.back) && b[0] < a[2] + m && b[2] > a[0] - m && b[1] < a[3] + m && b[3] > a[1] - m) near.push(j); });
     const out: [number, number][] = [];
     for (let i = 0; i < n; i++) {

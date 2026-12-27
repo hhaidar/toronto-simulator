@@ -2,6 +2,9 @@
  * Lays the roads of the valley out the way they were built. The map draws a carriageway as a loose line; the City has surveyed the edges of its pavement. Both directions of the parkway keep to the edge
  * beside the median, lanes that come and go do so on the outer side, and ramps begin and end in the lane they lead out of or into.
  */
+import { readFileSync } from 'node:fs';
+import type { StreetsFile } from '../../src/shared/city-types.ts';
+import { WORLD } from '../../src/shared/geo-ref.ts';
 import type { Network, Survey } from '../data/streets-graph.ts';
 import { Field, lineLen, pointAt, project, resample, reverse, simplifyLine, union, type Line } from '../data/streets-geom.ts';
 
@@ -94,6 +97,38 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
   }
   nodes.forEach((n, i) => { if (n.ground || widest(i, (g) => mainOf.has(g))) return; const e = widest(i, () => true); if (e) put(i, e); });
   for (const e of rest) { const [a, b] = tails.get(e)!; e.pts = [...a, ...simplifyLine(eased(e.pts, 4, 3), 0.015), ...b]; }
-  for (const e of mainOf) e.pts = simplifyLine(e.pts, 0.015);
+  // at the seam the expressway and the ramp beside it lie lane for lane where they lie on the map of downtown, and get back to their own place along the next two hundred metres
+  const seam = (JSON.parse(readFileSync(new URL('../../public/data/streets.json', import.meta.url), 'utf8')) as StreetsFile).edges.filter((e) => e.elev && !e.back && e.cls === 'motorway').map((e) => ({ e, pts: e.pts.map((v, i) => (i % 2 ? v + 4320 : v - 4320)) })), HOLD = WORLD.minX + 100, BACK = 200;
+  /** From the middle of a road to that of its innermost lane; of a ramp: its middle. */
+  const first = (g: { width: number; fwd: number }): number => (g.fwd < 2 ? 0 : -g.width / 2 + (g.width > g.fwd * LANE + 1 ? INNER + LANE / 2 : g.width / g.fwd / 2));
+  for (const e of low) {
+    if (e.back || e.pts.every((x, i) => i % 2 || x > HOLD + BACK)) continue; const p = resample(e.pts, 5), n = p.length / 2;
+    const off = Array.from({ length: n }, (_, i) => { const x = p[i * 2]!, z = p[i * 2 + 1]!, a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; let best = NaN; for (const g of seam) { if (g.e.fwd !== e.fwd) continue; const c = beside(g.pts, x, z), o = first(g.e) - first(e) - c.o; if (c.s < 0.5 || c.s > lineLen(g.pts) - 0.5 || Math.abs(c.o) > 6 || (c.dx * dx + c.dz * dz) / l < 0.97 || Math.abs(o) >= Math.abs(best)) continue; best = o; } return best; });
+    if (off.every(Number.isNaN)) continue; const by = calm(off, 1, 2).map((v, i) => { const t = Math.max(0, Math.min(1, (HOLD + BACK - p[i * 2]!) / BACK)); return v * t * t * (3 - 2 * t); });
+    e.pts = shift(p, by); if (mainOf.has(e)) for (const ni of [e.a, e.b]) if (widest(ni, (g) => mainOf.has(g)) === e) put(ni, e);
+  }
+  // an exit that comes down to a street there keeps clear of the deck beside it, which goes up while it goes down
+  for (const e of low) {
+    const end = nodes[e.b]!; if (e.back || nodes[e.a]!.ground || !end.ground || end.x > HOLD + BACK) continue; const p = resample(e.pts, 5), n = p.length / 2, L = lineLen(p), decks = low.filter((g) => g !== e && mainOf.has(g));
+    const by = calm(Array.from({ length: n }, (_, i) => { let v = 0; for (const g of decks) { const c = beside(g.pts, p[i * 2]!, p[i * 2 + 1]!), gap = Math.abs(c.o) - (e.width + g.width) / 2; if (c.s > 0 && c.s < lineLen(g.pts) && gap > -0.9 && gap < 1.2) v = Math.max(v, 1.2 - Math.max(0, gap)); } return v; }), 0, 8).map((v, i) => v * Math.min(1, (L * i) / (n - 1) / 60, (L * (n - 1 - i)) / (n - 1) / 60)); e.pts = shift(p, by);
+  }
+  // two directions side by side leave room for the barrier between them: each gives way to its right. Where both begin at the same place they part from there
+  const ONE = low.filter((e) => !e.back), body = new Map(ONE.map((e) => { const [a, b] = tails.get(e) ?? [[], []]; return [e, e.pts.slice(a!.length, e.pts.length - b!.length)] as const; })), ROOM = 0.7, REACH = 45, /** where it meets a street it stays in its place, metres */ FOOT = 25;
+  for (let round = 0; round < 3; round++) {
+    const at = new Map(ONE.map((e) => { const pts = resample(body.get(e)!, 5); let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]!); x1 = Math.max(x1, pts[i]!); z0 = Math.min(z0, pts[i + 1]!); z1 = Math.max(z1, pts[i + 1]!); } return [e, { pts, L: lineLen(pts), box: [x0, z0, x1, z1] as const }] as const; })), push = new Map<Edge, number[]>();
+    for (const e of ONE) {
+      const { pts: p, box: b, L } = at.get(e)!, n = p.length / 2, by = new Array<number>(n).fill(0); let some = false;
+      for (const g of ONE) {
+        const o = at.get(g)!, want = (e.width + g.width) / 2 + ROOM; if (g === e || o.box[0] > b[2] + want || o.box[2] < b[0] - want || o.box[1] > b[3] + want || o.box[3] < b[1] - want) continue; const joint = [e.a, e.b].map((k) => k === g.a || k === g.b);
+        for (let i = 0; i < n; i++) { const x = p[i * 2]!, z = p[i * 2 + 1]!, c = beside(o.pts, x, z), j = Math.max(0, i - 1), k = Math.min(n - 1, i + 1), dx = p[k * 2]! - p[j * 2]!, dz = p[k * 2 + 1]! - p[j * 2 + 1]!, l = Math.hypot(dx, dz) || 1; if (c.s < 0 || c.s > o.L || (dx * c.dx + dz * c.dz) / l > -0.9 || c.o > 2 || c.o < -want) continue; const s = (L * i) / (n - 1), near = Math.max(0, Math.min(nodes[e.a]!.ground ? s - FOOT : joint[0] ? s : Infinity, nodes[e.b]!.ground ? L - s - FOOT : joint[1] ? L - s : Infinity)), t = Math.min(1, near / REACH), v = ((want + c.o) / 2) * t * t * (3 - 2 * t); if (v > by[i]!) { by[i] = v; some = some || v > 0.05; } }
+      }
+      if (!some) continue; const wide = by.map((_, i) => Math.max(...by.slice(Math.max(0, i - 2), i + 3))), k = calm(wide, 0, 12); push.set(e, k.map((v, i) => { const t = Math.max(0, Math.min(1, (p[i * 2]! - HOLD - BACK) / 60)); return v * t * t * (3 - 2 * t); })); // (at the seam they lie as downtown)
+    }
+    // where a road goes on as another both move by the same, and whatever else ends there goes along
+    const shifts = new Map<number, [number, number]>(); for (const [e, by] of push) for (const end of [0, 1] as const) { const ni = end ? e.b : e.a, i = end ? by.length - 1 : 0, p = at.get(e)!.pts, n = p.length / 2, j = Math.max(0, i - 1), k = Math.min(n - 1, i + 1), dx = p[k * 2]! - p[j * 2]!, dz = p[k * 2 + 1]! - p[j * 2 + 1]!, l = Math.hypot(dx, dz) || 1, m: [number, number] = [(-dz / l) * by[i]!, (dx / l) * by[i]!], old = shifts.get(ni); if (nodes[ni]!.ground) { by[i] = 0; continue; } if (!old || Math.hypot(...m) > Math.hypot(...old)) shifts.set(ni, m); }
+    for (const e of ONE) { const by = push.get(e), q = at.get(e)!.pts, was = body.get(e)!, ends = [was[0]!, was[1]!, was.at(-2)!, was.at(-1)!]; let p = by ? shift(q, by) : was; for (const end of [0, 1] as const) { const m = shifts.get(end ? e.b : e.a) ?? [0, 0]; if (by || m[0] || m[1]) p = endAt(p, end, ends[end * 2]! + m[0], ends[end * 2 + 1]! + m[1], Math.min(40, lineLen(p) * 0.45)); } body.set(e, p); }
+    for (const [ni, m] of shifts) { nodes[ni]!.x += m[0]; nodes[ni]!.z += m[1]; for (const i of nodes[ni]!.edges) { const e = edges[i]!; if (ONE.includes(e)) continue; for (const end of [0, 1] as const) if ((end ? e.b : e.a) === ni) { const k = end ? e.pts.length - 2 : 0; e.pts = endAt(e.pts, end, e.pts[k]! + m[0], e.pts[k + 1]! + m[1], Math.min(40, lineLen(e.pts) * 0.45)); } } }
+  }
+  for (const e of ONE) { const [a, b] = tails.get(e) ?? [[], []]; e.pts = [...a!, ...simplifyLine(body.get(e)!, 0.015), ...b!]; }
   return done;
 }

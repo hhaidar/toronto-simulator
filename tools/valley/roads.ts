@@ -33,7 +33,9 @@ export async function lowRoads(net: Network, sv: Survey, osm: Osm, log: (s: stri
   const decks = toPolys(tidy(over, 0.05), 40).map((poly): Deck => ({ kind: 'bridge', poly, top: 0, thickness: DECK })); await bridged(decks.map((d) => d.poly.outer));
   log(`valley: ${laid.mains} pieces of the parkway, ${laid.ramps} ramps and low roads, ${h.off.toFixed(2)} m off the measured ground on average, steepest ${(h.steep * 100).toFixed(1)} %; ${g.triangles} triangles, ${(g.bytes / 1024).toFixed(0)} kB, ${(setArea(g.mask) / 1e6).toFixed(2)} km², ${decks.length} street bridges, ${still.length} ponds (${(pondArea(still) / 1e4).toFixed(1)} ha)`);
   const stubs = union(...low.flatMap((e) => { const out: Paths[] = []; for (let i = 1; i < e.elev!.length; i++) if (!e.elev![i] && !e.elev![i - 1]) out.push(buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2, 'round')); return out; }));
-  return { mask: g.mask, over, stubs, open: new Field(diff(g.mask, over)), decks, fittings: { ...furnish(net, decks), tracks: ways.map(({ open: _, ...t }) => t), power: power() } };
+  // (right at the crossing itself there is no hollow, whatever the triangles of the ground do there)
+  const feet = union(...low.flatMap((e) => ([0, 1] as const).flatMap((end) => { const n = net.nodes[end ? e.b : e.a]!; if (!n.ground || e.elev!.at(end ? -1 : 0)) return []; const p = end ? e.pts.slice(-4) : [e.pts[2]!, e.pts[3]!, e.pts[0]!, e.pts[1]!], dx = p[0]! - p[2]!, dz = p[1]! - p[3]!, L = Math.hypot(dx, dz) || 1, k = Math.min(1, 3 / L); return [buffer([[p[2]!, p[3]!, p[2]! + dx * k, p[3]! + dz * k]], e.width / 2, 'square')]; })));
+  return { mask: diff(g.mask, feet), over, stubs, open: new Field(diff(g.mask, over)), decks, fittings: { ...furnish(net, decks), tracks: ways.map(({ open: _, ...t }) => t), power: power() } };
 }
 /** Takes the hollow out of the flat ground and gives the bridges their roadway and sidewalks. */
 export function makeRoom(land: Ground, h: Hollow): void {

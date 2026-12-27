@@ -8,7 +8,7 @@ import type { PropSpec } from '../models/props/kit.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { within } from '../sim/util.ts';
 import { VALLEY } from '../shared/valley.ts';
-import { highMasts, parkwaySteel } from './parkway.ts';
+import { highMasts, parkwaySteel, YELLOW } from './parkway.ts';
 import { highBridges, type Column } from './spans.ts';
 import { queenBridge } from './queen-bridge.ts';
 import { donBridges } from './don-bridges.ts';
@@ -17,7 +17,6 @@ import { valleyMarks } from './valley-marks.ts';
 import { wayBridges } from './valley-ways.ts';
 import { Elevated } from './ramps.ts';
 
-const YELLOW = defineMaterial('road.barrel', { color: [0.86, 0.6, 0.03], rough: 0.55 });
 /** Concrete that ages where it stands: wgsl/piers.wgsl reads in uv which bent a place belongs to and where on it, see `beamUv` and `legUv`. */
 const BENT = defineMaterial('road.bent', { color: [0.6, 0.585, 0.545], rough: 0.9, tex: 'concrete_wall' }), BARRIER = defineMaterial('road.barrier', { color: [0.62, 0.61, 0.58], rough: 0.88, tex: 'concrete_wall' });
 export interface Structure { x: number; z: number; geo: Geo }
@@ -51,7 +50,7 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     for (const [leg, o] of legs.entries()) { if (s.tram.some((l) => within(l, x + nx * o, z + nz * o, 2.3))) continue; c.geo.append(legUv(new Geo().use(BENT).bevelBox(0, under / 2, 0, LEG * 2, under, LEG * 2, 0.12), bent, leg, under), m4.trs([px + nx * o, 0, pz + nz * o], yaw)); columns.push([x + nx * o, z + nz * o, LEG + 0.15]); }
   }
   // the barrier: 0.6 m wide at its foot, 0.86 m high, steeper from a hand's width above the road
-  const side: [number, number][] = [[0.3, 0], [0.3, 0.08], [0.17, 0.33], [0.1, 0.86]];
+  const side: [number, number][] = [[0.3, VALLEY ? -1.2 : 0] /* (where one of the two roads lies lower it is a wall) */, [0.3, 0.08], [0.17, 0.33], [0.1, 0.86]];
   for (const q of s.barriers ?? []) { const l: number[] = [], h: number[] = []; for (let i = 0; i < q.length; i += 3) { l.push(q[i]!, q[i + 2]!); h.push(q[i + 1]!); } let run = 0; for (let i = 2; i < l.length; i += 2) {
     const x0 = l[i - 2]!, z0 = l[i - 1]!, dx = l[i]! - x0, dz = l[i + 1]! - z0, L = Math.hypot(dx, dz) || 1, c = at((x0 + l[i]!) / 2, (z0 + l[i + 1]!) / 2), g = c.geo.use(BARRIER), u0 = run % 366, uv = (a: number, b: number): [[number, number], [number, number], [number, number], [number, number]] => [[u0, a], [u0 + L, a], [u0 + L, b], [u0, b]], nx = -dz / L, nz = dx / L, n0 = i > 2 ? miter(l, i - 2) : [nx, nz], n1 = i + 2 < l.length ? miter(l, i) : [nx, nz];
     const p = (end: number, o: number, y: number): [number, number, number] => { const n = end ? n1 : n0; return [(end ? l[i]! : x0) + n[0]! * o - c.x, h[i / 2 - 1 + end]! + y, (end ? l[i + 1]! : z0) + n[1]! * o - c.z]; };
@@ -59,7 +58,7 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     g.quad(p(0, 0.1, 0.86), p(1, 0.1, 0.86), p(1, -0.1, 0.86), p(0, -0.1, 0.86), uv(0.86, 1.06));
     if (i === 2 || i + 2 === l.length) for (const end of i === 2 && l.length === 4 ? [0, 1] : [i === 2 ? 0 : 1]) { const f = side.map(([o, y]) => p(end, o, y)), b = side.map(([o, y]) => p(end, -o, y)); for (let k = 0; k < 3; k++) if (end) g.quad(f[k]!, b[k]!, b[k + 1]!, f[k + 1]!); else g.quad(b[k]!, f[k]!, f[k + 1]!, b[k + 1]!); }
   } }
-  if (VALLEY) { const roads = new Elevated(s); parkwaySteel(s, roads, at, columns); highBridges(at, columns); queenBridge(at, columns); donBridges(s, roads, at, columns); railArches(at, columns); highMasts(s, at, columns); wayBridges(s, at, columns); valleyMarks(s, at, columns); }
+  if (VALLEY) { const roads = new Elevated(s); parkwaySteel(s, at, columns); highBridges(at, columns); queenBridge(at, columns); donBridges(s, roads, at, columns); railArches(at, columns); highMasts(s, at, columns); wayBridges(s, at, columns); valleyMarks(s, at, columns); }
   for (const [x, y, z] of s.barrels ?? []) { const c = at(x, z), p = (h: number): [number, number, number] => [x - c.x, y + h, z - c.z]; c.geo.use(YELLOW).cylinder(p(0), p(0.86), 0.4, 0.45, 14, false).use(M.plasticBlack).cylinder(p(0.86), p(0.95), 0.47, 0.44, 14, 'top'); }
   // steel for the signs: a post on a bracket outside the parapet, and two tubes with struts between them over the lanes
   for (const [x, z, nx, nz, o, end, foot, top, far] of (s.gantries ?? []) as [number, number, number, number, number, number, number, number, number?][]) {

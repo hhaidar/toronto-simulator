@@ -45,8 +45,8 @@ export const AROUNDS: Record<SheetId, Around> = {
   },
   /** The band along the parkway and the city around it, also between its arms; the towers of downtown stand two kilometres to the south-west, the port lands and the lake in the south. */
   valley: {
-    wide: [-7200, -9600, 8, 1800, 2304], fine: NONE, plan: [-3840, -6080, 2.5, 3072, 4864], boxes: [-3960, -6200, 5, -9600, -10600, 3], far: [-9500, -9900, 6540, 8800], reach: 12500, bare: null,
-    trees: [-3880, -6120, 3880, 6120], strand: 6200, own: null, shore: [-2560, 4000, 5, 1024, 512], lake: [-7000, 4600, 20, 700, 300], skyline: NONE, quays: 6000,
+    wide: [-7200, -9600, 8, 1800, 2304], fine: NONE, plan: [-4480, -6080, 2.5, 3328, 4864], boxes: [-4600, -6200, 5, -9600, -10600, 3], far: [-9500, -9900, 6540, 8800], reach: 12500, bare: null,
+    trees: [-4520, -6120, 3880, 6120], strand: 6200, own: null, shore: [-3200, 4000, 5, 1152, 512], lake: [-7000, 4600, 20, 700, 300], skyline: NONE, quays: 6000,
   },
 };
 /** Of the sheet that is loaded. */

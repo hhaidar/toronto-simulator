@@ -1,6 +1,7 @@
 /**
  * The raised roads as ground: ramps, the expressway and the flyover of Lake Shore Boulevard, for whoever drives or stands on them. Everything of the city has one height at a place, these have a second.
- * Parapets and the barrier between the two directions hold back whatever would leave them.
+ * Parapets and the barrier between the two directions hold back whatever would leave them. In the valley the guards of the roads are lines of their own (tools/valley/guard.ts): there exactly what one sees holds
+ * somebody back, and where only a kerb borders the grass the way is open.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { VALLEY, valleyAt } from '../shared/valley.ts';
@@ -20,27 +21,37 @@ function grid(): { add(s: Seg, pad: number): void; at(x: number, z: number): rea
 }
 
 export class Skyway {
-  private readonly roads: Elevated; private readonly rim = grid(); private readonly bars = grid();
+  private readonly roads: Elevated; private readonly rim = grid(); private readonly bars = grid(); /** Rails and parapets of the valley, the road to the right of each; and the pavement before noses. */ private readonly rails = grid(); private readonly pads = new Map<number, (readonly number[])[]>();
   /** Of the piece that `look` found: how far inside its edge the point lies, its height, its name, and which way its middle is. */ private deep = -Infinity; private y = NaN; private nx = 0; private nz = 0; private named = ''; /** It climbs or lies up there; a road of the city at its foot does not. */ private runs = false;
   constructor(s: StreetsFile) {
     this.roads = new Elevated(s, true);
     for (const d of s.decks) if (d.kind === 'expressway') for (const r of [d.poly.outer, ...(d.poly.holes ?? [])]) for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) this.rim.add([r[k]!, r[k + 1]!, r[i]!, r[i + 1]!, d.top], 2);
-    for (const q of s.barriers ?? []) for (let i = 3; i < q.length; i += 3) this.bars.add([q[i - 3]!, q[i - 1]!, q[i]!, q[i + 2]!, (q[i - 2]! + q[i + 1]!) / 2], 1.5);
+    for (const q of s.barriers ?? []) for (let i = 3; i < q.length; i += 3) this.bars.add([q[i - 3]!, q[i - 1]!, q[i]!, q[i + 2]!, (q[i - 2]! + q[i + 1]!) / 2], VALLEY ? 2.5 : 1.5);
+    for (const g of s.guards ?? []) for (let i = 1; i + 7 < g.length; i += 4) if (g[i + 3] !== 2) this.rails.add([g[i]!, g[i + 2]!, g[i + 4]!, g[i + 6]!, (g[i + 1]! + g[i + 5]!) / 2], 3);
+    for (const t of s.pads ?? []) for (let i = Math.floor(Math.min(t[0]!, t[3]!, t[6]!) / CELL); i <= Math.floor(Math.max(t[0]!, t[3]!, t[6]!) / CELL); i++) for (let j = Math.floor(Math.min(t[2]!, t[5]!, t[8]!) / CELL); j <= Math.floor(Math.max(t[2]!, t[5]!, t[8]!) / CELL); j++) { const k = (i + 4096) * 8192 + j + 4096, l = this.pads.get(k); if (l) l.push(t); else this.pads.set(k, [t]); }
+  }
+  /** Height of the pavement before a nose, NaN where there is none. */
+  private pad(x: number, z: number, lo: number, hi: number): number {
+    for (const t of this.pads.get(key(x, z)) ?? []) { const d = (t[3]! - t[0]!) * (t[8]! - t[2]!) - (t[6]! - t[0]!) * (t[5]! - t[2]!), u = ((x - t[0]!) * (t[8]! - t[2]!) - (t[6]! - t[0]!) * (z - t[2]!)) / d, v = ((t[3]! - t[0]!) * (z - t[2]!) - (x - t[0]!) * (t[5]! - t[2]!)) / d; if (u < -0.01 || v < -0.01 || u + v > 1.01) continue; const y = t[1]! + (t[4]! - t[1]!) * u + (t[7]! - t[1]!) * v; if (y > lo && y < hi) return y; } return NaN;
   }
 
   /** The road at this place that somebody with their feet at that height is on: the piece whose edge is farthest away. */
   private look(x: number, z: number, feet: number, ways = true): boolean {
     this.deep = -Infinity; this.y = NaN; this.runs = false; let top = -Infinity, mine = NaN; const lo = feet - BELOW, hi = feet + ABOVE;
     // Of every road the stretch that is nearest: its neighbours end at the corner between them. Would they count beyond it, a slope became a stair with a step at every corner.
-    let road: Ribbon | null = null, best = -Infinity, rank = -Infinity, hb = 0, nx = 0, nz = 0, flat = true; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
+    let road: Ribbon | null = null, best = -Infinity, rank = -Infinity, hb = 0, nx = 0, nz = 0, flat = true, aside: [number, number, number] | null = null, between = false; const end = (): void => { if (!road || best === -Infinity || flat) return; if (best > 0.6 && hb > top) top = hb; if (VALLEY && best < 0.6 && best > -2.6) { if (aside && aside[0] + best > -3 && aside[1] * nx + aside[2] * nz < -0.5) between = true; if (!aside || best > aside[0]) aside = [best, nx, nz]; } if (best > this.deep) { this.deep = best; mine = hb; this.nx = nx; this.nz = nz; this.named = road.name; this.runs = true; } };
     this.roads.each(x, z, (r, i) => {
       if (r.open && !ways) return;
       if (r !== road) { end(); road = r; best = rank = -Infinity; } const ax = r.x[i]!, az = r.z[i]!, dx = r.x[i + 1]! - ax, dz = r.z[i + 1]! - az, l = r.len[i]!, u = ((x - ax) * dx + (z - az) * dz) / (l * l), t = Math.max(0, Math.min(1, u)), h = r.y[i]! + (r.y[i + 1]! - r.y[i]!) * t; if (h < lo || h > hi) return;
       const ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.hypot(ex, ez), k = Math.hypot(r.nx[i]! + (r.nx[i + 1]! - r.nx[i]!) * t, r.nz[i]! + (r.nz[i + 1]! - r.nz[i]!) * t); let deep = r.half * Math.min(k, VALLEY ? 3 : 1.3) - SIDE - d; const near = deep; if ((i === 0 && u < 0) || (i + 2 === r.n && u > 1)) deep = Math.min(deep, 0.6 - Math.abs(u - t) * l);
       if (VALLEY ? near > rank : deep > best) { /* (on a wide road the second piece would win at its very end) */ rank = near; best = deep; hb = h; nx = d > 1e-6 ? ex / d : 0; nz = d > 1e-6 ? ez / d : 0; flat = Math.max(Math.abs(r.y[i]!), Math.abs(r.y[i + 1]!)) < FLAT; }
     }); end();
-    if (this.deep === -Infinity && !this.rim.at(x, z).length) return false; // (a level deck has a road or its own edge everywhere)
+    if (this.deep === -Infinity && !this.rim.at(x, z).length && !this.pads.size) return false; // (a level deck has a road or its own edge everywhere)
     const deck = this.roads.level(x, z, lo, hi); if (deck === deck) { this.runs = true; if (deck > top) top = deck; let d = 2, nx = 0, nz = 0; for (const s of this.rim.at(x, z)) { if (Math.abs(s[4] - deck) > 0.01) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, q = Math.hypot(ex, ez); if (q < d) { d = q; nx = ex / (q || 1); nz = ez / (q || 1); } } if (d - SIDE > this.deep) { this.deep = d - SIDE; this.nx = nx; this.nz = nz; } }
+    if (VALLEY && this.deep < 0.6) { const y = this.pad(x, z, lo, hi); if (y === y) { this.runs = true; this.deep = 0.6; if (top === -Infinity) mine = y; } }
+    if (between && top === -Infinity && this.deep < 0.6) this.deep = 0.6; // (a strip of pavement between two roads)
+    if (VALLEY && this.deep < 0.6 && top === -Infinity) for (const s of this.bars.at(x, z)) { // (between a lane and the barrier beside it)
+      if (Math.abs(s[4] - feet) > 1.6) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) > 2.4) continue; this.runs = true; if (mine !== mine || this.deep < -2.5) mine = s[4]; this.deep = 0.6; break; }
     this.y = top > -Infinity ? top : mine; return this.deep > -LIP; // (what only touches with its edge lies beside it, and may be a hand higher)
   }
   /** Height of the road there, or NaN: then the ground of the city counts. */
@@ -56,7 +67,8 @@ export class Skyway {
     let hit = false; const x0 = x, z0 = z;
     // The guard rail of a road stands between it and a trail beside it; a trail or a railway has something at its sides only on a bridge.
     const ways = !this.look(x, z, feet, false);
-    if ((!ways || (this.look(x, z, feet) && valleyAt(x, z) < this.y - 1.1)) && Math.abs(this.y) > OPEN && feet < this.y + 0.9 && this.deep < r) { const nx = this.nx, nz = this.nz, by = r - this.deep, far = r + 0.05; if (!(this.look(x - nx * far, z - nz * far, feet, ways) && this.deep > 0)) { x += nx * by; z += nz * by; hit = true; } } // (unless the next road goes on right beside it)
+    if (VALLEY) for (const s of this.rails.at(x, z)) { if (Math.abs(s[4] - feet) > 1.1) continue; const dx = s[2] - s[0], dz = s[3] - s[1], L = Math.hypot(dx, dz) || 1, t = ((x - s[0]) * dx + (z - s[1]) * dz) / (L * L); if (t < 0 || t > 1) { const ex = x - (t < 0 ? s[0] : s[2]), ez = z - (t < 0 ? s[1] : s[3]), d = Math.hypot(ex, ez); if (d < r && d > 1e-6) { x += (ex / d) * (r - d); z += (ez / d) * (r - d); hit = true; } continue; } const d = ((z - s[1]) * dx - (x - s[0]) * dz) / L; /* (metres on the road's side of it) */ if (d >= r || d < (r > 0.6 ? -1.4 : -r)) continue; const by = d > -0.05 || r > 0.6 ? r - d : -r - d; x += (-dz / L) * by; z += (dx / L) * by; hit = true; }
+    if (((!VALLEY && !ways) || (this.look(x, z, feet) && (!VALLEY || ways) && valleyAt(x, z) < this.y - 1.1)) && Math.abs(this.y) > OPEN && feet < this.y + 0.9 && this.deep < r) { const nx = this.nx, nz = this.nz, by = r - this.deep, far = r + 0.05; if (!(this.look(x - nx * far, z - nz * far, feet, ways) && this.deep > 0)) { x += nx * by; z += nz * by; hit = true; } } // (unless the next road goes on right beside it)
     for (const s of this.bars.at(x, z)) { if (Math.abs(s[4] - feet) > 0.85) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, d = Math.hypot(ex, ez); if (d < r + BAR && d > 1e-6) { x += (ex / d) * (r + BAR - d); z += (ez / d) * (r + BAR - d); hit = true; } }
     out[0] = x - x0; out[1] = z - z0; return hit;
   }

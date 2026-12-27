@@ -1,10 +1,8 @@
-/** What the parkway has besides asphalt: the barrier between its directions, lines, lamps, and the piers below its bridges and those of the streets. */
-import { flares, widened } from '../../src/shared/flare.ts';
+/** What the parkway has besides asphalt: the barrier between its directions, lamps, and the piers below its bridges and those of the streets. */
 import { archCarried, underHigh } from '../../src/shared/spans.ts';
 import { POLES_FROM } from '../../src/shared/masts.ts';
 import type { Deck } from '../data/streets-ground.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
-import { layoutOf } from '../../src/sim/lanes.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { spanned, valleyAt } from '../../src/shared/valley.ts';
 import { lineLen, pointAt, r2, r3, type Line } from '../data/streets-geom.ts';
@@ -44,18 +42,6 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   for (const a of ends) { if (a.met) continue; const i = tip(a.q, a.end), u = toward(a.q, a.end); let best: (typeof ends)[number] | null = null, far = 9; for (const b of ends) { if (b.q === a.q || b.met) continue; const j = tip(b.q, b.end), v = toward(b.q, b.end), d = Math.hypot(b.q[j]! - a.q[i]!, b.q[j + 2]! - a.q[i + 2]!); if (d < far && u[0] * v[0] + u[1] * v[1] < -0.9 && Math.abs(b.q[j + 1]! - a.q[i + 1]!) < 0.6) { far = d; best = b; } }
     if (!best) continue; a.met = best.met = true; const j = tip(best.q, best.end), h = [0, 1, 2].map((k) => (best.q[j + k]! - a.q[i + k]!) / 2) as [number, number, number]; lean(a.q, a.end, ...h); lean(best.q, best.end, -h[0], -h[1], -h[2]); }
 
-  // lines: yellow on the left, white on the right, dashes between the lanes; none where another road joins
-  const lines: number[][] = [], met = new Map<number, Edge[]>(); for (const e of low) for (const n of [e.a, e.b]) (met.get(n) ?? met.set(n, []).get(n)!).push(e);
-  for (const e of low) {
-    const L = len.get(e)!, lay = layoutOf({ ...e, parking: [false, false] }, false, false), n = Math.max(2, Math.round(L / 4)), mates = close(e, 2), fast = e.cls === 'motorway', at: [o: number, colour: 0 | 1, wide: number, on: number, off: number][] = [], w = lay.laneW, lo = fast && !e.back ? -e.width / 2 + (e.width > (e.fwd + e.back) * 3.7 + 1 ? 0.6 : 0) : -e.width / 2 + 0.3, hi = fast && !e.back ? lo + e.fwd * w : e.width / 2 - 0.3;
-    if (e.back) { at.push([lo, 0, 0.12, 0, 0], [hi, 0, 0.12, 0, 0]); const mid = -e.width / 2 + e.back * w; at.push([mid - 0.11, 1, 0.1, 0, 0], [mid + 0.11, 1, 0.1, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([mid + k * w, 0, 0.12, 3, 6]); for (let k = 1; k < e.back; k++) at.push([mid - k * w, 0, 0.12, 3, 6]); }
-    else { at.push([Math.max(lo, -e.width / 2 + 0.25), 1, 0.16, 0, 0], [Math.min(hi, e.width / 2 - 0.25), 0, 0.16, 0, 0]); for (let k = 1; k < e.fwd; k++) at.push([lo + k * w, 0, 0.15, 3, 6]); }
-    const more = flares(e, (k) => met.get(k)!), outer = at.length > 1 && !e.back ? at[1] : null, inner = isMain(e) && !e.back ? at[0] : null, rivals = inner ? close(e, 30).filter(isMain) : [];
-    for (const line of at) { const [o0, colour, wide, dash, off] = line; let run: number[] = []; const end = (): void => { if (run.length >= 6) lines.push([colour, wide, dash, off, ...run]); run = []; };
-      for (let i = 0; i <= n; i++) { const s = (L * i) / n, p = pointAt(e.pts, s), wall = line === inner ? parted(e, s, rivals) : null, o = wall ? Math.max(o0, wall.o + 0.85) : o0 + (line === outer ? widened(more, s, L) : 0), x = p.x - p.dz * o, z = p.z + p.dx * o, y = heightAt(e, s); if (Math.abs(y) < 0.03) { end(); continue; }
-        const covered = mates.some((g) => { if (wall && rivals.includes(g)) return false; const c = on(g, x, z, y); return !!c && Math.abs(c.o) < g.width / 2 - (dash ? 0.1 : 0.45) && (!dash || g.width > e.width); }); if (covered) end(); else run.push(r2(x), r2(y), r2(z)); } end(); }
-  }
-
   // piers, a row every thirty metres where something hangs free: never on a road, never far out in the river's bed unless there is no other way
   const supports: number[][] = [], clear = (x: number, z: number, y: number, r: number): boolean => !low.some((g) => { const b = box.get(g)!; if (x < b[0] - 20 || x > b[2] + 20 || z < b[1] - 20 || z > b[3] + 20) return false; const c = beside(g.pts, x, z); return c.s > -2 && c.s < len.get(g)! + 2 && Math.abs(c.o) < g.width / 2 + r && heightAt(g, c.s) < y - 2; });
   const flat = net.edges.filter((e) => !e.elevated && e.cls !== 'pedestrian'), tracks = net.edges.filter((e) => e.cls === 'pedestrian'), street = (x: number, z: number, r: number, l: readonly Edge[] = flat): boolean => l.some((g) => { for (let i = 2; i < g.pts.length; i += 2) { const ax = g.pts[i - 2]!, az = g.pts[i - 1]!, dx = g.pts[i]! - ax, dz = g.pts[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < g.width / 2 + r) return true; } return false; });
@@ -77,5 +63,5 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   // high masts beside the parkway, now on its one side and now on the other, where nothing passes over them
   const lawn = (x: number, z: number, y: number): boolean => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => !spanned(x + a!, z + b!) && !underHigh(x + a!, z + b!, 4) && !decks.some((d) => inside(d, x + a!, z + b!))) && Math.abs(valleyAt(x, z) - y) < 4.5 && !low.some((g) => { const q = box.get(g)!; if (x < q[0] - 20 || x > q[2] + 20 || z < q[1] - 20 || z > q[3] + 20) return false; const c = beside(g.pts, x, z); return c.s > -2 && c.s < len.get(g)! + 2 && Math.abs(c.o) < g.width / 2 + 2.6; });
   for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 8; s < L - 8; s += 4) { const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 3.6, x = q.x - q.dz * o, z = q.z + q.dx * o; if ((z > POLES_FROM - 40 && z < 3900) || Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) < 60 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 92) || !lawn(x, z, y)) continue; lit.push([x, z]); masts.push([r2(x), r2(valleyAt(x, z)), r2(z), r2(Math.atan2(q.dz, -q.dx))]); } }
-  return { barriers, deckPaint: { lines, marks: [] }, masts, supports };
+  return { barriers, deckPaint: { lines: [], marks: [] }, masts, supports };
 }
