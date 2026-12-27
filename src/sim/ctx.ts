@@ -7,6 +7,7 @@ import { rush, tide } from './demand.ts';
 import { Mask, clamp01, hypot, smooth } from './util.ts';
 import type { SimCamera, SimEvent, SimEventKind } from './types.ts';
 
+/** From this height of the eye on (m) nothing counts as hidden behind a block: whoever drives on the raised expressway looks over the yards and low roofs beside it, and along its own deck. */ const OVER = 6.5;
 export class Ctx {
   /** Simulation clock in seconds; also drives the traffic lights. */ clock = 0;
   dt = 0; frame = 0;
@@ -67,7 +68,7 @@ export class Ctx {
 
   /** Rough line of sight along the street space. */
   private blocked(x: number, z: number, d: number): boolean {
-    if (this.y > 14) return false;
+    if (this.y > OVER) return false;
     const n = Math.floor(d / 4), clear = this.clear, sx = (x - this.x) / n, sz = (z - this.z) / n;
     let run = 0;
     for (let i = 1; i < n; i++) { if (this.open.at(this.x + sx * i, this.z + sz * i) === clear) run = 0; else if (++run >= 4) return true; }

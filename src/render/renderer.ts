@@ -112,6 +112,7 @@ export class Renderer {
   /** Inward view-frustum planes (left, right, bottom, top, near) for CPU culling, and the two cascade discs. */
   readonly planes = new Float32Array(20);
   readonly cascades = [{ x: 0, z: 0, r: 0 }, { x: 0, z: 0, r: 0 }];
+  /** How many of them are drawn this frame: none at night, under clouds and below ground. */ sunShadows = 2;
 
   /** Light and rays below ground; its `state` says what there is to be seen. */ readonly metro: MetroLight; private wasDeep = false;
 
@@ -430,7 +431,7 @@ export class Renderer {
     const shines = (0.2126 * kc[0]! + 0.7152 * kc[1]! + 0.0722 * kc[2]!) * fade > 1e-5; const deep = this.metro.state === 2; // the same limit as in sunshadow.wgsl
     // The phone performance preset keeps nearby moving shadows. Buildings
     // still cast shadows at every distance via the city acceleration structure.
-    for (let j = 0; j < this.sunMaps.length; j++) this.sunMaps[j]!.enabled = shines && !deep && (!this.phone60 || j === 0);
+    this.sunShadows = !(shines && !deep) ? 0 : this.phone60 ? 1 : 2; for (let j = 0; j < this.sunMaps.length; j++) this.sunMaps[j]!.enabled = j < this.sunShadows;
     this.metro.commit(p); if (deep !== this.wasDeep) { this.wasDeep = deep; this.gLayer.enabled = this.fxLayer.enabled = !deep; for (const q of [...this.litPasses, ...this.fxPrePasses]) q.enabled = !deep; } // neither city nor weather
     f.vec('wx0', env.rain, env.snow, env.wet, env.puddle); f.vec('wx1', env.snowCover, env.fog, env.wind, env.windDir); const gone = (this.blow[0] + env.wind * dt) % GUSTS; f.vec('blow', gone, gone - env.wind * dt, this.blow[1], this.blow[2]); this.blow = [gone, env.wind, env.windDir];
     f.vec('wx2', env.flash, env.temperature, env.cloud, env.storm); f.vec('misc', this.sky.haze ?? 1, env.hour, env.season, env.day);
