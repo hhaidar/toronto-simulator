@@ -16,7 +16,7 @@ import '../render/chunks.ts';
 /** What each kind calls the things it does (DOES), first come first served. */
 const CALLED: string[][] = [['stand'], ['walk'], ['run', 'walk'], ['peck', 'graze', 'dig', 'sniff', 'forage', 'stand'], ['preen', 'stand'], ['sit', 'stand'], ['alert', 'stare', 'stand'], ['forage', 'walk'], ['swim', 'stand'], ['dip', 'swim', 'stand'], ['fly', 'stand'], ['glide', 'fly', 'stand'], ['land', 'fly', 'stand'], ['climb', 'walk'], ['cling', 'stand'], ['eat', 'stand'], ['reach', 'stand'], ['peek', 'stand'], ['duck', 'stand'], ['rise', 'fly', 'stand'], ['squat', 'sit', 'stand']];
 /** Length from tip to tail (m), kind by kind: decides how far away an animal is still worth its details. */
-const LONG = [0.34, 0.48, 0.95, 0.58, 1.5, 0.17, 0.46, 0.8, 1.0, 0.95, 0.9, 0.8];
+const LONG = [0.34, 0.48, 0.95, 0.58, 1.5, 0.17, 0.46, 0.8, 1.0, 0.95, 0.9, 0.8, 0.62];
 const WORDS = 28, FADE = 0.2, FEW = 3;
 /** Floats per cord; its length; how far it keeps from the middle of a person, and from the ground (m). */ const CORD = 20, LEASH = 1.72, BODY = 0.24, CLEAR = 0.03;
 /** Puts a person's hand into `out`: the one that holds a lead, 1 right, -1 left. */ export type Hand = (who: number, side: number, out: [number, number, number]) => boolean;

@@ -60,7 +60,9 @@ export class Shell {
   private cast(o: V3, dir: V3, tmax: number): V3 {
     const f = (t: number) => this.F(o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t);
     let a = 0, b = tmax, fa = f(a), fb = f(b);
-    if (fa > 0) { // origin outside: walk inwards
+    // origin outside: the wing may stand higher than the lid beside it, then the body begins further out; else walk inwards
+    if (fa > 0 && dir[1] === 0) for (let t = 0.05; t < tmax && fa > 0; t += 0.05) { const ft = f(t); if (ft < 0) { a = t; fa = ft; } }
+    if (fa > 0) {
       b = 0; fb = fa; a = -0.05;
       while ((fa = f(a)) > 0 && a > -1.5) a -= 0.05;
     }

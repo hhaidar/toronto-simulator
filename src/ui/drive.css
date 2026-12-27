@@ -16,7 +16,7 @@
 /* a line about the way on, or on how to look around, stands above the instruments */
 .th:not(.is-touch):has(.th-gauge.is-on:not(.is-seat)) :is(.th-first, .th-hintbox) { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 7.2); }
 .th:not(.is-touch):has(.th-gauge.is-on.is-seat) :is(.th-first, .th-hintbox) { bottom: calc(max(var(--m), var(--sb)) + var(--u) * 3); }
-.is-touch:has(.th-gauge.is-on) .th-first { bottom: calc(var(--eb) + var(--u) * 3.6); }
+.is-touch:has(.th-gauge.is-on) .th-first { bottom: var(--message-bottom, calc(var(--eb) + var(--u) * 3.6)); }
 .th-dkeys span[hidden] { display: none; }
 /* fingers: out, the other view, the horn */
 .th-pad[data-mode='drive'] > .for-drive { display: flex; }
@@ -27,6 +27,12 @@
 .th button.th-key:is(.k-view, .k-horn) { width: max(56px, calc(var(--u) * 3.6)); height: max(56px, calc(var(--u) * 3.6)); --disc: 5px; }
 :is(.k-view, .k-horn) .th-cap { display: none; }
 .th button.th-key.k-out { position: absolute; right: calc(100% + 4px); bottom: 5px; }
+/* In a narrow window the exit sits above the horn, leaving space between the thumbs for the speed. */
+@media (max-width: 460px) {
+  .th button.th-key.k-out { bottom: 100%; right: 5px; }
+  .is-touch .th-gauge { left: calc(var(--el) + 10px + var(--reach) * 2); right: calc(var(--er) + 50px); translate: none; }
+  .is-touch:has(.th-gauge.is-on) :is(.th-first, .th-hintbox) { bottom: calc(var(--eb) + 170px); }
+}
 /* a car or a bike within reach */
 .k-jump[data-leap='car'] .i-car, .k-jump[data-leap='bike'] .i-bike, .k-jump[data-leap='way'] .i-way { opacity: 1; }
 .k-jump:is([data-leap='car'], [data-leap='bike'], [data-leap='way'])::before { background: #1B4FA0; box-shadow: 0 0 0 1.5px var(--light); }

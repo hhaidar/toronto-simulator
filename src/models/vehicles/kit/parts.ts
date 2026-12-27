@@ -101,9 +101,9 @@ export function text(g: Geo, s: string, o: V3, r: V3, u: V3, h: number, stroke =
   }
 }
 
-/** Licence plate (305 × 152 mm), centre c, facing n. What it says is drawn by plates.wgsl from the vehicle's own number; `s` only shows whether it works for its living (two letters and five digits), is electric (GV and more) or neither. */
+/** Licence plate (305 × 152 mm), centre c, facing n. What it says is drawn by plates.wgsl from the vehicle's own number; `s` selects the PURRARI vanity plate or shows whether it works for its living (two letters and five digits), is electric (GV and more) or neither. */
 export function plate(g: Geo, c: V3, n: V3, s: string, lod: number, face = VM.plate): void {
-  const r = v3.norm(v3.cross([0, 1, 0], n)), u = v3.cross(n, r), w = 0.1525, h = 0.076, P = (x: number, y: number, d: number): V3 => v3.add(c, v3.add(v3.add(v3.scale(r, x), v3.scale(u, y)), v3.scale(n, d))), k = /^GV/.test(s) ? 4 : /^[A-Z]{4}/.test(s) ? 0 : 2;
+  const r = v3.norm(v3.cross([0, 1, 0], n)), u = v3.cross(n, r), w = 0.1525, h = 0.076, P = (x: number, y: number, d: number): V3 => v3.add(c, v3.add(v3.add(v3.scale(r, x), v3.scale(u, y)), v3.scale(n, d))), k = s === 'PURRARI' ? -2 : /^GV/.test(s) ? 4 : /^[A-Z]{4}/.test(s) ? 0 : 2;
   g.use(face).quad(P(-w, -h, 0.004), P(w, -h, 0.004), P(w, h, 0.004), P(-w, h, 0.004), [[k, 0], [k + 1, 0], [k + 1, 1], [k, 1]]);
   if (lod) return;
   g.use(VM.gap);
@@ -125,6 +125,8 @@ export interface WheelStyle {
   /** Tyre outer radius, section width, visible rim radius. */ r: number; w: number; rim: number;
   kind: 'multi' | 'twin' | 'five' | 'steel' | 'dually' | 'hub' | /** smooth cover with narrow slots */ 'aero';
   dark?: boolean;
+  /** Machined spoke faces on dark five-spoke wheels. */ polished?: boolean;
+  /** Colour of the centre cap, when different from the rim. */ centre?: number;
   /** Pressed wheels: a bright cap in the middle and five large openings. */ cap?: boolean;
 }
 /** Revolve a profile [axial x, radius] about the X axis; list it so that the outside is on the left when walking along it. */
@@ -227,7 +229,7 @@ export function wheel(s: WheelStyle, lod: number): Geo {
   else if (s.kind === 'twin') { for (let i = 0; i < 5; i++) { const a = (i / 5) * tau; if (lod) spoke(a, a, 0.03, 0.05, 0); else { spoke(a - 0.12, a - 0.2, 0.012, 0.015, 0.032); spoke(a + 0.12, a + 0.2, 0.012, 0.015, 0.032); } } }
   else for (let i = 0; i < 5; i++) { const a = (i / 5) * tau; spoke(a, a + (lod ? 0 : 0.1), 0.026, 0.038, 0.035); }
   spin(lod ? [[xh, rh * 1.25], [xh + 0.004, 0]] : [[xh - 0.02, rh * 1.3], [xh + 0.002, rh * 1.18], [xh + 0.004, rh * 0.62]], lod ? 8 : 12, false);
-  if (!lod) { g.use(VM.alloyDark); spin([[xh + 0.004, rh * 0.62], [xh + 0.009, 0]], 10, false); }
+  if (!lod) { g.use(s.centre ?? VM.alloyDark); spin([[xh + 0.004, rh * 0.62], [xh + 0.009, 0]], 10, false); }
   return g;
 }
 /** Place a wheel; side +1 = right (outer face +X), -1 = left. */

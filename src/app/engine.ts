@@ -40,7 +40,9 @@ export async function createEngine(canvas: HTMLCanvasElement, maxPixels: number)
   (camera.camera as any).setShaderPass('GBuffer');
   app.root.addChild(camera);
   const fit = () => { setResolution(device, maxPixels); app.resizeCanvas(); camera.camera!.fov = sight(touch); };
-  let stale = false; window.addEventListener('resize', () => { stale = true; }); // a new size empties the canvas, so it waits for the next frame
+  // During loading there may be no PlayCanvas tick yet. Once running, resize just before drawing since it clears the canvas.
+  let stale = false;
+  window.addEventListener('resize', () => { if (app.frame === 0) fit(); else stale = true; });
   // skipped refreshes cost nothing: neither the city nor the picture moves on
   let divisor = 1, beat = 0, stamp = 0, rest: Rest = 'awake', halted = false; const again = () => (app as unknown as { requestAnimationFrame(): void }).requestAnimationFrame(); const tick = app.tick; app.tick = (t?: number, xr?: unknown) => { stamp = t ?? performance.now(); if (rest === 'asleep') { halted = true; return; } if (rest === 'dozing' && ++beat % DOZE) { again(); return; } if (stale) { stale = false; fit(); } else if (divisor > 1 && ++beat % divisor) { again(); return; } (tick as (t?: number, xr?: unknown) => void)(t, xr); };
   const chip = { vendor: info?.vendor ?? '', kind: `${info?.architecture ?? ''} ${info?.description ?? ''}${(info as { isFallbackAdapter?: boolean } | undefined)?.isFallbackAdapter ? ' software' : ''}` };

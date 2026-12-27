@@ -11,6 +11,7 @@ type Geo = ReturnType<typeof cockpit>;
 export const ALL = ['sedan', 'hatch', 'suv', 'taxi', 'pickup', 'van', 'boxtruck', 'bus', 'police', 'ambulance', 'electric', 'crossover', 'fastback', 'supercar', 'supergt', 'fireengine', 'chauffeur', 'tallhatch'] as const;
 
 /** Triangles in boxes in boxes. `front` 1: only faces that look at the one who asks. */
+/** The Purrari has the cabin of the supercar. */ export const roomOf = (kind: string): string => (kind === 'purrari' ? 'supercar' : kind);
 export class Mesh {
   readonly T: Float64Array; readonly m: Int32Array; /** Where each of them starts in `idx`. */ readonly i: Int32Array; private readonly order: Int32Array; private readonly box: Float64Array; private readonly kids: Int32Array; private n = 0; hit = -1; t = 0; facing = false;
   constructor(g: Geo, skip: (t: number) => boolean = () => false) {
@@ -41,7 +42,7 @@ const way = (yaw: number, pitch: number): [number, number, number] => { const c 
 
 /** Against the shape that only the driven vehicle has. */ const FINE = process.argv.includes('--fine');
 export function look(kind: string): { eye: [number, number, number]; cabin: Mesh; body: Mesh; ask(o: readonly number[], d: readonly number[]): number; at: [number, number, number] } {
-  const c = CABINS[kind], g = FINE ? buildFinest(kind) : buildVehicle(kind).lods[0], cabin = new Mesh(cockpit(kind)), parts = g.parts ?? [], body = new Mesh(g, (i: number) => { const d = parts[g.part[g.idx[i]!]! - 1]; return !!d && (d.kind === 'wipe' || d.kind === 'wheel' || (d.kind === 'door' && d.when === 2)); }), at: [number, number, number] = [0, 0, 0];
+  const room = roomOf(kind), c = CABINS[room], g = FINE ? buildFinest(kind) : buildVehicle(kind).lods[0], cabin = new Mesh(cockpit(room)), parts = g.parts ?? [], body = new Mesh(g, (i: number) => { const d = parts[g.part[g.idx[i]!]! - 1]; return !!d && (d.kind === 'wipe' || d.kind === 'wheel' || (d.kind === 'door' && d.when === 2)); }), at: [number, number, number] = [0, 0, 0];
   const ask = (o: readonly number[], d: readonly number[]): number => {
     cabin.cast(o, d, 0.03, true); const near = cabin.hit < 0 ? 1e9 : cabin.t; body.cast(o, d, 0.03, false); const t = body.hit < 0 ? 1e9 : body.t, m = body.hit < 0 ? -1 : body.m[body.hit]!, facing = body.facing; if (near <= t + 0.0005) return IN; for (let i = 0; i < 3; i++) at[i] = o[i]! + d[i]! * Math.min(t, 40); if (m < 0) return METAL; if (facing) { const p = parts[g.part[g.idx[body.i[body.hit]!]!]! - 1]; return p?.kind === 'door' && !painted(m) ? LINING : BODY; }
     if (near < 1e8 && near < t + 0.5) return glassy(m) ? WINDOW : IN; if (kind === 'electric' && Math.abs(body.normal(body.hit)[1]) > 0.8) return WINDOW; /* its roof is one pane of dark glass, with a bow across */ if (!glassy(m)) return METAL; // (a piece of the cabin outside the body still hides the street, if one does not look at it through a pane)
@@ -66,7 +67,7 @@ function draw(L: ReturnType<typeof look>, o: readonly number[], w: number, h: nu
 }
 
 if (import.meta.main) {
-  const [kinds = 'all', out = '', views = ''] = process.argv.slice(2).filter((a) => a !== '--fine'), list = kinds === 'all' ? [...ALL] : kinds.split(',');
+  const [kinds = 'all', out = '', views = ''] = process.argv.slice(2).filter((a) => a !== '--fine'), list = kinds === 'all' ? [...ALL, 'purrari'] : kinds.split(',');
   for (const kind of list) {
     const L = look(kind), W = 720, H = 300, P = 1.31, dir = (x: number, y: number): [number, number, number] => way(Math.PI - ((x + 0.5) / W) * 2 * Math.PI, P - ((y + 0.5) / H) * 2 * P);
     if (views) { const v = views.split(',').map(Number), w = 960, h = 540, f = Math.tan((62 * Math.PI) / 360); for (let i = 0; i + 1 < v.length; i += 2) { const cy = Math.cos(v[i]!), sy = Math.sin(v[i]!), cp = Math.cos(v[i + 1]!), sp = Math.sin(v[i + 1]!), r = draw(L, L.eye, w, h, (x, y) => { const a = ((x + 0.5) / w * 2 - 1) * f * (w / h), b = (1 - (y + 0.5) / h * 2) * f, Y = b * cp + sp, Z = -cp + b * sp, l = Math.hypot(a, b, 1); return [(cy * a + sy * Z) / l, Y / l, (-sy * a + cy * Z) / l]; }, 4, false, true); await Bun.write(`${out}/${kind}-${i / 2}.png`, png(w, h, r.rgb)); } continue; }

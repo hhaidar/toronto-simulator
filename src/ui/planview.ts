@@ -44,7 +44,7 @@ export class PlanView {
   private marks: Mark[] = []; private readonly boxes: number[] = []; private target: { x: number; z: number; yaw: number } | null = null;
   private tx = 0; private tz = 0; private ts = 0.4; private gliding = false; private ease = 13; private anchor: Anchor | null = null; /** thrown, metres per second */ private vx = 0; private vz = 0;
   private dirty = true; private calm = 0; private open = false; private meX = NaN; private meZ = NaN; private meYaw = NaN; private showsYou = false; private numbered = false;
-  private readonly dragging: Flag; private readonly drawn: Flag; private pointed: { x: number; y: number } | null = null; private seen = '';
+  private readonly dragging: Flag; private readonly drawn: Flag; /** Names, pole and lines have their places. Until the data of the map is here they would all lie in the corner. */ private readonly laid: Flag; private pointed: { x: number; y: number } | null = null; private seen = '';
 
   constructor(private readonly on: PlanEvents, label: string) {
     this.pin.append(this.cone, el('i', 'th-foot'), el('i', 'th-post'), this.blades); this.tip.append(this.tipText.node); this.ring.style.display = 'none'; this.pin.hidden = true; this.you.style.display = 'none';
@@ -53,7 +53,7 @@ export class PlanView {
     const button = (icon: string, t: string, k: number) => { const b = el('button', '', { type: 'button', 'aria-label': t, title: t }, svg(icon)); b.addEventListener('click', () => this.zoom(k)); return b; };
     this.plus = button(ICON.plus, 'Zoom in', 1.7); this.minus = button(ICON.minus, 'Zoom out', 1 / 1.7);
     this.tools = el('div', 'th-tools', null, el('div', 'th-north', { role: 'img', 'aria-label': `Up is Toronto north. True north is ${TURN} degrees to the ${TRUE}.`, title: `Up is Toronto north, the way the streets run. True north is ${TURN}° to the ${TRUE}.` }, svg(ICON.north)), el('div', 'th-zoom', { role: 'group', 'aria-label': 'Zoom' }, this.plus, this.minus));
-    this.dragging = new Flag(this.root, 'is-dragging'); this.drawn = new Flag(this.root, 'is-drawn'); this.listen();
+    this.dragging = new Flag(this.root, 'is-dragging'); this.drawn = new Flag(this.root, 'is-drawn'); this.laid = new Flag(this.root, 'is-laid'); this.listen();
   }
 
   // --- what it shows ------------------------------------------------------------------------------------------------
@@ -175,7 +175,7 @@ export class PlanView {
     if (waiting()) return; // (nobody will see this start screen)
     const moving = this.gliding || this.dragging.value || this.vx !== 0 || this.vz !== 0, limit = now + (moving ? BUSY : REST); let top = this.top; const k = top ? this.scale / top.s : 0;
     if (!top || k > 2.2 || k < 0.45 || (!moving && Math.abs(k - 1) > 1e-6 && now - this.calm > 90)) { // drawn anew for this size; the last drawing lies underneath until that is done
-      this.retire(); top = this.top = this.layer(this.scale); this.arrange(this.scale); top.laying = layInSteps(this.map!, this.scale, this.em, [...this.boxes]); this.lay();
+      this.retire(); top = this.top = this.layer(this.scale); this.arrange(this.scale); top.laying = layInSteps(this.map!, this.scale, this.em, [...this.boxes]); this.lay(); this.laid.set(true);
     }
     while (top.laying) { const r = top.laying.next(); if (r.done) { top.names = r.value; top.laying = null; this.meX = NaN; } else if (performance.now() > limit) return; } // the last drawing stays until all of them are written
     this.tidy(top); let done = true; for (const id of this.wanted(top, 0)) if (!top.tiles.has(id)) { if (performance.now() > limit) { done = false; break; } this.paint(top, id, true); }

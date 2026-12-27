@@ -8,9 +8,11 @@
 import { atOnce } from '../shared/breathe.ts';
 import { CURB_H, LAKE_Y, WORLD } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
-import type { StreetsFile } from '../shared/city-types.ts';
+import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { BEAST, DOES, DOG_MAX, KINDS, WILD_MAX, makeState } from './beasts.ts';
 import type { Ctx } from './ctx.ts';
+import { Darwin, ikea } from './darwin.ts';
+import type { Peds } from './peds.ts';
 import { Den } from './den.ts';
 import { Dogs, FLANK } from './dogs.ts';
 import { Flocks, shadesOf, wallLines, wallsOf } from './flocks.ts';
@@ -19,7 +21,7 @@ import { Mask, Rand, TAU, boundsOf, clamp, hash2, hypot, smooth, wrap, yawOf } f
 import { lowDown } from './spare.ts';
 
 export { BEAST, DOES, DOG_MAX, WILD_MAX, type WildState } from './beasts.ts';
-const SLOTS = WILD_MAX + DOG_MAX, /** the last of the wild ones sits in a bin, see den.ts */ OWN = WILD_MAX - 1;
+const SLOTS = WILD_MAX + DOG_MAX, /** The final two slots belong to the raccoon in a bin and Darwin. */ OWN = WILD_MAX - 2;
 
 /** What an animal is up to; DOES is only how that looks. */
 const MODE = { Idle: 0, Go: 1, Startled: 2, Fly: 3, Swim: 4, Soar: 5, ToTree: 6, Up: 7, Cling: 8, Down: 9 } as const;
@@ -46,6 +48,7 @@ export class Wildlife {
   private readonly home = new Int32Array(SLOTS); private readonly mode = new Uint8Array(SLOTS); private readonly wait = new Float32Array(SLOTS); private readonly tx = new Float32Array(SLOTS); private readonly tz = new Float32Array(SLOTS); private readonly pace = new Float32Array(SLOTS); private readonly crowd = new Float32Array(SLOTS).fill(99); private readonly crowdYaw = new Float32Array(SLOTS);
   private readonly path = new Float32Array(SLOTS * 12); private readonly t = new Float32Array(SLOTS); private readonly span = new Float32Array(SLOTS); private readonly tree = new Int32Array(SLOTS); private readonly high = new Float32Array(SLOTS); dogs!: Dogs;
   private readonly treeX: Float32Array; private readonly treeZ: Float32Array; private readonly treeR: Float32Array; private readonly stem = new Float32Array(3);
+  private darwin: Darwin | null = null;
   /** A raccoon in a bin. */ den!: Den;
   /** The true shape of the trunks (src/world/trunks.ts), once somebody knows it. */ bark: { at(tree: number, y: number, out: Float32Array): void } | null = null;
   private next = 1; private look = 0; private frame = 0; private lastX = 1e9; private lastZ = 1e9; /** speed of the walker */ private fast = 0; private sx = 0; private sz = 0;
@@ -54,12 +57,18 @@ export class Wildlife {
   constructor(s: StreetsFile, private readonly c: Ctx, solid: readonly number[][], seed: number, now = true) {
     this.rnd = new Rand(seed ^ 0x51ab); const T = s.trees.length; this.treeX = new Float32Array(T); this.treeZ = new Float32Array(T); this.treeR = new Float32Array(T); if (now) atOnce(this.lay(s, solid, seed));
   }
+  /** Only the sheet with the actual storefront gets the encounter. */
+  atIkea(city: BuildingsFile, folk: Peds, seed: number, force: boolean): void {
+    const front = ikea(city);
+    if (front) this.darwin = new Darwin(this.state, OWN + 1, this.c, front, folk, seed, force);
+  }
+
   /** Finds out where everybody lives. It takes a quarter of a second. */
   *lay(s: StreetsFile, solid: readonly number[][], seed: number): Generator<undefined, void> {
     const c = this.c; for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.tall.fill({ outer: r }); } for (const p of s.grass) this.grass.fill(p); for (const l of [s.lake, s.pool]) for (const p of l) this.water.fill(p); for (const p of s.lot) this.lots.fill(p); yield;
     s.trees.forEach(([x, z, h, crown, sp], i) => { this.treeX[i] = x; this.treeZ[i] = z; this.treeR[i] = (0.009 * h + 0.0188 * crown) * (sp === 1 ? 1.2 : 1); this.block(x, z, 0.3); });
     for (const [id, x, z] of s.furniture) { const r = BULK[id]; if (r) this.block(x, z, r); } for (const [x, z, r, foot] of s.pillars ?? []) if (foot < 1) this.block(x, z, r); yield;
-    this.den = new Den(this.state, OWN, c, seed); this.home[OWN] = -1; this.dogs = new Dogs(s, c, this.state, WILD_MAX, (x, z) => this.tall.at(x, z), (x, z) => this.low.at(x, z), this.treeR, seed);
+    this.den = new Den(this.state, OWN, c, seed); this.home[OWN] = this.home[OWN + 1] = -1; this.dogs = new Dogs(s, c, this.state, WILD_MAX, (x, z) => this.tall.at(x, z), (x, z) => this.low.at(x, z), this.treeR, seed);
     yield; const H = yield* this.settle(s, seed), n = (this.homes = H.length); this.hk = new Uint8Array(n); this.hx = new Float32Array(n); this.hz = new Float32Array(n); this.hr = new Float32Array(n); this.hn = new Uint8Array(n); this.hw = new Uint8Array(n); this.ht = new Int32Array(n * TREES).fill(-1); this.awake = new Uint8Array(n); this.cx = new Float32Array(n); this.cz = new Float32Array(n); this.alarm = new Float32Array(n);
     H.forEach((h, i) => { this.hk[i] = h.kind; this.hx[i] = this.cx[i] = h.x; this.hz[i] = this.cz[i] = h.z; this.hr[i] = h.r; this.hn[i] = h.n; this.hw[i] = h.water ? 1 : h.air ? 2 : 0; h.trees?.forEach((t, k) => { if (k < TREES) this.ht[i * TREES + k] = t; }); });
     for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.low.fill({ outer: r }); } for (const l of [s.lake, s.pool]) for (const p of l) this.low.fill(p); // walls and water once more in cells of half a metre: small feet stand close to them. Only now, so that all homes stay where they were
@@ -165,7 +174,7 @@ export class Wildlife {
         case MODE.ToTree: this.toTree(i, dt); break; case MODE.Up: this.climb(i, dt); break; case MODE.Cling: this.cling(i, dt); break; case MODE.Down: this.climbDown(i, dt); break; default: this.ground(i, k, dt);
       }
     }
-    this.den.update(dt, peds, cars); this.dogs.update(peds, dt);
+    this.darwin?.update(dt, peds); this.den.update(dt, peds, cars); this.dogs.update(peds, dt);
   }
   /** The nearest person on foot, looked up every few frames. */
   private meet(i: number, p: PedState): void { const s = this.state, x = s.x[i]!, z = s.z[i]!; let b = 9, bj = -1; for (let j = 0; j < p.count; j++) { const dx = p.x[j]! - x, dz = p.z[j]! - z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3) continue; const d = dx * dx + dz * dz; if (d < b && p.action[j] !== ACT.Sit && !lowDown(p.action[j]!)) { b = d; bj = j; } } if (bj < 0) { this.crowd[i] = 99; return; } this.crowd[i] = Math.sqrt(b); this.crowdYaw[i] = yawOf(x - p.x[bj]!, z - p.z[bj]!); }

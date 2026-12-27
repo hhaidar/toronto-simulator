@@ -69,6 +69,7 @@ export const ICON = {
   set: wrap(path('M5 23.5h22M10 23.5a6 6 0 0 1 12 0M16 5.8v7.7M12.5 10.2l3.5 3.5 3.5-3.5')),
   arrow: wrap(path('M5 16h21M18.5 8.5L26 16l-7.5 7.5')),
   // for fingers
+  recenter: wrap('<circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="2"/>' + path('M16 3v6M16 23v6M3 16h6M23 16h6')),
   menu: wrap(path('M6.5 9.5h19M6.5 16h19M6.5 22.5h19')),
   close: wrap(path('M8.5 8.5l15 15M23.5 8.5l-15 15')),
   jump: wrap(path('M9 27h14M16 21.5V6M9.6 12.2L16 5.8l6.4 6.4')),

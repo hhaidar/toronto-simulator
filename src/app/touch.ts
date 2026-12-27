@@ -5,6 +5,7 @@
  * puts it away again.
  */
 import type { Fingers, Leap, Thumb } from '../ui/api.ts';
+import { Gyroscope } from './gyro.ts';
 import { buzz } from '../ui/phone.ts';
 
 /** Shares of the radius of the rim: up to where the thumb rests, where one walks at full pace, back to where running stops, and how far from the middle a finger still gets hold of the stick. */
@@ -19,6 +20,7 @@ const KEYS = 3000;
 const between = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 export class Touch implements Fingers {
+  readonly gyro = new Gyroscope();
   on = matchMedia('(pointer: coarse)').matches; looked = false; leap: Leap = 'jump';
   readonly thumb: Thumb = { on: false, x: 0, y: 0, tx: 0, ty: 0, r: 0, run: false };
   /** How far the stick is pushed, −1 to 1: to the right, and away from oneself. */ right = 0; ahead = 0; /** Pushed past the rim. */ rim = false;
@@ -37,6 +39,8 @@ export class Touch implements Fingers {
     // a finger whose end the browser has swallowed, in a gesture of the system for example, must not keep the others from looking
     window.addEventListener('touchstart', (e) => { const there = Array.from(e.touches, (t) => t.identifier); for (const id of [this.stick, ...this.eyes.keys()]) if (id >= 0 && !there.includes(id)) this.lift(id); }, { capture: true, passive: true });
     const all = () => { for (const id of [this.stick, ...this.eyes.keys()]) this.lift(id); }; window.addEventListener('blur', all); document.addEventListener('visibilitychange', all);
+    // A held stick and look gestures still have coordinates from the old screen.
+    matchMedia('(orientation: portrait)').addEventListener('change', all);
     for (const name of ['pointerdown', 'pointermove'] as const) window.addEventListener(name, (e) => { if (e.pointerType !== 'mouse') { if (name === 'pointerdown' && performance.now() - this.keyAt > KEYS) this.on = true; } else if (e.buttons || e.movementX || e.movementY) this.away(); }, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => { if (e.repeat || !e.code || e.target instanceof HTMLInputElement || /^(Audio|Media|Volume|Browser|Launch|Power|Sleep|WakeUp)/.test(e.code)) return; this.keyAt = performance.now(); this.away(); }, true);
     document.addEventListener('gesturestart', (e) => e.preventDefault()); // two fingers on an iPhone would enlarge the page

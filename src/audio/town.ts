@@ -2,6 +2,7 @@
 import { cornerGain, cornerTone, SOUND } from './acoustics.ts';
 import { falloff, Knob, Loop, lowpass, panner, Place, type Desk, type LoopStyle, type Shot } from './desk.ts';
 import type { SoundName } from './bank.ts';
+import { Clatter } from './clatter.ts';
 import { smoothstep, type Scene, type SirenKind } from './scene.ts';
 import { DOWNTOWN, downtown } from '../shared/sheets.ts';
 
@@ -79,6 +80,7 @@ export class Town {
     this.siren.update(s);
   }
 
+  private clatter: Clatter | null = null;
   /** Something announced itself: a horn, a bell, doors, a siren setting off. `extra`: metres of detour round a corner. */
   event(kind: string, x: number, z: number, s: Scene, extra: number, voice = 0): void {
     const d = this.desk, h = s.head, at = (name: SoundName, ref: number, gain: number, echo: number, o: Partial<Shot> = {}) => d.shotAt(name, h, x, z, ref, gain, echo, { late: 0.5, ...o }, extra, 1.5);
@@ -88,6 +90,8 @@ export class Town {
     else if (kind === 'trainbell') at('trainbell', 14, 0.5, 0.3, { stray: [0, 0.6] });
     else if (kind === 'raccoon') at('raccoon', 3.5, 0.3, 0.15, { stray: [0.08, 2] });
     else if (kind === 'cough' || kind === 'sneeze') { const far = Math.hypot(x - h.x, z - h.z), sneeze = kind === 'sneeze'; at(sneeze ? (voice ? 'sneeze.woman' : 'sneeze.man') : voice === 2 ? 'cough.child' : voice ? 'cough.woman' : 'cough.man', 2.2, (sneeze ? 0.6 : 0.58) * (1 - smoothstep(7, 13, far)), 0.15, { rate: sneeze && voice === 2 ? 1.18 : 1, stray: [0.05, 2], late: 0.25, out: 'people' }); }
+    else if (kind === 'crash') for (const din of ['clank', 'rattle'] as const) (this.clatter ??= new Clatter(d)).hitAt(din, 1, h, x, z, extra); // a chair out of the sky (encounter-chair.ts), and when it bounces
+    else if (kind === 'clatter') (this.clatter ??= new Clatter(d)).hitAt('rattle', 0.4, h, x, z, extra);
     else if (kind === 'horn') at('horn', 11, 0.62, 0.4, { stray: [0.06, 1.5] });
     else if (kind === 'bark') at('bark', 7, 0.4, 0.25, { stray: [0.06, 1.5] });
     else if (kind === 'bike') at('bell', 5, 0.48, 0.2);

@@ -14,6 +14,7 @@ const KEYS: [string, Line[]][] = [
 ];
 const TOUCH: [string, [icon: string, what: string][]][] = [
   ['Moving', [[ICON.stick, 'The stick at the bottom left walks. Push it past the rim to run'], [ICON.look, 'Drag anywhere else to look around. A flick turns further'], [ICON.jump, 'Jump'], [ICON.climb, 'Turns blue when there is something to climb: a car, a bench, a planter'], [ICON.leap, 'Get down again'], [ICON.lift, LIFT]]],
+  ['Gyroscope', [[ICON.look, 'Turn on Gyroscope in Settings to look around by moving your phone. Tilt it like a steering wheel to steer'], [ICON.recenter, 'Level the view or set the steering straight']]],
   ['The city', [[ICON.map, 'Tap the compass for the map of the whole city, and go anywhere'], [ICON.pinch, 'Two fingers zoom the map'], [ICON.menu, 'Time, weather and settings'], [MODE_ICON.fly, 'Fly, from the menu. Two arrows go up and down'], [MODE_ICON.tour, 'Lean back and take the tour, from the menu']]],
 ];
 /** Only a page on the home screen of an iPhone gets rid of the bars of the browser. */

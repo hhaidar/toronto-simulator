@@ -25,6 +25,7 @@ export const KINDS: Readonly<Record<string, Kind>> = {
   'patio.um_market': { kg: 30, din: 'clank', low: 0.3 }, 'patio.um_garden': { kg: 30, din: 'clank', low: 0.3 }, 'patio.um_canvas': { kg: 32, din: 'clank', low: 0.3 }, 'patio.um_teal': { kg: 34, din: 'clank', low: 0.3 },
   'patio.two': { kg: 31, din: 'clank' }, 'patio.four': { kg: 43, din: 'clank' }, 'patio.high': { kg: 38, din: 'clank' },
   'piece.table': { kg: 19, din: 'clank', low: 0.5 }, 'piece.chair': { kg: 6, din: 'rattle' }, 'piece.high': { kg: 24, din: 'clank', low: 0.5 }, 'piece.stool': { kg: 7, din: 'rattle' }, 'piece.stack': { kg: 38, din: 'rattle' }, 'piece.shade': { kg: 12, din: 'clank', low: 0.6 },
+  /* falls from a balcony (encounter-chair.ts), whole and then bent */ 'piece.lawn': { kg: 5, din: 'rattle' }, 'piece.bent': { kg: 5, din: 'rattle' },
 };
 const IDS = Object.keys(KINDS), LIST = IDS.map((k) => KINDS[k]!);
 
@@ -53,12 +54,13 @@ export interface Ears { readonly length: number; push(b: Bang): unknown }
 
 /** An instance that goes along with a body. */
 interface Part { model: number; slot: number; /** Its origin from the centre of mass, and its own angles, both as the body's axes were. */ x: number; y: number; z: number; yaw: number; pitch: number; /** Its 16 words as they were. */ was: Uint32Array | null; strayed: number; /** Out of another model. */ cut: boolean }
-interface Fallen { body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto. */ shape: Block | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean }
-interface Group { entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[] }
+interface Fallen { body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto. */ shape: Block | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean; /** What it looks like as soon as it has hit the ground. */ breaks?: Pool }
+interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[] }
 /** Pieces of the sets that there is one of in the model of a whole table. */
 interface Pool { model: number; first: number; n: number; used: Uint8Array; kind: number }
 export interface Piece { id: 'piece.table' | 'piece.chair' | 'piece.high' | 'piece.stool'; look: string; x: number; z: number; yaw: number }
 
+/** What fell, see `Knocked.drop`. */ export interface Drop { readonly body: Body; /** Is it still there? */ there(): boolean }
 /** One more instance at the same place. `as`: what becomes of it when the set falls apart; without it, it is a part of the same thing. */
 export interface Also { model: number; slot: number; as?: 'piece.stack' | 'piece.shade' }
 /** `set`: it falls apart; `cut`: its shape is a part of a larger model (cuts.ts), its own slot only says where it is. */
@@ -87,7 +89,22 @@ export class Knocked {
     const k = IDS.indexOf(id); if (k < 0 || slot < 0) return -1; const e = this.E.length / 9; let more = -1; if (slots.length || set || cut) { more = this.more.length; this.more.push({ slots, set, cut }); } this.E.push(slot, k, model, from[0], from[1], to[0], to[1], Math.round(solid * 1000), more); this.down.push(0); if (this.grid) this.file(e); return e;
   }
   /** Pieces that wait for a table to be knocked over: `n` instances from `first` on. */
-  pool(piece: Piece['id'], look: string, model: number, first: number, n: number, g: PackedGeo): void { const id = `${piece}.${look}`, k = IDS.indexOf(piece); if (!this.hulls.has(k)) this.hulls.set(k, hullOf(new Float32Array(g.buf), g.n, 7, LIST[k]!.low)); this.pools.set(id, { model, first, n, used: new Uint8Array(n), kind: k }); }
+  pool(piece: Piece['id'] | 'piece.lawn' | 'piece.bent', look: string, model: number, first: number, n: number, g: PackedGeo): void { const id = `${piece}.${look}`, k = IDS.indexOf(piece); if (!this.hulls.has(k)) this.hulls.set(k, hullOf(new Float32Array(g.buf), g.n, 7, LIST[k]!.low)); this.pools.set(id, { model, first, n, used: new Uint8Array(n), kind: k }); }
+  /**
+   * Something that stood nowhere before falls from (x, y, z), its origin: the piece `whole` of the pools, which looks like `broken` once it has hit the ground. Then it is like all that was knocked over: people walk
+   * round it, cars push it, and it is gone when nobody looks. Null = the last one still lies there. `drag`: see Body.
+   */
+  drop(whole: string, broken: string, x: number, y: number, z: number, yaw: number, v: readonly [number, number, number], spin: readonly [number, number, number], drag: number): Drop | null {
+    const p = this.pools.get(whole), w = this.pools.get(broken), k = p?.used.indexOf(0) ?? -1; if (!p || !w || k < 0 || !w.used.includes(0)) return null; const f = this.o.floats, u = this.o.uints, a = (p.first + k) * 16; p.used[k] = 1;
+    f[a] = f[a + 4] = x; f[a + 1] = f[a + 5] = y; f[a + 2] = f[a + 6] = z; f[a + 3] = f[a + 7] = yaw; f[a + 8] = f[a + 9] = 1; f[a + 10] = f[a + 15] = 0; u[a + 11] = 0; u[a + 12] = 0xffffff; u[a + 13] = 0; f[a + 14] = 0.5;
+    const g: Group = { entry: -1, all: [], age: 0, parked: [], x, z, pool: [{ p, k }] }; this.groups.push(g); this.show(p); const q = this.body(g, p.kind, -1, p.first + k), b = q.body; q.breaks = w; b.drag = drag; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin;
+    return { body: b, there: () => this.groups.includes(g) };
+  }
+  /** It has hit the ground: from now on it is drawn as the broken one, at the same place. */
+  private shatter(q: Fallen): void {
+    const w = q.breaks!, own = q.group.pool[0]!, part = q.parts[0]!, k = w.used.indexOf(0); delete q.breaks; if (k < 0) return; const to = w.first + k; this.o.uints.copyWithin(to * 16, part.slot * 16, part.slot * 16 + 16); part.slot = to;
+    own.p.used[own.k] = 0; this.show(own.p); w.used[k] = 1; q.group.pool[0] = { p: w, k }; this.show(w); q.body.reshape(this.hulls.get(w.kind)!);
+  }
   get size(): number { return this.down.length; }
   isDown(e: number): boolean { return this.down[e]! > 0; }
   /** For tests: what number `e` is, and where. */
@@ -221,7 +238,7 @@ export class Knocked {
     for (const g of this.groups) { g.age += dt; for (const q of g.all) {
       const b = q.body; q.heard -= dt; if (v && abs(b.x - cam.x) < 150 && abs(b.z - cam.z) < 150) for (let i = 0; i < v.count; i++) { const X = v.x[i]!, Z = v.z[i]!; if (abs(X - b.x) > 14 || abs(Z - b.z) > 14 || v.id[i] === mine || v.type[i] === VT.Cyclist || abs(v.y[i]! - b.y) > 2.5) continue; const D = DIMS[v.type[i]!]; if (D) this.shove(q, X, Z, v.y[i]!, sin(v.yaw[i]!), cos(v.yaw[i]!), D.length / 2, D.width / 2, TALL[v.type[i]!] ?? 1.45, null, v.speed[i]!, null); }
       if (q.on?.body.awake) { q.on = null; b.wake(); } if (!b.awake) { if (q.last) { q.last = false; this.write(q); this.settle(q); changed = true; } continue; }
-      if (!q.last) { q.last = true; q.shape = null; changed = true; } for (let i = 0; i < n && b.awake; i++) b.step(h, this.c); if (b.wall > 0) this.pass(q); q.pin *= 0.8; if (b.y < -4) b.awake = false; this.write(q);
+      if (!q.last) { q.last = true; q.shape = null; changed = true; } for (let i = 0; i < n && b.awake; i++) b.step(h, this.c); if (q.breaks && b.struck) this.shatter(q); if (b.wall > 0) this.pass(q); q.pin *= 0.8; if (b.y < -4) b.awake = false; this.write(q);
     } }
     this.apart(); if ((this.wait -= dt) < 0) { this.wait = 0.5; for (let i = this.groups.length - 1; i >= 0; i--) { const g = this.groups[i]!; if (g.all.every((q) => !q.body.awake && !q.last) && (g.all[0]!.body.mode === MODE.Bend || this.may(g, cam, unseen))) { this.stand(i); changed = true; } } this.eyes = { cam, unseen }; }
     if (changed) { this.turned++; this.lying.length = 0; for (const g of this.groups) for (const q of g.all) if (!q.body.awake && q.body.high - q.body.low > 0.24 && q.body.low < 2.5) this.lying.push(q.body.x, q.body.z, min(0.85, max(q.body.slim, q.body.half * 0.7)), q.body.low); }
@@ -267,7 +284,7 @@ export class Knocked {
     const g = this.groups[i]!, u = this.o.uints, f = this.o.floats, E = this.E, e = g.entry * 9; this.groups.splice(i, 1);
     const back = (slot: number, was: Uint32Array): void => { const o = slot * 16, a = f[o + 8]!, b = f[o + 9]!; u.set(was, o); f.copyWithin(o + 4, o, o + 4); f[o + 8] = a; f[o + 9] = b; this.o.poke(slot); }; // (its size belongs to whoever hides it meanwhile, see den.ts)
     for (const q of g.all) { this.count--; for (const p of q.parts) if (p.cut) this.cuts!.back(p.slot); else if (p.model >= 0) { this.o.stray(p.model, p.slot, -p.strayed); back(p.slot, p.was!); } } for (const q of g.parked) back(q.slot, q.was); for (const { p, k } of g.pool) { p.used[k] = 0; this.show(p); }
-    this.c.stow([E[e + 3]!, E[e + 4]!], [E[e + 5]!, E[e + 6]!], false); this.down[g.entry] = 0; this.seats(g.entry, false);
+    if (g.entry < 0) return; this.c.stow([E[e + 3]!, E[e + 4]!], [E[e + 5]!, E[e + 6]!], false); this.down[g.entry] = 0; this.seats(g.entry, false);
   }
   /** Everything stands again at once. */
   reset(): void { while (this.groups.length) this.stand(this.groups.length - 1); }

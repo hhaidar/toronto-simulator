@@ -35,22 +35,25 @@ export const MODE = { Free: 0, /** its foot is held, it falls over it */ Post: 1
 export class Body {
   /** Where it is turned to, by rows. */ readonly M = new Float64Array(9); x: number; y: number; z: number; private a = 0; private b: number; private c = 0; private d: number;
   vx = 0; vy = 0; vz = 0; wx = 0; wy = 0; wz = 0;
-  /** Points from its centre of mass. */ readonly ends: Float32Array; readonly sides: Float32Array; readonly im: number; private readonly ix: number; private readonly iy: number; private readonly iz: number;
+  /** Points from its centre of mass. */ ends: Float32Array; sides: Float32Array; readonly im: number; private readonly ix: number; private readonly iy: number; private readonly iz: number;
   /** Around everything; how thick it is; half its length and the axis along which that lies. */ readonly r: number; readonly slim: number; readonly half: number; readonly axis: 0 | 1 | 2;
   /** Its lowest and highest point, m. */ low = 0; high = 0; touching = 0; awake = true; /** Seconds since it was last pushed, and how long it has been still. */ t = 0; still = 0;
   /** Where its middle was after the last step. */ private ox = NaN; private oz = NaN;
   /** A wall is behind it: which way it pushes, for so many seconds more. */ wallX = 0; wallZ = 0; wall = 0;
   mode = MODE.Free as number; /** Its foot, which way it falls, how far it has, how fast, and how far it can. */ fx = 0; fy = 0; fz = 0; dx = 0; dz = 0; tilt = 0; turn = 0; most = Math.PI / 2; /** Speed it goes on with when it is down, m/s. */ slide = 0;
+  /** What the air takes, 1/m: g by the square of the speed at which it falls no faster. 0 = nothing, as for all that only flies a few metres. */ drag = 0; /** Fastest it has hit the ground since somebody last asked, m/s. */ struck = 0; /** Its centre of mass from the origin of its model. */ private readonly mid: readonly [number, number, number];
   /** Which way it looked when it stood. */ readonly rest: number; private readonly home: readonly [number, number, number];
 
   /** Stands at (x, y, z), its model turned by `yaw`. */
   constructor(h: Hull, readonly kg: number, x: number, y: number, z: number, yaw: number, size = 1) {
-    const s = Math.sin(yaw), c = Math.cos(yaw), X = h.cx * size, Z = h.cz * size; this.rest = yaw; this.home = [c * X + s * Z, h.cy * size, -s * X + c * Z]; this.x = x + this.home[0]; this.y = y + this.home[1]; this.z = z + this.home[2]; this.b = Math.sin(yaw / 2); this.d = Math.cos(yaw / 2);
+    const s = Math.sin(yaw), c = Math.cos(yaw), X = h.cx * size, Z = h.cz * size; this.rest = yaw; this.mid = [X, h.cy * size, Z]; this.home = [c * X + s * Z, h.cy * size, -s * X + c * Z]; this.x = x + this.home[0]; this.y = y + this.home[1]; this.z = z + this.home[2]; this.b = Math.sin(yaw / 2); this.d = Math.cos(yaw / 2);
     const from = (l: Float32Array): Float32Array => { const o = new Float32Array(l.length); for (let i = 0; i < l.length; i += 3) { o[i] = (l[i]! - h.cx) * size; o[i + 1] = (l[i + 1]! - h.cy) * size; o[i + 2] = (l[i + 2]! - h.cz) * size; } return o; }; this.ends = from(h.ends); this.sides = from(h.sides);
     const thick = Math.max(0.07, Math.max(h.hx, h.hy, h.hz) * size * 0.12), a = Math.max(thick, h.hx * size), b = Math.max(thick, h.hy * size), e = Math.max(thick, h.hz * size), k = 3 / kg; // (a thin rod that turned about itself as easily as it does would never lie still)
      this.im = 1 / kg; this.ix = k / (b * b + e * e); this.iy = k / (a * a + e * e); this.iz = k / (a * a + b * b);
     let r = 0; for (let i = 0; i < this.ends.length; i += 3) r = Math.max(r, Math.hypot(this.ends[i]!, this.ends[i + 1]!, this.ends[i + 2]!)); this.r = r; this.slim = Math.max(0.05, Math.min(0.42, Math.min(h.hx, h.hz, h.hy) * size * 0.9)); this.half = Math.max(h.hx, h.hy, h.hz) * size; this.axis = this.half === h.hx * size ? 0 : this.half === h.hy * size ? 1 : 2; this.matrix(); this.reach();
   }
+  /** It has got another shape on the way, about the same origin. */
+  reshape(h: Hull): void { const [x, y, z] = this.mid, from = (l: Float32Array): Float32Array => l.map((v, i) => v - (i % 3 === 0 ? x : i % 3 === 1 ? y : z)); this.ends = from(h.ends); this.sides = from(h.sides); this.reach(); }
   private matrix(): void { const { M, a, b, c, d } = this; M[0] = 1 - 2 * (b * b + c * c); M[1] = 2 * (a * b - c * d); M[2] = 2 * (a * c + b * d); M[3] = 2 * (a * b + c * d); M[4] = 1 - 2 * (a * a + c * c); M[5] = 2 * (b * c - a * d); M[6] = 2 * (a * c - b * d); M[7] = 2 * (b * c + a * d); M[8] = 1 - 2 * (a * a + b * b); }
   private reach(): void { const M = this.M, p = this.ends; let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.length; i += 3) { const y = M[3]! * p[i]! + M[4]! * p[i + 1]! + M[5]! * p[i + 2]!; if (y < lo) lo = y; if (y > hi) hi = y; } this.low = this.y + lo; this.high = this.y + hi; }
 
@@ -76,15 +79,15 @@ export class Body {
 
   step(dt: number, floor: Floor): void {
     if (this.mode !== MODE.Free) { this.lean(dt, floor); this.ox = this.x; this.oz = this.z; return; }
-    this.t += dt; this.wall -= dt; this.vy -= G * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; let w = Math.sqrt(this.wx * this.wx + this.wy * this.wy + this.wz * this.wz); if (w > 17) { const k = 17 / w; this.wx *= k; this.wy *= k; this.wz *= k; w = 17; } if (this.vy > 4) this.vy = 4;
+    this.t += dt; this.wall -= dt; this.vy -= G * dt; if (this.drag) { const k = 1 / (1 + this.drag * Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz) * dt); this.vx *= k; this.vy *= k; this.vz *= k; if (this.low > 2.6) this.t = 0; /* (time counts from when it comes down) */ } const fall = -this.vy; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; let w = Math.sqrt(this.wx * this.wx + this.wy * this.wy + this.wz * this.wz); if (w > 17) { const k = 17 / w; this.wx *= k; this.wy *= k; this.wz *= k; w = 17; } if (this.vy > 4) this.vy = 4;
     if (w > 1e-6) { const k = Math.sin((w * dt) / 2) / w, e = Math.cos((w * dt) / 2), p = this.wx * k, q = this.wy * k, r = this.wz * k, { a, b, c, d } = this; this.a = e * a + p * d + q * c - r * b; this.b = e * b + q * d + r * a - p * c; this.c = e * c + r * d + p * b - q * a; this.d = e * d - p * a - q * b - r * c; const l = 1 / Math.sqrt(this.a ** 2 + this.b ** 2 + this.c ** 2 + this.d ** 2); this.a *= l; this.b *= l; this.c *= l; this.d *= l; this.matrix(); }
     const M = this.M, p = this.ends; this.reach(); let deep = 0; this.touching = 0;
     if (this.low < 2.6) for (let it = 0; it < 2; it++) for (let i = 0; i < p.length; i += 3) {
       const X = p[i]!, Y = p[i + 1]!, Z = p[i + 2]!, ry = M[3]! * X + M[4]! * Y + M[5]! * Z; if (this.y + ry > this.low + 0.25) continue; const rx = M[0]! * X + M[1]! * Y + M[2]! * Z, rz = M[6]! * X + M[7]! * Y + M[8]! * Z, g = floor.level(this.x + rx, this.z + rz, this.y), under = g - this.y - ry; if (under < -0.012 || g < this.y - 4) continue; if (!it) { this.touching++; if (under > deep) deep = under; } if (under < 0) continue;
       this.meet(rx, ry, rz, 0, 1, 0, 0, 0, 0, it || this.vy > -1.1 ? 0 : 0.26, 0.6);
     }
-    if (deep > 0.002) { const up = Math.min(deep, 0.003 + 2.6 * dt + 0.2 * deep); this.y += up; this.low += up; this.high += up; }
-    if (this.touching) { const late = Math.max(0, this.t - 1.4) * 3.5, k = Math.exp(-((this.touching > 1 ? 2.4 : 1.4) + late) * dt), l = Math.exp(-(0.15 + late) * dt); this.wx *= k; this.wy *= k; this.wz *= k; this.vx *= l; this.vz *= l; } else { const k = Math.exp(-0.2 * dt); this.wx *= k; this.wy *= k; this.wz *= k; }
+    if (this.touching && fall > this.struck) this.struck = fall; if (deep > 0.002) { const up = Math.min(deep, 0.003 + 2.6 * dt + 0.2 * deep); this.y += up; this.low += up; this.high += up; }
+    if (this.touching) { const late = Math.max(0, this.t - 1.4) * 3.5, k = Math.exp(-((this.touching > 1 ? 2.4 : 1.4) + late) * dt), l = Math.exp(-(0.15 + late) * dt); this.wx *= k; this.wy *= k; this.wz *= k; this.vx *= l; this.vz *= l; } else { const k = Math.exp(-(this.drag ? 0.03 : 0.2) * dt); this.wx *= k; this.wy *= k; this.wz *= k; }
     // walls, trees and what else is solid: its middle, and the ends of something long
     this.across(floor); this.beside(0, 0, 0, this.slim, floor); if (this.half > this.slim * 1.6) for (const s of [-1, 1]) { const l = (this.half - 0.06) * s, k = this.axis; this.beside(M[k]! * l, M[3 + k]! * l, M[6 + k]! * l, 0.06, floor); }
     this.stays(floor); const v2 = this.vx ** 2 + this.vy ** 2 + this.vz ** 2, w2 = this.wx ** 2 + this.wy ** 2 + this.wz ** 2; const lax = 1 + Math.max(0, this.t - 1.5) * 3; if (this.touching > 0 && v2 < 0.03 * lax && w2 < 0.09 * lax) this.still += dt; else this.still = 0; if (this.still > (this.touching > 2 ? 0.2 : 0.7) || (this.touching > 0 && ((this.t > 3 && v2 < 0.12 && w2 < 0.6) || (this.t > 4.2 && v2 < 1)))) this.sleep(floor);

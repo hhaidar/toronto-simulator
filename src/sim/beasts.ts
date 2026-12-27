@@ -1,14 +1,14 @@
 /** What the simulation tells the renderer about animals: plain numbers, one slot each. Filled by wildlife.ts and dogs.ts, drawn by src/world/critters.ts. */
 
-/** Kinds in the order of src/models/animals/index.ts. From Dog on they are dogs on a lead, one kind per build. */
-export const BEAST = { Pigeon: 0, Gull: 1, Goose: 2, Mallard: 3, Swan: 4, Sparrow: 5, Squirrel: 6, Raccoon: 7, Dog: 8, Spitz: 9, Terrier: 10, Bulldog: 11, None: 255 } as const;
-export const KINDS = 12;
+/** Kinds in the order of src/models/animals/index.ts. The four dog breeds must stay together, starting at Dog. */
+export const BEAST = { Pigeon: 0, Gull: 1, Goose: 2, Mallard: 3, Swan: 4, Sparrow: 5, Squirrel: 6, Raccoon: 7, Dog: 8, Spitz: 9, Terrier: 10, Bulldog: 11, Darwin: 12, None: 255 } as const;
+export const KINDS = 13;
 /** What an animal does; the names of the movements in src/models/animals follow the same order, see critters.ts. */
-export const DOES = { Stand: 0, Walk: 1, Run: 2, Feed: 3, Preen: 4, Sit: 5, Alert: 6, Forage: 7, Swim: 8, Dip: 9, Fly: 10, Glide: 11, Land: 12, Climb: 13, Cling: 14, Eat: 15, Reach: 16, /** hands on the rim of a bin; `dist` says where it looks */ Peek: 17, /** down inside of it */ Duck: 18, /** a bird leaves the ground, wings clapping */ Rise: 19, /** a dog that has to go */ Squat: 20 } as const;
-/** A raccoon in a bin: height of the rim above its feet (m), and how far it turns its head to either side. */
+export const DOES = { Stand: 0, Walk: 1, Run: 2, Feed: 3, Preen: 4, Sit: 5, Alert: 6, Forage: 7, Swim: 8, Dip: 9, Fly: 10, Glide: 11, Land: 12, Climb: 13, Cling: 14, Eat: 15, Reach: 16, /** looking around, with `dist` setting the head angle */ Peek: 17, /** down inside of it */ Duck: 18, /** a bird leaves the ground, wings clapping */ Rise: 19, /** a dog that has to go */ Squat: 20 } as const;
+/** Height of the bin rim above the raccoon’s feet (m), and the head turn to either side for Peek (radians). */
 export const RIM = 0.45, LOOK = 1.25;
 /** Slots for wild animals, and after them for dogs. */
-export const WILD_MAX = 176, DOG_MAX = 32;
+export const WILD_MAX = 177, DOG_MAX = 32;
 
 export interface WildState {
   /** Slots, gaps included: an animal keeps its slot for life, `id` changes with every new one. */ readonly n: number; readonly id: Uint32Array; /** BEAST, None = empty */ readonly kind: Uint8Array; readonly coat: Uint8Array;
