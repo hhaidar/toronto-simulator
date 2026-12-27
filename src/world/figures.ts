@@ -15,10 +15,11 @@ export interface Figure {
   /** everything, head and hands too */ size?: number; /** lengths, 1 = as it is; trunk includes the neck */ legs?: number; trunk?: number; arms?: number;
   hips?: Ring; belly?: Ring; /** the narrowest place, half way between belly and chest */ waist?: Ring; chest?: Ring; shoulders?: Ring; neck?: Ring; jaw?: Ring; /** beside the mouth and below the eyes: full cheeks; from the front it reaches less, or nose and lips would grow with them */ cheek?: Ring;
   /** a fuller bust: metres forwards, on both sides of the middle */ bust?: number;
-  /** also metres: front, outside, back, inside */ thigh?: [number, number, number, number]; calf?: [number, number, number, number]; /** baggy trousers: how much of `calf` is left at the hem, 0.25 if nothing is said */ hem?: number;
+  /** also metres: front, outside, back, inside */ thigh?: [number, number, number, number]; calf?: [number, number, number, number]; /** baggy trousers: how much of `calf` is left at the hem, 0.25 if nothing is said */ hem?: number; /** a cuff that lies close round the ankle down to the shoe, metres like `calf` */ cuff?: [number, number, number, number];
   /** thickness of upper arm and forearm, 1 = as it is */ arm?: [number, number];
   /** metres by which each leg moves outwards */ apart?: number;
   /** radians: arms hang away from the body, trunk leans back */ spread?: number; back?: number;
+  /** a finer body below the shoulders, for somebody one stands next to (finer.ts) */ finer?: boolean;
 }
 type V3 = [number, number, number];
 /** Joints by name, metres, in the pose the mesh was made in. */
@@ -53,7 +54,7 @@ export function bend(J: Joints, names: readonly string[], f: Figure): Bent {
   const lift = (y: number): number => { const t = clamp(y * 1000, 0, TALL - 1.001), i = Math.floor(t); return up[i]! + (up[i + 1]! - up[i]!) * (t - i); };
   const hips = f.hips ?? O, belly = f.belly ?? O, chest = f.chest ?? O, neck = f.neck ?? O, jaw = f.jaw ?? O, mix = (a: Ring, b: Ring, t: number): number[] => a.map((v, i) => v + (b[i]! - v) * t);
   const trunk = new Rail([[hipY - 0.03, ...hips], [at('spine')[1] + 0.05, ...belly], [at('spine1')[1] + (f.waist ? 0.015 : 0.06), ...(f.waist ?? mix(belly, chest, 0.6))], [at('spine2')[1], ...chest], [at('upperArmR')[1], ...shoulders], [(neckY + headY) / 2, ...neck], [headY + 0.02, ...jaw], ...(f.cheek ? [[headY + 0.055, ...f.cheek], [headY + 0.085, ...mix(f.cheek, O, 0.55)], [headY + 0.125, ...O]] : [[headY + 0.06, ...mix(jaw, O, 0.45)], [headY + 0.11, ...O]])]);
-  const thigh = f.thigh ?? [0, 0, 0, 0], calf = f.calf ?? [0, 0, 0, 0], leg = new Rail([[hipY - 0.06, ...thigh], [kneeY + 0.2, ...thigh.map((v) => v * 0.85)], [kneeY, ...calf.map((v) => v * 0.75)], [kneeY - 0.1, ...calf], [ankleY + 0.05, ...calf.map((v) => v * (f.hem ?? 0.25))], ...(f.hem ? [[ankleY + 0.012, ...calf.map((v) => v * f.hem! * 0.85)]] : []), [ankleY - 0.02, 0, 0, 0, 0]]);
+  const thigh = f.thigh ?? [0, 0, 0, 0], calf = f.calf ?? [0, 0, 0, 0], leg = new Rail([[hipY - 0.06, ...thigh], [kneeY + 0.2, ...thigh.map((v) => v * 0.85)], [kneeY, ...calf.map((v) => v * 0.75)], [kneeY - 0.1, ...calf], [ankleY + 0.05, ...calf.map((v) => v * (f.hem ?? 0.25))], ...(f.hem ? [[ankleY + 0.012, ...calf.map((v) => v * f.hem! * 0.85)]] : []), ...(f.cuff ? [[ankleY - 0.014, ...f.cuff], [ankleY - 0.032, 0, 0, 0, 0]] : [[ankleY - 0.02, 0, 0, 0, 0]])]);
   const middle = new Rail([[hipY, 0.005], [at('spine1')[1], at('spine1')[2]], [at('spine2')[1], at('spine2')[2] - 0.005], [neckY, at('neck')[2]], [headY, at('head')[2]]]), line = new Rail([[ankleY, Math.abs(at('footR')[0]), at('footR')[2]], [kneeY, Math.abs(at('calfR')[0]), at('calfR')[2]], [hipY, Math.abs(at('thighR')[0]), at('thighR')[2]]]);
   const apart = f.apart ?? 0, bust = f.bust ?? 0, bustY = at('spine2')[1] + 0.004 * (at('spine2')[1] / 1.2), bustX = 0.071 * (at('spine2')[1] / 1.2);
 
