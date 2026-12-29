@@ -16,9 +16,11 @@ Photographs on Wikimedia Commons were looked at for proportions and livery layou
 
 | Used for | Dataset | Source | Licence |
 |---|---|---|---|
-| Places, names and numbers of docks in `tools/data/bikeshare.tsv`, and from it the `bike_…` entries in `streets.json` | Bike Share Toronto, Toronto Parking Authority (December 2026) | https://open.toronto.ca/dataset/bike-share-toronto/, which points to https://tor.publicbikesystem.net/ube/gbfs/v1/en/station_information | Open Government Licence – Toronto |
+| Places, names and numbers of docks in `tools/data/bikeshare.tsv` and `bikeshare-north.tsv`, and from them the `bike_…` entries in `streets.json` | Bike Share Toronto, Toronto Parking Authority (December 2026) | https://open.toronto.ca/dataset/bike-share-toronto/, which points to https://tor.publicbikesystem.net/ube/gbfs/v1/en/station_information | Open Government Licence – Toronto |
 
 > Contains information licensed under the Open Government Licence – Toronto (https://open.toronto.ca/open-data-license/).
+
+47 of the 117 stations north of College Street (`bikeshare-north.tsv`) come from OpenStreetMap, © OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright).
 
 Rows, plates, bikes, pay columns and panels in `src/models/props/station.ts` and `src/models/vehicles/rental.ts` are geometry written for this project in the usual colours. Names, logos and maps of the operator and its sponsor are left out; the posters are made up. How full a station is, and which bikes are electric, is made up too. Photographs of stations on Wikimedia Commons and the City's aerial photographs were looked at to compare shapes and places; nothing of them is included.
 

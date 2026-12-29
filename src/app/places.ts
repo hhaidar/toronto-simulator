@@ -1,6 +1,7 @@
 /** Where am I? Street names, nearby buildings and the list of places worth a visit. */
 import type { BuildingsFile, RoadEdge, StreetsFile } from '../shared/city-types.ts';
-import { SHEET, SHEETS } from '../shared/sheets.ts';
+import { north } from '../shared/northern.ts';
+import { DOWNTOWN, NORTHERN, SHEET, SHEETS } from '../shared/sheets.ts';
 import type { Place } from '../ui/api.ts';
 import { AREAS } from '../ui/areas.ts';
 
@@ -77,10 +78,12 @@ const ALL: readonly Spot[] = [
   { id: 'yorkville', sheet: 'queenspark', name: 'Yorkville', also: ['Village of Yorkville Park', 'Cumberland Street'], blurb: 'Fine shops, and a small park above the subway on Cumberland Street.', x: 147, z: -88, yaw: -1.62, pitch: 0.05, pin: [220, -75] },
 ];
 const sheetOf = (p: Spot): string => p.sheet ?? SHEETS.downtown.id;
-/** Those of the sheet that is loaded. */
-export const PLACES: readonly Spot[] = ALL.filter((p) => sheetOf(p) === SHEET.id);
+/** Is it on the sheet that is loaded? The whole city has the places of downtown and of the north. */
+const here = (p: Spot): boolean => sheetOf(p) === SHEET.id || (DOWNTOWN && !p.sheet) || (NORTHERN && p.sheet === SHEETS.queenspark.id);
+/** Those of the sheet that is loaded, in its own metres. */
+export const PLACES: readonly Spot[] = ALL.filter(here).map((p) => { if (sheetOf(p) === SHEET.id || !p.sheet) return p; const { sheet: _, ...q } = p, [x, z] = north(p.x, p.z); return { ...q, x, z, ...(p.pin && { pin: north(...p.pin) }) }; });
 /** Those of the other parts of the city that are ready: whoever chooses one goes there (Simulation.cross). */
-export const BEYOND: readonly Spot[] = ALL.filter((p) => sheetOf(p) !== SHEET.id && AREAS.some((a) => a.id === sheetOf(p))).map((p) => ({ ...p, sheet: sheetOf(p) }));
+export const BEYOND: readonly Spot[] = ALL.filter((p) => !here(p) && AREAS.some((a) => a.id === sheetOf(p))).map((p) => ({ ...p, sheet: sheetOf(p) }));
 
 const SHORT: [RegExp, string][] = [[/\bStreet\b/g, 'St'], [/\bAvenue\b/g, 'Ave'], [/\bBoulevard\b/g, 'Blvd'], [/\bDrive\b/g, 'Dr'], [/\bRoad\b/g, 'Rd'], [/\bLane\b/g, 'Lane'], [/\bSquare\b/g, 'Sq'], [/\bCrescent\b/g, 'Cres'], [/\bExpressway\b/g, 'Expy'], [/\bWest$/g, 'W'], [/\bEast$/g, 'E'], [/\bNorth$/g, 'N'], [/\bSouth$/g, 'S']];
 export const shortName = (n: string): string => SHORT.reduce((s, [a, b]) => s.replace(a, b), n);

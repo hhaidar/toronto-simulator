@@ -2,6 +2,7 @@
  * Planting beds that belong to landmarks: slopes and raised beds whose soil does not lie at street level. The landmark draws the soil,
  * src/world/planting.ts (which runs in a worker and must not load whole models) puts the plants on it. World coordinates.
  */
+import { north, northern } from '../../shared/northern.ts';
 import { STADIUM } from './campus-plan.ts';
 import type { V3 } from '../../core/geo.ts';
 import earcut from 'earcut';
@@ -10,7 +11,7 @@ import { STATION_SHRUBS } from './stations-plan.ts';
 import { QUEENS_BEDS } from './queens-park-plan.ts';
 import { ROM_BEDS } from './rom-plan.ts';
 import { CIRCLE_BEDS } from './uoft-circle-plan.ts';
-import { downtown, onSheet } from '../../shared/sheets.ts';
+import { downtown } from '../../shared/sheets.ts';
 
 export interface Bed { /** Soil as flat pieces, corners [x, y, z]. */ soil: V3[][]; /** Which mixture of planting.ts. */ recipe: number; /** Share of places that carry a plant. */ full: number }
 
@@ -106,7 +107,7 @@ export const SQUARE_BEDS: (Bed & { ring: number[] })[] = [
   { ring: [-653, 321.7, -655.6, 321.1, -656.6, 321.7, -657.4, 322.7, -658.4, 326.2, -658.1, 327.4, -657, 328.5, -654.4, 327.6], recipe: 4, full: 1, soil: [[[-653, 0.44, 321.7], [-655.6, 0.44, 321.1], [-656.6, 0.44, 321.7], [-657.4, 0.44, 322.7], [-658.4, 0.44, 326.2], [-658.1, 0.44, 327.4], [-657, 0.44, 328.5], [-654.4, 0.44, 327.6]]] },
   { ring: [-653.7, 330.3, -654.7, 330.4, -656, 331.4, -655.5, 332.4, -654.5, 332.6], recipe: 1, full: 1, soil: [[[-653.7, 0.44, 330.3], [-654.7, 0.44, 330.4], [-656, 0.44, 331.4], [-655.5, 0.44, 332.4], [-654.5, 0.44, 332.6]]] },
 ];
-export const BEDS: Bed[] = [...downtown<Bed>([...AQUARIUM_BEDS, ...SQUARE_BEDS, ...MEDIAN_BEDS, ...CANADA_BEDS.map((b) => ({ recipe: 1, full: 1, soil: [inside(b.ring, 0.24, 0.47)] })), ...PARK_BEDS, ...TUB_BEDS]), ...onSheet('queenspark', [...QUEENS_BEDS, ...ROM_BEDS, ...CIRCLE_BEDS])];
+export const BEDS: Bed[] = [...downtown<Bed>([...AQUARIUM_BEDS, ...SQUARE_BEDS, ...MEDIAN_BEDS, ...CANADA_BEDS.map((b) => ({ recipe: 1, full: 1, soil: [inside(b.ring, 0.24, 0.47)] })), ...PARK_BEDS, ...TUB_BEDS]), ...northern([...QUEENS_BEDS, ...ROM_BEDS, ...CIRCLE_BEDS], (b) => ({ ...b, soil: b.soil.map((f) => f.map(([x, y, z]): V3 => { const [u, v] = north(x, z); return [u, y, v]; })) }))];
 
 /** A bed of any outline: cut into triangles, level. */
 const level = (ring: readonly number[], y: number, recipe: number, full: number): Bed => { const t = earcut(ring as number[]), at = (i: number): V3 => [ring[i * 2]!, y, ring[i * 2 + 1]!]; return { recipe, full, soil: Array.from({ length: t.length / 3 }, (_, i) => [at(t[i * 3]!), at(t[i * 3 + 1]!), at(t[i * 3 + 2]!)]) }; };

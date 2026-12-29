@@ -17,7 +17,7 @@
 
 ## The city
 
-- **Place**: 5 by 2.6 km from Dufferin Street to Jarvis Street, with 12,400 buildings and the shops of December 2026
+- **Place**: 5 by 4.8 km, from Dufferin Street to Jarvis Street and from the lake to Dupont Street, with 30,000 buildings and the shops of December 2026
 - **Life**: streetcars, a working subway, rush hours, dog walkers, patios and nights out
 - **Light and weather**: every hour and every season, from clear mornings to fog, thunder and first snow
 - **Sound**: traffic, crowds, birds and rain, mixed live

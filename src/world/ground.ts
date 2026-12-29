@@ -5,7 +5,7 @@
 import earcut from 'earcut';
 import { CURB_H, LAKE_Y, WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { LAND_CELL, landPieces, riseAt } from '../shared/rise.ts';
-import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving } from '../shared/rail.ts';
+import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, banked, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving, girdered } from '../shared/rail.ts';
 import { bends, trackless } from '../shared/rail-bends.ts';
 import { LAND_FINE } from '../shared/sheets.ts';
 import { FOLDS, isHilly, landAt } from '../shared/land.ts';
@@ -64,7 +64,7 @@ function paving(poly: Poly): [number, number] {
   const p = poly.outer, n = p.length / 2; let x = 0, z = 0, best = 0, a = 0;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2]! - p[i * 2]!, dz = p[j * 2 + 1]! - p[i * 2 + 1]!, l = Math.hypot(dx, dz); x += p[i * 2]! / n; z += p[i * 2 + 1]! / n; if (l > best) { best = l; a = Math.atan2(dz, dx); } }
   a -= Math.round(a / (Math.PI / 2)) * (Math.PI / 2); const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-  if (!DOWNTOWN) return [h < 0.5 ? 2 : h < 0.8 ? 0 : 1, a]; if (Math.abs(x - 356) < 60 && Math.abs(z + 950) < 60) return [5, 0]; if (z > 770) return [x > -1200 && x < -1000 ? 6 : h < 0.7 ? 3 : 1, a]; if (x > -230 && x < 120 && z > -800 && z < -540) return [2, a]; if (x > -170 && x < 340 && z > -430 && z < 170) return [1, a]; if (x > 430 && z > -360 && z < 430) return [h < 0.8 ? 4 : 0, a];
+  if (!DOWNTOWN || z < -1460) return [h < 0.5 ? 2 : h < 0.8 ? 0 : 1, a]; if (Math.abs(x - 356) < 60 && Math.abs(z + 950) < 60) return [5, 0]; if (z > 770) return [x > -1200 && x < -1000 ? 6 : h < 0.7 ? 3 : 1, a]; if (x > -230 && x < 120 && z > -800 && z < -540) return [2, a]; if (x > -170 && x < 340 && z > -430 && z < 170) return [1, a]; if (x > 430 && z > -360 && z < 430) return [h < 0.8 ? 4 : 0, a];
   return [h < 0.5 ? 0 : h < 0.72 ? 2 : h < 0.88 ? 1 : 4, a];
 }
 const flatOf = (poly: Poly) => { const f = poly.outer.slice(), h: number[] = []; for (const r of poly.holes ?? []) { h.push(f.length / 2); for (const c of r) f.push(c); } return { f, h }; };
@@ -330,7 +330,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   // ---- the railway west of the station, down in its cut: src/shared/rail.ts ----
   const RIM = 1.2, inAny = (l: typeof cuts, x: number, z: number) => l.some((o) => inRing(o.poly.outer, x, z)), hard: number[][] = [];
   /** Bridges that carry the tracks over a street west of the station: they follow the bed, not one height. */
-  const carried = s.decks.filter((d) => d.kind === 'rail' && d.poly.outer.every((v, i) => i & 1 || v < VIADUCT_X)).map(bent);
+  const carried = s.decks.filter(girdered).map(bent);
   /** A wall whose foot and top follow the slope. */
   const tilted = (x0: number, z0: number, x1: number, z1: number, lo0: number, lo1: number, hi0: number, hi1: number, inside: boolean, u: number): number => {
     const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.01) return u; const h0 = hi0 - lo0, h1 = hi1 - lo1, k = K.Retain, a = m.v(x0, lo0, z0, u, inside ? -1e-3 : h0, k), b = m.v(x1, lo1, z1, u + L, inside ? -1e-3 : h1, k), c = m.v(x1, hi1, z1, u + L, inside ? -h1 : 0, k), e = m.v(x0, hi0, z0, u, inside ? -h0 : 0, k); m.i.push(a, b, c, a, c, e); return u + L;
@@ -409,7 +409,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
     }
   }
   for (const d of s.decks) {
-    if (d.kind === 'cut' || d.kind === 'under' || d.kind === 'bridge' || (d.kind === 'rail' && d.poly.outer[0]! < VIADUCT_X)) continue; if (d.kind === 'rail' && d.thickness > d.top - 1) hard.push(d.poly.outer);
+    if (d.kind === 'cut' || d.kind === 'under' || d.kind === 'bridge' || (d.kind === 'rail' && (banked(d.poly.outer[0]!, d.poly.outer[1]!) ? girdered(d) : d.poly.outer[0]! < VIADUCT_X))) continue; if (d.kind === 'rail' && d.thickness > d.top - 1) hard.push(d.poly.outer);
     const top = d.top, bot = d.top - d.thickness, kind = d.kind === 'rail' ? K.Ballast : d.kind === 'expressway' ? K.Deck : K.Walk, mat = d.kind === 'rail' ? M.soil : M.concreteDark;
     let base = m.p.length / 6;
     let f = triangulate(d.poly, true, (ax, az, bx, bz, cx, cz, a, b, c) => { m.i.push(base + a, base + b, base + c); rasterTri(height, ax, top, az, bx, top, bz, cx, top, cz); prims.push(ax, top, az, bx - ax, 0, bz - az, cx - ax, 0, cz - az, deckFlag(mat, false), 0); });

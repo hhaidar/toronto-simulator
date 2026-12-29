@@ -4,3 +4,5 @@ data/raw/
 .DS_Store
 *.log
 .wrangler/
+
+/public/data/north/

@@ -4,8 +4,7 @@
  * The scenes: encounter-strong.ts, encounter-escort.ts (the star, the premier), encounter-mayor.ts, encounter-chair.ts (a thing and not a person); what they share: encounter-people.ts; where: shared/encounter-places.ts.
  */
 import type { EnvState } from '../shared/env.ts';
-import { ENCOUNTER_PLACES, type EncounterPlace } from '../shared/encounter-places.ts';
-import { SHEET } from '../shared/sheets.ts';
+import { ENCOUNTER_PLACES, ENCOUNTERS_HERE, type EncounterPlace } from '../shared/encounter-places.ts';
 import type { Room } from '../sim/peds.ts';
 import { Rand } from '../sim/util.ts';
 import { ASK, type AskKind } from './asks.ts';
@@ -48,7 +47,7 @@ export class Encounters {
   }
   private async look(t: Town, env: EnvState, eye: Eye, wet: boolean): Promise<void> {
     const w = this.wish; this.wish = null; const c = t.ctx, can = (p: EncounterPlace): boolean => { const d = Math.hypot(p.x - eye.x, p.z - eye.z); return this.time >= (this.rest.get(p.act) ?? 0) && (p.act === 'chair' || this.time >= this.pause) && env.hour >= p.from && env.hour < p.till && d < AWAY && ((p.act === 'chair' /* nothing is to be seen before it falls */ && this.things !== null && !eye.covered) || (d > NEAR + 10 && c.hidden(p.x, p.z, NEAR + 10, FAR)) || (d > (p.act === 'strong' ? 12 : 24) && this.time - this.came < 1.2 /* whoever has only just come finds them there */)) && this.today(p, env); };
-    const r = new Rand(this.seed ^ Math.imul(Math.floor(env.day * 24 + env.hour), 0x9e3779b1)), all = ENCOUNTER_PLACES.filter((p) => (p.sheet ?? 'downtown') === SHEET.id && (w ? p.act === w.act : !wet && can(p))), p = w ? all[w.place % Math.max(1, all.length)] : this.time - this.came < 1.2 ? this.met(all, eye) : this.ahead(t, all, eye); if (!p) { w?.resolve(false); return; }
+    const r = new Rand(this.seed ^ Math.imul(Math.floor(env.day * 24 + env.hour), 0x9e3779b1)), all = ENCOUNTERS_HERE.filter((p) => (w ? p.act === w.act : !wet && can(p))), p = w ? all[w.place % Math.max(1, all.length)] : this.time - this.came < 1.2 ? this.met(all, eye) : this.ahead(t, all, eye); if (!p) { w?.resolve(false); return; }
     if (!w) Escort.vacate(t, p, this.time - this.came < 1.2); if (!this.room(t)) { if (++this.tries < 12) { this.wish ??= w; this.wait = 0.2; } else { this.tries = 0; this.wait = 15; w?.resolve(false); } return; } this.tries = 0;
     this.busy = true; try {
       if (OWN.includes(p.act)) this.body ??= await this.fetch(p.act); if (w || can(p)) this.act = p.act === 'chair' ? this.things && ChairFall.begin(t, r, p, this.things) : p.act === 'mayor' ? Mayor.begin(t, r, p) : p.act !== 'strong' ? Escort.begin(t, r, p, w?.start, !!w) : this.body && Strong.begin(t, r, p, this.body, env.temperature < 6); if (this.act) this.dress(this.act.cast); else { this.wait = 15; this.let(); if (w && ++this.asks < 40) { this.wish ??= w; this.wait = 0.25; this.busy = false; return; } }

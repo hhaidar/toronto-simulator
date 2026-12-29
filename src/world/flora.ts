@@ -4,7 +4,7 @@
  */
 import * as pc from 'playcanvas';
 import { rawMesh, wgslMaterial } from '../render/material.ts';
-import { storage, upload } from '../render/gpu.ts';
+import { spent, storage, upload } from '../render/gpu.ts';
 import type { Renderer } from '../render/renderer.ts';
 import type { PlantMesh } from '../models/plants/kit.ts';
 import { CELL, COLS, CX, CZ, ROWS, type Beds } from './planting.ts';
@@ -38,6 +38,7 @@ export class Flora {
     // soil: a few large sheets, each its own instance at the end of the list
     const extra = Uint32Array.from(p.soil, (s) => s.plant); upload(this.vis, extra, (ROOM + 64) * 4, extra.length); p.soil.forEach((s, i) => { const mesh = meshOf(device, s.mesh), mi = make(mesh, 1e5); mi.setParameter('visBase', ROOM + 64 + i); (mi as any).instancingCount = 1; this.own.push({ mi, x: s.x, z: s.z, r: s.r, far: s.tall ? 420 : 170 }); add[0]!.push(mi); if (s.tall) for (const [view, far] of [[1, 27], [2, 75]] as const) { const dark = make(mesh, 1e5, view); dark.setParameter('visBase', ROOM + 64 + i); (dark as any).instancingCount = 1; this.own.push({ mi: dark, x: s.x, z: s.z, r: s.r, far }); add[view]!.push(dark); } });
     layers.forEach((l, i) => { if (add[i]!.length) l.addMeshInstances(add[i]!, true); });
+    for (const { mesh } of [...models.flatMap((m) => m.meshes.flat().map((mesh) => ({ mesh }))), ...p.soil]) { spent(mesh.data, mesh.idx); mesh.data = new ArrayBuffer(0) as typeof mesh.data; mesh.idx = new Uint16Array(0); } // on the graphics chip now
   }
 
   setSeason(s: number): void { if (s === this.season) return; this.season = s; this.draws.forEach((d, i) => { const m = this.meshes[i]![s]; if (m) d.mi.mesh = m; }); this.x = 1e9; }

@@ -7,6 +7,7 @@
  * of the railway. Schools, car parks, playgrounds, vacant land and back lanes have none only because of what they are; building sites get their hoarding from
  * streets-sites.ts. No fence crosses a street, a lane, a driveway or a walking line; where a path goes through it there is an opening with a gate that stands open.
  */
+import { north, northern } from '../../src/shared/northern.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { bedAt } from '../../src/shared/rail.ts';
@@ -23,7 +24,7 @@ import { readOsm, type Tags } from './harbour-osm.ts';
 import type { HomesFile } from '../../src/world/homes-types.ts';
 import { Elevated } from '../../src/world/ramps.ts';
 import { Field, offset, PointGrid, polySet, r2, simplifyLine } from './streets-geom.ts';
-import { downtown, onSheet } from '../../src/shared/sheets.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 const { f } = flags(), t0 = performance.now(), site = await loadSite({ fences: false, yards: true }), { streets, road, solid, paths, land, grass, pool, clear } = site;
 type V2 = [number, number];
@@ -45,7 +46,7 @@ const drives = Field.lines(osm.ways.filter((w) => w.tags.highway === 'service').
 const OWN: readonly [number, number, number, number][] = downtown([[-52, 178, 0, 181], [-296, -672, -152, -543], [-384, -602, -334, -545], [-545, 440, -400, 575], [355, -962, 372, -928]]), owned = (x: number, z: number): boolean => OWN.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
 
 /** Walls of stone that the map does not call so: the court of Hart House. */
-const STONE = onSheet<readonly [number, number, number, number]>('queenspark', [[-250, 466, -122, 545]]), stony = (x: number, z: number): boolean => STONE.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+const STONE = northern<readonly [number, number, number, number]>([[-250, 466, -122, 545]], ([a, b, c, d]) => [...north(a, b), ...north(c, d)]), stony = (x: number, z: number): boolean => STONE.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
 
 /** Car parks as tools/data/parking.ts has laid them out, if it has run: stalls, what stands about, and where the kerb is lowered. */
 const parking = (await Bun.file(baked('parking.json')).json().catch(() => null)) as { stalls: number[][]; things: [string, number, number, number][] } | null;

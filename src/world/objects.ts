@@ -29,18 +29,19 @@ interface Level { solid: pc.Mesh | null; opaque: pc.Mesh | null; cabin: pc.Mesh 
 /** `part`: draws what is there as a whole, what is there in part, or both. */
 interface Draw { mi: pc.MeshInstance; view: number; lod: number; base: number; part: 0 | 1 | 2 }
 interface Model {
-  id: string; lods: Level[]; lodDist: number[]; maxDist: number; partBase: number; /** On phones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { all: Shelf[]; dist: number[]; from: number };
+  id: string; lods: Level[]; lodDist: number[]; maxDist: number; partBase: number; /** Large ones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { /** see ModelOpts */ cuts: boolean; all: Shelf[]; dist: number[]; from: number };
   /** Bounding sphere around (0, cy, 0). */ radius: number; cy: number; /** half its width, its lower end, its top */ r: number; foot: number; top: number; shadow: number; standIn: boolean;
   /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null;
   /** built later, see `late` */ late: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
+  /** 0: it may be seen from around here; 1: it is too far away, but its draws are still to be switched off; 2: they are. */ far: number; /** Which of its cells may be seen from around here. */ about: number[];
   /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array;
 }
 export interface ModelOpts { lodDist?: number[]; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean }
 export interface Placement { x: number; y: number; z: number; yaw: number; /** of a crane: how far it may turn to either side, how far its hook may come down */ arc?: number; drop?: number; sx?: number; sy?: number; tint?: number; bits?: number; seed?: number; pitch?: number }
 
 /** Two levels share a thing from this much before their distance to this much behind it; it comes up over this share of its whole reach, or this many metres. */
-/** Phones hold what can be seen from so many metres around the visitor, and look again after half of them. */ const AROUND = 90;
-const BLEND = 0.06, RISE = 0.14, RISE_MAX = 60;
+/** What can be seen from so many metres around the visitor is on the chip; who has gone half of them has it looked through again. */ const AROUND = LEAN ? 90 : 170; /** How many shapes come at a time while somebody walks. */ const STEP = LEAN ? 2 : 6; /** The smallest `lodScale` there is, see app/quality.ts: so much farther away the levels change then. */ const SHARPEST = LEAN ? 1 : 0.8;
+const MARGIN = 40, BLEND = 0.06, RISE = 0.14, RISE_MAX = 60;
 /** How much there is of something with radius R that comes up at the edge of sight: 1 = all of it. */
 export const coming = (reach: number, R: number, dist: number): number => Math.min(1, (reach + R - dist) / Math.min(reach * RISE, RISE_MAX));
 
@@ -94,22 +95,22 @@ export class Objects {
     const cabs = (this.cabs = storage(device, cabinData())); for (const k of [2, 4]) this.mats[k]!.setParameter('cabs', cabs); this.halls.setParameter('halls', storage(device, hallData(tex.panes))); for (const k in tex.near) this.halls.setParameter(k, tex.near[k]!);
   }
 
-  /** A level may already lie on the shelf, on phones. */
+  /** A level may already lie on the shelf. */
   addModel(id: string, lods: (Geo | PackedGeo | Shelf)[], o: ModelOpts = {}): number {
     const ps = lods.map((q) => (q instanceof Shelf ? q.head : packed(q))), p0 = ps[0]!, partBase = this.parts.length / 4, u = new Uint16Array(p0.buf);
     for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${id} uses material ${materialTable()[u[i]!]?.name}, which was defined after the table went to the GPU`); break; }
     for (const p of ps) if (p !== p0) sameParts(id, p, p0);
     for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
-    const shelf = LEAN && !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
-    this.models.push({ id, moves: p0.parts, fine: null, late: false, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0) });
+    const shelf = !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { cuts: !!o.cuts, all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
+    this.models.push({ id, moves: p0.parts, fine: null, late: false, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] });
     return this.models.length - 1;
   }
 
   /** A model that is not there yet, because hardly anybody gets to see it: only a name, until `fill` gives it a shape. It moves in reserved slots, casts no mapped shadow and has one level. */
   late(id: string, maxDist: number, /** its moving parts, in the order of the shape: 'wheel', 'steer' or 'spin' */ parts: readonly PartDef[] = []): number {
     const partBase = parts.length ? this.parts.length / 4 : 0; for (const p of parts) this.parts.push(...p.pivot, PART_KIND[p.kind], p.radius ?? 0.3, 0, 0, 0);
-    this.models.push({ id, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0) }); return this.models.length - 1;
+    this.models.push({ id, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), far: 0, about: [] }); return this.models.length - 1;
   }
   /** Its shape, any time after `finish`, out of materials that were there from the start. */
   fill(model: number, geo: Geo): void {
@@ -117,15 +118,16 @@ export class Objects {
     m.cy = (lo + hi) / 2; m.r = p.r; m.foot = lo; m.top = hi; m.radius = Math.hypot(p.r, (hi - lo) / 2); m.lods = [meshes(this.device, p)]; const add: pc.MeshInstance[][] = [[], [], []]; this.drawn(m, add); this.r.gLayer.addMeshInstances(add[0]!, true);
   }
   /** Models without a shape of their own that can each show what has come loose from another one (cuts.ts). Before `finish`. */
-  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0) }) - 1); }
+  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] }) - 1); }
+  /** Models of which something has come loose. They stay on the chip as they are until it is back. */ private readonly sawn = new Set<Model>();
   private readonly kept = new Map<number, { from: number; ib: pc.IndexBuffer; ranges: readonly Int32Array[]; levels: number }>();
   /**
    * Takes triangles out of a model and shows those of its finest level as the piece `into`, from the same vertices. Each of `ranges`: for every level the first index and the count of solid triangles, then the same of those with
    * holes, all even. The indices are moved on the chip, nobody else has them any more: one buffer keeps all of them, the finest level first, and empty triangles take their places.
    */
   cutOut(from: number, into: number, ranges: readonly Int32Array[], levels: number): void {
-    const src = this.models[from]!, dst = this.models[into]!, one = src.lods[0]!, any = one.solid ?? one.cut; if (!any || this.kept.has(into)) return; const count = (l: number, k: number): number => ranges.reduce((n, r) => n + r[l * 4 + k]!, 0), wide = (l: number): number => { const q = src.lods[l]; return ((q?.solid ?? q?.cut)?.indexBuffer[0] as pc.IndexBuffer & Chip | undefined)?.bytesPerIndex ?? 0; }; let bytes = 0; for (let l = 0; l < levels; l++) bytes += (count(l, 1) + count(l, 3)) * wide(l); if (!bytes) return;
-    const ib = new pc.IndexBuffer(this.device, any.indexBuffer[0]!.getFormat(), bytes / wide(0), pc.BUFFER_STATIC), chip = (ib as unknown as Chip).impl; chip.usageFlags |= GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST; chip.allocate(this.device, bytes); this.kept.set(into, { from, ib, ranges, levels }); this.move(into, true);
+    const src = this.models[from]!, dst = this.models[into]!, one = src.lods[0], any = one?.solid ?? one?.cut; if (!any || this.kept.has(into) || src.shelf?.from) return; const count = (l: number, k: number): number => ranges.reduce((n, r) => n + r[l * 4 + k]!, 0), wide = (l: number): number => { const q = src.lods[l]; return ((q?.solid ?? q?.cut)?.indexBuffer[0] as pc.IndexBuffer & Chip | undefined)?.bytesPerIndex ?? 0; }; let bytes = 0; for (let l = 0; l < levels; l++) bytes += (count(l, 1) + count(l, 3)) * wide(l); if (!bytes) return;
+    const ib = new pc.IndexBuffer(this.device, any.indexBuffer[0]!.getFormat(), bytes / wide(0), pc.BUFFER_STATIC), chip = (ib as unknown as Chip).impl; chip.usageFlags |= GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST; chip.allocate(this.device, bytes); this.sawn.add(src); this.kept.set(into, { from, ib, ranges, levels }); this.move(into, true);
     const mesh = (base: number, k: number): pc.Mesh | null => { if (!k) return null; const m = new pc.Mesh(this.device); m.vertexBuffer = any.vertexBuffer; m.indexBuffer[0] = ib; m.primitive[0] = { ...any.primitive[0]!, base, count: k }; m.aabb = any.aabb; m.incRefCount(); return m; }, a = count(0, 1), solid = mesh(0, a);
     dst.lods = [{ solid, opaque: solid, cabin: null, hall: null, way: null, cut: mesh(a, count(0, 3)), tris: (a + count(0, 3)) / 3 }]; const add: pc.MeshInstance[][] = [[], [], []]; this.drawn(dst, add); this.hand(add);
   }
@@ -136,7 +138,7 @@ export class Objects {
   }
   /** Back into the model they came from. */
   putBack(into: number): void {
-    const q = this.kept.get(into); if (!q) return; this.move(into, false); this.kept.delete(into); const m = this.models[into]!, drop: pc.MeshInstance[][] = [[], [], []]; for (const d of m.draws) drop[d.view]!.push(d.mi); [this.r.gLayer, ...this.r.shadowLayers].forEach((l, i) => { if (drop[i]!.length) l.removeMeshInstances(drop[i]!, true); });
+    const q = this.kept.get(into); if (!q) return; this.move(into, false); this.kept.delete(into); if (![...this.kept.values()].some((o) => o.from === q.from)) { this.sawn.delete(this.models[q.from]!); this.seat.late = true; } const m = this.models[into]!, drop: pc.MeshInstance[][] = [[], [], []]; for (const d of m.draws) drop[d.view]!.push(d.mi); [this.r.gLayer, ...this.r.shadowLayers].forEach((l, i) => { if (drop[i]!.length) l.removeMeshInstances(drop[i]!, true); });
     for (const { mi } of m.draws) { (mi as unknown as { clearShaders(): void }).clearShaders(); mi.destroy(); } m.draws = []; m.lods = []; q.ib.destroy();
   }
   /** One moving thing may have a level finer than all others: the slot of the vehicle that the visitor drives, and how much of it is drawn that way (app/finest.ts). Only in the picture: its shadow stays that of the ordinary levels. */
@@ -204,21 +206,21 @@ export class Objects {
   private ready(md: Model, add: pc.MeshInstance[][]): void { this.group(md); md.blends = (md.shelf?.all ?? md.lods).length > 1 || md.maxDist < 1e9; this.drawn(md, add); }
   private hand(add: pc.MeshInstance[][]): void { [this.r.gLayer, ...this.r.shadowLayers].forEach((l, i) => l.addMeshInstances(add[i]!, true)); }
   /** Where the shapes were last chosen for, and how often that has begun. */ private seat = { x: Infinity, z: Infinity, turn: 0, /** something has joined since */ late: false };
-  /** Phones: brings the shapes from the shelf that can be seen from around here, and takes the others off the chip. A few at a time while somebody walks, so that no frame waits for it. */
+  /** Brings the shapes from the shelf that can be seen from around here, and takes the others off the chip. A few at a time while somebody walks, so that no frame waits for it. */
   async stock(x: number, z: number): Promise<void> {
-    if (!LEAN) return; const s = this.seat, turn = ++s.turn, step = Math.hypot(x - s.x, z - s.z) < 4 * AROUND ? 2 : 24; s.x = x; s.z = z; s.late = false;
-    const todo = this.models.filter((m) => m.shelf).map((m) => ({ m, h: m.shelf!, k: this.least(m, x, z) })).filter((q) => q.k !== q.h.from).sort((a, b) => b.k - b.h.from - (a.k - a.h.from)); // what goes makes room first
+    const s = this.seat, turn = ++s.turn, step = Math.hypot(x - s.x, z - s.z) < 4 * AROUND ? STEP : 24; s.x = x; s.z = z; s.late = false;
+    const todo = this.models.filter((m) => m.shelf && !this.sawn.has(m)).map((m) => ({ m, h: m.shelf!, k: this.least(m, x, z) })).filter((q) => q.k !== q.h.from).sort((a, b) => b.k - b.h.from - (a.k - a.h.from)); // what goes makes room first
     for (let i = 0; i < todo.length; i += step) {
       const some = todo.slice(i, i + step), got = await Promise.all(some.map(({ h, k }) => Promise.all(h.all.slice(k, h.from).map((q) => q.take())).catch((err: unknown) => { console.warn('a shape did not come back:', err); return null; }))); if (turn !== s.turn) return;
-      some.forEach(({ m, k }, j) => { if (got[j]) this.swap(m, k, got[j]!); });
+      some.forEach(({ m, k }, j) => { if (got[j] && !this.sawn.has(m)) this.swap(m, k, got[j]!); });
     }
   }
   /** The finest level of a model that anybody within AROUND of a place could see; the number of its levels if it is out of sight. Whatever moves counts as near. */
   private least(m: Model, x: number, z: number): number {
     const f = this.f, { all, dist } = m.shelf!; if (!m.list.length) return 0; let k = all.length;
     for (const i of m.list) {
-      const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - AROUND; if (!m.standIn && d > m.maxDist + R) continue;
-      const near = Math.max(0, d - R * 0.5) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + BLEND)) l++; if (l < k) k = l; if (!k) break;
+      const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - AROUND; if (!m.standIn && d > m.maxDist / SHARPEST + R) continue;
+      const near = (Math.max(0, d - R * 0.5) * SHARPEST) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + BLEND)) l++; if (l < k) k = l; if (!k) break;
     }
     return k;
   }
@@ -226,7 +228,7 @@ export class Objects {
   private swap(m: Model, k: number, more: PackedGeo[]): void {
     const h = m.shelf!, gone = m.lods.slice(0, Math.max(0, k - h.from)), layers = [this.r.gLayer, ...this.r.shadowLayers], add: pc.MeshInstance[][] = [[], [], []], drop: pc.MeshInstance[][] = [[], [], []];
     for (const d of m.draws) drop[d.view]!.push(d.mi); layers.forEach((l, i) => { if (drop[i]!.length) l.removeMeshInstances(drop[i]!, true); });
-    const fresh = more.map((p) => meshes(this.device, p)); for (const l of fresh) for (const q of partsOf(l)) q.incRefCount(); // (or the buffers would go with the first thing that draws them)
+    const fresh = more.map((p) => meshes(this.device, p, h.cuts)); for (const l of fresh) for (const q of partsOf(l)) q.incRefCount(); // (or the buffers would go with the first thing that draws them)
     m.lods = [...fresh, ...m.lods.slice(gone.length)]; m.lodDist = h.dist.slice(k); h.from = k; for (const { mi } of m.draws) { (mi as unknown as { clearShaders(): void }).clearShaders(); mi.destroy(); } m.draws = []; this.drawn(m, add); layers.forEach((l, i) => { if (add[i]!.length) l.addMeshInstances(add[i]!, true); });
     const old = new Set<{ destroy(): void }>(); for (const l of gone) for (const q of partsOf(l)) { old.add(q.vertexBuffer); old.add(q.indexBuffer[0]!); } for (const b of old) b.destroy();
   }
@@ -248,7 +250,7 @@ export class Objects {
   }
 
   /** Tell a model which reserved slots it should draw this frame. Slots must be consecutive. */
-  setDynamic(model: number, first: number, count: number): void { const m = this.models[model]!; m.dyn0 = first; m.dynN = count; }
+  setDynamic(model: number, first: number, count: number): void { const m = this.models[model]!; m.dyn0 = first; m.dynN = count; if (m.far === 2) m.far = 1; }
 
   /** Sort a model's fixed instances into patches of the city, so that far or hidden ones are skipped together. */
   private group(m: Model): void {
@@ -261,17 +263,27 @@ export class Objects {
       for (let q = a; q < b; q++) { const o = l[q]![1] * 16, s = Math.max(f[o + 8]!, f[o + 9]!); r = Math.max(r, Math.hypot(f[o]! - c[0]!, f[o + 1]! + m.cy * f[o + 9]! - c[1]!, f[o + 2]! - c[2]!) + m.radius * s); }
       cells.push(c[0]!, c[1]!, c[2]!, r, a, b); a = b;
     }
-    m.cells = new Float32Array(cells);
+    m.cells = new Float32Array(cells); this.outlook.x = Infinity;
+  }
+
+  /** Where the models that are out of reach were last told apart from the others. */ private readonly outlook = { x: Infinity, z: Infinity };
+  /** Most of a large town is farther away than it is ever drawn: that is passed over until somebody has gone MARGIN metres. */
+  private lookAbout(x: number, z: number): void {
+    this.outlook.x = x; this.outlook.z = z;
+    for (const m of this.models) {
+      const D = Math.max(m.maxDist / 0.8, m.standIn ? m.shadow : 0) + MARGIN, c = m.cells, l = m.about; l.length = 0; for (let q = 0; q < c.length; q += 6) { const dx = c[q]! - x, dz = c[q + 2]! - z, R = D + c[q + 3]!; if (dx * dx + dz * dz <= R * R) l.push(q); } m.far = l.length ? 0 : m.far || 1;
+    }
   }
 
   /** Cull, choose LODs, upload. `planes` = 5 inward world-space planes (left, right, bottom, top, near) as [nx, ny, nz, d]. */
   update(cam: { x: number; y: number; z: number }, planes: Float32Array, lodScale: number, casc: { x: number; z: number; r: number }[]): void {
-    if (LEAN && (this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z);
+    if ((this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z); if (!(Math.hypot(cam.x - this.outlook.x, cam.z - this.outlook.z) < MARGIN)) this.lookAbout(cam.x, cam.z);
     const views = Math.min(VIEWS, 1 + this.r.sunShadows); // main view and the shadow maps that are drawn
     const f = this.f, V = this.visData, tmp = this.lodTmp, live = this.live, cnt = this.cnt, off = this.off; let top = 0, tris = 0, inst = 0, n = 0;
     const put = (entry: number | null, level: number, part: boolean): void => { if (entry === null) return; const at = level * 2 + (part ? 1 : 0); live[n] = entry; tmp[n++] = at; cnt[at]!++; };
     for (const m of this.models) {
-      const L = m.lods.length, cells = m.cells, C = m.hidden || !L ? 0 : cells.length;
+      if (m.far) { if (m.far === 2 && !m.dynN) continue; m.far = 2; }
+      const L = m.lods.length, cells = m.cells, about = m.about, C = m.hidden || !L ? 0 : about.length;
       for (let view = 0; view < views; view++) {
         if (view > 0 && m.shadow <= 0) continue;
         const all = view === 0 && m.fine ? L + 1 : L; for (let l = 0; l < all * 2; l++) cnt[l] = 0; const given = view === 0 && this.giving.length > 0 && m.radius < 1;
@@ -279,10 +291,10 @@ export class Objects {
         // the first map with one level for all, so that nothing changes there; the second changes as softly as the picture. Both make do with the next coarser level
         const first = c ? Math.min(L - 1, 1) : 0, last = view === 1 ? 0 : L - 1 - first;
         // the last round takes the moving instances, which have no cell
-        for (let q = 0; q <= C; q += 6) {
+        for (let t = 0; t <= C; t++) {
           let a = m.dyn0, b = m.dyn0 + (m.hidden || !L ? 0 : m.dynN), fixed = false;
-          if (q < C) {
-            const x = cells[q]!, y = cells[q + 1]!, z = cells[q + 2]!, R = cells[q + 3]!, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > (maxD + R) * (maxD + R)) continue;
+          if (t < C) {
+            const q = about[t]!, x = cells[q]!, y = cells[q + 1]!, z = cells[q + 2]!, R = cells[q + 3]!, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > (maxD + R) * (maxD + R)) continue;
             if (c) { const ex = x - c.x, ez = z - c.z, rr = c.r + R + m.cy * 1.5; if (ex * ex + ez * ez > rr * rr) continue; }
             else { let out = false; for (let p = 0; p < 20; p += 4) if (planes[p]! * x + planes[p + 1]! * y + planes[p + 2]! * z + planes[p + 3]! < -R) { out = true; break; } if (out) continue; }
             a = cells[q + 4]!; b = cells[q + 5]!; fixed = true;

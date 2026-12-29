@@ -9,7 +9,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { toWorld, WORLD, worldBBox } from '../../src/shared/geo-ref.ts';
-import { DOWNTOWN } from '../../src/shared/sheets.ts';
+import { SHEET } from '../../src/shared/sheets.ts';
 import type { Ring } from './buildings-geom.ts';
 import { cropName } from '../lib/where.ts';
 
@@ -55,7 +55,7 @@ export async function ensureSources(): Promise<void> {
 }
 
 /** Map tiles of the city that reach into the area; the west lies in 49G and 49H. */
-const TILES = DOWNTOWN ? /^(49[GH]|50[FGH]|51[GH])/ : /./;
+const TILES = SHEET.id === 'downtown' ? /^(49[GH]|50[FGH]|51[GH])/ : /./;
 const cacheFile = (name: string) => { const d = join(RAW, 'cache'); mkdirSync(d, { recursive: true }); return join(d, cropName(name)); };
 function cached<T>(name: string, make: () => T): T {
   const f = cacheFile(name);

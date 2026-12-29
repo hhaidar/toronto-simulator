@@ -37,7 +37,7 @@ export interface Grown { wood: number; leaf: number; species: number; evergreen:
 export interface Standing { kind: number; x: number; y: number; z: number; yaw: number; sx: number; sy: number; seed: number }
 
 export class FarTrees {
-  readonly stats = { drawn: 0 }; /** where the models end */ reach = TREE_REACH;
+  readonly stats = { drawn: 0 }; /** Where the squares were last put in order. */ private sorted = { x: Infinity, z: Infinity }; /** radius of the largest tree */ private widest = 0; /** where the models end */ reach = TREE_REACH;
   private readonly mi: pc.MeshInstance; private readonly vis: pc.StorageBuffer; private readonly ids: Uint32Array; private readonly at: Float32Array; private readonly cells: { x: number; y: number; z: number; r: number; a: number; b: number; d: number }[] = [];
   private readonly sheet: pc.Texture; private readonly shapes: { r: number; h: number; /** half the width of the crown, its lower end and top */ crown: [number, number, number]; meshes: { mesh: pc.Mesh; leaf: boolean }[] }[]; private readonly facts: pc.StorageBuffer; private pipes: [GPURenderPipeline, GPURenderPipeline] | null = null; private look = -1;
   constructor(device: pc.GraphicsDevice, r: Renderer, private readonly pack: Packer, obj: Objects, private readonly kinds: readonly Grown[], trees: readonly Standing[], private readonly leaves: pc.Texture, private readonly mats: pc.StorageBuffer) {
@@ -45,7 +45,7 @@ export class FarTrees {
     this.shapes = kinds.map((k) => { const a = obj.shape(k.wood), b = obj.shape(k.leaf), of = (s: typeof a, leaf: boolean) => s.meshes.map((mesh) => ({ mesh, leaf })); return { r: Math.max(a.r, b.r), h: Math.max(a.top, b.top), crown: [b.r * 0.92, b.foot, b.top], meshes: [...of(a, false), ...of(b, true)] }; });
     // neighbours together, square by square
     const key = (t: Standing) => Math.floor(t.x / CELL) * 4096 + Math.floor(t.z / CELL), list = [...trees].sort((a, b) => key(a) - key(b)), f = new Float32Array(Math.max(1, list.length) * 8), u = new Uint32Array(f.buffer); this.at = new Float32Array(list.length * 3); this.ids = new Uint32Array(Math.max(1, list.length));
-    list.forEach((t, i) => { const k = kinds[t.kind]!; f.set([t.x, t.y, t.z, t.yaw, t.sx, t.sy, 0, t.seed], i * 8); u[i * 8 + 6] = t.kind; this.at.set([t.x, t.z, obj.shape(k.leaf).radius * Math.max(t.sx, t.sy)], i * 3); });
+    list.forEach((t, i) => { const k = kinds[t.kind]!; f.set([t.x, t.y, t.z, t.yaw, t.sx, t.sy, 0, t.seed], i * 8); u[i * 8 + 6] = t.kind; this.at.set([t.x, t.z, obj.shape(k.leaf).radius * Math.max(t.sx, t.sy)], i * 3); this.widest = Math.max(this.widest, this.at[i * 3 + 2]!); });
     for (let a = 0; a < list.length; ) { let b = a, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (; b < list.length && key(list[b]!) === key(list[a]!); b++) { const t = list[b]!; x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); y0 = Math.min(y0, t.y); y1 = Math.max(y1, t.y); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); } const tall = 9; this.cells.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 + tall, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + tall * 1.5, a, b, d: 0 }); a = b; }
     const mat = wgslMaterial('FarTrees', cardSrc.replaceAll('/*SIZES*/', sizes(rows)), { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE });
     const bind: Record<string, unknown> = { frame: r.frame.buffer, trees: storage(device, f), kinds: (this.facts = storage(device, new Float32Array(kinds.length * 8))), treeVis: (this.vis = storage(device, this.ids.byteLength)), farTex: this.sheet, leavesTex: leaves }; for (const k in bind) mat.setParameter(k, bind[k] as any); mat.setParameter('shade', SHADE as any); mat.setParameter('gaps', GAPS as any);
@@ -82,9 +82,10 @@ export class FarTrees {
 
   update(cam: { x: number; y: number; z: number }, planes: ArrayLike<number>, lodScale: number, season: number): void {
     if (!this.pipes) return; const look = season === Season.Winter ? 2 : season === Season.Autumn ? 1 : 0; if (look !== this.look) { this.look = look; this.take(look); }
-    const at = this.at, V = this.ids, reach = this.reach / lodScale; let n = 0; for (const c of this.cells) c.d = Math.hypot(c.x - cam.x, c.z - cam.z); this.cells.sort((a, b) => a.d - b.d); // nearest first: what stands behind is hidden cheaply
+    const at = this.at, V = this.ids, reach = this.reach / lodScale; let n = 0; for (const c of this.cells) { const dx = c.x - cam.x, dz = c.z - cam.z; c.d = Math.sqrt(dx * dx + dz * dz); } if (!(Math.hypot(cam.x - this.sorted.x, cam.z - this.sorted.z) < 6)) { this.sorted = { x: cam.x, z: cam.z }; this.cells.sort((a, b) => a.d - b.d); } // nearest first: what stands behind is hidden cheaply
     for (const c of this.cells) {
       if (c.d + c.r < reach * 0.5) continue; let out = false; for (let k = 0; k < 20; k += 4) if (planes[k]! * c.x + planes[k + 1]! * c.y + planes[k + 2]! * c.z + planes[k + 3]! < -c.r) { out = true; break; } if (out) continue;
+      if (c.d - c.r > reach + this.widest) { for (let i = c.a; i < c.b; i++) V[n++] = i; continue; }
       for (let i = c.a; i < c.b; i++) { const o = i * 3, up = coming(reach, at[o + 2]!, Math.hypot(at[o]! - cam.x, at[o + 1]! - cam.z)); if (up >= 1) continue; const e = up <= 0 ? i : some(i, up, true); if (e !== null) V[n++] = e; }
     }
     this.stats.drawn = n; this.mi.visible = n > 0; (this.mi as any).instancingCount = n; if (n) upload(this.vis, V, 0, n);

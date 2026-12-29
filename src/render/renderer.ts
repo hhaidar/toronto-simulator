@@ -18,6 +18,7 @@ import type { Bvh } from './bvh.ts';
 import { HF_H, HF_TEXEL, HF_W } from '../world/city.ts';
 import { shareStructs } from './material.ts';
 import { noiseTable } from './noise.ts';
+import { heightFormat } from './floatmap.ts';
 import './chunks.ts';
 import { MAX_LIGHTS, MAX_LISTED } from '../world/lights.ts';
 import { REACH_DIRS } from '../world/reach.ts';
@@ -145,7 +146,7 @@ export class Renderer {
     this.lightCells = storage(device, LAMP_CELLS.w * LAMP_CELLS.h * 8);
     this.lightIdx = storage(device, 4 * MAX_LISTED + MAX_LIGHTS * REACH_DIRS * 2);
     this.exposure = storage(device, 32); this.dynCells = storage(device, this.dynData); this.cars = storage(device, this.carData);
-    const hf = (n: string) => tex2D(device, n, HF_W, HF_H, pc.PIXELFORMAT_R32F, { storage: true });
+    const hf = (n: string) => tex2D(device, n, HF_W, HF_H, heightFormat(device), { storage: true });
     this.shadowH = [hf('shadowH0'), hf('shadowH1'), hf('shadowH2')];
     const put = this.gLayer.addMeshInstances.bind(this.gLayer); this.gLayer.addMeshInstances = (list, noShadows) => { for (const m of list) m.drawBucket = bucketOf(m.material as pc.Material); put(list, noShadows); };
     const layers = app.scene.layers;
@@ -482,7 +483,7 @@ export class Renderer {
   /** Light list: 12 floats each (pos, range, colour, cosCone, dir, kind). `reach`: how far each of them gets, reach.ts; it lies in front of the lists of the cells. */
   setStaticLights(data: Float32Array, count: number, reach: Uint16Array): void {
     const first = (MAX_LIGHTS * REACH_DIRS) / 2; upload(this.lightIdx, new Uint32Array(reach.buffer, reach.byteOffset, reach.byteLength / 4));
-    this.staticCount = count; upload(this.lights, data, 0, count * 12);
+    if (count > MAX_LIGHTS - 96) console.error(`${count} lamps, and room for ${MAX_LIGHTS - 96}`); this.staticCount = count = Math.min(count, MAX_LIGHTS - 96); upload(this.lights, data, 0, count * 12);
     const { w: G, h: H, x0: X0, z0: Z0 } = LAMP_CELLS, lists: number[][] = Array.from({ length: G * H }, () => []);
     for (let i = 0; i < count; i++) {
       const x = data[i * 12]!, z = data[i * 12 + 2]!, r = data[i * 12 + 3]!;
@@ -501,7 +502,7 @@ export class Renderer {
       }
       cells[i * 2] = first + idx.length; cells[i * 2 + 1] = l.length; idx.push(...l);
     });
-    upload(this.lightCells, cells); upload(this.lightIdx, new Uint32Array(idx.slice(0, MAX_LISTED)), first * 4);
+    if (idx.length > MAX_LISTED) console.error(`lamps are listed ${idx.length} times, and there is room for ${MAX_LISTED}`); upload(this.lightCells, cells); upload(this.lightIdx, new Uint32Array(idx.slice(0, MAX_LISTED)), first * 4);
   }
   /** Moving lights, binned into 8 m cells of a 256 m square around the camera. A full cell keeps the lights that matter most to it. */
   setDynamicLights(data: Float32Array, count: number): void {

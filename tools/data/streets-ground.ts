@@ -3,10 +3,11 @@
  * boardwalks come from OpenStreetMap. Every class at kerb height is cut out of the ones below it, so nothing overlaps:
  * pool > boardwalk > plaza > grass > lot > sidewalk.
  */
+import { northern, northRing } from '../../src/shared/northern.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
 import { HEADS } from '../../src/shared/slips.ts';
 import type { BuildingsFile, Poly } from '../../src/shared/city-types.ts';
-import { CUT_H, DIVE, DIVE_LINES, GATE_X, OPEN_X, RAIL_H, VIADUCT_X, bedAt, bedLines, diveAt, diving } from '../../src/shared/rail.ts';
+import { BANK_Z, CUT_H, DIVE, DIVE_LINES, GATE_X, OPEN_X, RAIL_H, VIADUCT_X, bedAt, bedLines, diveAt, diving } from '../../src/shared/rail.ts';
 import { GONE_IDS } from './gone.ts';
 import type { Bent } from './streets-gardiner.ts';
 import { DECK_H, FAR_REACH, REACH, type Network, type Survey } from './streets-graph.ts';
@@ -16,7 +17,7 @@ import type { Tracks } from './streets-rail.ts';
 import { AVENUE, AVENUE_LAWNS, MEDIAN_LAWNS, MEDIAN_POOLS } from '../../src/models/landmarks/beds.ts';
 import { Field, buffer, closing, diff, disc, dropSmall, inter, lineLen, offset, opening, pieces, pointAt, polySet, polysToSet, project, r2, rect, resample, reverse, setArea, shoelace, simplifyLine, tidy, toPolys, union, type Line, type Paths } from './streets-geom.ts';
 import { APRON as HALL_APRON } from '../../src/models/landmarks/uoft-circle-plan.ts';
-import { DOWNTOWN, downtown, onSheet } from '../../src/shared/sheets.ts';
+import { downtown, DOWNTOWN, NORTHERN } from '../../src/shared/sheets.ts';
 import { AROUND } from '../../src/shared/around.ts';
 
 /** Lawns that the map leaves out, as rings: the garden of Campbell House; the middle of University Avenue from Queen to Armoury Street, a building site until the Ontario Line runs. Paths and houses are cut out of them as everywhere. */
@@ -45,7 +46,7 @@ const lvl = (t: Tags): number => Number(t.layer ?? 0) || Number(t.level?.split('
 const aboveGround = (t: Tags): boolean => Number(t.level?.split(';')[0] ?? 0) > 0 || t.bridge === 'yes' || t.location === 'roof' || t.location === 'rooftop' || t.location === 'indoor' || t.indoor === 'yes' || Number(t.min_height ?? 0) > 2.4;
 const below = (t: Tags): boolean => lvl(t) < 0 || t.location === 'underground' || t.tunnel === 'yes';
 /** King's College Circle and the squares around it lie on the ground; the map puts them one layer down because of the walks that cross them. */
-const campus = (t: Tags): boolean => !DOWNTOWN && t.highway === 'pedestrian' && t.layer === '-1' && !t.level && !t.tunnel && !t.location;
+const campus = (t: Tags): boolean => NORTHERN && t.highway === 'pedestrian' && t.layer === '-1' && !t.level && !t.tunnel && !t.location;
 
 /** Footprints of everything standing on the ground (canopies and bridges between buildings excluded). */
 export function footprints(o: Osm): Paths {
@@ -182,7 +183,7 @@ export function ground(o: Osm, net: Network, sv: Survey, tr: Tracks, built: Path
     const paved = /square|plaza|beach/i.test(name) && name !== 'Clarence Square';
     if (!paved && (mapped < a * 0.22 || /Wetland/.test(name)) && setArea(inter(p.set, isles)) < a * 0.5) lawns.push(p.set);
   }
-  const plaza0 = union(...plazaAreas.map((a) => a.set), polySet(onSheet('queenspark', [[[...HALL_APRON]]])));
+  const plaza0 = union(...plazaAreas.map((a) => a.set), polySet(northern([[[...HALL_APRON]]], (p) => p.map(northRing))));
   const laid = union(greenSet, polySet(LAWNS.map((l) => [l]))), onIsle = diff(inter(laid, isles), offset(walled, 0.35, 'miter'), offset(road, 0.5), boardwalk, pool, buildings, fixed), deep = offset(onIsle, -0.6, 'miter');
   const through = deep.length ? paths.flat().filter((l) => setArea(inter(buffer([l], 0.05), deep)) > 0.15) : [];
   let grass = diff(union(laid, diff(union(...lawns), plaza0)), isles, pathSet, road, offset(road, 0.25), boardwalk, pool, buildings, fixed);
@@ -241,7 +242,7 @@ export function decks(net: Network, sv: Survey, tr: Tracks, built: Paths = []): 
   const bed = tidy(opening(closing(union(...tr.rail.map((l) => buffer([l], 2.7, 'butt'))), 9), 3), 0.25, 200);
   // where the expressway passes below a street beside the railway they lie in one cut
   const sunk = union(...main.flatMap((e) => { const out: Paths[] = []; let run: Line = []; e.elev!.forEach((v, k) => { if (v < 1e-6) run.push(e.pts[k * 2]!, e.pts[k * 2 + 1]!); if ((v >= 1e-6 || k === e.elev!.length - 1) && run.length) { if (run.length >= 4 && Math.min(...e.elev!) < -1) out.push(buffer([run], e.width / 2 + 1, 'butt')); run = []; } }); return out; }));
-  const corridor = inter(sunk.length ? closing(union(bed, sunk), 6) : bed, far), under = streetsUnder(net, corridor), high = inter(corridor, rect(VIADUCT_X, -2000, 4000, 2000));
+  const corridor = inter(sunk.length ? closing(union(bed, sunk), 6) : bed, far), under = streetsUnder(net, corridor), high = inter(corridor, union(rect(VIADUCT_X, -2000, 4000, 2000), rect(-9000, -9000, 9000, BANK_Z)));
   push('rail', tidy(inter(high, under), 0.05), RAIL_H, 1.2);
   push('rail', tidy(diff(high, under), 0.05), RAIL_H, RAIL_H + CURB_H);
   // West of Simcoe Street it goes down into its cut, in slices along which the slope does not change; there the streets are the ones on the bridge. (Large buildings stand beside it; where one hangs over a track supports.ts opens it.)

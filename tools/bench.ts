@@ -1,7 +1,7 @@
 /**
  * How many frames a second can this machine draw? Every place, by day, at night, in rain and in snow.
  *
- *   bun tools/bench.ts [--places dundas,union] [--scale 0.77] [--rest 0] [--width 1512 --height 860 --dpr 2] [--json out.json]
+ *   bun tools/bench.ts [--places dundas,union] [--sheet downtown] [--scale 0.77] [--rest 0] [--width 1512 --height 860 --dpr 2] [--json out.json]
  *
  * A capped 60 Hz page cannot answer that: an idle graphics chip lowers its clock, and its timers then read 8 to 10 ms for any picture. So the
  * frame rate limit is off, at most three frames are in flight, and the time between their completions is what counts.
@@ -30,7 +30,7 @@ if (import.meta.main) {
   const places = PLACES.filter((p) => !f.places || String(f.places).split(',').includes(p.id)), rows: Row[] = []; let slept = 0, inside = '', out = '';
   const before = others(), { page, close } = await launch({ width, height, dpr, uncapped: true, patient: true }), errors = relay(page, false);
   try {
-    await page.goto(`${base}/?ui=0&clock=0&scale=${f.scale ?? 0.77}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => ((window as any).__frames ?? 0) > 150, { timeout: 90000, polling: 100 });
+    await page.goto(`${base}/?ui=0&clock=0&scale=${f.scale ?? 0.77}${f.sheet ? `&sheet=${f.sheet}` : ''}`, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => ((window as any).__frames ?? 0) > 150, { timeout: 90000, polling: 100 });
     [inside, out] = await page.evaluate(() => { // counts finished pictures, with at most three on their way
       const w = window as any, S = w.__sim, app = S.engine.app, dev = S.engine.device, queue = dev.wgpu.queue; dev.gpuProfiler.enabled = false;
       let hold = false, fly = 0, last = 0, done: number[] = [], want = Infinity, go: () => void = () => {};

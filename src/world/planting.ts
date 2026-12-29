@@ -3,6 +3,7 @@
  * along the walls of buildings, as hedges between lawns and car parks, in the flower beds of the parks, at the feet of trees, up old brick walls.
  * Worked out once from the map, always with the same result. Runs in a worker.
  */
+import { north, northern } from '../shared/northern.ts';
 import earcut from 'earcut';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { Mask, Rand, boundsOf, hash2 } from '../sim/util.ts';
@@ -10,21 +11,20 @@ import type { PlantMesh } from '../models/plants/kit.ts';
 import { STUFF } from '../models/plants/kit.ts';
 import { AVENUE, BEDS, BENTWAY_BEDS, BENTWAY_SHRUBS, depthIn, KERBED, planterAt, SHRUBS, soilAt, TAKEN } from '../models/landmarks/beds.ts';
 import { ROW1, ROW2, ROW3, ROW4 } from '../shared/bentway-ground.ts';
-import { DOWNTOWN } from '../shared/sheets.ts';
+import { DOWNTOWN, downtown, NORTHERN, SHEET } from '../shared/sheets.ts';
 import { POT, POTS } from '../models/landmarks/square-seats.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { grounded, type FencesFile } from './fences-types.ts';
 import { DRAPES } from '../models/landmarks/campus-plan.ts';
-import { UOFT_IVY } from '../models/landmarks/uoft-ivy.ts';
-import { climb, climbLandmarks, drape, greenWalls, type Stick } from './ivy.ts';
+import { OWN_IVY, UOFT_IVY } from '../models/landmarks/uoft-ivy.ts';
+import { climb, climbLandmarks, drape, greenWalls, ivyMoved, type Stick } from './ivy.ts';
 import { moreTrees } from './lawntrees.ts';
 import { PLANTS } from '../models/plants/species.ts';
 import { FrontGardens } from './front-gardens.ts';
 import type { HomesFile } from './homes-types.ts';
 import { landAt } from '../shared/land.ts';
 import { LAWN } from '../models/landmarks/uoft-circle-plan.ts';
-import { SHEET, downtown } from '../shared/sheets.ts';
 import { pintGarden } from '../shared/the-pint.ts';
 import { conventionGarden } from '../shared/convention.ts';
 import { meridianGarden } from '../shared/meridian.ts';
@@ -83,7 +83,9 @@ class Garden {
   }
 }
 
-export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[], seed: number, fences: FencesFile | null = null, homes: HomesFile | null = null): Planted {
+export const plant = (s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[], seed: number, fences: FencesFile | null = null, homes: HomesFile | null = null): Planted => lookRound(s, b, seed, fences, homes)(beds);
+/** All of it that can be done before the ground is there: what stands where. The rest needs the beds around the street trees and the height of the land (`setLand`). */
+export function lookRound(s: StreetsFile, b: BuildingsFile, seed: number, fences: FencesFile | null = null, homes: HomesFile | null = null): (beds: readonly TreeBed[]) => Planted {
   const yard = s.yards?.grass ?? [], front = homes && new FrontGardens(homes, [...s.grass, ...yard]); moreTrees(s, b); const g = new Garden(seed), R = g.R, grass = new Mask(0.5), lots = new Mask(1), solid = new Mask(0.5), paths = new Mask(0.5); for (const p of [...s.grass, ...yard]) grass.fill(p); for (const p of s.lot) lots.fill(p); for (const q of b.buildings) if (q.y0 < 2.1) solid.fill({ outer: q.outer });
   for (const e of s.walkEdges) { const a = s.walkNodes[e.a]!, c = s.walkNodes[e.b]!, L = Math.hypot(c.x - a.x, c.z - a.z) || 1e-3, ux = (c.x - a.x) / L, uz = (c.z - a.z) / L, m = g.way; for (let d = 0; d <= L; d += 0.25) for (let o = -0.6; o <= 0.6; o += 0.3) m.set(Math.floor((a.x + ux * d - uz * o - m.x0) / m.cell), Math.floor((a.z + uz * d + ux * o - m.z0) / m.cell)); }
   for (const e of s.walkEdges) { const a = s.walkNodes[e.a]!, c = s.walkNodes[e.b]!, L = Math.hypot(c.x - a.x, c.z - a.z), h = Math.max(0.6, (e.width ?? 1.6) / 2); for (let d = 0; d <= L; d += 0.5) for (let o = -h; o <= h; o += 0.5) { const x = a.x + ((c.x - a.x) * d) / (L || 1) - ((c.z - a.z) / (L || 1)) * o, z = a.z + ((c.z - a.z) * d) / (L || 1) + ((c.x - a.x) / (L || 1)) * o; paths.set(Math.floor((x - paths.x0) / paths.cell), Math.floor((z - paths.z0) / paths.cell)); } }
@@ -92,6 +94,7 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   const shade = new Mask(2); for (const [x, z, , crown] of s.trees) for (let a = 0; a < 6.3; a += 0.8) for (let q = 0; q < crown; q += 1.6) shade.set(Math.floor((x + Math.cos(a) * q - shade.x0) / 2), Math.floor((z + Math.sin(a) * q - shade.z0) / 2));
   const taste = (x: number, z: number): number => { const dark = shade.at(x, z), h = hash2(Math.round(x / 46), Math.round(z / 46)); return dark ? [2, 2, 5, 4, 1][Math.floor(h * 5)]! : [0, 1, 3, 6, 4, 3, 0][Math.floor(h * 7)]!; };
 
+  return (beds) => {
   // around street trees: a street has one gardener, so neighbours look alike
   for (const t of beds) {
     if (t.seed >= 0.58 || front?.hasBed(t.x, t.z) || planterAt(t.x, t.z)) continue; const h = hash2(Math.round(t.x / 70 + t.z / 190), Math.round(t.z / 70 - t.x / 190)), own = hash2(Math.round(t.x * 7), Math.round(t.z * 7)); if (h < 0.16 || own < 0.1) { if (own < 0.6) for (let k = 0; k < 4; k++) g.put('tuft', t.x + R.range(-t.hx, t.hx) * 0.75, t.z + R.range(-t.hz, t.hz) * 0.75, R.next() * 6.28, R.range(0.6, 1)); continue; }
@@ -139,7 +142,7 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   // ovals of summer flowers in the larger lawns, where people pass
   const walk = new Mask(0.5); for (const l of [s.sidewalk, s.plaza]) for (const p of l) walk.fill(p); const ovals: [number, number][] = [];
   for (const p of s.grass) {
-    const r = p.outer, a = area(r), size = Math.abs(a); if (size < 320 || size > 60000 || (SHEET.id === 'queenspark' && within(r, LAWN[0], LAWN[1]))) continue; const sg = a > 0 ? 1 : -1, n = r.length / 2, spots: [number, number, number, number][] = []; let want = Math.min(5, Math.round(size / 1500 + 0.5)), walked = 5;
+    const r = p.outer, a = area(r), size = Math.abs(a); if (size < 320 || size > 60000 || (NORTHERN && within(r, ...north(LAWN[0], LAWN[1])))) continue; const sg = a > 0 ? 1 : -1, n = r.length / 2, spots: [number, number, number, number][] = []; let want = Math.min(5, Math.round(size / 1500 + 0.5)), walked = 5;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = r[i * 2]!, az = r[i * 2 + 1]!, dx = r[j * 2]! - ax, dz = r[j * 2 + 1]! - az, L = Math.hypot(dx, dz) || 1; for (; walked < L; walked += 4) { const x = ax + (dx * walked) / L, z = az + (dz * walked) / L, nx = (-dz / L) * sg, nz = (dx / L) * sg; if (walk.at(x - nx * 1.3, z - nz * 1.3) && !lots.at(x - nx * 1.3, z - nz * 1.3)) spots.push([x + nx * 2.5, z + nz * 2.5, dx / L, dz / L]); } walked -= L; }
     spots.sort((u, v) => hash2(Math.round(u[0] * 3), Math.round(u[1] * 3)) - hash2(Math.round(v[0] * 3), Math.round(v[1] * 3)));
     for (const [x, z, ux, uz] of spots) { if (want < 1) break; const k = hash2(Math.round(x), Math.round(z)), A = 2 + 0.9 * k, B = 1.05 + 0.3 * k; if (ovals.some(([u, v]) => Math.hypot(u - x, v - z) < 17)) continue; const at = (e: number, t: number): [number, number] => [x + ux * Math.cos(t) * A * e - uz * Math.sin(t) * B * e, z + uz * Math.cos(t) * A * e + ux * Math.sin(t) * B * e]; let ok = true; for (let t = 0; t < 6.28 && ok; t += 0.35) for (const e of [0.1, 0.55, 1, 1.3]) { const [X, Z] = at(e, t); if (!mown.at(X, Z) || dug.at(X, Z) || paths.at(X, Z) || solid.at(X, Z) || g.busy.at(X, Z) || Math.abs(landAt(X, Z)) > 0.03) { ok = false; break; } } if (!ok) continue;
@@ -155,7 +158,7 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   // hedges of the map, clipped, in pieces of a metre
   for (const [x0, z0, x1, z1] of (fences?.hedges ?? []) as [number, number, number, number][]) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L)), ux = (x1 - x0) / (L || 1), uz = (z1 - z0) / (L || 1), h = hash2(Math.round(x0 / 40), Math.round(z0 / 40)), kind = h < 0.5 ? 'yew' : 'privet'; for (let i = 0; i < n; i++) { const d = ((i + 0.5) * L) / n, x = x0 + ux * d, z = z0 + uz * d; if (paths.at(x, z) || solid.at(x, z)) continue; g.put(kind, x, z, Math.atan2(-uz, ux) + (R.next() < 0.5 ? Math.PI : 0), Math.max(0.6, L / n) * 1.02, (0.9 + 0.25 * h) * R.range(0.985, 1.015)); g.block(x, z, 0.45); } }
   const stick: Stick = (kind, x, y, z, yaw, size, turn) => g.put(kind, x, z, yaw, size, 1, (((Math.max(1, Math.min(255, Math.round((turn / Math.PI) * 127) + 128)) << 24) >>> 0) + 0xffffff) >>> 0, G + y);
-  climb(b, solid, R, stick); greenWalls(new Rand(9157), stick); drape(DRAPES, stick); if (SHEET.id === 'queenspark') climbLandmarks(UOFT_IVY, stick);
+  climb(b, solid, R, stick); greenWalls(new Rand(9157), stick); drape(DRAPES, stick); climbLandmarks([...northern(UOFT_IVY, ivyMoved), ...(SHEET.id === 'city' ? OWN_IVY : [])], stick);
   // tubs on the squares, baskets under the old lamps: neighbours carry the same colours
   for (const [id, x, z, yaw] of s.furniture) if (id === 'planter') { const block = Math.floor(hash2(Math.round(x / 75), Math.round(z / 75)) * 64), c = Math.cos(yaw), n = Math.sin(yaw), at = (kind: string, u: number, v: number, turn: number, size: number, tint: number, y = 0.5): void => g.put(kind, x + c * u + n * v, z - n * u + c * v, yaw + turn, size, R.range(0.93, 1.07), tint, G + y), one = PAINT.summer[block % 6]!, two = PAINT.summer[(block * 5 + 2) % 6]!, vine = PAINT.vine[(block >> 2) % 4]!;
     at('urn', 0, 0, R.next() * 6.283, R.range(0.88, 1.05), PAINT.canna[(block >> 1) % 4]!); for (let k = 0; k < 4; k++) { const a = k * 1.5708; at('annual', Math.sin(a + 0.785) * 0.42, Math.cos(a + 0.785) * 0.42, R.next() * 6.283, R.range(0.72, 0.84), k & 1 ? one : two); at('trail', -Math.sin(a) * 0.58, -Math.cos(a) * 0.58, a, 1, vine, 0.56); } }
@@ -181,9 +184,10 @@ export function plant(s: StreetsFile, b: BuildingsFile, beds: readonly TreeBed[]
   if (DOWNTOWN) { for (const p of [...ROW1, ...ROW2, ...ROW3, ...ROW4]) g.block(p[0], p[1], 0.95); for (const q of BENTWAY_BEDS) { const depth = depthIn(q); for (const f of q.soil) g.fill(f.flatMap((p) => [p[0], p[2]]), q.recipe, depth, 3, q.full, f[0]![1]); } for (const [kind, x, y, z, yaw, size] of BENTWAY_SHRUBS) g.put(kind, x, z, yaw, size, 1, 0xffffff, y); }
 
   // sorted by cell and kind
-  const n = g.kinds.length, cell = new Uint32Array(n), order = new Uint32Array(n), starts = new Uint32Array(COLS * ROWS + 1), count: Record<string, number> = {}; for (let i = 0; i < n; i++) { const c = Math.max(0, Math.min(COLS - 1, Math.floor((g.f[i * 7]! - CX) / CELL))) + COLS * Math.max(0, Math.min(ROWS - 1, Math.floor((g.f[i * 7 + 2]! - CZ) / CELL))); cell[i] = c; order[i] = i; starts[c + 1]!++; const id = PLANTS[g.kinds[i]!]!.id; count[id] = (count[id] ?? 0) + 1; } for (let c = 0; c < COLS * ROWS; c++) starts[c + 1]! += starts[c]!;
-  order.sort((p, q) => cell[p]! - cell[q]! || g.kinds[p]! - g.kinds[q]!); const soil = sheets(g.soil), total = n + soil.length, plants = new ArrayBuffer(total * 32), F = new Float32Array(plants), U = new Uint32Array(plants), kinds = new Uint8Array(n); for (let i = 0; i < n; i++) { const q = order[i]!; for (let k = 0; k < 7; k++) F[i * 8 + k] = g.f[q * 7 + k]!; U[i * 8 + 7] = g.tint[q]!; kinds[i] = g.kinds[q]!; }
+  const n = g.kinds.length, cell = new Uint32Array(n), order = new Uint32Array(n), starts = new Uint32Array(COLS * ROWS + 1), count: Record<string, number> = {}; for (let i = 0; i < n; i++) { const c = Math.max(0, Math.min(COLS - 1, Math.floor((g.f[i * 7]! - CX) / CELL))) + COLS * Math.max(0, Math.min(ROWS - 1, Math.floor((g.f[i * 7 + 2]! - CZ) / CELL))); cell[i] = c; starts[c + 1]!++; const id = PLANTS[g.kinds[i]!]!.id; count[id] = (count[id] ?? 0) + 1; } for (let c = 0; c < COLS * ROWS; c++) starts[c + 1]! += starts[c]!;
+  { const N = PLANTS.length, at = new Uint32Array(COLS * ROWS * N + 1); for (let i = 0; i < n; i++) at[cell[i]! * N + g.kinds[i]! + 1]!++; for (let c = 1; c < at.length; c++) at[c]! += at[c - 1]!; for (let i = 0; i < n; i++) order[at[cell[i]! * N + g.kinds[i]!]!++] = i; } const soil = sheets(g.soil), total = n + soil.length, plants = new ArrayBuffer(total * 32), F = new Float32Array(plants), U = new Uint32Array(plants), kinds = new Uint8Array(n); for (let i = 0; i < n; i++) { const q = order[i]!; for (let k = 0; k < 7; k++) F[i * 8 + k] = g.f[q * 7 + k]!; U[i * 8 + 7] = g.tint[q]!; kinds[i] = g.kinds[q]!; }
   soil.forEach((q, i) => { F.set([q.x, 0, q.z, 0, 1, 1, 1], (n + i) * 8); q.plant = n + i; }); for (let i = 0; i < mown.bits.length; i++) mown.bits[i] = mown.bits[i]! & ~dug.bits[i]!; return { plants, kinds, starts, soil, count, lawns: { ...blocks(front ? front.trim(lines, holes) : lines), mask: mown.bits, mn: mown.n, mm: mown.h, mx: mown.x0, mz: mown.z0 } };
+  };
 }
 
 /** Sorts edges into blocks of 8 m, each with all that come within 80 cm of it. */

@@ -16,6 +16,11 @@ import { LAND_FINE, downtown } from './sheets.ts';
 export const RAIL_H = 5.5, CUT_H = -7;
 /** West of this line the bed has a slope or lies in the cut; east of it everything is viaduct. */
 export const VIADUCT_X = -396;
+/** The other railway, behind Dupont Street: on a bank as high as the viaduct along its whole way over the map, and every street passes below it. North of this line there is no other. */
+export const BANK_Z = -3000;
+export const banked = (x: number, z: number): boolean => z < BANK_Z && x > WAYS_END.west - 1;
+/** Is this deck a bridge of steel girders that carries tracks over a street: those in the west, and those of the bank? */
+export const girdered = (d: { kind: string; poly: { outer: readonly number[] }; top: number; thickness: number }): boolean => d.kind === 'rail' && (banked(d.poly.outer[0]!, d.poly.outer[1]!) ? d.thickness < d.top - 1 : d.poly.outer.every((v, i) => i & 1 || v < VIADUCT_X));
 /** West of this line the tracks run on under the land. */
 export const GATE_X = WORLD.minX - 220;
 /** Rails above their bed. */
@@ -37,7 +42,7 @@ export function railAt(x: number, z: number): number { const zn = read(RAIL_NORT
 const JOIN = 120;
 /** Height of the railway bed at a place, metres above the street there. Any place will do, also beside the tracks. The new land has to be there first (`setLand`). Left out, z says: as before the new land. */
 export function bedAt(x: number, z?: number): number {
-  const base = LAND_FINE ? landBase() : null; if (z === undefined || base === null || x >= VIADUCT_X) return plainBed(x); const y = railAt(x, z) - base - riseAt(x, z), t = (x - VIADUCT_X) / JOIN + 1; if (t <= 0) return y;
+  if (z !== undefined && banked(x, z)) return RAIL_H; const base = LAND_FINE ? landBase() : null; if (z === undefined || base === null || x >= VIADUCT_X) return plainBed(x); const y = railAt(x, z) - base - riseAt(x, z), t = (x - VIADUCT_X) / JOIN + 1; if (t <= 0) return y;
   return y + (riseAt(VIADUCT_X, z) + base + RAIL_H - railAt(VIADUCT_X, z)) * t * t * (3 - 2 * t);
 }
 /** A triangle of the bed (x, z of its corners) in pieces that are flat in the world and on the screen: hands on x, height, z of each corner. In one piece without the new land. */
@@ -49,7 +54,7 @@ const NEAR = 0.005;
 const world = (x: number, z: number): number => bedAt(x, z) + riseAt(x, z);
 /** Does the bed west of the viaduct leave a straight line between two places by more than that? At its middle alone a long line can be right by chance. */
 function off(ax: number, az: number, bx: number, bz: number): boolean {
-  if (Math.hypot(bx - ax, bz - az) < 1 || (ax > VIADUCT_X - 0.01 && bx > VIADUCT_X - 0.01)) return false; if (ax > bx || (ax === bx && az > bz)) return off(bx, bz, ax, az); const a = world(ax, az), b = world(bx, bz);
+  if (Math.hypot(bx - ax, bz - az) < 1 || (ax > VIADUCT_X - 0.01 && bx > VIADUCT_X - 0.01) || (banked(ax, az) && banked(bx, bz))) return false; if (ax > bx || (ax === bx && az > bz)) return off(bx, bz, ax, az); const a = world(ax, az), b = world(bx, bz);
   for (let k = 1; k < 8; k++) { const t = k / 8; if (Math.abs(world(ax + (bx - ax) * t, az + (bz - az) * t) - a - (b - a) * t) > NEAR) return true; } return false;
 }
 /** A line on the bed (x, z of its points) with more points where the bed leaves it. */
@@ -80,6 +85,7 @@ function bedCorners(): number[] {
 let corners: number[] | null = null;
 /** Lines of constant x at which the slope changes, between x0 and x1; surfaces and walls need corners there. With the new land: `bedCorners`. In the world the bed runs straight in between, whatever the land does below it. */
 export function bedLines(x0: number, x1: number, z?: number): number[] {
+  if (z !== undefined && z < BANK_Z) return [];
   if (LAND_FINE && z !== undefined && landBase() !== null) {
     const l = (corners ??= bedCorners()).filter((x) => x > x0 && x < x1);
     return l.sort((p, q) => p - q).filter((x, i, all) => x > x0 + 0.01 && x < x1 - 0.01 && (!i || x - all[i - 1]! > 0.02));

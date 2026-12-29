@@ -2,8 +2,7 @@
  * bun tools/encounters/walks.ts [star|premier|all] [part/parts]     somebody walks to every place of the star and the premier along the sidewalks, from up to 190 m away and out of two directions, without a page: does the scene
  * begin before they are there and do they still meet the one whom it is about, what is in its way if not, and does no van and no driver vanish where the walker sees it? With 1/6 … 6/6 six of these can run side by side. TOWN=1, 2 …: with other people and vans about.
  */
-import { ENCOUNTER_PLACES, type EncounterPlace } from '../../src/shared/encounter-places.ts';
-import { SHEET } from '../../src/shared/sheets.ts';
+import { ENCOUNTERS_HERE, type EncounterPlace } from '../../src/shared/encounter-places.ts';
 import { CitySim } from '../../src/sim/index.ts';
 import { DIMS, VT } from '../../src/sim/types.ts';
 import { Encounters } from '../../src/world/encounters.ts';
@@ -11,7 +10,7 @@ import { env, load } from '../sim/town.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const S = await load(), DT = 1 / 30, PACE = 1.8, FROM = 190, which = process.argv[2] ?? 'all', [part, parts] = (process.argv[3] ?? '1/1').split('/').map(Number) as [number, number], TOWN = Number(process.env.TOWN ?? 0) * 100;
-const all = ENCOUNTER_PLACES.filter((p) => (p.act === 'star' || p.act === 'premier') && p.car && p.door && (which === 'all' || p.act === which) && (p.sheet ?? 'downtown') === SHEET.id); let bad = 0, walks = 0, began = 0, van = 0, other = 0, never = 0, meets = 0;
+const all = ENCOUNTERS_HERE.filter((p) => (p.act === 'star' || p.act === 'premier') && p.car && p.door && (which === 'all' || p.act === which)); let bad = 0, walks = 0, began = 0, van = 0, other = 0, never = 0, meets = 0;
 const crowd = { twin: () => null, dress: () => {}, gestures: { ask: () => true }, assets: { people: [] } } as any;
 
 /** Ways to a place along the sidewalks: nodes from the far end on, the two that begin furthest from one another. */
@@ -40,7 +39,7 @@ for (const [k, p] of all.entries()) {
       vans = now; men = here;
     }
     walks++; if (met >= 5) meets++; if (first >= 0) began++; else if (!tries) never++; else if (blocked === tries) van++; else other++;
-    console.log(`${p.act.padEnd(8)} ${String(ENCOUNTER_PLACES.indexOf(p)).padStart(2)} way ${n}: ${first >= 0 ? `begins, ${at.toFixed(0)} m away, ${met >= 5 ? 'and they meet' : `but they do NOT meet (ended ${ends} times)`}` : tries ? 'does NOT begin' : 'was never tried'}; tried ${tries} times, a van in the bay ${blocked} times; ${near} s within reach, ${behind} s out of sight, ${on} s of these on the way there`);
+    console.log(`${p.act.padEnd(8)} ${String(ENCOUNTERS_HERE.indexOf(p)).padStart(2)} way ${n}: ${first >= 0 ? `begins, ${at.toFixed(0)} m away, ${met >= 5 ? 'and they meet' : `but they do NOT meet (ended ${ends} times)`}` : tries ? 'does NOT begin' : 'was never tried'}; tried ${tries} times, a van in the bay ${blocked} times; ${near} s within reach, ${behind} s out of sight, ${on} s of these on the way there`);
   }
 }
 if (parts === 1 && which === 'all' && meets / walks < 0.7) { bad++; console.log('  WRONG too few of them meet'); }

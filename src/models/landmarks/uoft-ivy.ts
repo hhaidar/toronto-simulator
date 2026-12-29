@@ -14,3 +14,7 @@ export const UOFT_IVY: readonly IvyWall[] = [
   { line: [X - 32, Z + 8.6, X - 32, Z + 4.8], long: 3.8, high: 6.6, grows: [[1.9, 3.2, 5.8]], free: [] },
   { line: [X - 34.2, Z + 8.6, X - 31.95, Z + 8.6], long: 2.25, high: 6.6, grows: [[1.5, 1.4, 6]], free: [[0, 2.4, 0.8, 6.6]] },
 ];
+/** In the metres of downtown, on the joined map only: the west wall of the Isabel Bader Theatre, up to its last window. */
+export const OWN_IVY: readonly IvyWall[] = [
+  { line: [-249.55, -2427, -247.41, -2402.34], long: 24.75, high: 9.6, grows: [[4, 7, 9.2], [10.5, 8, 9.6], [17, 7, 8.4], [22, 4, 5.4]], free: [[20.4, 0.9, 24.75, 3.7]] },
+];

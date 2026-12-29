@@ -2,6 +2,7 @@
  * Trees, lamps, signals, street furniture and transit stops. Positions are the City's asset inventories and OpenStreetMap
  * wherever they exist; each is then nudged onto the pavement, clear of walls, of each other and of the walking lines.
  */
+import { northern, northRing } from '../../src/shared/northern.ts';
 import { join } from 'node:path';
 import { rng } from '../../src/core/geo.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
@@ -24,7 +25,7 @@ import { EAVES } from '../../src/models/landmarks/grounds.ts';
 import { bedded } from '../../src/models/landmarks/beds.ts';
 import type { Crosswalk } from './streets-cross.ts';
 import { Field, PointGrid, clamp, inter, lineLen, offset, pointAt, polySet, polysToSet, project, resample, setArea, toPolys, union, yawOf, type Line, type Paths } from './streets-geom.ts';
-import { DOWNTOWN, downtown, onSheet } from '../../src/shared/sheets.ts';
+import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
 import { ringArea } from '../../src/models/landmarks/kit.ts';
 import { PLANTED } from '../../src/models/landmarks/uoft-circle-plan.ts';
 
@@ -262,7 +263,7 @@ export async function trees(o: Osm, g: Pick<Ground, 'parks' | 'grass'>, out: Pic
   const inv = (await city('trees')).slice().sort((a, b) => Number(b.props.TREE_SIZE_DBH ?? 0) - Number(a.props.TREE_SIZE_DBH ?? 0) || Number(a.props._id) - Number(b.props._id));
   for (const t of inv) { const [x, z] = t.pts![0]!; if (/stump|shrub/i.test(t.props.SPECIES_COMMON_NAME ?? '')) continue; add(x, z, t.props.SPECIES_COMMON_NAME ?? 'maple', Number(t.props.TREE_SIZE_DBH ?? 0), /Pit|Container/.test(t.props.GROWING_ENVIRONMENT_TYPE ?? ''), false); }
   const guess = ['maple', 'honey locust', 'linden', 'oak', 'elm', 'maple', 'honey locust', 'birch', 'maple', 'pine'];
-  /** The new beds round King's College Circle were planted with flowering cherries, still young; the old trees there were drawn from aerial pictures. */ const young = new Field(polysToSet(onSheet('queenspark', PLANTED).map((outer) => ({ outer: [...outer] }))));
+  /** The new beds round King's College Circle were planted with flowering cherries, still young; the old trees there were drawn from aerial pictures. */ const young = new Field(polysToSet(northern<readonly number[]>(PLANTED, northRing).map((outer) => ({ outer: [...outer] }))));
   for (const n of o.nodes) if (n.tags.natural === 'tree') { const t = n.tags; if (t.source !== 'Bing' && young.inside(n.x, n.z)) { add(n.x, n.z, 'cherry', 12 + k.R() * 6, false, true); continue; } const nm = t.species ?? t['species:en'] ?? t.genus ?? t.taxon ?? '', latin: Record<string, string> = { Acer: 'maple', Quercus: 'oak', Gleditsia: 'honey locust', Tilia: 'linden', Ulmus: 'elm', Pinus: 'pine', Picea: 'spruce', Thuja: 'cedar', Betula: 'birch', Ginkgo: 'ginkgo', Platanus: 'plane', Fraxinus: 'ash', Celtis: 'hackberry' }; const key = Object.keys(latin).find((q) => nm.includes(q)); add(n.x, n.z, key ? latin[key]! : t.leaf_type === 'needleleaved' ? 'spruce' : nm || guess[Math.floor(k.R() * guess.length)]!, Number(t.diameter_crown) * 4.5 || 14 + k.R() * 22, false, true); }
   // Parks the inventories leave empty get more trees, but only below crowns that the City's land cover of 2018 shows: lawns and playing fields stay open. The single trees of its survey are left to yards.ts, which puts them where they stand
   const raw = join(import.meta.dir, '../../data/raw/region'), box: Frame = { x0: WORLD.minX - REACH, z0: WORLD.minZ - REACH, cell: 1, w: WORLD.maxX - WORLD.minX + 2 * REACH, h: WORLD.maxZ - WORLD.minZ + 2 * REACH }, cover = landCover(raw, box), crown = (x: number, z: number): boolean => { const i = Math.floor(x - box.x0), j = Math.floor(z - box.z0); return i >= 0 && j >= 0 && i < box.w && j < box.h && cover[j * box.w + i] === 1; };

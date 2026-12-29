@@ -2,6 +2,7 @@
  * Where ivy grows on old brick: on walls away from the shops, from one to three places in the ground. A few stems carry it over the first metre,
  * then it branches, closes, and frays again towards its edge, where single shoots run ahead. Windows are cut free.
  */
+import { north } from '../shared/northern.ts';
 import { downtown } from '../shared/sheets.ts';
 import type { Drape } from '../models/landmarks/campus-plan.ts';
 import type { BuildingsFile } from '../shared/city-types.ts';
@@ -89,6 +90,8 @@ function cover({ L, top, broad, root, y1, seed, pane, put }: Wall, R: Rand): voi
   }
 }
 
+/** A wall of the northern map on this one. */
+export const ivyMoved = (w: IvyWall): IvyWall => ({ ...w, ...(w.line && { line: [...north(w.line[0], w.line[1]), ...north(w.line[2], w.line[3])] as const }), ...(w.arc && { arc: [...north(w.arc[0], w.arc[1]), w.arc[2], w.arc[3]] as const }) });
 /** Ivy on the walls of landmarks, where photographs show it. */
 export function climbLandmarks(walls: readonly IvyWall[], stick: Stick): void {
   walls.forEach((w, i) => {

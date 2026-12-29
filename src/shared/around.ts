@@ -28,6 +28,16 @@ export const AROUNDS: Record<SheetId, Around> = {
     wide: [-7200, -7200, 8, 1800, 1552], fine: [-2600, 1040, 2, 2300, 1360], plan: [-4480, -4480, 2.5, 3456, 2560], boxes: [-4600, -4600, 7, -7000, -7000, 4.5], far: [-6540, -6540, 6540, 2600], reach: 7600, bare: null,
     trees: [-5200, -3600, 5600, 4600], strand: 1000, own: [-7000, -1400, 7000, 9000], shore: [-3940, 520, 2.5, 2048, 256], lake: [-3400, 400, 12.5, 512, 288], skyline: [-3960, 560, 25, 207, 40], quays: 960,
   },
+  /** Downtown's, and as much beyond the railway behind Dupont Street as downtown has beyond College Street. */
+  city: {
+    wide: [-7200, -7200, 8, 1800, 1552], fine: [-2600, 1040, 2, 2300, 1360], plan: [-4480, -6080, 2.5, 3456, 3200], boxes: [-4600, -6200, 7, -7000, -7100, 4.5], far: [-6540, -7050, 6540, 2600], reach: 7600, bare: null,
+    trees: [-5200, -5200, 5600, 4600], strand: 1000, own: [-7000, -1400, 7000, 9000], shore: [-3940, 520, 2.5, 2048, 256], lake: [-3400, 400, 12.5, 512, 288], skyline: [-3960, 560, 25, 207, 40], quays: 960,
+  },
+  /** Only its streets and houses are ever baked (sheets.ts); the land around them comes with `city`. */
+  north: {
+    wide: [-7200, -7200, 8, 1800, 1552], fine: NONE, plan: [-4480, -6080, 2.5, 3456, 3200], boxes: [-4600, -6200, 7, -7000, -7100, 4.5], far: [-6540, -7050, 6540, 2600], reach: 7600, bare: null,
+    trees: [-5200, -5200, 5600, 4600], strand: 1e9, own: null, shore: [-1400, -1700, 8, 352, 384], lake: [-7000, 3000, 20, 700, 260], skyline: NONE, quays: 3500,
+  },
   /** City on all sides, downtown and the lake seven kilometres to the south. The one water of the sheet is a brook in its north-eastern corner. */
   midtown: {
     wide: [-7200, -7200, 8, 1800, 1928], fine: NONE, plan: [-3840, -3840, 2.5, 3072, 3072], boxes: [-3960, -3960, 8, -7000, -7000, 4.4], far: [-6540, -6540, 6540, 7700], reach: 9600, bare: null,
