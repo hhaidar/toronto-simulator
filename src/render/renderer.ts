@@ -43,7 +43,7 @@ export interface WorldBuffers {
   bvhNodes: pc.StorageBuffer; bvhPrims: pc.StorageBuffer;
   bldgs: pc.StorageBuffer; walls: pc.StorageBuffer; shops: pc.StorageBuffer; mats: pc.StorageBuffer;
   pbrA: pc.Texture; pbrB: pc.Texture; interiors: pc.Texture;
-  groundMap: pc.Texture; lampMap: pc.Texture; cityHeight: pc.Texture; /** what cityHeight was made of */ heights: Float32Array; /** lettering and pictures for the LED boards */ screens: pc.Texture;
+  groundKinds: pc.Texture; lampMap: pc.Texture; cityHeight: pc.Texture; /** what cityHeight was made of */ heights: Float32Array; /** lettering and pictures for the LED boards */ screens: pc.Texture;
 }
 
 interface Targets {
@@ -190,7 +190,7 @@ export class Renderer {
   /** Hands over the city. Before the first update(). */
   furnish(w: WorldBuffers): void {
     this.world = w; const common = { frame: this.frame.buffer };
-    const hitShade = { ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundMap: w.groundMap, lampMap: w.lampMap, skyMap: this.sky.map, skySH: this.sky.sh };
+    const hitShade = { ...common, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundKinds: w.groundKinds, lampMap: w.lampMap, skyMap: this.sky.map, skySH: this.sky.sh };
     const cars: Parameters<Kernel['set']>[0] = this.hasCars ? { cars: this.cars, carGrid: [0, 0, 0.125, 0] } : {};
     const crowns: Record<string, pc.Texture> = {}; if (VALLEY) crowns.canopy = this.canopy = tex2D(this.device, 'canopy', 1, 1, pc.PIXELFORMAT_RG8, { filter: false });
     this.k.gi!.set({ ...hitShade, ...cars }); this.k.refl!.set({ ...hitShade, ...cars, screensAtlas: w.screens });

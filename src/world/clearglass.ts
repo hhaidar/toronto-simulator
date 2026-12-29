@@ -37,7 +37,7 @@ export type PaneMesh = Pick<Geo, 'vertexCount' | 'pos' | 'nrm' | 'uv' | 'mat' | 
 export class ClearGlass {
   private made: pc.MeshInstance[] = []; private mat: pc.ShaderMaterial | null = null; private eye: Renderer | null = null;
   /** For the effects layer. */ get air(): pc.MeshInstance[] { return this.made; }
-  attach(device: pc.GraphicsDevice, r: Renderer, maps: { lampMap: pc.Texture; groundMap: pc.Texture }, marks: readonly { d: Pick<LandmarkDef, 'x' | 'z' | 'yaw'>; b: { panes?: PaneMesh } }[], list: readonly Pane[], houses: readonly BuildingRec[]): void {
+  attach(device: pc.GraphicsDevice, r: Renderer, maps: { lampMap: pc.Texture; groundKinds: pc.Texture }, marks: readonly { d: Pick<LandmarkDef, 'x' | 'z' | 'yaw'>; b: { panes?: PaneMesh } }[], list: readonly Pane[], houses: readonly BuildingRec[]): void {
     const some = marks.filter((m) => m.b.panes?.vertexCount); if (!some.length) return; const data = new Float32Array(list.length * KIND), rows: Uint32Array[] = [], at = new Map<Street, [number, number]>(); let used = 0;
     list.forEach((k, i) => {
       let first = 0, count = k.dark ? -1 : 0, a = [0, 0], t = [1, 0]; if (k.street) { const s = k.street, L = Math.hypot(s[2] - s[0], s[3] - s[1]); let e = at.get(s); if (!e) { const row = opposite(s, houses); at.set(s, (e = [used, row.length / 4])); rows.push(row); used += row.length / 4; } [first, count] = e; a = [s[0], s[1]]; t = [(s[2] - s[0]) / L, (s[3] - s[1]) / L]; }
@@ -50,7 +50,7 @@ export class ClearGlass {
       for (let i = 0; i < n; i++) { const x = pos[i * 3]!, z = pos[i * 3 + 2]!, a = nrm[i * 3]!, e = nrm[i * 3 + 2]!, w = [d.x + x * c + z * s, pos[i * 3 + 1]!, d.z - x * s + z * c]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k]!, w[k]!); hi[k] = Math.max(hi[k]!, w[k]!); } v.set([w[0]!, w[1]!, w[2]!, a * c + e * s, nrm[i * 3 + 1]!, e * c - a * s, uv[i * 2]!, uv[i * 2 + 1]!, mat[i]!], i * 9); }
       const mesh = rawMesh(device, v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 3 }], n, n < 65536 ? Uint16Array.from(g.idx) : Uint32Array.from(g.idx), lo, hi), mi = new pc.MeshInstance(mesh, m, new pc.GraphNode()); nearOnly(mi, REACH); this.made.push(mi);
     }
-    m.setParameter('frame', r.frame.buffer as any); m.setParameter('kinds', storage(device, data) as any); m.setParameter('houses', storage(device, table) as any); m.setParameter('lampMap', maps.lampMap); m.setParameter('groundMap', maps.groundMap); m.setParameter('skyMap', r.sky.map); this.eye = r;
+    m.setParameter('frame', r.frame.buffer as any); m.setParameter('kinds', storage(device, data) as any); m.setParameter('houses', storage(device, table) as any); m.setParameter('lampMap', maps.lampMap); m.setParameter('groundKinds', maps.groundKinds); m.setParameter('skyMap', r.sky.map); this.eye = r;
   }
   /** The scene depth is a new texture after every change of size. */
   setDepth(t: pc.Texture): void { this.mat?.setParameter('sceneDepth', t); }

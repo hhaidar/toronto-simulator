@@ -45,7 +45,6 @@ export interface GroundData {
   /** pos xyz, u, v, kind */ vertices: Float32Array; indices: Uint32Array;
   segs: ArrayBuffer; segCells: Uint32Array; segIdx: Uint32Array;
   marks: ArrayBuffer; markCount: number;
-  /** RGBA8 like the height field: sqrt albedo, a = 255 where water. */ map: Uint8ClampedArray;
   /** Manholes that may steam in the cold. */ vents: [number, number, number][];
   /** What nobody walks through: ramps where they stand on the ground, building sites. Counter-clockwise from above. */ solids: number[][];
   /** Vertices whose triangles already lie as they should in the world, so nothing may cut them along the bends of the land: from, to (without the last), from, to … Of those on the railway only what lies west of its viaduct. */ firm: number[];
@@ -562,18 +561,8 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
       t += L;
     }
   }
-  // ---- coarse map for bounce light, minimap-free ----
-  const cv = new OffscreenCanvas(HF_W, HF_H), g = cv.getContext('2d', { willReadFrequently: true })!, sc = 1 / HF_TEXEL;
-  const fill = (polys: Poly[], css: string) => { g.fillStyle = css; for (const p of polys) { g.beginPath(); for (const r of [p.outer, ...(p.holes ?? [])]) { for (let i = 0; i < r.length; i += 2) { const x = (r[i]! - WORLD.minX) * sc, y = (r[i + 1]! - WORLD.minZ) * sc; if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); } g.fill('evenodd'); } };
-  const css = (r: number, gg: number, b: number) => `rgb(${Math.round(Math.sqrt(r) * 255)},${Math.round(Math.sqrt(gg) * 255)},${Math.round(Math.sqrt(b) * 255)})`;
-  g.imageSmoothingEnabled = false; g.fillStyle = css(0.3, 0.29, 0.27); g.fillRect(0, 0, HF_W, HF_H);
-  fill(s.sidewalk, css(0.33, 0.32, 0.3)); fill([...s.plaza, ...(s.yards?.paved ?? [])], css(0.29, 0.285, 0.275)); fill([...s.grass, ...(s.yards?.grass ?? [])], css(0.08, 0.11, 0.035)); fill([...s.lot, ...(s.yards?.lot ?? [])], css(0.1, 0.1, 0.1)); fill([...(s.sand ?? []), ...(s.yards?.sand ?? [])], css(0.47, 0.4, 0.29)); fill(s.yards?.gravel ?? [], css(0.24, 0.22, 0.19)); fill(s.road, css(0.092, 0.092, 0.09)); fill(cuts.map((d) => d.poly), css(0.17, 0.16, 0.15)); fill(s.boardwalk, css(0.25, 0.2, 0.15));
-  if (DOWNTOWN) for (const f of FLOORS) fill([{ outer: f.ring, holes: f.holes }], css(...({ [PAVE.slabs]: [0.3, 0.29, 0.27], [PAVE.rink]: [0.36, 0.37, 0.37], [PAVE.mats]: [0.09, 0.083, 0.078], [PAVE.pebbles]: [0.28, 0.24, 0.2], [PAVE.painted]: [0.13, 0.17, 0.165] }[f.pave] as [number, number, number])));
-  g.fillStyle = '#ff00ff'; // key colour → water
-  fill(s.lake, '#ff00ff'); fill(s.pool, '#ff00ff'); fill(s.boardwalk, css(0.25, 0.2, 0.15));
-  const map = g.getImageData(0, 0, HF_W, HF_H).data;
-  { const u = new Uint32Array(map.buffer); for (let i = 0; i < u.length; i++) { const p = u[i]!; u[i] = (p & 255) > 200 && ((p >> 16) & 255) > 200 && ((p >> 8) & 255) < 60 ? 0xff3e3c2d : p & 0xffffff; } } // (45, 60, 62 for water)
-
+  // ---- what lies where, for whoever walks and for bounced light ----
+  const sc = 1 / HF_TEXEL;
   const kc = new OffscreenCanvas(HF_W, HF_H), kg = kc.getContext('2d', { willReadFrequently: true })!;
   const kfill = (polys: Poly[], k: number) => { kg.fillStyle = `rgb(${k * 16 + 8},0,0)`; for (const p of polys) { kg.beginPath(); for (const r of [p.outer, ...(p.holes ?? [])]) { for (let i = 0; i < r.length; i += 2) { const x = (r[i]! - WORLD.minX) * sc, y = (r[i + 1]! - WORLD.minZ) * sc; if (i) kg.lineTo(x, y); else kg.moveTo(x, y); } kg.closePath(); } kg.fill('evenodd'); } };
   kfill(s.road, K.Road); kfill(s.sidewalk, K.Walk); kfill([...s.plaza, ...(s.yards?.paved ?? [])], K.Plaza); kfill([...s.grass, ...(s.yards?.grass ?? [])], K.Grass); kfill([...s.lot, ...(s.yards?.lot ?? [])], K.Lot); kfill([...(s.sand ?? []), ...(s.yards?.sand ?? []), ...(s.yards?.gravel ?? [])], K.Sand); kfill(s.lake, K.Quay); kfill(s.pool, K.Pool); kfill(s.boardwalk, K.Board); kfill(cuts.map((d) => d.poly), K.Ballast);
@@ -619,5 +608,5 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const marks = new ArrayBuffer(Math.max(1, mk.length) * 48), mf = new Float32Array(marks), mu = new Uint32Array(marks);
   mk.forEach((q, i) => { mf.set(q, i * 12); mu[i * 12 + 7] = q[7]!; });
 
-  return { vertices: new Float32Array(m.p.all), indices: new Uint32Array(m.i.all), segs, segCells, segIdx: new Uint32Array(idx.length ? idx : [0]), marks, markCount: mk.length, map, vents, solids, kinds, kindAt, firm };
+  return { vertices: new Float32Array(m.p.all), indices: new Uint32Array(m.i.all), segs, segCells, segIdx: new Uint32Array(idx.length ? idx : [0]), marks, markCount: mk.length, vents, solids, kinds, kindAt, firm };
 }

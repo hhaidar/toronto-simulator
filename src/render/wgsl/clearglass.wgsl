@@ -26,11 +26,10 @@ var<storage, read> houses: array<vec4u>; // every 2 m along a street: distance a
 var sceneDepth: texture_depth_2d;
 var skyMap: texture_2d<f32>;
 var skyMapSampler: sampler;
-var groundMap: texture_2d<f32>;
-var groundMapSampler: sampler;
 var lampMap: texture_2d<f32>;
 var lampMapSampler: sampler;
 #include "sunfloor"
+#include "groundkinds"
 varying vW: vec3f;
 varying vN: vec3f;
 varying vQ: vec2f;
@@ -72,7 +71,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   // what it mirrors: the sky, or the street if the ray gets there first, or a house
   var seenIn = textureSampleLevel(skyMap, skyMapSampler, skyUV(normalize(vec3f(r.x, max(r.y, 0.0015), r.z))), 0.0).rgb; let house = opposite(k, w, r, wide, gone); var t = 1e8;
   if (r.y < -0.002) {
-    t = (w.y - 0.05) / -r.y; let g = w.xz + r.xz * t; let a = textureSampleLevel(groundMap, groundMapSampler, worldUV(g), 0.0).rgb; let c = mix(a * a, vec3f(0.72), frame.wx1.x * 0.55);
+    t = (w.y - 0.05) / -r.y; let g = w.xz + r.xz * t; let c = mix(groundSoft(worldUV(g)).rgb, vec3f(0.72), frame.wx1.x * 0.55);
     seenIn = c * (sunAt(vec3f(g.x, 0.15, g.y)) * max(frame.keyDir.y, 0.0) + frame.amb.rgb * 0.8 + lampsAt(g));
   }
   if (house.t < t) { seenIn = house.c; } let sun = sunAt(w); let nl = max(dot(n, frame.keyDir.xyz), 0.0);

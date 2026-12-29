@@ -1,4 +1,5 @@
 /** Registers the WGSL files as include chunks. Import once before building kernels or materials. */
+import { GROUND_KINDS_WGSL } from './ground-kinds.ts';
 import { V_BOX, V_DX, V_DZ } from '../shared/valley.ts';
 import { ofPart, partWgsl } from './part-wgsl.ts';
 import { HALVES } from '../shared/halves.ts';
@@ -51,7 +52,7 @@ import piers from './wgsl/piers.wgsl' with { type: 'text' };
 import viaduct from './wgsl/viaduct.wgsl' with { type: 'text' };
 registerChunk('common', COMMON);
 registerChunk('looks', looks);
-registerChunk('world', WORLD_WGSL);
+registerChunk('world', WORLD_WGSL); registerChunk('groundkinds', GROUND_KINDS_WGSL);
 registerChunk('vnoise', vnoise);
 registerChunk('rt', rt);
 registerChunk('facade', facade);

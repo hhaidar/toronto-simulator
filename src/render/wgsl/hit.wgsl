@@ -5,13 +5,13 @@ var<storage, read> skySH: array<vec4f, 9>;
 var skyMap: texture_2d<f32>;
 var skyMapSampler: sampler;
 #include "sunfloor"
-var groundMap: texture_2d<f32>;
 var lampMap: texture_2d<f32>;
 
 #ifdef BOARDS
 #include "screens_rt"
 #endif
 #include "world"
+#include "groundkinds"
 
 /** Colour of programmed lamps, the same as the object shader draws them. */
 fn ledGlow(p: vec3f) -> vec3f { return ledAt(p, frame.camPos.w) * frame.sunDir.w * 0.5; }
@@ -45,8 +45,7 @@ fn lakeColour(d: vec3f) -> vec3f {
 fn groundAlbedo(p: vec2f) -> vec4f {
   let uv = worldUV(p);
   if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return vec4f(0.05, 0.08, 0.09, select(0.0, 1.0, uv.y > 1.0)); }
-  let c = textureSampleLevel(groundMap, skyMapSampler, uv, 0.0);
-  return vec4f(c.rgb * c.rgb, c.a);
+  return groundTone(uv);
 }
 fn litDiffuse(alb: vec3f, p: vec3f, n: vec3f, ao: f32) -> vec3f {
   let nl = max(dot(n, frame.keyDir.xyz), 0.0);

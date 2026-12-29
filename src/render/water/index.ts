@@ -104,7 +104,7 @@ export class Lake {
     r.gLayer.addMeshInstances([mi], true);
     const w = r.world, S = SKYLINE;
     const skyline = pairs(device, 'skyline', S.w * 8, S.h * 8, known.skyline), skylineBox = [S.x0, S.z0, 1 / S.cell, S.w];
-    this.light = new WaterLight(r, { ...edge, skyline, skylineBox, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundMap: w.groundMap, lampMap: w.lampMap, skyMap: r.sky.map, skySH: r.sky.sh });
+    this.light = new WaterLight(r, { ...edge, skyline, skylineBox, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundKinds: w.groundKinds, lampMap: w.lampMap, skyMap: r.sky.map, skySH: r.sky.sh });
     r.litPasses.push(this.light); this.calm = (x, z) => sheltered(openness(known, x, z)); openLand(streets.decks.filter((d) => d.kind === 'cut')); this.land = new Land(device, r, noise, this.sea, wakes, this.calm, land);
   }
 
