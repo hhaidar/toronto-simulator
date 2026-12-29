@@ -10,6 +10,7 @@ import { at } from '../shared/at.ts';
 import type { EnvState } from '../shared/env.ts';
 import type { PedState } from '../sim/types.ts';
 import { SEAT, TOOL, type Man, type Site, type Thing, type Works } from '../sim/works.ts';
+import { looking } from '../sim/util.ts';
 import type { Crowd } from '../world/crowd.ts';
 import type { Pieces } from '../world/cuts.ts';
 import type { Knocked } from '../world/knocked.ts';
@@ -89,7 +90,7 @@ export class WorksView {
   /** Loads what comes near, moves the machine and the tools, and tells the arms where to be. Before Crowd.update. */
   before(P: PedState, crowd: Crowd, env: EnvState, dt: number, cam: { x: number; y: number; z: number }): void {
     this.todo.shift()?.(); this.t = (this.t + 1) % 1e6; for (const m in MOVES) this.n[m as Move] = 0; const list = this.sim.sites; while (this.state.length < list.length) this.state.push({ asked: false, there: false, pose: new Float64Array(5), fresh: true });
-    if ((this.wait -= dt || 0.02) < 0) { this.wait = 0.25; const k = list.findIndex((q, i) => i < SITES && !this.state[i]!.asked && Math.hypot(q.x - cam.x, cam.y, q.z - cam.z) < q.r + NEAR); if (k >= 0) this.load(k, list[k]!); }
+    if ((this.wait -= looking(dt) || 0.02) < 0) { this.wait = 0.25; const k = list.findIndex((q, i) => i < SITES && !this.state[i]!.asked && Math.hypot(q.x - cam.x, cam.y, q.z - cam.z) < q.r + NEAR); if (k >= 0) this.load(k, list[k]!); }
     list.forEach((q, k) => {
       const s = this.state[k]!; if (!s.there || Math.hypot(q.x - cam.x, cam.y - 1, q.z - cam.z) > q.r + 340) return; const on = this.sim.pose(q, this.target), A = s.pose; if (q.dig) { for (let j = 0; j < 5; j++) { const e = (j === 3 ? 2.4 : 1) * dt; A[j] = s.fresh ? this.target[j]! : A[j]! + Math.max(-e, Math.min(e, this.target[j]! - A[j]!)); } s.fresh = false; this.machine(q, A, on ? env.time : -1); }
       for (const m of q.men) { if (!m.id || !m.tool) continue; const i = this.seek(P, m); if (i >= 0) this.tool(q, m, P, i, env.time, crowd, A); }

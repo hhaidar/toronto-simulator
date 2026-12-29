@@ -24,7 +24,7 @@ import { Heaps } from './heaps.ts';
 import { Nights } from './nights.ts';
 import type { Scolding } from './alarm.ts';
 import { ONE_IN } from './temper.ts';
-import { Owned, type Own } from './own.ts';
+import { Owned, between, type Own } from './own.ts';
 import { Parked } from './parked.ts';
 import { Takeover } from './takeover.ts';
 import { Peds } from './peds.ts';
@@ -41,8 +41,8 @@ import { Trams, SECTIONS } from './trams.ts';
 import { Trains } from './trains.ts';
 import { railRoutes, tramRoutes } from './tracks.ts';
 import { throughRails } from '../shared/rail.ts';
-import { BELOW, LIGHT, SEATED, SEATS, VFLAG, VT, makePedState, makeVehicleState, type PedState, type SimCamera, type SimEvent, type VehicleState } from './types.ts';
-import { Mask, hypot, clamp } from './util.ts';
+import { BELOW, DIMS, LIGHT, SEATED, SEATS, VFLAG, VT, makePedState, makeVehicleState, type PedState, type SimCamera, type SimEvent, type VehicleState } from './types.ts';
+import { Mask, hypot, clamp, looking } from './util.ts';
 import { Visits, type Stair } from './visits.ts';
 import { Walk } from './walk.ts';
 import { Wildlife } from './wildlife.ts';
@@ -125,7 +125,7 @@ export class CitySim {
     this.lastX = cam.x; this.lastZ = cam.z;
     if (dt > 0) {
       // a clock that runs brings new people by itself; one that was set needs others at once
-      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + (dt > 1e-4 ? dt : 1 / 60) /* (a city that stands still counts the pictures) */;
+      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + looking(dt);
       if (this.crowdHour < 0) this.crowdHour = env.hour; const gap = by(env.hour, this.crowdHour), slow = dt / 50; this.crowdHour = (this.crowdHour + (Math.abs(gap) < slow ? gap : Math.sign(gap) * slow) + 24) % 24;
       if (this.started && Math.abs(gap) > 0.7 && (Math.abs(step) > 0.7 || this.even > 0.35)) { this.onChange?.(); this.started = false; }
     }
@@ -133,7 +133,7 @@ export class CitySim {
     const steps = Math.min(6, Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6))), h = Math.min(dt, MAX_STEP * 6) / steps;
     c.begin(h, cam, env);
     for (let i = 0; i < steps; i++) { if (i) c.step(h); this.step(h); }
-    this.pack();
+    this.pack(); if (this.far.arrived.length) this.untangle();
     this.wild.update(h * steps, this.peds, this.vehicles); this.heaps.update(h * steps);
   }
   private step(dt: number): void {
@@ -147,8 +147,8 @@ export class CitySim {
     const c = this.ctx, SECONDS = 24, h = 0.1;
     c.begin(0, cam, env); c.quiet = true; this.traffic.side.tick(c.hour); this.works?.begin(this.folk); yield; this.works?.close(); this.flow.budget = this.far.budget = this.moving(); this.far.gather(); this.trams.giveBack(); yield; const h0 = this.farHour; if (h0 < 0 || Math.abs(((c.hour - h0 + 36) % 24) - 12) > 0.4) { yield* this.far.filling(h0 < 0 ? 60 : 25); this.farHour = c.hour; } yield;
     c.clock -= SECONDS; this.far.shift(-SECONDS); this.sig.tick(c.clock);
-    this.trams.fill(); yield; this.flow.fill(() => { this.far.resettle(); this.jams.fill(); }); yield; this.patrol.reset(); this.kerb?.fill(); this.trains.fill(); this.trail.fill(); this.hall.expect(); this.platforms.expect(); this.nights?.prepare(); yield; this.folk.fill(); yield; this.nights?.fill(); this.stalls.fill(); this.eateries.fill(); this.loads?.fill(); this.fares?.fill(); this.visits?.fill(); this.hall.fill(); this.platforms.fill(); this.works?.fill(); yield;
-    for (let t = 0; t < SECONDS; t += h) { c.step(h); this.step(h); yield; }
+    this.trams.fill(); yield; this.far.arrived.length = 0; this.flow.fill(() => { this.far.resettle(); this.jams.fill(); }); this.part(); yield; this.patrol.reset(); this.kerb?.fill(); this.trains.fill(); this.trail.fill(); this.hall.expect(); this.platforms.expect(); this.nights?.prepare(); yield; this.folk.fill(); yield; this.nights?.fill(); this.stalls.fill(); this.eateries.fill(); this.loads?.fill(); this.fares?.fill(); this.visits?.fill(); this.hall.fill(); this.platforms.fill(); this.works?.fill(); yield;
+    for (let t = 0; t < SECONDS; t += h) { c.step(h); this.step(h); yield; } this.part();
     this.refill = true; this.wild.fill();
     c.quiet = false; c.events.length = 0;
   }
@@ -170,6 +170,20 @@ export class CitySim {
     if (this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
   }
 
+  /**
+   * Those beyond know neither the cyclists and streetcars around here nor who crosses their way in a junction, and now and then one comes over right into somebody. As time goes on they part
+   * before anybody gets there; but in a city that stands still, and in gridlock, they would stand in each other for long: there that one goes again.
+   */
+  private untangle(): void {
+    const o = this.vehicles, tr = this.traffic, gone = this.gone; gone.length = 0;
+    for (const v of this.far.arrived) {
+      if (!tr.alive[v] || !tr.came[v] || tr.warn[v]) continue; /* (two who have run into each other are a mishap of jams.ts) */ const id = tr.id[v]!, d = DIMS[tr.type[v]!]!, x = tr.x[v]!, z = tr.z[v]!; let into = false;
+      for (let i = 0; i < o.count && !into; i++) { if (o.id[i] === id || Math.abs(o.x[i]! - x) > 25 || Math.abs(o.z[i]! - z) > 25 || Math.abs(o.y[i]! - tr.y[v]!) > 2 || gone.includes(o.id[i]!)) continue; const e = DIMS[o.type[i]!]!; into = between(x, z, tr.yaw[v]!, d.length / 2, d.width / 2, o.x[i]!, o.z[i]!, o.yaw[i]!, e.length / 2, e.width / 2) < -0.1; }
+      if (into) { this.flow.remove(v); gone.push(id); }
+    }
+    this.far.arrived.length = 0; if (gone.length) this.pack();
+  }
+  private readonly gone: number[] = []; /** The same while the streets are being filled. */ private part(): void { if (this.far.arrived.length) { this.pack(); this.untangle(); } }
   private pack(): void {
     const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.floor(this.maxVehicles * this.share * (this.ctx.grid ? 1.25 : 1));
     o.rock.fill(0); o.roll.fill(0); o.flags.fill(0); let n = this.own.write(o, this.trams.write(o, 0), max);

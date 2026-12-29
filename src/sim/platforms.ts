@@ -11,7 +11,7 @@ import { adult, purpose } from './purpose.ts';
 import { TIMES } from './rail-lines.ts';
 import type { Trains } from './trains.ts';
 import { ACT, DIMS, VT } from './types.ts';
-import { Rand, clamp, hypot } from './util.ts';
+import { Rand, clamp, hypot, looking, still } from './util.ts';
 import { PULL } from './walk.ts';
 
 /** The station's own frame, as in greathall.ts. */
@@ -135,7 +135,7 @@ export class Platforms {
     const old = this.spot[k]!; this.taken[old] = 0; this.taken[spot] = 1; this.spot[k] = spot; this.shy[k] = 0; const dir = Math.sign(this.doors[spot >> 1]! - F.x[i]!), x = F.x[i]! + dir * 1.6; this.go(k, i, S.Out, x, this.inside(t, x, t.wide - 1.15), F.pace[i]!);
   }
   update(dt: number): void {
-    if (!this.tracks.length) return; const F = this.folk, R = this.rnd; let calm = false; if ((this.wait -= dt) < 0) { this.wait = 0.1; this.watch(); this.stream(); F.aloft = this.count(); calm = true; }
+    if (!this.tracks.length) return; const F = this.folk, R = this.rnd; let calm = false; if ((this.wait -= looking(dt)) < 0) { this.wait = 0.1; this.watch(); this.stream(); F.aloft = this.count(); calm = !still(dt); }
     for (let k = 0; k < MAX; k++) {
       const st = this.step[k]!; if (!st) continue; const i = F.find(this.man[k]!, this.at[k]!); this.at[k] = i; if (i < 0) { this.free(k); continue; } const t = this.track(this.spot[k]!), left = F.left(i); this.keep(k, i, dt);
       if (st === S.Stay) {

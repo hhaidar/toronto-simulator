@@ -7,7 +7,7 @@ import type { Doors } from './doors.ts';
 import type { Peds } from './peds.ts';
 import { ACT } from './types.ts';
 import { PULL } from './walk.ts';
-import { hash2, hypot } from './util.ts';
+import { hash2, hypot, looking } from './util.ts';
 
 /** At once near the camera; so far away they are remembered; seconds that a fresh one stays. */ export const HEAPS = 12; const REACH = 48, KEEP = 900;
 /** Metres of sidewalk per heap that lies there already, and how many of the dogs have to go while one could see it. */ const APART = 380, OFTEN = 0.4;
@@ -49,7 +49,7 @@ export class Heaps {
     }
   }
   update(dt: number): void {
-    const c = this.c; for (let i = 0; i < HEAPS; i++) if (this.id[i]) this.age[i] = this.age[i]! + dt; if ((this.wait -= dt) > 0) return; this.wait = 0.5; const t = (c.date < 0 ? 0 : c.date) * 3 + Math.floor(c.hour / 8); if (t !== this.when) { this.when = t; this.lay(); }
+    const c = this.c; for (let i = 0; i < HEAPS; i++) if (this.id[i]) this.age[i] = this.age[i]! + dt; if ((this.wait -= looking(dt)) > 0) return; this.wait = 0.5; const t = (c.date < 0 ? 0 : c.date) * 3 + Math.floor(c.hour / 8); if (t !== this.when) { this.when = t; this.lay(); }
     for (let i = 0; i < HEAPS; i++) if (this.id[i]) { const d = hypot(this.x[i]! - c.x, this.z[i]! - c.z), mine = this.id[i]! < 0x10000; if (d > REACH + 6 || (d > 25 && (mine ? !this.old.some((q) => q.id === this.id[i]) : this.age[i]! > KEEP))) this.id[i] = 0; }
     for (const q of this.old) { if (q.ok < 0) continue; const dx = q.x - c.x, dz = q.z - c.z; if (dx > REACH || dx < -REACH || dz > REACH || dz < -REACH || hypot(dx, dz) > REACH) continue; let k = -1, there = false; for (let i = 0; i < HEAPS; i++) if (this.id[i] === q.id) there = true; else if (!this.id[i] && k < 0) k = i; if (there || k < 0) continue; if (!q.ok) q.ok = this.may(q.x, q.z) ? 1 : -1; if (q.ok > 0) this.set(k, q.id, q.x, q.z, q.yaw, q.size, 400); }
   }

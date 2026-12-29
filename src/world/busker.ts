@@ -1,5 +1,6 @@
 /** What a street musician has set down (`busker_spot` of extras.json) is there as long as somebody plays in the middle of it: an amplifier and an open case alone on a square only puzzle people. Who plays where and when: src/sim/spare.ts. */
 import { SPARE } from '../sim/spare.ts';
+import { looking } from '../sim/util.ts';
 import type { Objects } from './objects.ts';
 
 /** Seconds that setting up and packing take. */ const SET_UP = 1.6;
@@ -14,7 +15,7 @@ export class BuskerThings {
   }
 
   update(p: { count: number; x: Float32Array; z: Float32Array; action: Uint8Array }, dt: number): void {
-    if ((this.wait -= dt) < 0) { // four times a second is plenty
+    dt = looking(dt); if ((this.wait -= dt) < 0) { // four times a second is plenty
       this.wait = 0.25; this.here.fill(0); for (let i = 0; i < p.count; i++) if (p.action[i] === SPARE.Guitar) { const k = this.spots.findIndex((s) => Math.abs(s.x - p.x[i]!) + Math.abs(s.z - p.z[i]!) < 1.2); if (k >= 0) this.here[k] = 1; }
     }
     let n = 0; const f = this.o.floats;

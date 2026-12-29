@@ -7,6 +7,7 @@ import { ACT, LIGHT, PFLAG, VFLAG, VT, type VehicleState, type PedState } from '
 import { Geo } from '../core/geo.ts';
 import { defineMaterial, M } from '../core/materials.ts';
 import { formerly, isOwn, looksOf } from '../sim/own.ts';
+import { still } from '../sim/util.ts';
 import type { Crowd } from '../world/crowd.ts';
 import type { Objects } from '../world/objects.ts';
 import { MODELS_END } from '../world/fartraffic.ts';
@@ -60,25 +61,26 @@ export class Fleet {
   /** The instance of a vehicle, by its place in the state of the simulation. */ readonly slot = (i: number): number => this.first + this.order[i]!;
   /** Instance bits: 0-6 lamps (LIGHT), 7 and 8 the cabin door on the right and on the left is not shut, 9 and 10 one passenger behind on the right, on the left, 11 nobody inside (see cabin.wgsl), 12-19 dip and 20-28 lean of the body, 29 leans as a whole (bikes; see `sprung` in inst.wgsl), 30 vehicle. The byte above the tint says how far the cargo door is open, or the cabin door while there is one of bits 7 and 8; the height scale less 1 says how far it was in the last frame (a vehicle has one size). */
   /** `riders`: which bikes are drawn without their built-in rider (the models behind the vehicles, see BIKE_IDS), and how far wheels have turned. */
-  update(s: VehicleState, cam: { x: number; y: number; z: number }, env: EnvState, riders: { alone: Uint8Array; dist: Float32Array } | null = null): void {
+  /** `real`: seconds for the visitor, however slowly time goes in the city. */
+  update(s: VehicleState, cam: { x: number; y: number; z: number }, env: EnvState, riders: { alone: Uint8Array; dist: Float32Array } | null = null, real?: number): void {
     const bikes = this.models.findIndex(({ v }) => v.id === 'bicycle') - 1, kind = (i: number): number => (riders && riders.alone[i] ? bikes + riders.alone[i]! : this.kindOf(s.type[i]!, looksOf(s.id[i]!), s.tint[i]!));
     const n = Math.min(s.count, this.max), f = this.obj.floats, u = this.obj.uints, start = new Int32Array(this.models.length + 1);
     for (let i = 0; i < n; i++) start[kind(i) + 1]!++; for (let t = 0; t < this.models.length; t++) start[t + 1]! += start[t]!;
     this.models.forEach((m, t) => this.obj.setDynamic(m.model, this.first + start[t]!, start[t + 1]! - start[t]!));
     const next = start.slice(); this.lightCount = this.boxCount = 0; this.frame++;
-    const near: [number, number][] = [], calls: number[] = [], holds: [number, number][] = [], dt = Math.max(0, Math.min(0.1, env.time - this.clock)), step = dt / CARGO, turn = dt / DOOR; this.clock = env.time;
+    const near: [number, number][] = [], calls: number[] = [], holds: [number, number][] = [], dt = Math.max(0, Math.min(0.1, env.time - this.clock)), step = dt / CARGO, turn = dt / DOOR, mine = Math.min(0.1, real ?? dt); this.clock = env.time;
     for (let i = 0; i < n; i++) this.order[i] = next[kind(i)]!++;
     // last frame's positions are keyed by vehicle id, since indices move around
     let fresh = 0; for (let i = 0; i < n; i++) if (!this.prev.has(s.id[i]!)) fresh++; const jump = fresh > n * 0.4; // (after a jump to another place all of them are simply there)
     for (let i = 0; i < n; i++) {
       const o = (this.first + this.order[i]!) * 16, id = s.id[i]!, k = this.prev.get(id) ?? this.prev.get(formerly(id)), t = kind(i), x = s.x[i]!, y = s.y[i]!, z = s.z[i]!, yaw = s.yaw[i]!;
       const want = s.flags[i]! & VFLAG.Open ? 1 : 0, had = k === undefined ? want : this.wasAjar[k]!, a = (this.ajar[i] = had + Math.max(-step, Math.min(step, want - had))); // one that comes into view stands as it is
-      const pull = s.flags[i]! & VFLAG.DoorR ? 1 : s.flags[i]! & VFLAG.DoorL ? -1 : 0, was = k === undefined ? pull : this.wasDoor[k]!, d = (this.door[i] = was + Math.max(-turn, Math.min(turn, pull - was))), wide = d ? Math.abs(d) : a;
+      const pull = s.flags[i]! & VFLAG.DoorR ? 1 : s.flags[i]! & VFLAG.DoorL ? -1 : 0, was = k === undefined ? pull : this.wasDoor[k]!, by = isOwn(id) && still(dt) ? mine / DOOR : turn, d = (this.door[i] = was + Math.max(-by, Math.min(by, pull - was))), wide = d ? Math.abs(d) : a;
       f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = yaw;
       if (k !== undefined && Math.hypot(this.old[k * 4]! - x, this.old[k * 4 + 2]! - z) < 4) { f[o + 4] = this.old[k * 4]!; f[o + 5] = this.old[k * 4 + 1]!; f[o + 6] = this.old[k * 4 + 2]!; let py = this.old[k * 4 + 3]!; if (py - yaw > Math.PI) py -= Math.PI * 2; else if (yaw - py > Math.PI) py += Math.PI * 2; f[o + 7] = py; }
       else { const back = k === undefined && s.lights[i]! & LIGHT.Known ? s.speed[i]! * dt : 0; f[o + 4] = x + Math.sin(yaw) * back; f[o + 5] = y; f[o + 6] = z + Math.cos(yaw) * back; f[o + 7] = yaw; }
       { // where the simulation may take them off the road in plain view they are gone already, and whoever turns up nearer takes a moment
-        const far = Math.hypot(x - cam.x, y - cam.y, z - cam.z), v = s.type[i]!, end = id >= 0x80000000 ? PARKED : v >= VT.TramFront && v <= VT.TramRear ? RAILS : v <= VT.Cyclist || v > VT.Airliner ? MOVING : Infinity, known = this.beyond && (end === MOVING || end === RAILS) && v !== VT.Cyclist, age = (this.age[i] = k === undefined ? (jump || isOwn(id) || (known && s.lights[i]! & LIGHT.Known) ? MOMENT : 0) : Math.min(MOMENT, this.wasAge[k]! + dt)); this.obj.setThere(this.first + this.order[i]!, (known ? (far < MODELS_END ? 1 : 0) : Math.max(0, Math.min(1, (end - far) / RISE))) * (age / MOMENT));
+        const far = Math.hypot(x - cam.x, y - cam.y, z - cam.z), v = s.type[i]!, end = id >= 0x80000000 ? PARKED : v >= VT.TramFront && v <= VT.TramRear ? RAILS : v <= VT.Cyclist || v > VT.Airliner ? MOVING : Infinity, known = this.beyond && (end === MOVING || end === RAILS) && v !== VT.Cyclist, age = (this.age[i] = k === undefined ? (jump || isOwn(id) || (known && s.lights[i]! & LIGHT.Known) ? MOMENT : 0) : Math.min(MOMENT, this.wasAge[k]! + mine)); this.obj.setThere(this.first + this.order[i]!, (known ? (far < MODELS_END ? 1 : 0) : Math.max(0, Math.min(1, (end - far) / RISE))) * (age / MOMENT));
       }
       f[o + 8] = 1; f[o + 9] = 1 + eased(d ? Math.abs(was) : had); f[o + 10] = s.pitch[i]!; f[o + 11] = riders ? riders.dist[i]! : s.dist[i]!; u[o + 12] = (this.palettes[t]![Math.min(63, Math.floor(s.tint[i]! * 64))]! | (Math.round(eased(wide) * 255) << 24)) >>> 0; u[o + 13] = (s.lights[i]! & 127) | (d > 0 ? 0x80 : d < 0 ? 0x100 : s.speed[i]! < -0.05 ? 0x180 : 0) | ((s.flags[i]! & (VFLAG.FareR | VFLAG.FareL)) << 4) | VEHICLE_BIT | (id >= 0x80000000 || s.flags[i]! & VFLAG.Empty ? 0x800 : 0) | posture(s.rock[i]!, s.roll[i]!, s.type[i] === VT.Cyclist); f[o + 14] = (washed(s.type[i]!, looksOf(id)) * 0.61803) % 1; f[o + 15] = s.steer[i]!;
       if (Math.abs(x - cam.x) < 140 && Math.abs(z - cam.z) < 140) { // cyclists are too thin for a box

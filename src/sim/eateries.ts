@@ -7,7 +7,7 @@ import { BITE } from '../shared/stands.ts';
 import type { Ctx } from './ctx.ts';
 import { KERB_Y, PASS, type Peds } from './peds.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp01, hash2, hypot } from './util.ts';
+import { Rand, clamp01, hash2, hypot, still } from './util.ts';
 
 /** People at once, from how far one sees them, from where on they go their own way; metres from one to the next in line, and what stays free in the door. */
 const MAX = 72, SEEN = 88, AWAY = 118, GAP = 0.74, SILL = 0.62;
@@ -110,8 +110,10 @@ export class Eateries {
 
   /** Everybody at once, when the streets are filled. */
   fill(): void { for (const g of this.guests) { g.state = DINER.Free; g.dish = 0; } for (const q of this.list) { q.wait.length = 0; q.t = -1; q.next = 3; for (const w of q.crew) w.at = -1; q.on = this.near(q) < SEEN && this.open(q); if (!q.on) continue; this.staff(q, true); this.gather(q); } }
+  /** Nobody can walk up to a table while the city stands still: whoever comes there then finds people at them. */
+  private bare(q: Bistro, d: number): boolean { return d > 60 && d <= SEEN && !q.wait.length && !this.guests.some((g) => g.place === q.n && g.state === DINER.Eat); }
   update(dt: number): void {
-    for (const q of this.list) { const d = this.near(q), was = q.on; if (d > AWAY + 20 && !was) continue; q.on = this.open(q) && d < (was ? AWAY : SEEN + 12); if (!q.on && !was) continue; this.staff(q, this.ctx.quiet || (!was && d > 60), dt); if (!q.on) { for (const k of [...q.wait]) this.leave(k); continue; } if (this.ctx.quiet || (!was && d > 60)) this.gather(q); else if (q.more > 0 && (d > 60 || q.more > 2)) { q.more--; this.gather(q, true); } else this.call(q, dt); if (q.t >= 0) q.t += dt * q.pace; }
+    for (const q of this.list) { const d = this.near(q), was = q.on; if (d > AWAY + 20 && !was) continue; q.on = this.open(q) && d < (was ? AWAY : SEEN + 12); if (!q.on && !was) continue; this.staff(q, this.ctx.quiet || (!was && d > 60), dt); if (!q.on) { for (const k of [...q.wait]) this.leave(k); continue; } if (this.ctx.quiet || (!was && d > 60) || (still(dt) && this.bare(q, d))) this.gather(q); else if (q.more > 0 && (d > 60 || q.more > 2)) { q.more--; this.gather(q, true); } else this.call(q, dt); if (q.t >= 0) q.t += dt * q.pace; }
     for (let k = 0; k < MAX; k++) { const g = this.guests[k]!; if (g.state !== DINER.Free || g.dish) this.guest(k, dt); }
   }
 }

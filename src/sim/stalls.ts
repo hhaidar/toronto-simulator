@@ -9,7 +9,7 @@ import { truckRush } from '../shared/food-trucks.ts';
 import type { Ctx } from './ctx.ts';
 import { PASS, PS, type Peds } from './peds.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp, clamp01, hash2, hypot } from './util.ts';
+import { Rand, clamp, clamp01, hash2, hypot, still } from './util.ts';
 import { CART_SPOTS, cooks, fetching, hasCook, newVan, refit, serves, vanOpen, vanSpots, vanWays, type Spots, type Van } from './vans.ts';
 
 /** Customers at once, those who walk on with food in the hand, and from how far one sees any of this. */
@@ -182,12 +182,12 @@ export class Stalls {
     for (const q of this.list) {
       q.at = -1; if (q.van) { q.van.at = q.van.ready = q.van.pick = -1; q.van.orders.length = 0; } q.wait.length = 0; q.front = q.side = -1; q.next = 2 + 5 * this.rnd.next(); this.open(q, true); if (this.staff(q, true) >= 0) this.gather(q); }
   }
-  /** While the streets are being filled the line is simply there. */
+  /** While the streets are being filled the line is simply there, and so it is for whoever comes there in a city that stands still. */
   private gather(q: Stall): void {
     if (this.near(q) > SEEN) return; const F = this.folk, n = this.wanted(q); for (let j = q.wait.length; j < n; j++) { const k = this.guest(0, MAX); if (k < 0) break; const x = q.line[j * 2]!, z = q.line[j * 2 + 1]!, i = F.hire(x, z, 0, 0, 0, F.someone(x, z, true)); if (i < 0) { this.room(); break; } const g = this.take(k, q, i, GUEST.Line); g.place = j; q.wait.push(k); this.queue(g, q, j); F.yaw[i] = clamp(Math.atan2(x - this.X, z - this.Z), -4, 4); }
   }
   update(dt: number): void {
-    for (const q of this.list) { this.open(q, false); const quiet = this.ctx.quiet, i = this.staff(q, quiet); if (i < 0) { if (q.step) q.step = STEP.Free; continue; } if (quiet) this.gather(q); else if (this.near(q) < SEEN) this.call(q, dt); this.work(q, i, dt); }
+    for (const q of this.list) { this.open(q, false); const quiet = this.ctx.quiet, i = this.staff(q, quiet); if (i < 0) { if (q.step) q.step = STEP.Free; continue; } if (quiet || (still(dt) && this.near(q) > 75)) this.gather(q); else if (this.near(q) < SEEN) this.call(q, dt); this.work(q, i, dt); }
     for (let k = 0; k < this.guests.length; k++) { const g = this.guests[k]!; if (g.state !== GUEST.Free || g.food) this.customer(k, dt); }
   }
 }

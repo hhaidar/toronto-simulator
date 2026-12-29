@@ -70,7 +70,7 @@ const NOWHERE = (r: Ride): string => `No room for ${one(called(r))} here. Try a 
 /** Light from a street lamp on the face of whoever sits in a bin: where there is less nobody would see it. And how dark it is when it comes, from 0 to 1. */ const BRIGHT = 0.08, DUSK = 0.6;
 /** Seconds that the helicopter has been on its way already when it shows nowhere: somebody waits for it. */ const AHEAD = 45;
 
-/** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean }
+/** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean; /** On the tour: where it began. */ before: Simulation['before']; /** The number of the vehicle somebody sat in, or 0, and whether it came from here. */ car: number; ours: boolean }
 interface Look { x: number; z: number; yaw: number; pitch: number }
 
 export class Backstage implements StageApi {
@@ -125,12 +125,14 @@ export class Backstage implements StageApi {
     const step = (now: number): void => { if (me !== this.turns || p.mode !== mode || Math.abs(p.yaw - y) + Math.abs(p.pitch - q) > 1e-3) return; const t = Math.max(0, Math.min(1, (now - from) / long)), e = t * t * (3 - 2 * t); p.look((y = y0 + by * e), (q = q0 + up * e)); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
   }
   private turns = 0;
+  /** Away with a vehicle; whoever sits in it is about to get another one. */
+  private scrap(o: Own): void { const l = this.sim.world.sim!.own; if (o.driven) this.sim.drive.eject(); const i = l.list.indexOf(o); if (i >= 0) l.drop(i); this.mine.delete(o.id); }
   /** Into the driver's seat, right here; whoever is driving something else gets this instead. */
   private wheel(r: Ride, tint: number): Said {
     const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider, st = s.state, tour = p.mode === 'tour', old = s.drive.own, high = !old && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, z] = old ? [old.x, old.z] : high ? this.below(st.x, st.y, st.z, st.yaw, tour ? s.tour.pitch : p.pitch) : [p.x, p.z], y = old?.y ?? (high ? 0 : Math.max(0, p.feet)), yaw = old?.yaw ?? st.yaw;
     const want = (q: { x: number; y: number; z: number }): Own | null => sim.berths.put({ type: r.type, ...q, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id }, this.ground, tint); let o = want({ x, y, z }); if (!o) { const q = sim.berths.street(x, z); o = q && want(q); } /* (whoever wants to drive gets to a street, also from the tower, from an island or out of the tour over the lake) */ if (!o) return no(NOWHERE(r));
     if (tour || Math.hypot(o.x - p.x, o.z - p.z) > ELSEWHERE) this.note();
-    if (old) { s.drive.eject(); const i = sim.own.list.indexOf(old); if (i >= 0) sim.own.drop(i); this.mine.delete(old.id); }
+    if (old) this.scrap(old);
     this.mine.add(o.id); s.arrive({ x: o.x, z: o.z, yaw: o.yaw, level: o.y }); s.drive.board(o); s.moved(); return yes(s.state.touch.on || s.state.pad.on ? `${r.bike ? 'On' : 'At the wheel of'} ${one(called(r))}` : r.bike ? 'W to pedal, E to get off' : 'W to go, E to get out');
   }
   /** Where somebody looks who is in the air or on a roof: a spot on open ground, no farther away than one can still make out a car. */
@@ -146,12 +148,16 @@ export class Backstage implements StageApi {
   // --- the way back
   begin(): void { this.trail.length = 0; }
   /** Called before every jump to another place. */
-  note(sky = false): void { const s = this.sim; if (!this.ready) return; this.trail.push({ name: s.player.mode === 'tour' ? 'the tour' : s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky }); if (this.trail.length > 20) this.trail.shift(); }
+  note(sky = false): void { const s = this.sim; if (!this.ready) return; const tour = s.player.mode === 'tour', o = s.drive.own; this.trail.push({ name: tour ? 'the tour' : s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky, before: tour ? s.before : null, car: o?.id ?? 0, ours: !!o && this.mine.has(o.id) }); if (this.trail.length > 20) this.trail.shift(); }
   get way(): string { return this.trail.at(-1)?.name ?? ''; }
   back(): Said {
     const q = this.trail.pop(), s = this.sim, v = q?.visit; if (!q || !v?.spot) return no('You have not been anywhere else yet.'); const d = s.director, { car, ...spot } = v.spot;
     if (q.sky) { d.setSeason(v.season); d.setWeather(v.weather, true); if (v.auto) d.setWeather('auto'); Object.assign(d.env, { day: v.day, date: v.date, mood: v.mood, draw: v.draw }); d.setHour(v.hour); s.world.encounters?.stop(); }
-    const own = car && s.world.sim?.own.list.find((o) => !o.driven && !o.loose && o.type === car.type && o.tint === car.tint && Math.hypot(o.x - spot.x, o.z - spot.z) < 6); s.go({ ...spot, ...(own ? {} : { car }) }); if (own) s.drive.board(own); if (v.mode !== 'tour') return yes(`Back at ${q.name}`); s.setMode('tour'); return yes('Back on the tour');
+    if (v.mode === 'tour') { s.setMode('tour'); s.before = q.before; s.moved(); return yes('Back on the tour'); }
+    // the car they had then comes along from wherever it is now: there are no two of it; whoever still sits in it, right there, stays put
+    const D = s.drive, l = s.world.sim!.own.list, near = (o: Own): boolean => !o.loose && Math.hypot(o.x - spot.x, o.z - spot.z) < 6, same = l.find((o) => o.id === q.car), done = yes(`Back at ${q.name}`); if (same && near(same) && same === D.own) { s.moved(); return done; } if (same && !near(same)) this.scrap(same);
+    const own = car && l.find((o) => !o.driven && (o.id === q.car || (o.type === car.type && o.tint === car.tint)) && near(o)); s.go({ ...spot, ...(own ? {} : { car }) }); if (own) D.board(own);
+    const now = D.own?.id ?? 0; if (now && now !== q.car) { if (q.ours) this.mine.add(now); for (const t of this.trail) if (t.car === q.car) t.car = now; } return done;
   }
   link(): string {
     const s = this.sim, u = new URL(location.pathname, location.origin), q = u.searchParams, r = (n: number, d: number): string => String(+n.toFixed(d)), d = s.director; if (SHEET.id !== 'downtown') q.set('sheet', SHEET.id); if (!this.ready) return u.href;

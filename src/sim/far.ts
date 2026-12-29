@@ -16,7 +16,7 @@ import { CAR_DENSITY, cars, homeward, onRoads, pickCar, taxiPlace } from './dema
 import { older } from './older.ts';
 import { EXOTIC, rare } from './rare.ts';
 import { DIMS, VT } from './types.ts';
-import { Rand, clamp, hypot } from './util.ts';
+import { Rand, clamp, hypot, looking, still } from './util.ts';
 
 /** Seconds between two looks at a lane. */ const BEAT = 0.25;
 /** Times are handed to the graphics chip in 1/1024 s, sixteen bits of them. */ export const TICK = 1024, WRAP = 64;
@@ -63,6 +63,7 @@ export class Far {
   /** Is there room in the records for a change of lane that takes its time? (Elements have to fit into fourteen bits; on a larger map people change lanes at once.) */ readonly sways: boolean;
   /** The lane that somebody is still on the way over from, and since when. */ private readonly over: Int32Array; private readonly overT: Float64Array;
   /** Who was handed over last; per detailed vehicle the lane of ours, + 1, at the end of which it was. */ private handed = -1; private readonly gate: Int32Array;
+  /** Those who have just gone over to the detailed simulation, if the city stands still or in gridlock: see CitySim.untangle. */ readonly arrived: number[] = []; private halt = false;
   /** Told about buses that change over. */ onBus: ((by: number) => void) | null = null;
 
   /** Gridlock: share of a full street that those further away get, because there is not room for everybody. */ private fit = 1; private packedNear = 0; private packedFar = 0;
@@ -232,9 +233,9 @@ export class Far {
   private fillTrams(): void {
     const T = this.table; if (!T) return; while (this.rails.length) this.remove(this.rails[0]!); T.routes.forEach((r, q) => { if (!this.net.lines[q]?.el.length) return; const D = T.spacing(q); for (let at = (r.rimStart ? 5 : 75) + this.rnd.next() * D; at < r.n - (r.rimEnd ? 40 : 110); at += D * this.rnd.range(0.85, 1.15)) this.startTram(q, at, 90); this.nextCar[q] = this.now + (this.rnd.next() * D) / 5; });
   }
-  private runTrams(): void {
-    const T = this.table; if (!T) return; for (let j = this.rails.length - 1; j >= 0; j--) { const i = this.rails[j]!; if (i !== undefined && this.now - this.t[i]! >= BEAT) this.tram(i); }
-    const q = this.trial++ % T.routes.length, l = this.net.lines[q]!; if (this.now > this.nextCar[q]! && l.el.length) { const D = T.spacing(q); this.nextCar[q] = this.now + (D / 5) * this.rnd.range(0.8, 1.2); const p = this.net.p0[l.el[0]!]!; if (hypot(this.net.X[p]! - this.ctx.cx, this.net.Z[p]! - this.ctx.cz) > 620) this.startTram(q, T.routes[q]!.rimStart ? 5 : 75, 60); }
+  private runTrams(halt = false): void {
+    const T = this.table; if (!T) return; for (let j = this.rails.length - 1; j >= 0; j--) { const i = this.rails[j]!; if (i !== undefined && (halt ? (j + this.trial) % 15 === 0 : this.now - this.t[i]! >= BEAT)) this.tram(i); }
+    const q = this.trial++ % T.routes.length; if (halt) return; const l = this.net.lines[q]!; if (this.now > this.nextCar[q]! && l.el.length) { const D = T.spacing(q); this.nextCar[q] = this.now + (D / 5) * this.rnd.range(0.8, 1.2); const p = this.net.p0[l.el[0]!]!; if (hypot(this.net.X[p]! - this.ctx.cx, this.net.Z[p]! - this.ctx.cz) > 620) this.startTram(q, T.routes[q]!.rimStart ? 5 : 75, 60); }
   }
   private trial = 0;
 
@@ -281,7 +282,7 @@ export class Far {
   /** One of ours goes over to the detailed simulation, front bumper at s of element e. */
   private hand(i: number, e: number, s: number): boolean {
     const tr = this.tr; let type = this.type[i]!; if (EXOTIC.has(type) || type === VT.Fastback) for (let w = 0; w < tr.hi; w++) if (tr.alive[w] && tr.type[w] === type) { type = type === VT.Fastback ? VT.Crossover : VT.Sedan; break; } // never two of the rare ones close together
-    const tint = this.tint[i]!, v = this.v[i]!, w = tr.spawn(type, e, s, v); this.remove(i); if (w < 0) return false; this.handed = w; this.gate[w] = 0; tr.came[w] = 1; tr.tint[w] = tint; tr.lampAt[w] = (((Math.floor(tint * 64) + 0.5) / 64) * 7.31) % 1; if (type === VT.Taxi) tr.hired[w] = tint < 0.4 ? 0 : tr.hired[w] || 1; if (type === VT.Bus) this.onBus?.(1); return true;
+    const tint = this.tint[i]!, v = this.v[i]!, w = tr.spawn(type, e, s, v); this.remove(i); if (w < 0) return false; this.handed = w; if (this.halt || this.ctx.grid) this.arrived.push(w); this.gate[w] = 0; tr.came[w] = 1; tr.tint[w] = tint; tr.lampAt[w] = (((Math.floor(tint * 64) + 0.5) / 64) * 7.31) % 1; if (type === VT.Taxi) tr.hired[w] = tint < 0.4 ? 0 : tr.hired[w] || 1; if (type === VT.Bus) this.onBus?.(1); return true;
   }
   /** Nobody of the others (streetcars, mostly) is where somebody is to be put on lane l. */
   private room4(l: number, s: number, len: number): boolean { const tr = this.tr; for (let e = tr.elRear[l]!; e >= 0; e = tr.enAhead[e]!) { const w = tr.enV[e]!, f = tr.odo[w]! - tr.enBase[e]!; if (f > s - len - 1 && f - tr.len[w]! < s + 1) return false; } return true; }
@@ -364,13 +365,15 @@ export class Far {
   private fits(): void { if (this.ctx.grid) this.fit = clamp((this.cap * 0.94 / Math.max(0.1, this.level) - this.packedNear) / Math.max(1, this.packedFar), 0.05, 1); this.packedNear = this.packedFar = 0; }
   /** Lane l is needed in detail at once, whoever drives on it: a jam begins there. */
   call(l: number): void { for (const m of this.side(l)) if (this.owner[m] === 1) this.toNear(m); }
+  /** Where the city stands still nobody moves, comes or goes, but whoever goes on in it must not get to streets that are still ours: they change hands as quickly as ever. */
   update(dt: number): void {
-    this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * dt) / BEAT)); this.strays(); this.runTrams();
+    const halt = (this.halt = dt > 0 && still(dt)), beat = halt ? 0 : BEAT; if (!this.ctx.quiet) this.arrived.length = 0; this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * looking(dt)) / BEAT)); this.strays(); this.runTrams(halt);
     for (let q = 0; q < many; q++) {
       const l = this.lanes[this.cursor]!; if (++this.cursor >= N) { this.cursor = 0; const old = this.close; this.close = this.nextClose; this.nextClose = old; old.length = 0; this.closeLack = 1 - this.closeHas / Math.max(1, this.closeWant); this.closeWant = this.closeHas = 0; this.all = this.sum; this.sum = 0; this.fits(); const near = tr.count - tr.trams - this.bikes, room = this.budget - this.bikes * 0.6; this.reach = clamp(this.reach + (near > room ? -9 : near < room * 0.88 ? 4 : 0), NEAR, FAR); }
-      this.pull(l); this.settle(l, false); if (this.owner[l] !== 1) { this.nextClose.push(l); this.closeWant += this.most(l); this.closeHas += tr.elN[l]!; this.stuck[l] = this.standing(l) ? this.stuck[l]! + BEAT : Math.max(0, this.stuck[l]! - 4 * BEAT); tr.need[l] = clamp((this.want(l) + 0.6) / (tr.elN[l]! + 0.6), 0.3, 3); continue; }
-      tr.need[l] = this.packed(l) ? 0.08 : clamp((this.want(l) + 0.6) / (this.n[l]! + 0.6), 0.2, 3); this.balance(l, BEAT, false); if (this.front[l]! >= 0) this.visit(l);
+      this.pull(l); this.settle(l, false); if (this.owner[l] !== 1) { this.nextClose.push(l); this.closeWant += this.most(l); this.closeHas += tr.elN[l]!; this.stuck[l] = this.standing(l) ? this.stuck[l]! + beat : Math.max(0, this.stuck[l]! - 4 * beat); tr.need[l] = clamp((this.want(l) + 0.6) / (tr.elN[l]! + 0.6), 0.3, 3); continue; }
+      tr.need[l] = this.packed(l) ? 0.08 : clamp((this.want(l) + 0.6) / (this.n[l]! + 0.6), 0.2, 3); if (halt) continue; this.balance(l, BEAT, false); if (this.front[l]! >= 0) this.visit(l);
     }
+    this.halt = false;
   }
   /** The clock was set to another hour, or the world begins: the right number everywhere at once, then `seconds` of driving so that queues and platoons are there. Says `yield` where it can stop for a moment. */
   *filling(seconds = 60, beat = 0.5): Generator<undefined, void> {

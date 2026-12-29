@@ -55,7 +55,7 @@ export interface Ears { readonly length: number; push(b: Bang): unknown }
 /** An instance that goes along with a body. */
 interface Part { model: number; slot: number; /** Its origin from the centre of mass, and its own angles, both as the body's axes were. */ x: number; y: number; z: number; yaw: number; pitch: number; /** Its 16 words as they were. */ was: Uint32Array | null; strayed: number; /** Out of another model. */ cut: boolean }
 interface Fallen { body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto. */ shape: Block | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean; /** What it looks like as soon as it has hit the ground. */ breaks?: Pool }
-interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[] }
+interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[]; /** It fell by itself, and nobody has driven into it yet. */ alone?: boolean }
 /** Pieces of the sets that there is one of in the model of a whole table. */
 interface Pool { model: number; first: number; n: number; used: Uint8Array; kind: number }
 export interface Piece { id: 'piece.table' | 'piece.chair' | 'piece.high' | 'piece.stool'; look: string; x: number; z: number; yaw: number }
@@ -97,7 +97,7 @@ export class Knocked {
   drop(whole: string, broken: string, x: number, y: number, z: number, yaw: number, v: readonly [number, number, number], spin: readonly [number, number, number], drag: number): Drop | null {
     const p = this.pools.get(whole), w = this.pools.get(broken), k = p?.used.indexOf(0) ?? -1; if (!p || !w || k < 0 || !w.used.includes(0)) return null; const f = this.o.floats, u = this.o.uints, a = (p.first + k) * 16; p.used[k] = 1;
     f[a] = f[a + 4] = x; f[a + 1] = f[a + 5] = y; f[a + 2] = f[a + 6] = z; f[a + 3] = f[a + 7] = yaw; f[a + 8] = f[a + 9] = 1; f[a + 10] = f[a + 15] = 0; u[a + 11] = 0; u[a + 12] = 0xffffff; u[a + 13] = 0; f[a + 14] = 0.5;
-    const g: Group = { entry: -1, all: [], age: 0, parked: [], x, z, pool: [{ p, k }] }; this.groups.push(g); this.show(p); const q = this.body(g, p.kind, -1, p.first + k), b = q.body; q.breaks = w; b.drag = drag; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin;
+    const g: Group = { entry: -1, all: [], age: 0, parked: [], x, z, pool: [{ p, k }], alone: true }; this.groups.push(g); this.show(p); const q = this.body(g, p.kind, -1, p.first + k), b = q.body; q.breaks = w; b.drag = drag; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin;
     return { body: b, there: () => this.groups.includes(g) };
   }
   /** What fell as one of these pieces is gone at once, whoever looks. */
@@ -222,7 +222,7 @@ export class Knocked {
     // out the shortest way; from the bonnet and the roof it slides off to a side
     const ways = [hl - fmin, fmax + hl, hw - lmin, lmax + hw, up + 0.05]; let k = 0; for (let i = 1; i < 5; i++) if (ways[i]! < ways[k]!) k = i; const deep = min(0.5, k === 4 ? up : ways[k]!), side = (c * (dx + X) - s * (dz + Z)) / hw; let nx = k === 0 ? -s : k === 1 ? s : k === 2 ? c : k === 3 ? -c : c * side * 0.5 + s * 0.3, nz = k === 0 ? -c : k === 1 ? c : k === 2 ? -s : k === 3 ? s : -s * side * 0.5 + c * 0.3, ny = k === 4 ? 1 : 0; if (k === 4) { const l = hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
     const px = b.x + X, pz = b.z + Z; let [ux, uz] = m ? m.at(px, pz) : [-s * speed, -c * speed]; const vn = (ux - b.vx) * nx + (uz - b.vz) * nz; if (deep < 0.02 && vn < 0.08) return; const thin = min(0.2, b.slim), tight = deep > thin, held = m !== null && k < 4 && b.wall > 0 && b.wallX * nx + b.wallZ * nz < -0.3 && b.against(this.c); if (held) { b.wall = 0.25; if (tight) { m!.x -= nx * (deep - thin); m!.z -= nz * (deep - thin); } if (ux * nx + uz * nz < 0.02) return; }
-    if (!b.awake) b.wake(); if (vn > 0.4) b.t = min(b.t, 1.2);
+    if (m) q.group.alone = false; if (!b.awake) b.wake(); if (vn > 0.4) b.t = min(b.t, 1.2);
     if (m && held) { // squeezed against something solid: it slips off to a side if it can, and the car is slowed down; when it cannot get any thinner the car stops
       const w = ux * nx + uz * nz; q.pin = max(q.pin, w); if (w > 0) { const arm = (pz - m.z) * nx - (px - m.x) * nz, j = min(1.02 * w, tight ? Infinity : 0.4) / (1 / m.mass + (arm * arm) / m.turns); m.hit(px, pz, -nx * j, -nz * j); if (w > 0.8 && out) this.noise(q, w, out); }
       const t = (b.wallX * nz - b.wallZ * nx > 0 ? -1 : 1) * min(3, 0.4 + max(0, w) * 0.3); b.vx = b.vx * 0.5 + nz * t * 0.5; b.vz = b.vz * 0.5 - nx * t * 0.5; return;
@@ -235,14 +235,15 @@ export class Knocked {
 
   // ------------------------------------------------------------------------------------------------ every frame
   /** Lets them fall, writes where they are, and puts them back where nobody looks. `unseen`: does nobody see that place? */
-  update(dt: number, v: VehicleState | null, mine: number, cam: { x: number; z: number }, unseen: (x: number, z: number) => boolean): void {
-    this.v = v; this.mine = mine; if (dt <= 0) { if (!this.held) for (const g of this.groups) for (const q of g.all) if (q.body.awake) this.write(q); this.held = true; return; } this.held = false; if (!this.groups.length) return; dt = min(dt, 0.066); const n = max(1, Math.ceil(dt * 118)), h = dt / n; let changed = false;
-    for (const g of this.groups) { g.age += dt; for (const q of g.all) {
-      const b = q.body; q.heard -= dt; if (v && abs(b.x - cam.x) < 150 && abs(b.z - cam.z) < 150) for (let i = 0; i < v.count; i++) { const X = v.x[i]!, Z = v.z[i]!; if (abs(X - b.x) > 14 || abs(Z - b.z) > 14 || v.id[i] === mine || v.type[i] === VT.Cyclist || abs(v.y[i]! - b.y) > 2.5) continue; const D = DIMS[v.type[i]!]; if (D) this.shove(q, X, Z, v.y[i]!, sin(v.yaw[i]!), cos(v.yaw[i]!), D.length / 2, D.width / 2, TALL[v.type[i]!] ?? 1.45, null, v.speed[i]!, null); }
+  /** `real`: seconds for what the visitor has run into, however slowly time goes in the city. */
+  update(dt: number, v: VehicleState | null, mine: number, cam: { x: number; z: number }, unseen: (x: number, z: number) => boolean, real = dt): void {
+    this.v = v; this.mine = mine; if (dt <= 0) { if (!this.held) for (const g of this.groups) for (const q of g.all) if (q.body.awake) this.write(q); this.held = true; return; } this.held = false; if (!this.groups.length) return; let changed = false;
+    for (const g of this.groups) { const t = min(g.alone ? dt : real, 0.066), n = max(1, Math.ceil(t * 118)), h = t / n; g.age += t; for (const q of g.all) {
+      const b = q.body; q.heard -= t; if (v && abs(b.x - cam.x) < 150 && abs(b.z - cam.z) < 150) for (let i = 0; i < v.count; i++) { const X = v.x[i]!, Z = v.z[i]!; if (abs(X - b.x) > 14 || abs(Z - b.z) > 14 || v.id[i] === mine || v.type[i] === VT.Cyclist || abs(v.y[i]! - b.y) > 2.5) continue; const D = DIMS[v.type[i]!]; if (D) this.shove(q, X, Z, v.y[i]!, sin(v.yaw[i]!), cos(v.yaw[i]!), D.length / 2, D.width / 2, TALL[v.type[i]!] ?? 1.45, null, v.speed[i]!, null); }
       if (q.on?.body.awake) { q.on = null; b.wake(); } if (!b.awake) { if (q.last) { q.last = false; this.write(q); this.settle(q); changed = true; } continue; }
       if (!q.last) { q.last = true; q.shape = null; changed = true; } for (let i = 0; i < n && b.awake; i++) b.step(h, this.c); if (q.breaks && b.struck) this.shatter(q); if (b.wall > 0) this.pass(q); q.pin *= 0.8; if (b.y < -4) b.awake = false; this.write(q);
     } }
-    this.apart(); if ((this.wait -= dt) < 0) { this.wait = 0.5; for (let i = this.groups.length - 1; i >= 0; i--) { const g = this.groups[i]!; if (g.all.every((q) => !q.body.awake && !q.last) && (g.all[0]!.body.mode === MODE.Bend || this.may(g, cam, unseen))) { this.stand(i); changed = true; } } this.eyes = { cam, unseen }; }
+    this.apart(); if ((this.wait -= min(real, 0.066)) < 0) { this.wait = 0.5; for (let i = this.groups.length - 1; i >= 0; i--) { const g = this.groups[i]!; if (g.all.every((q) => !q.body.awake && !q.last) && (g.all[0]!.body.mode === MODE.Bend || this.may(g, cam, unseen))) { this.stand(i); changed = true; } } this.eyes = { cam, unseen }; }
     if (changed) { this.turned++; this.lying.length = 0; for (const g of this.groups) for (const q of g.all) if (!q.body.awake && q.body.high - q.body.low > 0.24 && q.body.low < 2.5) this.lying.push(q.body.x, q.body.z, min(0.85, max(q.body.slim, q.body.half * 0.7)), q.body.low); }
   }
   private eyes: { cam: { x: number; z: number }; unseen: (x: number, z: number) => boolean } | null = null;

@@ -5,7 +5,7 @@ import { truckRoom } from '../shared/food-trucks.ts';
 import { CURB_H, worldGrid } from '../shared/geo-ref.ts';
 import type { Ctx } from './ctx.ts';
 import { DIMS, VT, type VehicleState } from './types.ts';
-import { Buckets, along, clamp, hash2, hypot, polyLength } from './util.ts';
+import { Buckets, along, clamp, hash2, hypot, looking, polyLength } from './util.ts';
 import { mixColours } from './colours.ts';
 import { PURRARI_SHARE } from '../shared/paint.ts';
 import { EXOTIC, garaged, parkRare } from './rare.ts';
@@ -80,7 +80,7 @@ export class Parked {
   lend(s: number, on: boolean): void { if (on) { if (!this.lent.has(s)) this.lent.set(s, this.rank[s]!); this.rank[s] = 2; const k = this.shown.indexOf(s); if (this.on[s] && k >= 0 && k < this.n) { this.on[s] = 0; this.shown[k] = this.shown[--this.n]!; } } else if (this.lent.has(s)) { this.rank[s] = this.lent.get(s)!; this.lent.delete(s); } }
   /** Choose the slots to show: near and visible first; changes only happen out of sight. */
   update(room: number, now: boolean): void {
-    if (!now && (this.wait -= this.ctx.dt) > 0) return; this.wait = 0.3;
+    if (!now && (this.wait -= looking(this.ctx.dt)) > 0) return; this.wait = 0.3;
     const c = this.ctx, { cell: G, x0, z0, w: W, h: H } = Parked.GRID, max = Math.min(room, this.shown.length), i0 = clamp(Math.floor((c.cx - x0 - REACH) / G), 0, W - 1), i1 = clamp(Math.floor((c.cx - x0 + REACH) / G), 0, W - 1), j0 = clamp(Math.floor((c.cz - z0 - REACH) / G), 0, H - 1), j1 = clamp(Math.floor((c.cz - z0 + REACH) / G), 0, H - 1);
     if (now) { for (let k = 0; k < this.n; k++) this.on[this.shown[k]!] = 0; this.n = 0; }
     // out: too far away, or more than there is room for

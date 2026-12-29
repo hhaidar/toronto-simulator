@@ -38,7 +38,7 @@ export class Simulation implements SimApi {
   readonly touch: Touch; readonly pad = new Pad(() => { this.touch.away(); void this.sound?.resume(); });
   private sound: SoundLike | null = null;
   private readonly listeners: (() => void)[] = [];
-  private last = 0; private before: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
+  private last = 0; /** Where somebody was before the tour. */ before: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
   private cpu = 0; private fps = 60; /** Factor on the distances of all levels of detail, on its way to the one the quality asks for. */ private lod = 1;
 
   /** `mapData` may be on its way already: the start screen draws its plan from it. */
@@ -99,7 +99,7 @@ export class Simulation implements SimApi {
   private frame(raw: number): void {
     const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30)), /** The city stands still, but the visitor goes on, and so does what takes them along: a vehicle, an elevator, the tour. */ still = !s.pace && !s.photo, mine = still ? dt : live; if (s.pace) this.stir = 0;
     if (live) this.director.update(live);
-    p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (still && D.on) w.alone(() => D.update(mine, this.director.env)); else if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
+    p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (still) w.alone(() => D.update(mine, this.director.env)); /* (on foot too: what they have pushed still slides) */ else if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
     if (p.mode === 'tour') { if (this.tour.update(mine)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
     const c = cam.getPosition(); if (Math.hypot(c.x - s.x, c.z - s.z) > 90) this.stir = STIR; const env = this.director.env, prof = this.engine.device.gpuProfiler as unknown as { _frameTime?: number };
     if (!this.fixedScale) { this.quality.window = this.windowPixels(); if (this.quality.update(prof._frameTime ?? 0, interval, dt, this.cpu)) { this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); } w.renderer.scale = this.quality.scale; w.renderer.base = this.quality.pixels; w.renderer.output = this.quality.output;

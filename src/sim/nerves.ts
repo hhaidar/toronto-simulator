@@ -7,7 +7,7 @@ import { landAt } from '../shared/land.ts';
 import { BEAST, WILD_MAX, type WildState } from './beasts.ts';
 import type { Ctx } from './ctx.ts';
 import { ACT, VT, type PedState, type VehicleState } from './types.ts';
-import { clamp, hypot, smooth, yawOf } from './util.ts';
+import { clamp, hypot, smooth, still, yawOf } from './util.ts';
 import { lowDown } from './spare.ts';
 
 /** How much a bird minds: not at all, a head goes up, it steps aside, it takes off. */
@@ -42,7 +42,7 @@ export class Nerves {
   /** Once per frame. */
   sense(c: Ctx, dt: number): void {
     const dx = c.x - this.x, dy = c.y - this.y, dz = c.z - this.z; const m = hypot(hypot(dx, dz), dy); if (!(m < 3 + 60 * dt) || (m > 1 && m > (2 * this.speed + 12) * dt)) { this.start(c, 1.2); return; } // (nobody gets that fast from one frame to the next)
-    this.x = c.x; this.y = c.y; this.z = c.z; if (dt < 1e-4) return; /* (everything stands still but the player) */ this.hush -= dt; this.leapt -= dt; const k = 1 - Math.exp(-dt * 9); this.vx += (dx / dt - this.vx) * k; this.vy += (dy / dt - this.vy) * k; this.vz += (dz / dt - this.vz) * k;
+    this.x = c.x; this.y = c.y; this.z = c.z; if (still(dt)) return; /* (everything stands still but the player) */ this.hush -= dt; this.leapt -= dt; const k = 1 - Math.exp(-dt * 9); this.vx += (dx / dt - this.vx) * k; this.vy += (dy / dt - this.vy) * k; this.vz += (dz / dt - this.vz) * k;
     this.speed = hypot(hypot(this.vx, this.vz), Math.max(0, Math.abs(this.vy) - 1.2)); this.still = this.speed < 0.3 ? this.still + dt : this.speed > 1 ? 0 : Math.max(0, this.still - dt * 4);
     // a jump: up faster and further than any kerb or stair takes one, and not high above the ground
     if (dy > 1.2 * dt && c.y - landAt(c.x, c.z) < 4) { if ((this.rise += dy) > 0.27) { this.leapt = 0.4; this.rise = 0; } } else this.rise = 0;

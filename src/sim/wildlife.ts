@@ -17,7 +17,7 @@ import { Den } from './den.ts';
 import { Dogs, FLANK } from './dogs.ts';
 import { Flocks, shadesOf, wallLines, wallsOf } from './flocks.ts';
 import { ACT, type PedState, type VehicleState } from './types.ts';
-import { Mask, Rand, TAU, boundsOf, clamp, hash2, hypot, smooth, wrap, yawOf } from './util.ts';
+import { Mask, Rand, TAU, boundsOf, clamp, hash2, hypot, looking, smooth, wrap, yawOf } from './util.ts';
 import { lowDown } from './spare.ts';
 
 export { BEAST, DOES, DOG_MAX, WILD_MAX, type WildState } from './beasts.ts';
@@ -165,7 +165,7 @@ export class Wildlife {
   // -------------------------------------------------------------------------------------------------------- every frame
 
   update(dt: number, peds: PedState, cars: VehicleState | null = null): void {
-    const c = this.c, s = this.state; this.frame++; if (dt <= 0) return; if ((this.look -= dt) < 0) { this.look = 0.5; this.wakeUp(false); }
+    const c = this.c, s = this.state; this.frame++; if (dt <= 0) return; if ((this.look -= looking(dt)) < 0) { this.look = 0.5; this.wakeUp(false); }
     if (c.playerOn) { const m = hypot(c.px - this.lastX, c.pz - this.lastZ), v = m > 3 ? 0 : m / dt; this.fast += (Math.min(9, v) - this.fast) * Math.min(1, dt * 5); this.lastX = c.px; this.lastZ = c.pz; } else this.fast = 0;
     this.flocks.update(dt, peds, cars);
     for (let i = 0; i < OWN; i++) {

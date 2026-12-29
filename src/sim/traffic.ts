@@ -674,7 +674,7 @@ export class Traffic {
     for (let a = this.enAhead[this.vNew[v]!]!; a >= 0; a = this.enAhead[a]!) { const w = this.enV[a]!; if (w === v || (v === this.urgent && this.passes(v, w))) continue; const d = this.odo[w]! - this.enBase[a]! - this.len[w]! - s; this.closer(v === this.urgent && this.give[w] ? this.pullOut(v, d) : d, w); const q = this.enAhead[a]!; if (!this.enGhost[a] && (q < 0 || !this.enGhost[q])) break; }
     // a lane change in progress: mind the old lane as well
     const g = this.ghost[v]!;
-    if (g >= 0 && this.wait[v]! < 6) { const a = this.enAhead[g]!; if (a >= 0 && this.enV[a] !== v) { const w = this.enV[a]!, d = this.odo[w]! - this.enBase[a]! - this.len[w]! - (this.odo[v]! - this.enBase[g]!); if (this.latA[v] !== 0 && Math.abs(this.latA[v]!) - Math.abs(this.lateral(v, this.odo[v]! + Math.max(0, d)) - this.bias[v]!) < (this.wid[v]! + this.wid[w]!) / 2 + 0.35) this.closer(d, w); } }
+    if (g >= 0 && this.wait[v]! < (this.grid ? 90 : 6) /* (in gridlock everybody stands that long, and the old lane gets on as well) */) { const a = this.enAhead[g]!; if (a >= 0 && this.enV[a] !== v) { const w = this.enV[a]!, d = this.odo[w]! - this.enBase[a]! - this.len[w]! - (this.odo[v]! - this.enBase[g]!); if (this.latA[v] !== 0 && Math.abs(this.latA[v]!) - Math.abs(this.lateral(v, this.odo[v]! + Math.max(0, d)) - this.bias[v]!) < (this.wid[v]! + this.wid[w]!) / 2 + 0.35) this.closer(d, w); } }
     const sl = this.sideLead[v]!;
     if (sl >= 0 && this.alive[sl]) {
       const on = this.el[sl]!, N = this.route[v * RT]!;
