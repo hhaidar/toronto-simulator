@@ -18,6 +18,7 @@ import { fetchCity, World } from './world.ts';
 import { createSoundscape, type SoundLike } from './sound.ts';
 import { sceneAhead } from '../render/ahead.ts';
 import { standAt } from '../render/late.ts';
+import { inSight } from '../shared/line.ts';
 import type { Visitor } from '../sim/metro-trains.ts';
 import { Pad } from './pad.ts';
 import { Driving } from '../drive/driving.ts';
@@ -90,7 +91,7 @@ export class Simulation implements SimApi {
     await new Promise<void>((done) => { const wait = () => (this.frames > (this.known || this.fixedScale ? 11 : 36) && !this.world.metro?.busy ? done() : requestAnimationFrame(wait)); wait(); });
     await this.steady();
     if (this.world.sim) this.world.sim.onChange = () => this.world.renderer.cut(0.5);
-    this.world.late.reveal(); this.world.objects.reveal(); this.world.squares?.reveal(); this.state.loading = 1; this.state.ready = true; this.changed(); void this.world.openStairs(); setTimeout(() => void tidyUp(), 4000);
+    inSight(); this.world.late.reveal(); this.world.objects.reveal(); this.world.squares?.reveal(); this.state.loading = 1; this.state.ready = true; this.changed(); void this.world.openStairs(); setTimeout(() => void tidyUp(), 4000);
   }
 
   /** Whoever enters must be able to walk at once. The graphics chip is still busy after the page itself is done, with programs and pictures, and then a picture takes a second: so this waits until some have come one after the other as they should, though never long. */

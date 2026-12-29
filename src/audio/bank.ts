@@ -4,6 +4,7 @@
  * within a blink. Nothing is ever copied: loops and takes are played out of the middle of the decoded file.
  */
 import { fetchFile } from '../shared/at.ts';
+import { lineFree } from '../shared/line.ts';
 import { LEAD, TAKES, type SoundName, type TakeInfo } from './takes.ts';
 
 export type { SoundName } from './takes.ts';
@@ -66,6 +67,7 @@ export class Bank {
   private decoder(rate: number): OfflineAudioContext { let d = this.decoders.get(rate); if (!d) this.decoders.set(rate, (d = new OfflineAudioContext(2, 1, rate))); return d; }
   /** What every street needs three at a time, the rest one by one, so that they never get in the way of anything else. What has files of its own, is wanted only at some places, or goes on without end (rain, crickets, a guitar: they fade in anyway) waits until somebody asks. */
   private async fetchAll(): Promise<void> {
+    await lineFree('sight'); // (nobody hears anything before there is something to see)
     const get = async (names: IterableIterator<Key>): Promise<void> => { for (const n of names) await this.bytes(n).catch(() => {}); }, first = this.keys(FIRST).values(); await Promise.all([get(first), get(first), get(first)]); await get((Object.keys(INFO) as SoundName[]).filter((n) => !INFO[n].split && !INFO[n].late && !INFO[n].loop).values());
   }
   /** Fetches all takes of a sound that will be wanted soon. */

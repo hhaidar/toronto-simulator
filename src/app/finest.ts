@@ -19,7 +19,7 @@ export class Finest {
   want(type: number, id: number, tint: number): void { this.request(this.kindOf(type, looksOf(id), tint)); }
   private request(kind: number): void {
     const m = this.models[kind]; if (LEAN || !m || this.asked.has(kind)) return; this.asked.add(kind);
-    buildFinest(m.v.id).then((p) => { this.obj.refine(m.model, p); this.ready.add(kind); }).catch((err: unknown) => console.warn('the vehicle stays as plain as the others:', err));
+    buildFinest(m.v.id).then(async (p) => { await this.obj.bring([m.model]); this.obj.refine(m.model, p); this.ready.add(kind); }).catch((err: unknown) => console.warn('the vehicle stays as plain as the others:', err));
   }
   /** Every frame, once the fleet has been written. `slot`: the instance of the vehicle with this number, or -1. */
   update(dt: number, own: Owned, slot: (id: number) => number, cam: { x: number; y: number; z: number }): void {

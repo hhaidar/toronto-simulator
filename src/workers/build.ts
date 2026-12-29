@@ -17,9 +17,7 @@ import type { PatiosFile } from '../shared/patios-types.ts';
 import { layWays, patioWalls } from '../sim/lay-ways.ts';
 import { buffersIn, packSim, type PackedSim } from '../sim/prebuilt.ts';
 import { openWays } from '../sim/ways.ts';
-import { Opened } from '../shared/dense.ts';
 import { fetchReady } from '../world/ready-fetch.ts';
-import { openHung } from '../world/ready-signs.ts';
 import { addRoadSigns } from '../world/roadsigns.ts';
 import type { RoadSignsFile } from '../world/roadsigns-types.ts';
 import { buildSignTiles, glazingOf, type SignsFile, type SignTile } from '../world/signs.ts';
@@ -28,6 +26,7 @@ import { squaresNear } from '../world/signs-near.ts';
 import type { Glazing } from '../world/fronts.ts';
 import { Cutter, type CutList } from '../world/cuts.ts';
 import { buffersOf, packGeo } from '../world/pack.ts';
+import type { Shelf } from '../world/shelf.ts';
 import type { PackedTile } from './extras.ts';
 import { insideAny } from '../world/rings.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
@@ -38,7 +37,7 @@ import { digStation } from '../world/metro-dig.ts';
 import { PEOPLE, readParts, type PeopleManifest } from '../world/people-assets.ts';
 
 export type PackedTree = Omit<ReturnType<typeof buildTrees>[number], 'wood' | 'leaves'> & { wood: ReturnType<typeof packGeo>[]; leaves: ReturnType<typeof packGeo>[] };
-export type PackedVehicle = Omit<VehicleModel, 'lods'> & { lods: ReturnType<typeof packGeo>[] };
+export type PackedVehicle = Omit<VehicleModel, 'lods'> & { lods: ReturnType<typeof packGeo>[]; /** where the finest of them comes from, if it is only an outline there */ near?: Shelf };
 export interface PackedSigns { tiles: PackedTile[]; pages: string[]; pageSize: number; glazing: Glazing; mats: ReturnType<typeof materialTable>; /** see signs-near.ts */ near: Float32Array<ArrayBuffer>; /** What hangs on posts and can come loose from the tiles, see world/cuts.ts. */ cuts: CutList | null }
 export interface PackedMap { sim: PackedSim; lake: Survey }
 /** Outlines in one list, and where each of them begins. */ interface Outlines { at: Uint32Array; pts: Float64Array }
@@ -68,8 +67,6 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     for (let k = 0; k < of; k++) { const cut = buildSignTiles(b, s, { skip: (q) => insideAny(clear, q.outer), columns: [k, of] }); if (road) addRoadSigns(cut, road, s, 120, [k, of], loose); if (loose) cuts = loose.list(cut); for (const t of cut) tiles.push({ x: t.x, z: t.z, lods: t.lods.map(packGeo) }); }
     const value: PackedSigns = { tiles, pages: s.pages, pageSize: s.pageSize, glazing: glazingOf(s), mats: materialTable(), near: LEAN ? new Float32Array(0) : squaresNear(tiles, b, s, 512), cuts }; return { value, transfer: [...tiles.flatMap((t) => t.lods).flatMap(buffersOf), value.near.buffer, ...(cuts ? [cuts.at.buffer as ArrayBuffer, cuts.ranges.buffer as ArrayBuffer] : [])] };
   },
-  /** The same where the build has hung them up already (world/ready-signs.ts). */
-  async hung(url: string) { const value = openHung(new Opened(await fetchReady(url))); return { value, transfer: [value.near.buffer, value.cuts.at.buffer as ArrayBuffer, value.cuts.ranges.buffer as ArrayBuffer] }; },
   /** Lanes, footpaths and shores. What the city adds, walls and heights, arrives through `port` later on. */
   async map({ port, seed }: { port: MessagePort; seed: number }) {
     const city = heard<Outlines & { heights: Float32Array }>(port); let shores: Shores | null = null; const sim = packSim(await layWays(seed, city.then(ringsOf), (s) => { shores = surveyShores(s); }));

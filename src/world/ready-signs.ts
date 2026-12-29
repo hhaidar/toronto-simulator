@@ -24,6 +24,10 @@ export interface Hung {
 interface Note { mats: Mat[]; tiles: number; levels: number; cards: number; common: number; stickers: Glazing['stickers']; colours: string[]; boards: number; numbers: number; places: number; things: number; moving: number }
 
 /** Where the shapes of a tile lie: file and number in it, for each of its levels. */
+/** The files of all that can be seen from a place, the nearest first: fine shapes up to 150 metres (and what is only a little farther, where few pixels are drawn), the others up to 900. */
+export function signsAround(tiles: readonly { x: number; z: number }[], { x, z }: { x: number; z: number }): string[] {
+  const l = new Map<string, number>(), add = (f: string, d: number): void => { if (d < (l.get(f) ?? Infinity)) l.set(f, d); }; for (const t of tiles) { const d = Math.hypot(t.x - x, t.z - z); if (d < 250) add(nearFile(t.x, t.z), d); if (d < 1150) add(farFile(t.x, t.z), d + 250); } return [...l].sort((a, b) => a[1] - b[1]).map(([f]) => f);
+}
 export function inFiles(tiles: readonly { x: number; z: number }[]): (readonly [file: string, k: number])[][] {
   const n = new Map<string, number>(), take = (f: string): readonly [string, number] => { const k = n.get(f) ?? 0; n.set(f, k + 1); return [f, k]; };
   return tiles.map(({ x, z }) => [take(nearFile(x, z)), take(nearFile(x, z)), take(farFile(x, z))]);

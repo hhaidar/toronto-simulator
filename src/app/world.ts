@@ -139,6 +139,7 @@ import { aside, breathe, each, inTurns, rest } from '../shared/breathe.ts';
 import { heavyThings } from '../shared/room.ts';
 import type { Engine } from './engine.ts';
 import { castAhead } from './cast.ts';
+import { looksOf } from '../sim/own.ts';
 import { adoptFleet, adoptSigns, adoptTrees, buildFleet, farLand, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
 import type { PackedVehicle } from '../workers/build.ts';
 import * as mod from './modules.ts';
@@ -172,6 +173,7 @@ const rgb8 = (c: readonly number[]) => (Math.round(c[0]! * 255) | (Math.round(c[
 export type CityFiles = Promise<{ buildings: BuildingsFile; streets: StreetsFile }>;
 export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets }; };
 
+/** Metres within which a car of usual length has to be there in its finest shape: that is drawn up to 16 metres away, and it may come nearer before the others are there. */ const BESIDE = 40;
 /** Vehicles that are solid for somebody on foot. */
 const SOLID: ReadonlySet<number> = new Set([VT.Sedan, VT.Hatch, VT.Suv, VT.Taxi, VT.Pickup, VT.Van, VT.BoxTruck, VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, VT.Police, VT.Ambulance, VT.Electric, VT.Crossover, VT.Fastback, VT.Supercar, VT.SuperGt, VT.FireEngine, VT.Chauffeur, VT.TallHatch]);
 
@@ -214,8 +216,8 @@ export class World {
     }
     const map = surveyMap(mod.SEED, data.then((d) => d.streets)), plantP = LEAN ? null : PLANTED ? readyPlants(siteP.ready!.opener) : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
-    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP, siteP.ready?.opener ?? null), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
-    const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
+    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(siteP.ready?.opener ?? null), signP = hangSigns(siteP.rings, packP, siteP.ready?.opener ?? null), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
+    const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP, siteP.ready?.near, signP.then((s) => s?.arrived)]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
     void here.then((p) => late.start(p));
     const { buildings, streets } = await data; if (waterSeen(streets, whereabouts())) soon('WaterLight'); this.buildings = buildings; this.streets = streets; const line = await metroP; if (line) this.metro = new Metro(line, mod.SEED);
     const parking = (this.parking = await Parking.load('/data/parking.json', streets));
@@ -329,7 +331,7 @@ export class World {
  passed('extras');
     // moving things get the slots at the end
     const worksFixed = obj.spare(WORKS_FIXED); this.interior = new Interior(obj); this.interior.navigator = new Navigator(device, r, data); this.trucks.reserve(); this.stands?.reserve(); this.serving = new Serving(obj, () => this.sim?.stalls ?? null, () => this.sim?.eateries ?? null); if (cn >= 0) this.lift.city = this.tower = new Tower(obj, cn, this.collider);
-    this.vehicleModels = vehicles.map((v) => ({ model: obj.addModel(`vehicle.${v.id}`, v.lods, { lodDist: [16, 55].map((d) => d * Math.max(1, v.length / 9)), maxDist: v.length > 15 ? 2500 : 520, shadow: 150 }), v }));
+    this.vehicleModels = vehicles.map((v) => ({ model: obj.addModel(`vehicle.${v.id}`, v.near ? [v.near, ...v.lods.slice(1)] : v.lods, { later: true, lodDist: [16, 55].map((d) => d * Math.max(1, v.length / 9)), maxDist: v.length > 15 ? 2500 : 520, shadow: 150 }), v }));
     await rest(); const parkedCars = new Map<number, number>(); parking?.place(obj, (x, z, r) => this.collider.circle(x, z, r), (t) => { let id = parkedCars.get(t); const v = vehicles[t]; if (id === undefined && v) parkedCars.set(t, (id = obj.addModel(`parked.${v.id}`, [v.lods[v.lods.length - 1]!], { maxDist: 240, shadow: 0 }))); return id ?? -1; });
     await rest(); this.bodies = vehicles.map((v, t) => (SOLID.has(t) ? reliefOf(v.lods[1] ?? v.lods[0]!, v.width / 2, v.length / 2) : null));
     await rest(); const umbrella = obj.addModel('umbrella', umbrellaModel(), { lodDist: [9, 30], maxDist: 130, shadow: 90 });
@@ -412,7 +414,12 @@ export class World {
 
   /** Everything that moves, then culling and uploads. `dt` = 0 freezes the world for a picture. */
   /** Puts everybody in the streets round the place where the visitor begins, in stretches, so that the first frame does not have to. */
-  async people(env: EnvState, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean }): Promise<void> { this.greet(cam); await this.sim?.prepare(cam, env); }
+  async people(env: EnvState, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean }): Promise<void> { this.greet(cam); await this.sim?.prepare(cam, env); void this.beside(cam); }
+  /** The vehicles beside the visitor get their finest shapes before anybody sees them; the others have time until the city is there. */
+  private async beside({ x, z }: { x: number; z: number }): Promise<void> {
+    const v = this.sim?.vehicles, near = new Set<number>(); if (!v) return; for (let i = 0; i < v.count; i++) { const t = this.fleet.kindOf(v.type[i]!, looksOf(v.id[i]!), v.tint[i]!), m = this.vehicleModels[t]; if (m && Math.hypot(v.x[i]! - x, v.z[i]! - z) < BESIDE * Math.max(1, m.v.length / 9)) near.add(m.model); }
+    await this.objects.bring([...near]);
+  }
   /** Nobody brakes for somebody on a roof, or below the street. */
   private greet(cam: { x: number; y: number; z: number; walking: boolean }): void { const up = cam.walking && (this.collider.sky?.up(cam.x, cam.z, cam.y - 1.6) ?? false); if (cam.walking && (up || cam.y < 2.45) && !(this.metro?.under && cam.y < 0.9)) this.sim?.setPlayer(cam.x, cam.z, up && cam.y > 4); else this.sim?.setPlayer(1e6, 1e6); }
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean; /** At the wheel: other vehicles are met as boxes there, not as things to climb on. */ driving?: boolean; /** The map or a menu lies over the street. */ covered?: boolean }, lodScale: number): void {

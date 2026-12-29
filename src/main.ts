@@ -44,7 +44,7 @@ async function boot(): Promise<void> {
   // A direct link skips the map. Keep the first card until the city has a frame to show.
   const direct = q.get('ui') === '0', first = direct ? document.getElementById('first') : null;
   const status = first?.querySelector('p');
-  if (!pocket) fetchFirst(); const files = fetchCity();
+  if (!pocket) fetchFirst(asked ?? PLACES[0]!); const files = fetchCity();
   if (!asked && q.get('darwin') === '1') {
     const f = ikea((await moving(files)).buildings);
     if (f) asked = { ...PLACES[0]!, x: f.door.x + 3.8 * f.nx + 0.65 * f.tx, z: f.door.z + 3.8 * f.nz + 0.65 * f.tz, yaw: Math.atan2(f.nx, f.nz), pitch: -0.455 };

@@ -139,7 +139,7 @@ export class CitySim {
     this.buses.update(dt); this.jams.update(dt); this.yields.update(); this.traffic.update(dt); this.kerb?.update(dt); this.trams.update(dt); this.trains.update(dt); this.flow.update(); this.far.bikes = this.flow.bikes; this.far.update(dt); this.patrol.update(); this.trail.update(dt, this.peds); this.folk.flapN = 0; this.loads?.update(dt); this.fares?.update(dt); this.visits?.update(dt); this.nights?.update(dt); this.stalls.update(dt); this.eateries.update(dt); this.hall.update(dt); this.platforms.update(dt); this.entries?.update(dt); this.works?.update(dt); this.folk.update(dt);
   }
   /** Fills the surroundings of the place where the visitor will begin, in stretches, so that the first frame does not have to. Nothing else may ask for a step meanwhile. */
-  async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.fair.update(env); this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
+  async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.fair.update(env); this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; this.pack(); }
   /** Fill the surroundings at once, with everybody already on their way. */
   private *warm(cam: SimCamera, env: EnvState): Generator<undefined, void> {
     const c = this.ctx, SECONDS = 24, h = 0.1;

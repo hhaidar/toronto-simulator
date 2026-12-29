@@ -1,5 +1,5 @@
 /** What grows round the visitor: squares of plants, beds and lawns (plant-squares.ts) come while he walks towards them and go when they are far behind. Flora, turf and butterflies hear of it. */
-import { cornerOf, CX, CZ, DEEP, mownAt, type PlantSquare, SIDE, WIDE } from './plant-squares.ts';
+import { cornerOf, CX, CZ, DEEP, mownAt, type PlantSquare, SIDE, squaresAround, wayTo, WIDE } from './plant-squares.ts';
 
 /** Nobody sees a plant that is farther away, metres. */ export const SIGHT = 215;
 /** They are asked for so much earlier, and let go so much later. */ const AHEAD = 70, SPARE = 110;
@@ -21,18 +21,14 @@ export class Greens {
   lawnsAt(x: number, z: number): PlantSquare['lawns'] { const k = Greens.at(x, z); if (k !== this.last) { this.last = k; this.lawns = this.here.get(k)?.lawns ?? null; if (k >= 0) [this.x0, this.z0] = cornerOf(k); } return this.lawns; }
   mown(x: number, z: number): boolean { const l = this.lawnsAt(x, z); return !!l && mownAt(l, x - this.x0, z - this.z0); }
 
-  private far(k: number, x: number, z: number): number { const [a, b] = cornerOf(k); return Math.hypot(Math.max(a - x, 0, x - a - SIDE), Math.max(b - z, 0, z - b - SIDE)); }
-  private near(x: number, z: number, reach: number): number[] {
-    const out: [number, number][] = []; for (let j = Math.max(0, Math.floor((z - reach - CZ) / SIDE)); j <= Math.min(DEEP - 1, Math.floor((z + reach - CZ) / SIDE)); j++) for (let i = Math.max(0, Math.floor((x - reach - CX) / SIDE)); i <= Math.min(WIDE - 1, Math.floor((x + reach - CX) / SIDE)); i++) { const k = j * WIDE + i, d = this.far(k, x, z); if (d < reach && this.source.has(k) && !this.here.has(k) && !this.asked.has(k)) out.push([k, d]); }
-    return out.sort((a, b) => a[1] - b[1]).map(([k]) => k);
-  }
+  private near(x: number, z: number, reach: number): number[] { return squaresAround(x, z, reach).filter((k) => this.source.has(k) && !this.here.has(k) && !this.asked.has(k)); }
   private seat(k: number, q: PlantSquare): void { this.asked.delete(k); this.last = -1; this.here.set(k, q); for (const g of this.who) g.come(k, q); }
   /** Brings everything in sight, before there are any frames. */
   async arrive(x: number, z: number): Promise<void> { await Promise.all(this.near(x, z, SIGHT).map(async (k) => { this.asked.add(k); try { this.seat(k, await this.source.square(k)); } catch (err) { this.asked.delete(k); console.warn('a square of plants did not come:', err); } })); }
   /** Every frame: one square at most is put in its place. */
   look(x: number, z: number, high: number): void {
-    if (Math.abs(x - this.x) + Math.abs(z - this.z) > 12) { this.x = x; this.z = z; for (const k of [...this.here.keys()]) if (this.far(k, x, z) > SIGHT + AHEAD + SPARE) { this.last = -1; this.here.delete(k); for (const g of this.who) g.go(k); } this.wish(high); }
-    const n = this.queue.shift(); if (n) { if (this.far(n.k, x, z) < SIGHT + AHEAD + SPARE) this.seat(n.k, n.q); else this.asked.delete(n.k); this.wish(high); }
+    if (Math.abs(x - this.x) + Math.abs(z - this.z) > 12) { this.x = x; this.z = z; for (const k of [...this.here.keys()]) if (wayTo(k, x, z) > SIGHT + AHEAD + SPARE) { this.last = -1; this.here.delete(k); for (const g of this.who) g.go(k); } this.wish(high); }
+    const n = this.queue.shift(); if (n) { if (wayTo(n.k, x, z) < SIGHT + AHEAD + SPARE) this.seat(n.k, n.q); else this.asked.delete(n.k); this.wish(high); }
   }
   private wish(high: number): void {
     const room = AT_ONCE - this.asked.size; if (room < 1 || high > HIGH) return;

@@ -2,36 +2,45 @@
  * What the city is built from, before anything else is on the line: all workers and all numbers they work with. The page only fetches it; whoever needs a file finds it in the browser's cache
  * or waits for the same one. In a finished build index.html asks for these files even before main.js has been read, which takes most of a second (tools/build.ts).
  */
-import { askAhead } from '../shared/ask.ts';
+import { askInTurn } from '../shared/ask.ts';
 import { at, halvesOf, packedOf } from '../shared/at.ts';
 import { fetchBundles, nearly } from '../shared/bundle.ts';
 import { hold } from '../shared/line.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import { VALLEY } from '../shared/valley.ts';
 import { LAND_PATH } from '../shared/rise.ts';
+import { SIGHT } from '../world/greens.ts';
+import { hasPlants, plantFile, PLANTED, READY, readyAt } from '../world/ready.ts';
+import { squaresAround } from '../world/plant-squares.ts';
 import { ALL_YARDS } from '../world/yards.ts';
 
-/** How the workers of a computer are called, see app/jobs.ts. */ const COMPUTER = '?device=computer'; /** The painted walls of Kensington Market. */ const MARKET = DOWNTOWN ? ['/data/murals.json', '/data/market-art.json'] : [];
+/** Path, and what follows it in the address. '/ready/<folder>/<file>': what tools/build.ts has made of the city for everybody (world/ready.ts). */
+type Entry = readonly [path: string, more?: string]; const plain = (l: readonly string[]): Entry[] => l.map((f) => [f] as const);
+/** How the workers of a computer are called, see app/jobs.ts. */ const COMPUTER = '?device=computer'; const workers = (...l: string[]): Entry[] => l.map((n) => [`/workers/${n}.js`, COMPUTER] as const);
+/** The painted walls of Kensington Market. */ const MARKET = DOWNTOWN ? ['/data/murals.json', '/data/market-art.json'] : [];
 /** Everything that grows wild in the Don Valley: needed only at the end, but large enough to be waited for if it is asked for last. */ const WILD = VALLEY ? ['/data/woods.bin'] : [];
 /** Asked for by the page itself, beside main.js. The list of the rooms is small, but the programs for the graphics chip cannot be compiled without it, and that takes longest of all. Nothing large may be here: it would share the line with main.js, and until that is here nothing begins. */
 export const EARLY = ['/textures/rooms/rooms.json'] as const;
-/** The first of `FIRST`, the plan of the streets and houses: phones ask for it as well as soon as main.js is here. */ export const PLAN = 2;
-/** So many are fetched before all others: the plan and what is so small that it makes no difference. */ export const SOONER = DOWNTOWN ? 11 : 9;
-/** Paths, and what follows them in the address: the map, which the start screen draws, small ones that somebody waits for, such as the picture on the start screen, then the workers and the map. */
-export const FIRST: readonly (readonly [path: string, more?: string])[] = [
-  ['/data/streets.json'], ['/data/buildings.json'], ...['/textures/rooms/rooms.json', '/textures/manifest.json', '/assets/people/people.json', '/assets/people/wear.json', '/data/parks.json', '/data/art.json', ...MARKET, '/assets/places/cityhall.avif'].map((f) => [f] as const),
-  ['/workers/site.js', COMPUTER], ['/workers/build.js', COMPUTER], ['/workers/extras.js'], ['/workers/gardens.js'], ['/workers/land.js'], ['/workers/nature.js'], ...['/data/homes.json', '/data/parking.json', '/data/horizon.json', LAND_PATH, '/data/metro.json'].map((f) => [f] as const), ...ALL_YARDS.map((f) => [f] as const),
-  ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => [`/data/${n}.json`] as const), ['/data/town.bin'], ['/data/harbour.png'], ...WILD.map((f) => [f] as const),
+/**
+ * Three lists, one after the other: the plan of the streets and houses, which the start screen draws and phones ask for as well as soon as main.js is here; what is so small that it makes no difference, such as the
+ * picture on the start screen; then the map, in the order in which the city is put together. `ready`: a city that only has to be opened needs neither the workers that build one nor what only they read.
+ */
+export const firstFiles = (ready: boolean, yards: readonly string[] = ALL_YARDS): [plan: Entry[], small: Entry[], map: Entry[]] => [
+  plain(['/data/streets.json', '/data/buildings.json']), plain(['/textures/rooms/rooms.json', '/textures/manifest.json', '/assets/people/people.json', '/assets/people/wear.json', '/data/parks.json', '/data/art.json', ...MARKET, '/assets/places/cityhall.avif']),
+  ready ? [...workers('raise', 'open', 'build', 'gardens'), ...plain(['/workers/extras.js', '/workers/nature.js', '/workers/land.js', '/ready/fleet/base.bin', '/ready/city/base.bin', '/ready/valley/base.bin', LAND_PATH, '/data/metro.json', '/data/homes.json', '/data/fences.json', '/data/patios.json', '/data/parking.json', '/data/extras.json', ...yards, '/data/horizon.json',
+    '/ready/signs/base.bin', '/ready/ways/ways.bin', '/data/harbour.json', '/data/ways.json', '/data/harbour.png', '/data/town.bin', '/ready/city/far.bin', '/ready/valley/far.bin', ...WILD])]
+    : [...workers('site', 'build', 'gardens'), ...plain(['/workers/extras.js', '/workers/land.js', '/workers/nature.js', '/data/homes.json', '/data/parking.json', '/data/horizon.json', LAND_PATH, '/data/metro.json', ...yards, ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => `/data/${n}.json`), '/data/town.bin', '/data/harbour.png', ...WILD])],
 ];
-/** The rest of what the first picture needs: the small copies of the pictures and the few that have none, signs first. Without them the page cannot go on building. */ const PICTURES = ['signs', 'plain', 'small'] as const;
+/** The rest of what the first picture needs: the small copies of the pictures and the few that have none. Without them the page cannot go on building. */ const PICTURES = ['small', 'plain'] as const;
+/** So many of the map are on their way at a time: fewer leave the line idle while a question travels, more are all late together. */ const ABREAST = 6;
 /**
  * Not on phones: they would hold all of it twice for a moment. Most hosts share the line among all that is asked for, whatever its order, and three large files beside the map would make it late by
- * seconds. So the pictures are asked for when four files of the map are missing: that much is on its way while the question travels, and the line never falls idle. People are the largest part and
- * come last, asked for by their worker while there is still a moment's worth of pictures to come.
+ * seconds. So the map comes a few files at a time, and the pictures are asked for when four of them are missing: that much is on its way while the question travels, and the line never falls idle. People are the
+ * largest part and come last, asked for by their worker while there is still a moment's worth of pictures to come. `x`, `z`: where the visitor will stand.
  */
-export function fetchFirst(): void {
-  const files = (list: typeof FIRST) => list.flatMap(([p, more = '']) => halvesOf(p).map(([q, folder]) => ({ url: (packedOf(q, folder) ?? at(q, folder)).split('#')[0] + more })));
-  let missing = files(FIRST).length, soon!: () => void; const almost = new Promise<void>((ok) => { soon = ok; });
-  const get = (list: typeof FIRST): Promise<unknown> => Promise.allSettled(files(list).map(async ({ url }) => { try { await askAhead(url); } finally { if (--missing <= 4) soon(); } })), plan = get(FIRST.slice(0, SOONER)), map = plan.then(() => get(FIRST.slice(SOONER)));
-  fetchBundles(PICTURES, almost); hold(plan, map, nearly(PICTURES, 1.5e6));
+export function fetchFirst({ x, z }: { x: number; z: number }): void {
+  const urls = (list: readonly Entry[]): string[] => list.flatMap(([p, more = '']) => (p.startsWith('/ready/') ? [new URL(readyAt(p), document.baseURI).href] : halvesOf(p).map(([q, folder]) => (packedOf(q, folder) ?? at(q, folder)).split('#')[0] + more)));
+  const [plan, small, map] = firstFiles(READY).map(urls) as [string[], string[], string[]]; if (PLANTED) map.push(...squaresAround(x, z, SIGHT).filter(hasPlants).map((k) => new URL(plantFile(k), document.baseURI).href));
+  let missing = plan.length + small.length + map.length, soon!: () => void; const almost = new Promise<void>((ok) => { soon = ok; }), one = (): void => { if (--missing <= 4) soon(); };
+  const sooner = askInTurn([...plan, ...small], 99, one), rest = sooner.then(() => askInTurn(map, ABREAST, one)); fetchBundles(PICTURES, almost); hold(sooner, rest, nearly(PICTURES, 1.5e6));
 }

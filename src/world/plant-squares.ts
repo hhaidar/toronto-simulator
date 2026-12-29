@@ -11,6 +11,12 @@ import { type Bed, type Sheet, sheets } from './soil.ts';
 /** Cells along the side of a square, and metres. */ export const CELLS = 10, SIDE = CELLS * CELL;
 /** Squares in a row, and rows. */ export const WIDE = Math.ceil(COLS / CELLS), DEEP = Math.ceil(ROWS / CELLS);
 export const cornerOf = (k: number): [x: number, z: number] => [CX + (k % WIDE) * SIDE, CZ + Math.floor(k / WIDE) * SIDE];
+/** Metres from a place to the nearest edge of a square, 0 inside. */ export const wayTo = (k: number, x: number, z: number): number => { const [a, b] = cornerOf(k); return Math.hypot(Math.max(a - x, 0, x - a - SIDE), Math.max(b - z, 0, z - b - SIDE)); };
+/** All squares nearer than `reach`, the nearest first, whether anything grows there or not. */
+export function squaresAround(x: number, z: number, reach: number): number[] {
+  const out: [number, number][] = [], from = (v: number): number => Math.max(0, Math.floor(v / SIDE)), i1 = Math.min(WIDE - 1, Math.floor((x + reach - CX) / SIDE)), j1 = Math.min(DEEP - 1, Math.floor((z + reach - CZ) / SIDE));
+  for (let j = from(z - reach - CZ); j <= j1; j++) for (let i = from(x - reach - CX); i <= i1; i++) { const k = j * WIDE + i, d = wayTo(k, x, z); if (d < reach) out.push([k, d]); } return out.sort((a, b) => a[1] - b[1]).map(([k]) => k);
+}
 
 /** Where the lawns of a square end, for blades that stand up (turf.ts): edges with the grass on their left, listed by blocks of 8 m, and a bit for every half metre that is mown. */
 export interface Lawns { edges: Float32Array; starts: Uint32Array; items: Uint32Array; /** blocks in a row, rows, corner */ n: number; m: number; x0: number; z0: number; mown: Uint8Array }

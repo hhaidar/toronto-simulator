@@ -74,3 +74,5 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
 }
 /** Only so that the browser has it. */
 export const askAhead = async (url: string): Promise<void> => { const r = await ask(url); await r.body?.pipeTo(new WritableStream()); };
+/** The same for many, in this order: the line is shared by all that is on its way, so there are never more than `most` at a time. */
+export async function askInTurn(urls: readonly string[], most = 8, each: () => void = () => {}): Promise<void> { let i = 0; const next = async (): Promise<void> => { while (i < urls.length) { await askAhead(urls[i++]!).catch(() => {}); each(); } }; await Promise.all(Array.from({ length: Math.min(most, urls.length) }, next)); }

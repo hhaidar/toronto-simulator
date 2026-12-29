@@ -32,11 +32,11 @@ interface Model {
   id: string; lods: Level[]; lodDist: number[]; maxDist: number; partBase: number; /** Large ones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { /** see ModelOpts */ cuts: boolean; all: Shelf[]; dist: number[]; from: number };
   /** Bounding sphere around (0, cy, 0). */ radius: number; cy: number; /** half its width, its lower end, its top */ r: number; foot: number; top: number; shadow: number; standIn: boolean;
   /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null;
-  /** built later, see `late` */ late: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
+  /** built later, see `late` */ late: boolean; /** see ModelOpts */ later: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
   /** 0: it may be seen from around here; 1: it is too far away, but its draws are still to be switched off; 2: they are. */ far: number; /** Which of its cells may be seen from around here. */ about: number[];
   /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array;
 }
-export interface ModelOpts { lodDist?: number[]; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean }
+export interface ModelOpts { lodDist?: number[]; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean; /** it moves about, and its finest shape has time until the city is there, see `bring` */ later?: boolean }
 export interface Placement { x: number; y: number; z: number; yaw: number; /** of a crane: how far it may turn to either side, how far its hook may come down */ arc?: number; drop?: number; sx?: number; sy?: number; tint?: number; bits?: number; seed?: number; pitch?: number }
 
 /** Two levels share a thing from this much before their distance to this much behind it; it comes up over this share of its whole reach, or this many metres. */
@@ -97,14 +97,14 @@ export class Objects {
     for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
     const shelf = !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { cuts: !!o.cuts, all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
-    this.models.push({ id, moves: p0.parts, fine: null, late: false, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] });
+    this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] });
     return this.models.length - 1;
   }
 
   /** A model that is not there yet, because hardly anybody gets to see it: only a name, until `fill` gives it a shape. It moves in reserved slots, casts no mapped shadow and has one level. */
   late(id: string, maxDist: number, /** its moving parts, in the order of the shape: 'wheel', 'steer' or 'spin' */ parts: readonly PartDef[] = []): number {
     const partBase = parts.length ? this.parts.length / 4 : 0; for (const p of parts) this.parts.push(...p.pivot, PART_KIND[p.kind], p.radius ?? 0.3, 0, 0, 0);
-    this.models.push({ id, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), far: 0, about: [] }); return this.models.length - 1;
+    this.models.push({ id, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), far: 0, about: [] }); return this.models.length - 1;
   }
   /** Its shape, any time after `finish`, out of materials that were there from the start. */
   fill(model: number, geo: Geo): void {
@@ -112,7 +112,7 @@ export class Objects {
     m.cy = (lo + hi) / 2; m.r = p.r; m.foot = lo; m.top = hi; m.radius = Math.hypot(p.r, (hi - lo) / 2); m.lods = [meshes(this.device, p)]; const add: pc.MeshInstance[][] = [[], [], []]; this.drawn(m, add); this.r.gLayer.addMeshInstances(add[0]!, true);
   }
   /** Models without a shape of their own that can each show what has come loose from another one (cuts.ts). Before `finish`. */
-  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] }) - 1); }
+  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] }) - 1); }
   /** Models of which something has come loose. They stay on the chip as they are until it is back. */ private readonly sawn = new Set<Model>();
   private readonly kept = new Map<number, { from: number; ib: pc.IndexBuffer; ranges: readonly Int32Array[]; levels: number }>();
   /**
@@ -139,7 +139,7 @@ export class Objects {
   readonly best = { slot: -1, share: 0 };
   /** The finest level of a model, any time after `finish`, out of materials that were there from the start and with moving parts that the near level has too. */
   refine(model: number, p: PackedGeo): void {
-    const m = this.models[model]!; if (m.fine || m.shelf || !m.lods.length) return; const u = new Uint16Array(p.buf); for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${m.id} uses a material that was defined too late`); return; }
+    const m = this.models[model]!; if (m.fine || m.shelf?.from || !m.lods.length) return; const u = new Uint16Array(p.buf); for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${m.id} uses a material that was defined too late`); return; }
     sameParts(m.id, p, { ...p, parts: m.moves }); m.fine = meshes(this.device, p); const add: pc.MeshInstance[][] = [[], [], []]; this.draw(m, m.fine, m.lods.length, 1, add); this.r.gLayer.addMeshInstances(add[0]!, true);
   }
   /** Holds the `k`th lift of a model at a height, now and in the last frame; `null`: it goes by its timetable again; 'gone': it is not drawn. */
@@ -209,10 +209,14 @@ export class Objects {
       some.forEach(({ m, k }, j) => { if (got[j] && !this.sawn.has(m)) this.swap(m, k, got[j]!); });
     }
   }
+  /** All levels of these models, whatever is near: what moves can be anywhere the next moment. */
+  async bring(models: readonly number[]): Promise<void> {
+    await Promise.all(models.map(async (k) => { const m = this.models[k]!, h = m.shelf, from = h?.from; if (!h || !from) return; const got = await Promise.all(h.all.slice(0, from).map((q) => q.take())).catch((err: unknown) => { console.warn('a shape did not come:', err); return null; }); if (got && h.from === from) this.swap(m, 0, got); }));
+  }
   /** Nobody sees anything yet: what the first picture does not show has time. */ private veiled = false; reveal(): void { if (this.veiled) { this.veiled = false; this.seat.late = true; } }
   /** The finest level of a model that anybody within AROUND of a place could see; the number of its levels if it is out of sight. Whatever moves counts as near. */
   private least(m: Model, x: number, z: number, first: number): number {
-    const f = this.f, { all, dist } = m.shelf!; if (!m.list.length) return 0; let k = all.length;
+    const f = this.f, { all, dist } = m.shelf!; if (!m.list.length) return first && m.later ? Math.min(1, all.length - 1) : 0; let k = all.length;
     for (const i of m.list) {
       const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - (first ? 0 : AROUND); if ((!m.standIn && d > m.maxDist / SHARPEST + R) || (first && d - R > first)) continue;
       const near = (Math.max(0, d - R * 0.5) * SHARPEST) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + BLEND)) l++; if (l < k) k = l; if (!k) break;

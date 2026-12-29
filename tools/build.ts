@@ -15,8 +15,8 @@ import { dataPath, halvesOf, marked } from '../src/shared/at.ts';
 import { atOnce } from '../src/shared/breathe.ts';
 import { belongs, BUNDLES, nameOf, tie } from '../src/shared/bundle.ts';
 import { openColumns, packColumns } from '../src/shared/columns.ts';
-import { EARLY, FIRST, PLAN, SOONER } from '../src/app/first.ts';
-import { yardFile, yardsOf } from '../src/world/yards.ts';
+import { EARLY, firstFiles } from '../src/app/first.ts';
+import { yardsOf } from '../src/world/yards.ts';
 import { bundle } from './lib/bundle.ts';
 import { densePeople } from './lib/person.ts';
 import { readyParts } from './lib/ready.ts';
@@ -58,9 +58,9 @@ for (const f of readdirSync(join(ROOT, 'src/workers')).filter((f) => f.endsWith(
 const main = await code('main.js', 'src/main.ts');
 
 // the page: the finished script instead of the one that is made on every load, and what it will ask for first
-const found = (path: string): string | null => { const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: typeof FIRST): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
-  /** The same files of the whole city, which is what a computer shows. */ whole = (l: typeof FIRST): typeof FIRST => l.flatMap(([p, ...more]) => (p === yardFile(0) ? yardsOf(SHEETS.toronto) : p.startsWith('/data/yards') ? [] : p === '/data/rise.json' ? ['/data/land.json'] : [p]).flatMap((q) => halvesOf(q, SHEETS.toronto).map(([f, folder]) => [dataPath(f, SHEETS.toronto, folder), ...more] as const))),
-  ahead = [names(FIRST.slice(0, PLAN)), ...[FIRST.slice(0, PLAN), FIRST.slice(PLAN, SOONER), FIRST.slice(SOONER)].map((l) => names(whole(l)))];
+type Files = ReturnType<typeof firstFiles>[0]; const found = (path: string): string | null => { const own = /^\/(ready\/[^/]+)\/(.+)$/.exec(path); if (own) return files[own[1]!] ? `f/${own[1]}/${files[own[1]!]!.slice(0, 8)}/${own[2]}` : null; const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: Files): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
+  /** The same files of the whole city, which is what a computer shows. */ whole = (l: Files): Files => l.flatMap(([p, ...more]) => (p === '/data/rise.json' ? ['/data/land.json'] : [p]).flatMap((q) => halvesOf(q, SHEETS.toronto).map(([f, folder]) => [dataPath(f, SHEETS.toronto, folder), ...more] as const))),
+  lists = firstFiles(true, yardsOf(SHEETS.toronto)), ahead = [names(lists[0]), names(whole([...lists[0], ...lists[1]])), names(whole(lists[2]))];
 /**
  * main.js itself can get lost or hang, and then nothing of ours is there to ask again (src/shared/ask.ts does that for every other file). So after twenty seconds, or at once when the browser gives up, the page fetches it
  * by itself, over another connection, and begins anew as soon as it lies in the browser's cache: three times at most, then it says so.
@@ -72,7 +72,7 @@ halt=new AbortController();wait(8);fetch('./${main}',{cache:'reload',credentials
 wait(20);`;
 /** As soon as main.js is here, and while it is being read: the line would be idle. Phones only ask for the plan, that of downtown; and nobody who names a map. */
 const beyond = BEYOND.map((p) => p.id).join('|'), lost = [...PLACES, ...BEYOND].filter((p) => (p.sheet ?? SHEETS.downtown.id) !== (sheetWith(p.id) ?? SHEETS.downtown).id); if (lost.length) { console.error(`src/shared/sheets.ts does not name ${lost.map((p) => p.id).join(', ')} among the places of their sheet`); process.exit(1); }
-const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[half,plan,small,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l)=>Promise.all(l.map((f)=>fetch(f).then((r)=>r.blob()).catch(()=>{})));if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q)){if(!/[?&]place=(${beyond})(&|$)/.test(q))get(half)}else get([...plan,...small]).then(()=>get(map))}}</script>`;
+const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[half,soon,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l,n=99,i=0)=>{const next=()=>i<l.length?fetch(l[i++]).then((r)=>r.blob()).catch(()=>{}).then(next):0;return Promise.all(Array.from({length:Math.min(n,l.length)},next))};if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q)){if(!/[?&]place=(${beyond})(&|$)/.test(q))get(half)}else get(soon).then(()=>get(map,6))}}</script>`;
 const early = soon.map((f) => `<link rel="preload" as="fetch" crossorigin href="./${f}">`), page = readFileSync(join(ROOT, 'index.html'), 'utf8'), start = /const q = location\.search;\s*import\('\.\/main\.js' \+ q\);/;
 if (!start.test(page)) { console.error('index.html does not start main.js the way tools/build.ts expects'); process.exit(1); }
 await Bun.write(join(OUT, 'index.html'), page.replace(start, `import('./${main}').then(come,lost);`).replace('</head>', `${next}\n<link rel="modulepreload" href="./${main}" onload="ahead()">\n${early.join('\n')}\n</head>`));

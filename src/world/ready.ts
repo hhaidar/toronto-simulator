@@ -15,11 +15,17 @@ export const READY = HALVES.every((h) => h.part && !!FILES[folderOf(h)]);
 /** Address of a file of it, next to the page. */
 export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${FILES[folderOf(h)]}/${name}`;
 
+/** The same for a file that is called '/ready/<folder>/<file>', as in app/first.ts. */
+export const readyAt = (path: string): string => path.replace(/^\/ready\/([^/]+)\//, (_, f: string) => `f/ready/${f}/${FILES[`ready/${f}`]?.slice(0, MARK)}/`);
+
 /** Lanes and footpaths, which the build lays out for the whole map at once (sim/ways.ts); null while developing. */
 export const WAYS: string | null = READY && FILES['ready/ways'] ? `f/ready/ways/${FILES['ready/ways']}/ways.bin` : null;
 
 /** Folder of the signs, which the build hangs up for the whole map at once (world/ready-signs.ts); null while developing. */
 export const SIGNS: string | null = READY && FILES['ready/signs'] ? `f/ready/signs/${FILES['ready/signs']}/` : null;
+
+/** Folder of the vehicles, which the build makes once for everybody (tools/ready-fleet.ts); null while developing. */
+export const FLEET: string | null = READY && FILES['ready/fleet'] ? `f/ready/fleet/${FILES['ready/fleet']}/` : null;
 
 /** What grows, which the build plants for the whole map at once (world/plant-squares.ts): the folder, and behind its mark, a bit for each, which squares there are. */
 const planted = READY ? FILES['ready/plants'] : undefined;
