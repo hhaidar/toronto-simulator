@@ -1,7 +1,8 @@
 /**
  * What the screen under the tilde key does (src/app/backstage.ts), without a page. Vehicles: from many places on the pavement, looking anywhere, in ordinary traffic and in gridlock, does one of each kind come into sight,
  * clear of everything solid, of people and of all others, and does nobody drive into it afterwards? Events: is there a place for each of them from where one sees it, does it begin there, and does the next one begin when one is called for in the middle of another?
- *   bun tools/sim/backstage.ts [place,place = kingwest,dundas] [--times 60] [--only on|off] [--list]   or   --events [strong,star,premier,mayor,chair]   (exit code 1 if something is wrong)
+ * And does nobody stand in the way of what one has come to see, and how long does one wait for it, at one hour of the day or at several?
+ *   bun tools/sim/backstage.ts [place,place = kingwest,dundas] [--times 60] [--only on|off] [--list]   or   --events [strong,star,premier,mayor,chair] [--hours 10,14,18]   (exit code 1 if something is wrong)
  */
 import '../lib/flat-canvas.ts';
 import { Backstage } from '../../src/app/backstage.ts';
@@ -66,12 +67,17 @@ else {
   const things = new Knocked(shelf, C), l = lawnChairs(); things.pool('piece.lawn', 'chair', 0, 0, 1, packGeo(l.whole.lods[1]!)); things.pool('piece.bent', 'chair', 1, 1, 1, packGeo(l.broken.lods[1]!)); floats[1] = floats[17] = -100;
   const sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }) as any; sim.stairs(S.stairs); sim.gridlock(only === 'on'); const a = app(sim, { x: -650, z: -160, yaw: 0 }), E = new Encounters(crowd, async () => body, 7, things) as any, D = a.director; a.world.encounters = E; E.today = () => false; D.setHour(23.9);
   const step = (): void => { a.frames++; D.update(DT); const p = a.player, cam = { x: p.x, y: 1.7, z: p.z, yaw: p.yaw }; sim.setPlayer(p.x, p.z); sim.update(DT, cam, D.env); E.step(sim, D.env, DT, cam); things.update(DT, sim.vehicles, -1, cam, () => false); }, rest = (): Promise<void> => new Promise((r) => setTimeout(r, 0)), run = async (s: number, stop: () => boolean): Promise<number> => { let t = 0; for (; t < s && !stop(); t += DT) { step(); if (Math.round(t / DT) % 5 === 0) await rest(); } return t; };
-  await run(1, () => false); const all = which.flatMap((act) => ENCOUNTER_PLACES.filter((p) => p.act === act && (p.sheet ?? 'downtown') === 'downtown').map(() => act)), order = all.map((act, k) => ({ act, k: k * 7919 % Math.max(1, all.length) })).sort((p, q) => p.k - q.k), seen = new Set<string>();
-  for (const [k, { act }] of order.entries()) {
+  await run(1, () => false); const all = which.flatMap((act) => ENCOUNTER_PLACES.filter((p) => p.act === act && (p.sheet ?? 'downtown') === 'downtown').map(() => act)), hours = arg('--hours', '').split(',').filter(Boolean).map(Number), order = all.map((act, k) => ({ act, k: k * 7919 % Math.max(1, all.length) })).sort((p, q) => p.k - q.k).flatMap((q) => (hours.length ? hours : [NaN]).map((hour) => ({ ...q, hour }))).sort((p, q) => p.hour - q.hour || 0), seen = new Set<string>(); let last = NaN, hid = 0, looked = 0;
+  for (const [k, { act, hour }] of order.entries()) {
+    if (hour === hour) { if (hour !== last) seen.clear(); last = hour; D.setHour(hour); }
     if (k % 6 === 3) D.setWeather('storm', true); let said: any = null; void a.stage.show(act).then((r: any) => (said = r)); const wait = await run(60, () => said); if (!said?.ok) { wrong(`${act}: ${said?.text ?? 'no answer in a minute'} at ${a.player.x.toFixed(0)}, ${a.player.z.toFixed(0)}`); continue; }
     const A = E.act, p = A?.place ?? {}, far = Math.hypot((p.x ?? 0) - a.player.x, (p.z ?? 0) - a.player.z), at = `${act.padEnd(8)} ${(p.x ?? 0).toFixed(0)}, ${(p.z ?? 0).toFixed(0)}`; if (!A || A.name !== act) { wrong(`${act}: another one is on (${A?.name})`); continue; } if (seen.has(at)) wrong(`${at}: there a second time while others have not been`); seen.add(at);
     if (D.env.hour < p.from || D.env.hour > p.till) wrong(`${at}: at ${D.env.hour.toFixed(1)}, which is no hour for it`); if (D.env.rain > 0.1) wrong(`${at}: in the rain`); if (far > 40) wrong(`${at}: ${far.toFixed(0)} m away from it`);
-    const begins = (): boolean => act === 'chair' ? A.told !== 'waits' : act === 'star' || act === 'premier' ? A.part > 0 : A.time > 1.5 || A.clock > 1.5 || true, later = await run(35, begins); if (!begins()) wrong(`${at}: nothing happens in 35 s`); await run(k % 3 ? 4 : 12, () => false); if (E.act !== A) wrong(`${at}: over at once`); console.log(`${at}: from ${far.toFixed(1)} m, there after ${wait.toFixed(1)} s, begins ${later.toFixed(1)} s later, ${A.crowd.all.length} people watch, ${D.env.hour.toFixed(1)} h`);
+    const begins = (): boolean => act === 'chair' ? A.told !== 'waits' : act === 'star' || act === 'premier' ? A.part > 0 : A.time > 1.5 || A.clock > 1.5 || true, later = await run(35, begins); if (!begins()) wrong(`${at}: nothing happens in 35 s`); await run(k % 3 ? 4 : 12, () => false); if (E.act !== A) wrong(`${at}: over at once`);
+    // who stands on the line from the visitor to the one in the middle?
+    let hide = 0; if (act !== 'chair') { looked++; const F = sim.folk, X = a.player.x, Z = a.player.z, dx = p.x - X, dz = p.z - Z, l = Math.hypot(dx, dz); for (let i = 0; i < F.n; i++) { const u = ((F.x[i] - X) * dx + (F.z[i] - Z) * dz) / l; if (u > 0.4 && u < l - 1.3 && Math.abs((F.x[i] - X) * dz - (F.z[i] - Z) * dx) / l < 0.36) hide++; } if (hide) hid++; }
+    console.log(`${at}: from ${far.toFixed(1)} m, there after ${wait.toFixed(1)} s, begins ${later.toFixed(1)} s later, ${A.crowd.all.length} people watch, ${act === 'chair' ? '' : `${hide} in the way, `}${D.env.hour.toFixed(1)} h`);
   }
+  if (looked) console.log(`somebody stands in the way at ${hid} of ${looked}`);
 }
 console.log(bad ? `=== ${bad} wrong` : '=== nothing wrong'); process.exit(bad ? 1 : 0);

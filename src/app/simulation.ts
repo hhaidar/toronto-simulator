@@ -97,7 +97,7 @@ export class Simulation implements SimApi {
 
   // --- the loop -----------------------------------------------------------------------------------------------------
   private frame(raw: number): void {
-    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30));
+    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30)); if (s.pace) this.stir = 0;
     if (live) this.director.update(live);
     p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
     if (p.mode === 'tour') { if (this.tour.update(live)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
@@ -174,9 +174,9 @@ export class Simulation implements SimApi {
   /** Chosen on the start screen while the city was still being built. */ private wish: Stand | null = null;
   travel(q: Stand): void { if (!this.player) { this.wish = q; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); return; } this.stage.note(q.fair); this.go(q); }
   /** The same without a note for the way back. */
-  go(q: Stand & { level?: number }): void { this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.moved(); }
-  /** The picture has nothing to do with the last one, and what the HUD shows may be another thing now. */ moved(): void { this.world.renderer.cut(); this.stir = STIR; this.changed(); }
-  /** Pictures for which a city that stands still goes on, after a jump or a change of everybody in it: then they all are where they belong. */ private stir = 0;
+  go(q: Stand & { level?: number }): void { if (Math.hypot(q.x - this.state.x, q.z - this.state.z) > 90) this.stir = STIR; this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.moved(); }
+  /** The picture has nothing to do with the last one, and what the HUD shows may be another thing now. */ moved(): void { this.world.renderer.cut(); this.changed(); }
+  /** Pictures for which a city that stands still goes on, after a jump to other streets or a change of everybody in them: then they all are where they belong. */ private stir = 0;
   cross(area: string, place?: Place): void { goOver(this, area, place, place?.id); }
   /** Metres of free view from a spot before something solid stands in the way, up to 24. */
   ahead(x: number, z: number, yaw: number): number { const c = this.world?.collider, hx = -Math.sin(yaw), hz = -Math.cos(yaw); if (c) for (let t = 1; t < 24; t += 0.5) if (c.blocked(x + hx * t, z + hz * t, 0.1)) return t; return 24; }

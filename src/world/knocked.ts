@@ -100,6 +100,8 @@ export class Knocked {
     const g: Group = { entry: -1, all: [], age: 0, parked: [], x, z, pool: [{ p, k }] }; this.groups.push(g); this.show(p); const q = this.body(g, p.kind, -1, p.first + k), b = q.body; q.breaks = w; b.drag = drag; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin;
     return { body: b, there: () => this.groups.includes(g) };
   }
+  /** What fell as one of these pieces is gone at once, whoever looks. */
+  lift(...pieces: readonly string[]): void { for (let i = this.groups.length - 1; i >= 0; i--) if (this.groups[i]!.pool.some(({ p }) => pieces.some((q) => this.pools.get(q) === p))) this.stand(i); }
   /** It has hit the ground: from now on it is drawn as the broken one, at the same place. */
   private shatter(q: Fallen): void {
     const w = q.breaks!, own = q.group.pool[0]!, part = q.parts[0]!, k = w.used.indexOf(0); delete q.breaks; if (k < 0) return; const to = w.first + k; this.o.uints.copyWithin(to * 16, part.slot * 16, part.slot * 16 + 16); part.slot = to;
