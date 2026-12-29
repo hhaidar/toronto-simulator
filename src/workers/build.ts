@@ -7,6 +7,7 @@ import { buildTrees } from '../models/trees/index.ts';
 import { buildFinest } from '../models/vehicles/finest.ts';
 import { buildVehicle, type ModelId, type VehicleModel } from '../models/vehicles/index.ts';
 import { buildBvh, primsOf } from '../render/bvh.ts';
+import { type HarbourFile, landMesh } from '../render/water/land-mesh.ts';
 import { survey, surveyShores, type Survey } from '../render/water/survey.ts';
 import { at, pageIs } from '../shared/at.ts';
 import { unpacked } from '../shared/bundle.ts';
@@ -71,6 +72,11 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     const { at: from, pts, heights } = await city, solid = Array.from({ length: from.length - 1 }, (_, i) => Array.from(pts.subarray(from[i]!, from[i + 1]!)));
     const patios = await tables; if (patios) addTables(patios, streets.furniture);
     const value: PackedMap = { sim: packSim(layPaths(streets, roads, seed, solid, await shops, patios, await thicket)), lake: survey(shores, heights) }; return { value, transfer: [...buffersIn(value)] };
+  },
+  /** The ground around the city. */
+  async land() {
+    const [file, land] = await Promise.all([ask(at('/data/harbour.json')).then((r) => { if (!r.ok) throw new Error(`harbour.json: ${r.status}`); return r.json() as Promise<HarbourFile>; }), fetchLand(LAND_PATH)]); if (land) setLand(land);
+    const value = landMesh(file); return { value, transfer: [value.v.buffer, value.idx.buffer] };
   },
   /** Everybody's shape and movements. */
   async people(m: PeopleManifest) { await turn; const value = await readParts(m, { dir: PEOPLE, at, bundled: unpacked }); return { value, transfer: [...buffersIn(value)] }; },

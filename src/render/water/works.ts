@@ -11,7 +11,7 @@ import { LAKE_Y } from '../../shared/geo-ref.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { storage, upload } from '../gpu.ts';
 import { rawMesh, wgslMaterial } from '../material.ts';
-import type { HarbourFile } from './land.ts';
+import type { HarbourFile } from './land-mesh.ts';
 import { boxAround, M, paint, Shell, type Skin } from './shell.ts';
 import { toWorld, unframed } from '../../shared/geo-ref.ts';
 import { CARRIED, Flights, place } from './flights.ts';

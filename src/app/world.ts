@@ -134,7 +134,7 @@ import { aside, breathe, each, inTurns, rest } from '../shared/breathe.ts';
 import { heavyThings } from '../shared/room.ts';
 import type { Engine } from './engine.ts';
 import { castAhead } from './cast.ts';
-import { adoptFleet, adoptSigns, adoptTrees, buildFleet, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
+import { adoptFleet, adoptSigns, adoptTrees, buildFleet, farLand, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
 import type { PackedVehicle } from '../workers/build.ts';
 import * as mod from './modules.ts';
 import type { Plan } from '../workers/site.ts';
@@ -209,14 +209,14 @@ export class World {
     }
     const map = surveyMap(mod.SEED), plantP = LEAN ? null : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
-    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); // (the lake reports it)
+    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
     void here.then((p) => late.start(p));
     const { buildings, streets } = await data; if (waterSeen(streets, whereabouts())) soon('WaterLight'); this.buildings = buildings; this.streets = streets; const line = await metroP; if (line) this.metro = new Metro(line, mod.SEED);
     const parking = (this.parking = await Parking.load('/data/parking.json', streets));
 
     // computers have nothing to do on this thread until the city arrives: what does not need it is made meanwhile
-    const propsP = LEAN ? null : mod.props(); propsP?.catch(() => {}); if (!LEAN) landP.then((f) => { f.laid = mod.layLand(f.file); f.laid.catch(() => {}); }).catch(() => {});
+    const propsP = LEAN ? null : mod.props(); propsP?.catch(() => {});
 
     await step(0.14, DEVICE === 'phone' ? 'Preparing the streets' : 'Raising landmarks', 'json');
     const site = await siteP.site, plans = new Map((this.plans = site.plans).map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;

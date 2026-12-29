@@ -4,6 +4,7 @@ import { BIKE_IDS, VEHICLE_IDS, type ModelId } from '../models/vehicles/index.ts
 import { buildBvh, primsOf, type Bvh } from '../render/bvh.ts';
 import type { Texture } from 'playcanvas';
 import type { Packer } from '../render/bc.ts';
+import type { LandMesh } from '../render/water/land-mesh.ts';
 import { spent } from '../render/gpu.ts';
 import { late as lateOnes, seenFrom, type Late } from '../render/late.ts';
 import { at, partAt } from '../shared/at.ts';
@@ -60,6 +61,9 @@ export function adoptTrees(r: { trees: PackedTree[]; mats: readonly Mat[] }): Pa
 
 /** A station of the subway, dug in the background. */
 export const dig = (station: MetroStation): Promise<DugStation> => run<DugStation>('metro', { station, names: surfaceNames(), land: landNow() }).catch((err: unknown) => { console.warn(`${station.name} is dug on the main thread:`, err); return digStation(station, surfaceNames()); });
+
+/** The ground around the city, cut in the background where the land bends below it. */
+export const farLand = (): Promise<LandMesh> => run<LandMesh>('land');
 
 type FromSite = { /** Where no signs of the map may hang: landmarks bring their own. */ rings?: number[][]; site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
 /** What light can hit, as it goes to the chip: piece after piece. */ export type Rays = ReturnType<typeof joinRays>;

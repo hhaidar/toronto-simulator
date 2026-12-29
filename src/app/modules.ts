@@ -11,7 +11,8 @@ export { SkySystem, SKY_WGSL } from '../render/sky/index.ts';
 export { noiseAhead, WeatherFx } from '../render/fx/index.ts';
 export { buildScreens, screenPanels, screensWgsl } from '../world/screens.ts';
 export { Lake } from '../render/water/index.ts';
-export { fetchLand, layLand } from '../render/water/land.ts';
+export { fetchLand } from '../render/water/land.ts';
+export { layLand } from '../render/water/land-mesh.ts';
 
 /** Every prop that builds. One broken model leaves a gap in the street, not a broken city. */
 export async function props(): Promise<Partial<Record<PropId, PropModel>>> {
