@@ -2,6 +2,7 @@
  * The living city: traffic, streetcars, trains and people around the camera.
  * Pure computation: no rendering, no DOM, deterministic for a seed, and no allocation once running.
  */
+import { FLANK } from './dogs.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { FairDays } from './fairdays.ts';
 import { atOnce, inTurns } from '../shared/breathe.ts';
@@ -70,7 +71,7 @@ export class CitySim {
   private static *parts(streets: StreetsFile, opts: SimOptions) {
     const { seed, made, most = 1 } = opts, many = Math.ceil(opts.maxVehicles * most), road = made?.road ?? new Mask(0.5); if (!made) for (const p of streets.road) road.fill(p);
     const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road, opts.solid); yield;
-    const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed); yield;
+    const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed, made?.bends); yield;
     const far = new Far(net, sig, ctx, traffic, seed); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
     const trams = new Trams(net, sig, ctx, traffic, routes, Math.min(16, Math.floor((opts.maxVehicles * 0.16) / SECTIONS)), seed); far.dug = traffic.shutTo; trams.far = far; far.table = trams; yield;
     const buses = new Buses(net, ctx, traffic, seed), jams = new Jams(net, ctx, traffic, flow, seed); jams.onLane = (l) => far.call(l); yield; const kerb = made?.bays ? new Kerb(net, ctx, traffic, made.bays, seed) : null; yield; const parked = new Parked(net, ctx, many, seed, made?.bays?.keep, made?.doors); yield;
@@ -79,7 +80,7 @@ export class CitySim {
     const entries = made?.doors ? new Entries(made.doors) : null; if (made?.doors) { traffic.side.learn(streets, made.doors); yield; folk.roadway = new Roadway(walk, traffic, kerb, parked); yield; } const loads = kerb && entries ? new Deliveries(kerb, entries, folk, ctx, seed) : null, fares = kerb ? new Fares(kerb, entries, folk, ctx, seed) : null; yield; const visits = entries ? new Visits(entries, folk, ctx, streets, seed) : null; yield;
     const nights = entries && folk.posts.clubs.length ? new Nights(folk.posts.clubs, entries, folk, ctx, seed) : null; yield;
     const stalls = new Stalls(streets, folk, ctx, seed), eateries = new Eateries(folk, ctx, seed); yield; const hall = new GreatHall(folk, ctx, seed), platforms = new Platforms(folk, ctx, trains, seed); yield;
-    const wild = new Wildlife(streets, ctx, opts.solid ?? [], seed, false); yield* wild.lay(streets, opts.solid ?? [], seed); const heaps = new Heaps(folk, made?.doors ?? null, ctx); wild.dogs.heaps = heaps; yield;
+    const wild = new Wildlife(streets, ctx, opts.solid ?? [], seed, false); yield* wild.lay(streets, opts.solid ?? [], seed, made?.haunts, opts.solid ? (x, z) => walk.close(x, z, FLANK) : null); const heaps = new Heaps(folk, made?.doors ?? null, ctx); wild.dogs.heaps = heaps; yield;
     const yields = new Yield(net, ctx, traffic), patrol = new Patrol(net, ctx, traffic, flow, seed); yield;
     return { net, sig, ctx, traffic, far, flow, trams, buses, jams, kerb, parked, trains, walk, works, folk, entries, loads, fares, visits, nights, stalls, eateries, hall, platforms, wild, heaps, yields, patrol, trail: new Trail(streets, net, sig, ctx, traffic, seed) };
   }

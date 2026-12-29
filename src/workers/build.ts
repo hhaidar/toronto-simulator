@@ -73,7 +73,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   },
   /** The same in two halves where the build has laid out the lanes and footpaths already: these, */
   async ways({ port, url }: { port: MessagePort; url: string }) {
-    const { first: road, then: city } = twice<StreetsFile['road'], Outlines>(port), tables = fetchLines<PatiosFile>('/data/patios.json').then(patioWalls).catch(() => []), value = await openWays(await fetchReady(url), road, Promise.all([city, tables]).then(([o, t]) => [...ringsOf(o), ...t])); return { value, transfer: [...buffersIn(value)] };
+    const { first: road, then: city } = twice<StreetsFile['road'], Outlines>(port), tables = fetchLines<PatiosFile>('/data/patios.json').then(patioWalls).catch(() => []), value = await openWays(await fetchReady(url), road, Promise.all([city, tables]).then(([o, t]) => ({ solid: ringsOf(o), tables: t }))); return { value, transfer: [...buffersIn(value)] };
   },
   /** and the shores. */
   async shores({ port }: { port: MessagePort }) { const { lake, heights } = await heard<{ lake: StreetsFile['lake']; heights: Float32Array }>(port), value = survey(surveyShores({ lake }), heights); return { value, transfer: [...buffersIn(value)] }; },

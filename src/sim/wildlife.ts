@@ -33,6 +33,8 @@ const HABIT = [
 ] as const;
 const G = CURB_H, B = BEAST, D = DOES, TREES = 8;
 
+/** Where animals live and what the ground is like there: it follows from the map alone, and the build finds it out for everybody (ways.ts). */
+export interface Haunts { tall: Mask; low: Mask; grass: Mask; water: Mask; lots: Mask; /** under trees */ leafy: Mask; /** for whoever flies */ walls: Mask; /** by home, as in `Wildlife` */ hk: Uint8Array; hx: Float32Array; hz: Float32Array; hr: Float32Array; hn: Uint8Array; hw: Uint8Array; ht: Int32Array; /** of all trees, whose numbers these are */ trees: number }
 /** Homes, laid out once. */
 interface Home { kind: number; x: number; z: number; r: number; n: number; water?: boolean; air?: boolean; trees?: number[] }
 
@@ -40,7 +42,7 @@ export class Wildlife {
   /** Height of the roofs, canopies and bridges over a place, once somebody knows it. */ sky: ((x: number, z: number) => number) | null = null;
   /** Pigeons, sparrows and gulls on the ground have a head of their own, see flocks.ts. */ flocks!: Flocks;
   readonly state = makeState(SLOTS);
-  private readonly rnd: Rand; private readonly tall = new Mask(1); private readonly low = new Mask(0.5); private readonly grass = new Mask(1); private readonly water = new Mask(1); private readonly lots = new Mask(1);
+  private readonly rnd: Rand; private tall = new Mask(1); private low = new Mask(0.5); private grass = new Mask(1); private water = new Mask(1); private lots = new Mask(1);
   // homes
   private homes!: number; private hk!: Uint8Array; private hx!: Float32Array; private hz!: Float32Array; private hr!: Float32Array; private hn!: Uint8Array; private hw!: Uint8Array; private ht!: Int32Array;
   private awake!: Uint8Array; /** where the flock is just now */ private cx!: Float32Array; private cz!: Float32Array; /** the flock is on its wings until then */ private alarm!: Float32Array;
@@ -63,18 +65,28 @@ export class Wildlife {
     if (front) this.darwin = new Darwin(this.state, OWN + 1, this.c, front, folk, seed, force);
   }
 
-  /** Finds out where everybody lives. It takes a quarter of a second. */
-  *lay(s: StreetsFile, solid: readonly number[][], seed: number): Generator<undefined, void> {
-    const c = this.c; for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.tall.fill({ outer: r }); } for (const p of s.grass) this.grass.fill(p); for (const l of [s.lake, s.pool]) for (const p of l) this.water.fill(p); for (const p of s.lot) this.lots.fill(p); yield;
-    s.trees.forEach(([x, z, h, crown, sp], i) => { this.treeX[i] = x; this.treeZ[i] = z; this.treeR[i] = (0.009 * h + 0.0188 * crown) * (sp === 1 ? 1.2 : 1); this.block(x, z, 0.3); });
+  /** What was found out, for whoever comes later. */ haunts!: Haunts;
+  /** Finds out where everybody lives, which takes a third of a second, unless somebody has done so already. `close`: is a wall nearer than a dog's flank? */
+  *lay(s: StreetsFile, solid: readonly number[][], seed: number, made: Haunts | null = null, close: ((x: number, z: number) => boolean) | null = null): Generator<undefined, void> {
+    s.trees.forEach(([x, z, h, crown, sp], i) => { this.treeX[i] = x; this.treeZ[i] = z; this.treeR[i] = (0.009 * h + 0.0188 * crown) * (sp === 1 ? 1.2 : 1); });
+    const known = made?.trees === s.trees.length ? made : null; if (known) { this.tall = known.tall; this.low = known.low; this.grass = known.grass; this.water = known.water; this.lots = known.lots; } else yield* this.survey(s, solid);
+    this.den = new Den(this.state, OWN, this.c, seed); this.home[OWN] = this.home[OWN + 1] = -1; this.dogs = new Dogs(s, this.c, this.state, WILD_MAX, (x, z) => this.tall.at(x, z), (x, z) => this.low.at(x, z), this.treeR, seed); yield;
+    const H = (this.haunts = known ?? (yield* this.find(s, solid, seed))), n = (this.homes = H.hk.length); this.hk = H.hk; this.hx = H.hx; this.hz = H.hz; this.hr = H.hr; this.hn = H.hn.slice(); this.hw = H.hw; this.ht = H.ht; this.cx = H.hx.slice(); this.cz = H.hz.slice(); this.awake = new Uint8Array(n); this.alarm = new Float32Array(n);
+    const { walls, leafy } = H; if (!close) { yield; close = wallLines(solid, FLANK); } this.dogs.close = close; yield; this.flocks = new Flocks({ state: this.state, home: this.home, hk: this.hk, hx: this.hx, hz: this.hz, hr: this.hr, cx: this.cx, cz: this.cz, awake: this.awake, hw: this.hw, hn: this.hn, lamps: s.lamps, free: (x, z) => this.free(x, z) && !walls.at(x, z) }, this.c, { wall: (x, z) => walls.at(x, z), shade: shadesOf(s.furniture), thing: (x, z) => this.low.at(x, z), top: (x, z) => (this.sky ? this.sky(x, z) - landAt(x, z) : 0), leaf: (x, z) => leafy.at(x, z) }, seed);
+  }
+  /** What the ground is like. */
+  private *survey(s: StreetsFile, solid: readonly number[][]): Generator<undefined, void> {
+    for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.tall.fill({ outer: r }); } for (const p of s.grass) this.grass.fill(p); for (const l of [s.lake, s.pool]) for (const p of l) this.water.fill(p); for (const p of s.lot) this.lots.fill(p); yield;
+    for (const [x, z] of s.trees) this.block(x, z, 0.3);
     for (const [id, x, z] of s.furniture) { const r = BULK[id]; if (r) this.block(x, z, r); } for (const [x, z, r, foot] of s.pillars ?? []) if (foot < 1) this.block(x, z, r); yield;
-    this.den = new Den(this.state, OWN, c, seed); this.home[OWN] = this.home[OWN + 1] = -1; this.dogs = new Dogs(s, c, this.state, WILD_MAX, (x, z) => this.tall.at(x, z), (x, z) => this.low.at(x, z), this.treeR, seed);
-    yield; const H = yield* this.settle(s, seed), n = (this.homes = H.length); this.hk = new Uint8Array(n); this.hx = new Float32Array(n); this.hz = new Float32Array(n); this.hr = new Float32Array(n); this.hn = new Uint8Array(n); this.hw = new Uint8Array(n); this.ht = new Int32Array(n * TREES).fill(-1); this.awake = new Uint8Array(n); this.cx = new Float32Array(n); this.cz = new Float32Array(n); this.alarm = new Float32Array(n);
-    H.forEach((h, i) => { this.hk[i] = h.kind; this.hx[i] = this.cx[i] = h.x; this.hz[i] = this.cz[i] = h.z; this.hr[i] = h.r; this.hn[i] = h.n; this.hw[i] = h.water ? 1 : h.air ? 2 : 0; h.trees?.forEach((t, k) => { if (k < TREES) this.ht[i * TREES + k] = t; }); });
+  }
+  private *find(s: StreetsFile, solid: readonly number[][], seed: number): Generator<undefined, Haunts> {
+    const H = yield* this.settle(s, seed), n = H.length, hk = new Uint8Array(n), hx = new Float32Array(n), hz = new Float32Array(n), hr = new Float32Array(n), hn = new Uint8Array(n), hw = new Uint8Array(n), ht = new Int32Array(n * TREES).fill(-1);
+    H.forEach((h, i) => { hk[i] = h.kind; hx[i] = h.x; hz[i] = h.z; hr[i] = h.r; hn[i] = h.n; hw[i] = h.water ? 1 : h.air ? 2 : 0; h.trees?.forEach((t, k) => { if (k < TREES) ht[i * TREES + k] = t; }); });
     for (const [i, r] of solid.entries()) { if (!(i & 63)) yield; this.low.fill({ outer: r }); } for (const l of [s.lake, s.pool]) for (const p of l) this.low.fill(p); // walls and water once more in cells of half a metre: small feet stand close to them. Only now, so that all homes stay where they were
     yield; const leafy = new Mask(2); for (const [x, z, , crown] of s.trees) for (let a = -crown; a <= crown; a += 2) for (let b = -crown; b <= crown; b += 2) if (a * a + b * b < 0.64 * crown * crown) leafy.set(Math.floor((x + a - leafy.x0) / 2), Math.floor((z + b - leafy.z0) / 2));
-    yield; const walls = wallsOf(solid); yield; this.dogs.close = wallLines(solid, FLANK); yield; this.flocks = new Flocks({ state: this.state, home: this.home, hk: this.hk, hx: this.hx, hz: this.hz, hr: this.hr, cx: this.cx, cz: this.cz, awake: this.awake, hw: this.hw, hn: this.hn, lamps: s.lamps, free: (x, z) => this.free(x, z) && !walls.at(x, z) }, c, { wall: (x, z) => walls.at(x, z), shade: shadesOf(s.furniture), thing: (x, z) => this.low.at(x, z), top: (x, z) => (this.sky ? this.sky(x, z) - landAt(x, z) : 0), leaf: (x, z) => leafy.at(x, z) }, seed);
-    for (const m of [this.tall, this.low, this.grass, this.water, this.lots, leafy]) { yield; m.tight(); }
+    yield; const walls = wallsOf(solid), { tall, low, grass, water, lots } = this; for (const m of [tall, low, grass, water, lots, leafy]) { yield; m.tight(); }
+    return { tall, low, grass, water, lots, leafy, walls, hk, hx, hz, hr, hn, hw, ht, trees: s.trees.length };
   }
   private block(x: number, z: number, r: number): void { const m = this.low, i0 = Math.floor((x - r - m.x0) / m.cell), i1 = Math.floor((x + r - m.x0) / m.cell), j1 = Math.floor((z + r - m.z0) / m.cell); for (let j = Math.floor((z - r - m.z0) / m.cell); j <= j1; j++) for (let i = i0; i <= i1; i++) m.set(i, j); }
 

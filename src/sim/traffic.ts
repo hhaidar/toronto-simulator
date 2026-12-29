@@ -43,9 +43,12 @@ const BIKE: Ride = { bend: 2, side: 1.7, ease: 1.1, gas: 1.6, brake: 5, release:
 const RIDES: readonly Ride[] = [CAR, CAR, TALL, CAR, TALL, TALL, HEAVY, HEAVY, HEAVY, HEAVY, HEAVY, TALL, TALL, BIKE, HEAVY, HEAVY, HEAVY, HEAVY, HEAVY, CAR, TALL, TALL, HEAVY, HEAVY, HEAVY, LOW, LOW, HEAVY, TALL, /* TallHatch */ CAR];
 
 /** Speed that every sample of the network allows a ride: its bends at the accepted sideways acceleration, reached by gentle braking. */
-function bendSpeeds(n: Net, R: Ride, floor: number, win: number): Float32Array {
-  const V = new Float32Array(n.V.length); for (let e = 0; e < n.n; e++) bendsOf(n, e, V, n.p0[e]!, n.limit[e]!, R, floor, win); return V;
+function bendSpeeds(n: Net, R: Ride, floor: number, win: number): Uint16Array {
+  const V = new Float32Array(n.V.length); for (let e = 0; e < n.n; e++) bendsOf(n, e, V, n.p0[e]!, n.limit[e]!, R, floor, win); return Uint16Array.from(V, (v) => Math.round(v * PACE));
 }
+/** Steps to a metre per second in those lists. */ const PACE = 1024;
+/** For cars, heavy vehicles and bikes. It takes a quarter of a second for the whole network, so a worker does it (prebuilt.ts). */
+export const bendTables = (n: Net): Uint16Array[] => [bendSpeeds(n, CAR, 2, 2), bendSpeeds(n, HEAVY, 1.7, 3), bendSpeeds(n, BIKE, 1.4, 1.1)];
 /** The same for one lane or connector, written into V from q on. */
 function bendsOf(n: Net, e: number, V: Float32Array, q: number, lim: number, R: { side: number; ease: number }, floor: number, win: number): void {
   const { X, Z } = n, at = n.p0[e]!, m = n.pn[e]!, ds = n.ds[e]!, K = Math.max(1, Math.round(win / Math.max(0.2, ds)));
@@ -132,12 +135,12 @@ export class Traffic {
   /** Path sample: x, y, z, tangent x, tangent z. */ readonly P = new Float64Array(5);
   /** Leader: gap, speed. */ private readonly L = new Float64Array(2); /** The same for everybody, from the last step. */ private readonly gapTo: Float32Array; private readonly leadV: Float32Array;
   readonly load: CrossLoad;
-  /** Allowed speed per sample of the network, for cars, heavy vehicles and bikes. */ private readonly bends: readonly Float32Array[];
+  /** Allowed speed per sample of the network, for cars, heavy vehicles and bikes, `PACE` steps to a metre per second. */ private readonly bends: readonly Uint16Array[];
   /** Hook: fills route[] for streetcars. */ tramRoute: ((v: number) => void) | null = null;
   /** Called when a vehicle reaches the end of the world. */ onExit: ((v: number) => void) | null = null;
   /** Lanes beside a streetcar with open doors: cars wait behind its rear door. Arc length to stop at, 0 = clear. */ readonly doorAt: Float32Array; /** Number of such lanes. */ doorsOpen = 0;
 
-  constructor(readonly net: Net, readonly sig: Signals, readonly ctx: Ctx, cap: number, seed: number) {
+  constructor(readonly net: Net, readonly sig: Signals, readonly ctx: Ctx, cap: number, seed: number, bends?: readonly Uint16Array[]) {
     const n = (this.cap = cap), f32 = () => new Float32Array(n), f64 = () => new Float64Array(n), i32 = () => new Int32Array(n), u8 = () => new Uint8Array(n);
     this.rnd = new Rand(seed);
     this.alive = u8(); this.came = u8(); this.id = new Uint32Array(n); this.type = u8(); this.tint = f32();
@@ -161,7 +164,7 @@ export class Traffic {
     this.enFree = new Int32Array(m); this.enFreeN = m; for (let i = 0; i < m; i++) this.enFree[i] = m - 1 - i;
     this.slotFree = i32(); this.slotFreeN = n; for (let i = 0; i < n; i++) this.slotFree[i] = n - 1 - i;
     this.side = new SideStreets(net); this.need = new Float32Array(net.n).fill(1); this.press = new Float32Array(net.n).fill(1); this.crawl = new Float32Array(net.n).fill(INF); this.crawl0 = new Float32Array(net.n); this.crawl1 = new Float32Array(net.n); this.shutAt = new Float32Array(net.n); this.shutTo = new Float32Array(net.n); this.warn = u8(); this.host = i32().fill(-1); this.guest = i32().fill(-1); this.till = f64(); this.aim = new Int8Array(n);
-    this.bends = [bendSpeeds(net, CAR, 2, 2), bendSpeeds(net, HEAVY, 1.7, 3), bendSpeeds(net, BIKE, 1.4, 1.1)];
+    this.bends = bends ?? bendTables(net);
     this.load = new CrossLoad(net.crossings.length);
     this.gapTo = f32().fill(INF); this.leadV = f32(); this.doorAt = new Float32Array(net.n); this.why = new Uint8Array(n); this.whom = i32().fill(-1);
   }
@@ -384,11 +387,11 @@ export class Traffic {
   }
 
   /** Speed of v half way along connector c. */
-  private bendMid(v: number, c: number): number { const n = this.net; return this.bends[RIDES[this.type[v]!]!.bend]![n.p0[c]! + (n.pn[c]! >> 1)]!; }
+  private bendMid(v: number, c: number): number { const n = this.net; return this.bends[RIDES[this.type[v]!]!.bend]![n.p0[c]! + (n.pn[c]! >> 1)]! / PACE; }
   /** Speed that the road allows v at arc length s of element E. */
   /** What an angry one dares, lane by lane, as he comes along. */ private readonly dares = new Map<number, Float32Array>();
   private dare(E: number): Float32Array { let V = this.dares.get(E); if (!V) { V = new Float32Array(this.net.pn[E]!); bendsOf(this.net, E, V, 0, this.net.limit[E]! * 1.6, DARING, 1.9, 1.5); this.dares.set(E, V); } return V; }
-  private bendAt(v: number, E: number, s: number): number { const n = this.net; if (this.hot[v]) return this.dare(E)[s <= 0 ? 0 : Math.min(n.pn[E]! - 1, Math.round(s / n.ds[E]!))]!; return this.bends[RIDES[this.type[v]!]!.bend]![n.p0[E]! + (s <= 0 ? 0 : Math.min(n.pn[E]! - 1, Math.round(s / n.ds[E]!)))]!; }
+  private bendAt(v: number, E: number, s: number): number { const n = this.net; if (this.hot[v]) return this.dare(E)[s <= 0 ? 0 : Math.min(n.pn[E]! - 1, Math.round(s / n.ds[E]!))]!; return this.bends[RIDES[this.type[v]!]!.bend]![n.p0[E]! + (s <= 0 ? 0 : Math.min(n.pn[E]! - 1, Math.round(s / n.ds[E]!)))]! / PACE; }
 
   /** Right of way of vehicle w that is on, or about to enter, connector o. -1 = it is not coming. */
   private rankOf(w: number, o: number): number {
