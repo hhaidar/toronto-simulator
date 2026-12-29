@@ -8,7 +8,7 @@ import { P } from './mats.ts';
 const TAU = Math.PI * 2;
 const fruit = (n: string, color: [number, number, number], rough = 0.42): number => defineMaterial(`market.${n}`, { color, rough });
 const ORANGE = fruit('orange', [0.84, 0.4, 0.07]), APPLE = fruit('apple', [0.5, 0.06, 0.06], 0.32), GREEN = fruit('green', [0.44, 0.6, 0.1], 0.3), LEMON = fruit('lemon', [0.86, 0.71, 0.15]), TOMATO = fruit('tomato', [0.66, 0.12, 0.05], 0.28), AUBERGINE = fruit('aubergine', [0.13, 0.04, 0.14], 0.16), LEAF = fruit('leaf', [0.15, 0.34, 0.07], 0.6), STALK = fruit('stalk', [0.82, 0.86, 0.7], 0.5), MANGO = fruit('mango', [0.88, 0.55, 0.12], 0.34), ONION = fruit('onion', [0.72, 0.47, 0.24], 0.4), TURF = fruit('turf', [0.05, 0.25, 0.1], 0.95);
-const HEAT = defineMaterial('patio.heat', { color: [0.55, 0.32, 0.22], rough: 0.4, emissive: [1, 0.24, 0.05], emit: 5, channel: Emit.Night, noSnow: true }), CASE = defineMaterial('busker.case', { color: [0.42, 0.06, 0.1], rough: 0.95 });
+const HEAT = defineMaterial('patio.heat', { color: [0.55, 0.32, 0.22], rough: 0.4, emissive: [1, 0.24, 0.05], emit: 5, channel: Emit.Night, noSnow: true }), CASE = defineMaterial('busker.lining', { color: [0.42, 0.06, 0.1], rough: 0.95 });
 
 /** Two rods and their brackets on the back of a lamp pole; the origin is the axis of the pole at the middle of the banner, 1.95 m high. */
 export const banner_arms: PropSpec = {

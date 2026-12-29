@@ -7,7 +7,7 @@ import { Geo, type V2 } from '../../core/geo.ts';
 import { defineMaterial, Emit } from '../../core/materials.ts';
 import { archivolt, boss, column, PANEL as F, rect, reveal, sheet, slab, text, window } from './kit.ts';
 
-const m = (n: string, color: [number, number, number], rough: number, o: object = {}): number => defineMaterial(`lm.cn.${n}`, { color, rough, ...o });
+const m = (n: string, color: [number, number, number], rough: number, o: object = {}): number => defineMaterial(`lm.cnorth.${n}`, { color, rough, ...o });
 export const BRICK = m('brick', [0.63, 0.55, 0.43], 0.92, { tex: 'brick_buff' });
 const PALE = m('pale', [0.7, 0.62, 0.5], 0.9, { tex: 'brick_buff' }), SAND = m('sand', [0.62, 0.52, 0.4], 0.85, { tex: 'limestone' }), COPPER = m('copper', [0.33, 0.56, 0.46], 0.7, { tex: 'copper_patina' }), ROOF = m('roof', [0.36, 0.37, 0.37], 0.7), GREEN = m('green', [0.09, 0.19, 0.17], 0.5), INK = m('ink', [0.09, 0.075, 0.06], 0.5, { metal: 0.4 });
 const PANE = m('pane', [0.09, 0.11, 0.13], 0.1, { glass: true, noSnow: true, emissive: [1, 0.85, 0.6], emit: 0.35, channel: Emit.Night }), DOOR = m('door', [0.04, 0.05, 0.05], 0.12, { glass: true, noSnow: true, emissive: [1, 0.85, 0.6], emit: 0.6, channel: Emit.Night }), LAMP = m('lamp', [0.9, 0.88, 0.8], 0.4, { emissive: [1, 0.88, 0.66], emit: 3, channel: Emit.Night });

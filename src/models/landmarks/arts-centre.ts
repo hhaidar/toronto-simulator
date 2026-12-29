@@ -17,7 +17,7 @@ import { settle } from './on-land.ts';
 import { pane } from './panes.ts';
 import type { LandmarkBuild, LandmarkDef, PropLight } from './types.ts';
 
-const m = (id: string, color: V3, rough: number, o: object = {}): number => defineMaterial(`lm.slc.${id}`, { color, rough, ...o }), room = { emissive: [1, 0.86, 0.66] as V3, channel: Emit.Interior, noSnow: true };
+const m = (id: string, color: V3, rough: number, o: object = {}): number => defineMaterial(`lm.stlc.${id}`, { color, rough, ...o }), room = { emissive: [1, 0.86, 0.66] as V3, channel: Emit.Interior, noSnow: true };
 const M = {
   conc: m('concrete', [0.505, 0.5, 0.475], 0.93, { tex: 'concrete' }), roof: m('roof', [0.36, 0.35, 0.33], 0.95, { tex: 'roof_gravel' }), hole: m('hole', [0.24, 0.23, 0.21], 0.95), under: m('soffit', [0.56, 0.55, 0.51], 0.85, { noSnow: true }), slot: m('slot', [0.11, 0.105, 0.1], 0.9, { noSnow: true }), rim: m('canopy', [0.62, 0.61, 0.57], 0.5, { metal: 0.3 }), dark: m('metal', [0.115, 0.125, 0.14], 0.42, { metal: 0.45 }),
   rib: m('ribbed', [0.052, 0.042, 0.035], 0.6), milk: m('milk', [0.62, 0.65, 0.62], 0.35, { emissive: [1, 0.93, 0.8], emit: 0.55, channel: Emit.Night }), column: m('column', [0.72, 0.71, 0.67], 0.8, { tex: 'concrete' }), teal: m('teal', [0.02, 0.23, 0.26], 0.42, { emissive: [0.05, 0.62, 0.68], emit: 0.13, channel: Emit.Night }), letter: m('letters', [0.74, 0.74, 0.72], 0.32, { metal: 0.6 }), glow: m('letters.lit', [0.86, 0.88, 0.86], 0.45, { emissive: [0.9, 1, 1], emit: 1.4, channel: Emit.Night }), red: m('letters.red', [0.62, 0.07, 0.06], 0.45, { emissive: [1, 0.16, 0.1], emit: 1.4, channel: Emit.Night }),

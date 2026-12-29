@@ -19,7 +19,7 @@ const PANEL = defineMaterial('lm.ht.panel', { color: [0.7, 0.685, 0.645], rough:
 const mirror = (n: string, emit: number, e: V3): number => defineMaterial(`lm.ht.mirror${n}`, { color: [0.4, 0.455, 0.52], rough: 0.05, metal: 1, noSnow: true, ...(emit ? { emissive: e, emit, channel: Emit.Interior } : {}) });
 /** 0 dark, 1 a drawn curtain, 2 a lit room seen from afar, 3 a screen in a dark room. */ const GLASS = [mirror('', 0, [0, 0, 0]), mirror('.dim', 0.034, [1, 0.8, 0.57]), mirror('.warm', 0.1, [1, 0.78, 0.53]), mirror('.cool', 0.04, [0.7, 0.82, 1])] as const;
 /** The rooms behind the columns. */ const HALL = defineMaterial('lm.ht.hall', { color: [0.08, 0.085, 0.085], rough: 0.05, glass: true, noSnow: true, emissive: [1, 0.8, 0.55], emit: 0.16, channel: Emit.Interior });
-const ROOFING = M.concrete, WHITE = L.steelWhite, BAR = defineMaterial('lm.ht.bar', { color: [0.44, 0.42, 0.4], rough: 0.5, metal: 0.4 }), HEDGE = defineMaterial('lm.ht.hedge', { color: [0.13, 0.2, 0.08], rough: 1, tex: 'grass' });
+const ROOFING = M.concrete, WHITE = L.steelWhite, BAR = defineMaterial('lm.ht.bar', { color: [0.44, 0.42, 0.4], rough: 0.5, metal: 0.4 }), HEDGE = defineMaterial('lm.hterrace.hedge', { color: [0.13, 0.2, 0.08], rough: 1, tex: 'grass' });
 
 /** First floor above the columns, storeys, height of the bands of concrete; how far the bays step out; west and east front, north and south end. */
 const F0 = 4.6, H = 2.83, B = 0.8, OUT = 0.75, W0 = -14.1, E0 = 8, N0 = -37, S0 = 38.2, BAY = 12.2, FIRST = 13.6, TOP = 25;

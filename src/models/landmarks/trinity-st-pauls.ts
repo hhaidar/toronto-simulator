@@ -13,7 +13,7 @@ import type { LandmarkDef, PropLight } from './types.ts';
 
 const OX = -1292, OZ = -2597, F = (ax: number, az: number, bx: number, bz: number): Face => Face.from(ax - OX, az - OZ, bx - OX, bz - OZ), P = (x: number, y: number, z: number): V3 => [x - OX, y, z - OZ], RR = (x0: number, z0: number, x1: number, z1: number): number[] => ringRect(x0 - OX, z0 - OZ, x1 - OX, z1 - OZ);
 /** The sandstone of its walls, darkened by a hundred and thirty years of the street. */
-const STONE = defineMaterial('trinity.stone', { color: [0.285, 0.24, 0.205], rough: 0.94, tex: 'brick_buff', texSize: 7.5 }), TRIM = CH.plum, T: Dress = { wall: STONE, trim: TRIM, roof: CH.slate, metal: CH.tin, frame: CH.oak }, RED = CH.russet, RO = romanesque({ stone: STONE, trim: TRIM, carve: TRIM, frame: CH.oak, slate: RED, copper: CH.tin });
+const STONE = defineMaterial('tsp.stone', { color: [0.285, 0.24, 0.205], rough: 0.94, tex: 'brick_buff', texSize: 7.5 }), TRIM = CH.plum, T: Dress = { wall: STONE, trim: TRIM, roof: CH.slate, metal: CH.tin, frame: CH.oak }, RED = CH.russet, RO = romanesque({ stone: STONE, trim: TRIM, carve: TRIM, frame: CH.oak, slate: RED, copper: CH.tin });
 /** Round-arched window. */
 const light = (c: number, w: number, v0: number, vs: number, o: Partial<Win> = {}): Win => win(c, w, v0, vs, { k: 0.5, label: 0.2, bars: 2, depth: 0.34, head: 'none', ...o });
 const slit = (c: number, w: number, v0: number, vs: number): Win => light(c, w, v0, vs, { label: 0.12, bars: 0, sill: false, glass: CH.dark, depth: 0.28 });

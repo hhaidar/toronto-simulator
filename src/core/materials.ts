@@ -64,10 +64,12 @@ export interface Mat extends MatDef { id: number; name: string }
 
 const table: Mat[] = [];
 const byName = new Map<string, number>();
+/** Names that two places in the program give different looks: the later one wins for both. tools/sheets/check.ts wants none. */
+export const CLASHES: string[] = [];
 
 export function defineMaterial(name: string, def: MatDef): number {
   const hit = byName.get(name);
-  if (hit !== undefined) { table[hit] = { ...def, id: hit, name }; return hit; }
+  if (hit !== undefined) { const { id: _, name: __, ...was } = table[hit]!; if (JSON.stringify(was) !== JSON.stringify(def)) CLASHES.push(name); table[hit] = { ...def, id: hit, name }; return hit; }
   const id = table.length;
   table.push({ ...def, id, name });
   byName.set(name, id);

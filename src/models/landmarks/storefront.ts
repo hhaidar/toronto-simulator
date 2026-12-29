@@ -10,7 +10,7 @@ import { letters, lettersWidth, type CutName, type Sheet } from './letters.ts';
 import { GL } from './mats.ts';
 import { pane, type Pane, type Street } from './panes.ts';
 
-const m = (id: string, color: V3, rough: number, o: object = {}): number => defineMaterial(`lm.sf.${id}`, { color, rough, ...o });
+const m = (id: string, color: V3, rough: number, o: object = {}): number => defineMaterial(`lm.front.${id}`, { color, rough, ...o });
 /** Materials that several places share. What stands indoors never gets snow on it. */
 export const SF = {
   black: m('black', [0.03, 0.03, 0.033], 0.42, { coat: 0.25 }), iron: m('iron', [0.035, 0.035, 0.038], 0.55, { metal: 0.4 }), white: m('white', [0.86, 0.86, 0.83], 0.5), gold: m('gold', [0.72, 0.53, 0.2], 0.35, { metal: 0.6, emissive: [1, 0.72, 0.3], emit: 0.12, channel: Emit.Night }),

@@ -1,10 +1,11 @@
 /**
  * bun tools/sheets/check.ts [--data]     does another sheet of the map stay free of what belongs to downtown? Without a page, a second or two; exits with 1 if not.
- * Many tables hold places written by hand in metres of downtown. On another sheet the same x and z are somewhere else, so each of them goes through downtown( ) or DOWNTOWN (src/shared/sheets.ts). Four looks:
+ * Many tables hold places written by hand in metres of downtown. On another sheet the same x and z are somewhere else, so each of them goes through downtown( ) or DOWNTOWN (src/shared/sheets.ts). Five looks:
  *  1. in the source: every table of places at the top of a file is guarded, or its file is listed in FREE with the reason. A guard that gets lost in a merge, and a new table without one, are both found here.
  *  2. in the program: the tables that can be loaded are full on downtown and empty on the other sheet.
  *  3. rules that compare a coordinate with so many metres ("paths are busy where z > 620"): they were written for one map and hold on no other, so the same line asks for the sheet or for southing( ) (src/shared/southing.ts), or the file is listed in RULES.
- *  4. with --data: nothing in the baked files of the sheets stands on the very spot, to the centimetre, of an entry of one of these tables.
+ *  4. materials are known by their names all over the program: no two places define one name with two looks, or one landmark wears the stone of another.
+ *  5. with --data: nothing in the baked files of the sheets stands on the very spot, to the centimetre, of an entry of one of these tables.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -49,7 +50,7 @@ const LOADED: [string, string, number?][] = [
   ['tools/data/buildings-known.ts', 'SPOTS'], ['tools/data/buildings-repair.ts', 'FIXES'], ['tools/data/buildings-skyline.ts', 'SKYLINE'], ['tools/data/buildings-towers.ts', 'TOWERS'], ['tools/data/gone.ts', 'GONE', 1], ['tools/data/places/all.ts', 'DISTRICTS'], ['tools/data/extras/poles.ts', 'LANES'],
 ];
 
-if (process.argv[2] === '--sizes') { console.log(JSON.stringify(await Promise.all(LOADED.map(async ([f, n]) => ((await import(join(ROOT, f))) as Record<string, { length: number }>)[n]!.length)))); process.exit(0); }
+if (process.argv[2] === '--sizes') { const list = await Promise.all(LOADED.map(async ([f, n]) => ((await import(join(ROOT, f))) as Record<string, { length: number }>)[n]!.length)); console.log(JSON.stringify([list, [...new Set(((await import(join(ROOT, 'src/core/materials.ts'))) as { CLASHES: string[] }).CLASHES)]])); process.exit(0); }
 
 /** Without comments and patterns, as long as before. */
 const bare = (s: string): string => s.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m, q: string | undefined) => (q ? m : m.replace(/[^\n]/g, ' '))).replace(/([=(,:?]\s*)(\/(?![/*])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/)(?=[gimsuy]*\s*[.,;)])/g, (_, a: string, q: string) => a + ' '.repeat(q.length));
@@ -88,12 +89,15 @@ const RULES: Record<string, [lines: number, why: string]> = {
 const rules = new Map<string, number[]>(); for (const f of files('src')) { if (free(f) || f.includes('/dev/') || /^src\/models\//.test(f) || f === 'src/sim/fairdays.ts') continue; bare(readFileSync(join(ROOT, f), 'utf8')).split('\n').forEach((l, i) => { if (/(?<![\w.*] ?)(?:\w+\.)?[mcp]?[xz][01]?\s*[<>]=?\s*(?!127\b)-?\d{3,}(?!\s*\*)/.test(l.replace(/[xz] ?\* ?[xz] [<>]=? ?\d+/g, '')) && !/\b(DOWNTOWN|VALLEY|southing|NORTHERN|onSheet|inValley)\b/.test(l)) { const q = rules.get(f); if (q) q.push(i + 1); else rules.set(f, [i + 1]); } }); }
 for (const [f, l] of rules) if (l.length !== (RULES[f]?.[0] ?? 0)) wrong.push(`${f}: lines ${l.join(', ')} compare a place with a number of metres, on every sheet: ask for the sheet or for southing( ), or add the file to RULES with the reason`);
 
+/** Materials written down with a name and a look: one look for one name. */
+const looks = new Map<string, [file: string, look: string]>(); for (const f of files('src')) for (const m of bare(readFileSync(join(ROOT, f), 'utf8')).matchAll(/defineMaterial\('([^']+)', (\{(?:[^{}]|\{[^{}]*\})*\})/g)) { const look = m[2]!.replace(/\s+/g, ' '), was = looks.get(m[1]!); if (was && was[1] !== look) wrong.push(`${f}: the material ${m[1]} looks different in ${was[0]}, and the later one wins for both: give it a name of its own`); looks.set(m[1]!, [f, look]); }
+
 /** Shaders: a place in metres of downtown, in a function that does not ask for DOWNTOWN. Not these: */
 const CALM: Record<string, string> = { stationSurf: 'only for stationSquare', groundSurf: 'paving 6, which ground.ts gives downtown only', bentwaySurf: 'as above, paving 7 to 11' };
 const shaders = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? shaders(`${dir}/${e.name}`) : e.name.endsWith('.wgsl') && !dir.endsWith('/dev') ? [`${dir}/${e.name}`] : []));
 let looked = 0; for (const f of shaders('src')) for (const fn of bare(readFileSync(join(ROOT, f), 'utf8')).split(/^(?=fn )/m)) { looked++; const m = /\bp\.[xy] ?[<>]=? ?-?\d{3,}|(?:p|xz|ro\)?) - vec[23]f\(-?\d{2,}[\d.]*, ?-?\d{2,}|\(vec3f\(-?\d{2,}[\d.]*, [\d.]+, -?\d{3,}[\d.]*\) - ro\)/.exec(fn); if (m && !/\bDOWNTOWN\b/.test(fn) && !((/^fn (\w+)/.exec(fn)?.[1] ?? '') in CALM)) wrong.push(`${f}: ${/^fn (\w+)/.exec(fn)?.[1] ?? 'the beginning'} knows a place (${m[0]}) and does not ask for DOWNTOWN`); }
 
-const sizes = (sheet: string): number[] => { const r = Bun.spawnSync(['bun', import.meta.path, '--sizes'], { env: { ...process.env, SHEET: sheet }, stderr: 'pipe' }); if (r.exitCode) { wrong.push(`the tables do not load for ${sheet || 'downtown'}: ${r.stderr.toString().split('\n').find((l) => /rror/.test(l)) ?? ''}`); return []; } return JSON.parse(r.stdout.toString()) as number[]; };
+const sizes = (sheet: string): number[] => { const r = Bun.spawnSync(['bun', import.meta.path, '--sizes'], { env: { ...process.env, SHEET: sheet }, stderr: 'pipe' }); if (r.exitCode) { wrong.push(`the tables do not load for ${sheet || 'downtown'}: ${r.stderr.toString().split('\n').find((l) => /rror/.test(l)) ?? ''}`); return []; } const [list, clash] = JSON.parse(r.stdout.toString()) as [number[], string[]]; for (const c of clash) if (!wrong.some((w) => w.includes(`the material ${c} `))) wrong.push(`the material ${c} is defined twice with two looks on ${sheet || 'downtown'}, and the later one wins for both`); return list; };
 const here = sizes(''), there = sizes('queenspark'), both = sizes('city'); LOADED.forEach(([f, name, want = 0], i) => { if (here.length && !here[i]) wrong.push(`${f}: ${name} is empty downtown`); if (both.length && both[i]! < here[i]!) wrong.push(`${f}: ${name} holds ${both[i]} entries on the joined map, fewer than the ${here[i]} of downtown`); if (there.length && (want < 0 ? !there[i] : there[i] !== want)) wrong.push(`${f}: ${name} holds ${there[i]} entries on the sheet queenspark instead of ${want < 0 ? 'some' : want}`); });
 
 /** Files about another sheet than downtown: what they name may well stand in its data. */
@@ -109,4 +113,10 @@ if (process.argv.includes('--data')) {
 if (process.argv.includes('--free')) for (const t of all) if (!t.guarded && free(t.file) && !t.file.startsWith('src/models/')) for (const s of Object.values(SHEETS)) { // to look over the reasons in FREE: what of it lies inside another sheet
   const l = s.folder ? t.spots.filter(([x, z]) => x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ) : []; if (l.length) console.log(`free  ${s.id}: ${t.file} ${t.name} has ${l.length} there, like ${l.slice(0, 3).map((q) => q.join(', ')).join(' · ')}`);
 }
-for (const w of wrong) console.log(`WRONG ${w}`); console.log(`${n} tables guarded by name, ${LINES.length} lines, ${all.filter((t) => t.spots.length).length} tables of places in all, ${looked} functions of shaders${wrong.length ? `; ${wrong.length} things are wrong` : ': all well'}`); process.exit(wrong.length ? 1 : 0);
+/** Doors, blinds, lit windows and the rooms behind them are drawn by lot from the running number of a wall (numbers.ts): one house of downtown with a wall more or less, and all after it look different on the joined map. */
+const listed = async (f: string): Promise<{ osm?: string; outer: number[]; holes?: number[][] }[]> => ((await Bun.file(join(ROOT, 'public/data', f)).json()) as { buildings: { outer: number[] }[] }).buildings;
+if (existsSync(join(ROOT, 'public/data/city/buildings.json'))) {
+  const [own, joined] = await Promise.all([listed('buildings.json'), listed('city/buildings.json')]), walls = (b: { outer: number[]; holes?: number[][] } | undefined): number => (b ? b.outer.length / 2 + (b.holes ?? []).reduce((s, h) => s + h.length / 2, 0) : 0), at = own.findIndex((b, i) => walls(b) !== walls(joined[i]));
+  if (at >= 0) wrong.push(`city/buildings.json: house ${at} (${joined[at]?.osm}) has ${walls(joined[at])} walls, downtown there are ${walls(own[at])}: the ${own.length - at - 1} houses after it get other doors, blinds and lights`);
+}
+for (const w of wrong) console.log(`WRONG ${w}`); console.log(`${n} tables guarded by name, ${LINES.length} lines, ${all.filter((t) => t.spots.length).length} tables of places in all, ${looks.size} materials, ${looked} functions of shaders${wrong.length ? `; ${wrong.length} things are wrong` : ': all well'}`); process.exit(wrong.length ? 1 : 0);

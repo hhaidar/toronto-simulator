@@ -12,7 +12,7 @@ import { D2R } from './kit.ts';
 import { Emit } from './mats.ts';
 import { pane } from './panes.ts';
 
-const def = (n: string, o: Parameters<typeof defineMaterial>[1]) => defineMaterial(`lm.cl.${n}`, { noSnow: true, ...o });
+const def = (n: string, o: Parameters<typeof defineMaterial>[1]) => defineMaterial(`lm.lift.${n}`, { noSnow: true, ...o });
 /** The concrete of the shaft, washed by the programmable lights: the back wall, the sides. */
 const show = (n: string, k: number, emit: number) => def(n, { color: [0.45 * k, 0.43 * k, 0.4 * k], rough: 0.92, tex: 'concrete_wall', emissive: [1, 1, 1], emit, channel: Emit.Led });
 const WALLS = show('back', 1, 0.42), SIDES = show('side', 0.92, 0.95); /** Behind the pod nothing lights it. */ const BARE = def('bare', { color: [0.42, 0.4, 0.37], rough: 0.92, tex: 'concrete_wall' });

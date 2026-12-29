@@ -3,7 +3,7 @@ import { defineMaterial } from '../../core/materials.ts';
 import { Geo, m4 } from '../../core/geo.ts';
 import { F } from './mats.ts';
 
-const top = defineMaterial('fair.top', { color: [1, 1, 1], rough: 0.8, tint: true }), denim = defineMaterial('fair.denim', { color: [0.1, 0.14, 0.24], rough: 0.85 });
+const top = defineMaterial('fair.top', { color: [1, 1, 1], rough: 0.8, tint: true }), denim = defineMaterial('fair.folk.denim', { color: [0.1, 0.14, 0.24], rough: 0.85 });
 /** What most of them wear, and now and then something bright. */
 export const TOPS: readonly number[] = [0x1d1d20, 0xd9d8d2, 0x2a3142, 0x8b8d90, 0xc9b999, 0x1a1a1c, 0xe4e3de, 0x55585e, 0x39424f, 0xb3aa98, 0x23262e, 0x6f8aa6, 0xf0efea, 0x43403c, 0xa33a38, 0xd68ba0];
 const other = [F.shirt[0]!, F.shirt[5]!, F.shirt[1]!, F.grey, F.cream, F.black], legs = [denim, F.black, F.straw, F.grey];
