@@ -11,6 +11,7 @@
  */
 import { Skyway } from '../../src/app/skyway.ts';
 import { Driving } from '../../src/drive/driving.ts';
+import { heft } from '../../src/drive/shove.ts';
 import type { Car } from '../../src/drive/motion.ts';
 import type { EnvState } from '../../src/shared/env.ts';
 import type { PatiosFile } from '../../src/shared/patios-types.ts';
@@ -72,7 +73,7 @@ if (parts.includes('open')) {
   const run = (who: number, whom: number, how: 'behind' | 'side' | 'corner' | 'nose', v: number, weather: Partial<EnvState> = {}): { slid: number; turned: number } => {
     Object.assign(T.e, { wet: 0, rain: 0, snow: 0, snowCover: 0 }, weather); T.sim.own.list.length = 0; T.drive.own = null; T.drive.motion = null; T.worst = { jump: 0, turn: 0, who: '' }; const a = DIMS[who]!, b = DIMS[whom]!, o = T.put(whom, X, Z, 0, y), gap = 0.25 + v * 0.05; let me: Own;
     if (how === 'behind') me = T.sit(who, X, Z + b.length / 2 + a.length / 2 + gap, 0, v, y); else if (how === 'nose') me = T.sit(who, X, Z - b.length / 2 - a.length / 2 - gap, Math.PI, v, y); else me = T.sit(who, X - b.width / 2 - a.length / 2 - gap, Z + (how === 'side' ? 0 : b.length / 2 - 0.35), -Math.PI / 2, v, y);
-    let after = '', t = 0, hit = false; const x0 = o.x, z0 = o.z, m = T.drive.motion as Car, M = m.mass, m0 = o.mass; let pull = 0;
+    let after = '', t = 0, hit = false; const x0 = o.x, z0 = o.z, m = T.drive.motion as Car, M = m.mass * heft(m.mass), m0 = o.mass; let pull = 0;
     for (; t < 4; t += DT) { const p0 = [M * me.vx + m0 * o.vx, M * me.vz + m0 * o.vz]; T.hands.ahead = hit ? 0 : 0.51; T.frame(); if (!hit && Math.hypot(me.x - o.x, me.z - o.z) < 0.1) fail('went through it'); const u = Math.hypot(o.vx, o.vz); if (!hit && u > 0.02) { hit = true; const p1 = [M * me.vx + m0 * o.vx, M * me.vz + m0 * o.vz]; pull = Math.hypot(p1[0]! - p0[0]!, p1[1]! - p0[1]!) / Math.max(1, Math.hypot(p0[0]!, p0[1]!)); after = `${Math.hypot(me.vx, me.vz).toFixed(1).padStart(5)} ${u.toFixed(1).padStart(5)}`; } if (hit && !o.loose) break; }
     const more = T.settle(); const slid = Math.hypot(o.x - x0, o.z - z0), turned = Math.abs(o.yaw) * 57.3, [deep, into] = T.inside(o); console.log(`${`${NAME[who]} hits ${NAME[whom]}, ${how}`.padEnd(34)}${kmh(v).padStart(4)}   ${(after || 'it does not move').padEnd(18)} ${slid.toFixed(2).padStart(7)} m ${turned.toFixed(0).padStart(4)}°  ${(t + more).toFixed(1).padStart(5)} s${T.worst.jump > 0.03 ? `  jump ${(T.worst.jump * 100).toFixed(0)} cm` : ''}${Object.keys(weather).length ? `  ${Object.keys(weather).join(' ')}` : ''}${hit && pull > 0.12 ? `  momentum off by ${(pull * 100).toFixed(0)} %` : ''}`);
     if (deep > 0.015) fail(`${(deep * 100).toFixed(1)} cm inside the other one`); if (into > 0.02) fail(`${(into * 100).toFixed(1)} cm inside a wall`); if (T.worst.jump > 0.08) fail(`jumps ${(T.worst.jump * 100).toFixed(0)} cm`); if (slid < 0.01) fail('it was hit and does not move'); return { slid, turned };

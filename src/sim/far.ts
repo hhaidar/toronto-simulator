@@ -14,6 +14,7 @@ import type { Traffic } from './traffic.ts';
 import { CAR_DENSITY, cars, homeward, onRoads, pickCar, taxiPlace } from './demand.ts';
 import { older } from './older.ts';
 import { EXOTIC, rare } from './rare.ts';
+import { CAP } from './tops.ts';
 import { DIMS, VT } from './types.ts';
 import { Rand, clamp, hypot } from './util.ts';
 
@@ -232,7 +233,7 @@ export class Far {
   private drive(i: number, l: number, lead: number, slick: number, o: number, m: number, ds: number, V: Float32Array, dt: number): void {
     const n = this.net, s = this.s[i]!, v = this.v[i]!, L = n.len[l]!, c = this.conn[i]!, in_ = s > L && c >= 0, d = L - s; let vmax: number, gap = 1e9, u = 0, flags = 0, halt = 1e9;
     if (in_) { const k = Math.min(n.pn[c]! - 1, Math.max(0, Math.round((s - L) / n.ds[c]!))); vmax = V[n.p0[c]! + k]!; } else vmax = V[o + Math.min(m - 1, Math.max(0, Math.round(s / ds)))]!;
-    vmax = Math.max(1.5, Math.min(vmax, n.limit[in_ ? n.to[c]! : l]! * 1.12) * this.pace[i]! * (1 - 0.3 * slick)); const big = this.len[i]! > 7, amax = (big ? 1.05 : 1.75) * (1 - 0.45 * slick), s0 = 2.1;
+    vmax = Math.max(1.5, Math.min(Math.min(vmax, n.limit[in_ ? n.to[c]! : l]! * 1.12) * this.pace[i]!, CAP[this.type[i]!]!) * (1 - 0.3 * slick)); const big = this.len[i]! > 7, amax = (big ? 1.05 : 1.75) * (1 - 0.45 * slick), s0 = 2.1;
     if (lead >= 0) { const w = this.s[lead]!; if (!(w - this.len[lead]! > L + 1 && this.conn[lead] !== c)) { gap = w - this.len[lead]! - s; u = this.v[lead]!; } } // (one that has turned off is no longer in the way)
     if (this.tr.elN[l]! && !in_) for (let e = this.tr.elRear[l]!; e >= 0; e = this.tr.enAhead[e]!) { const w = this.tr.enV[e]!, g = this.tr.odo[w]! - this.tr.enBase[e]! - s; if (g < 0) continue; const h = g - this.tr.len[w]!; if (h < gap) { gap = h; u = this.tr.vel[w]!; } break; } // streetcars
     if (!in_ && this.dug) { const q = this.barrels(l), h = q - 1.5 - s; if (q && h > -1 && h < 90) { halt = Math.max(0.02, h); if (h + s0 < gap) { gap = Math.max(0.2, h + s0); u = 0; } } }

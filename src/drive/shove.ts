@@ -23,10 +23,12 @@ const G = 9.81;
 /** Metres: from here on two things touch; so deep they may stay in each other. */ const NEAR = 0.015, SLOP = 0.004;
 /** Rounds in which all forces of a step agree with each other. */ const ROUNDS = 12;
 /** Tyres sideways; along, in gear or with the brake on: slowly, and sliding fast; the same with a driver who steps on the brake. Parts of the weight. */ const ACROSS = 0.65, GEAR = 0.25, LOCKED = 0.42, FOOT = 0.32, BRAKED = 0.52;
-/** What is left of all that for something the visitor leans on, up to a walking pace: strictly no ordinary car would get another one to move sideways, and then nobody could push anybody out of the way. */ const LEAN = 0.16, CREEP = 1.1, WALK = 2.6;
+/** What is left of all that for something the visitor leans on, up to a walking pace: strictly no ordinary car would get another one to move sideways, and then nobody could push anybody out of the way. */ const LEAN = 0.16, CREEP = 1.6, WALK = 4.5;
 /** A knock that changes its speed by less, m/s, does not move a parked car, or one with somebody in it. */ const TAP = 0.12, TAP_MANNED = 0.3;
 /** Seconds something has to stand until it counts as standing. */ const STAND = 0.35;
 /** Metres from which on a vehicle without a lane may vanish. */ const AWAY = 60;
+/** The visitor's own vehicle pushes as if it weighed so much more than it does: with its true weight a sedan is stopped by the next sedan, and nobody would ever get through a jam. Light ones get more of it than a fire engine, which needs no help. Only for what it pushes: its tyres, brakes and walls know its true weight. */
+export const heft = (mass: number): number => 1 + 1.9 * clamp(1.15 - mass / 16000, 0.25, 1);
 /** m/s² with which a car that slides towards somebody is held back, and metres that stay between them. */ const MERCY = 9, KEEP = 0.4;
 /** Boats, planes and trains are not in anybody's way. */ export const ELSEWHERE = new Set<number>([VT.Ferry, VT.Sailboat, VT.Airliner]);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
@@ -132,7 +134,7 @@ export class Shove {
     for (const l of L) { l.b.shift = 0; this.go(l, h); } for (let k = 0; k < 3; k++) { for (const p of P) this.part(p); for (const l of L) if (l.b.walls.length || k === 2) this.out(l, h); }
     for (const l of L) this.stand(l, h); if (me) { m!.x = me.x; m!.z = me.z; m!.u = -me.s * me.vx - me.c * me.vz; m!.v = -me.c * me.vx + me.s * me.vz; m!.r = me.w; }
   }
-  private mine(m: Motion, o: Own): Body { const b = this.me; b.x = m.x; b.z = m.z; b.y = m.y; b.yaw = m.yaw; b.s = Math.sin(m.yaw); b.c = Math.cos(m.yaw); b.cg = m instanceof Car ? m.cg : 0; b.hl = o.hl; b.hw = o.hw; b.im = 1 / m.mass; b.ii = 1 / m.turns; [b.vx, b.vz] = m.at(m.x, m.z); b.w = m.r; return b; }
+  private mine(m: Motion, o: Own): Body { const b = this.me; b.x = m.x; b.z = m.z; b.y = m.y; b.yaw = m.yaw; b.s = Math.sin(m.yaw); b.c = Math.cos(m.yaw); b.cg = m instanceof Car ? m.cg : 0; b.hl = o.hl; b.hw = o.hw; const k = m instanceof Car ? heft(m.mass) : 1; b.im = 1 / (m.mass * k); b.ii = 1 / (m.turns * k); [b.vx, b.vz] = m.at(m.x, m.z); b.w = m.r; return b; }
 
   /** Metres between two boxes, negative if they overlap; which way from a to b is the shortest out, and whose side that is. */
   private nx = 0; private nz = 0; private side = 0;
