@@ -13,7 +13,9 @@ import type { PackedSite, PackedTop } from '../workers/site.ts';
 /** Is there a city that only has to be fetched? */
 export const READY = HALVES.every((h) => h.part && !!FILES[folderOf(h)]);
 /** Address of a file of it, next to the page. */
-export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${FILES[folderOf(h)]}/${name}`;
+export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${FILES[folderOf(h)]!.slice(0, 8)}/${name}`;
+/** Room for what light can hit among the houses of a part (tools/ready-rays.ts), and a little more: no two engines round a sine alike, and so one browser cuts a wall more than another. */
+export const raysOf = (h: Half): { nodes: number; prims: number } => { const [, nodes, prims] = FILES[folderOf(h)]!.split('-').map((v) => parseInt(v, 36)) as [number, number, number], ample = (n: number): number => Math.ceil(n * 1.01) + 500; return { nodes: ample(nodes), prims: ample(prims) }; };
 
 /** The same for a file that is called '/ready/<folder>/<file>', as in app/first.ts. */
 export const readyAt = (path: string): string => path.replace(/^\/ready\/([^/]+)\//, (_, f: string) => `f/ready/${f}/${FILES[`ready/${f}`]?.slice(0, MARK)}/`);

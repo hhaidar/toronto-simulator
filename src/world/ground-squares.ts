@@ -6,6 +6,7 @@
 import * as pc from 'playcanvas';
 import type { Opener } from '../app/opener.ts';
 import { letGo, storage, tex2D } from '../render/gpu.ts';
+import { whereabouts } from '../render/late.ts';
 import { rawMesh, wgslMaterial } from '../render/material.ts';
 import { ofPart } from '../render/part-wgsl.ts';
 import type { Block, RayBlocks } from '../render/ray-blocks.ts';
@@ -15,7 +16,7 @@ import marksSrc from '../render/wgsl/marks.wgsl' with { type: 'text' };
 import { sheet } from '../shared/dense.ts';
 import { rest } from '../shared/breathe.ts';
 import { LEAN } from '../shared/device.ts';
-import { HALVES } from '../shared/halves.ts';
+import { HALVES, unseen } from '../shared/halves.ts';
 import { riseAt } from '../shared/rise.ts';
 import type { Square } from '../workers/open.ts';
 import { type Head, RISE } from './ready.ts';
@@ -61,17 +62,18 @@ export class GroundSquares {
 
   /** The plain sheet under everything that is not here yet, and what stands out of it. */
   async spread(): Promise<void> {
-    await Promise.all(this.parts.map(async (p) => {
-      const { laid, ranges, w, land } = await this.opener.far(p.half); await rest(); const h = sheet(land, w, RISE), step = TILE / COARSE, add: pc.MeshInstance[] = [];
-      const all = laid.idx.length ? rawMesh(this.device, laid.v, FORMAT, laid.v.length / 6, laid.idx, laid.min, laid.max) : null, whole = new Uint16Array(COARSE * COARSE * 6); for (let j = 0, o = 0; j < COARSE; j++) for (let i = 0; i < COARSE; i++) { const a = j * (COARSE + 1) + i, c = a + COARSE + 1; whole.set([a, c, a + 1, a + 1, c, c + 1], o); o += 6; }
-      for (let i = 0; i < p.cols * p.rows; i++) {
-        p.plain[i] = null; if (!p.has[i]) continue; if (i % 24 === 23) await rest(); const c = i % p.cols, r = Math.floor(i / p.cols), x = p.x0 + c * TILE, z = p.z0 + r * TILE, at = (a: number, b: number): number => h[Math.min(h.length / w - 1, Math.max(0, r * COARSE + b)) * w + Math.min(w - 1, Math.max(0, c * COARSE + a))]!; let hilly = false, lo = 0, hi = 0; for (let b = 0; b <= COARSE; b++) for (let a = 0; a <= COARSE; a++) { const y = at(a, b); if (y) hilly = true; if (y < lo) lo = y; if (y > hi) hi = y; }
-        const n = hilly ? COARSE + 1 : 2, v = new Float32Array(n * n * 6), wide = hilly ? step : TILE; for (let b = 0, o = 0; b < n; b++) for (let a = 0; a < n; a++) { v[o++] = x + a * wide; v[o++] = (hilly ? at(a, b) : 0) - LOWER; v[o++] = z + b * wide; v[o++] = hilly ? (at(a + 1, b) - at(a - 1, b)) / (2 * step) : 0; v[o++] = hilly ? (at(a, b + 1) - at(a, b - 1)) / (2 * step) : 0; v[o++] = hilly ? 0.25 : 0; }
-        const l = [this.seen(new pc.MeshInstance(rawMesh(this.device, v, FORMAT, n * n, hilly ? whole : new Uint16Array([0, 2, 1, 1, 2, 3]), [x, lo - 1, z], [x + TILE, hi + 1, z + TILE]), p.far, new pc.GraphNode()), [x, lo - 1, z], [x + TILE, hi + 1, z + TILE])], base = ranges[i]!, end = ranges[i + 1]!;
-        if (all && end > base) { const m = new pc.Mesh(this.device); m.vertexBuffer = all.vertexBuffer; m.indexBuffer[0] = all.indexBuffer[0]!; m.primitive[0] = { ...all.primitive[0], base: base * 3, count: (end - base) * 3 } as never; l.push(this.seen(new pc.MeshInstance(m, p.ground, new pc.GraphNode()), [x, laid.min[1], z], [x + TILE, laid.max[1], z + TILE])); }
-        if (p.here.has(i)) for (const q of l) q.visible = false; p.plain[i] = l; add.push(...l);
-      } this.r.gLayer.addMeshInstances(add, true);
-    }));
+    const all = this.parts.map((p) => [this.lay(p), unseen(HALVES[p.half]!, whereabouts())] as const); for (const [laid, later] of all) if (later) laid.catch((err: unknown) => console.warn('ground is missing in the distance:', err)); await Promise.all(all.flatMap(([laid, later]) => (later ? [] : [laid])));
+  }
+  private async lay(p: Part): Promise<void> {
+    const { laid, ranges, w, land } = await this.opener.far(p.half); await rest(); const h = sheet(land, w, RISE), step = TILE / COARSE, add: pc.MeshInstance[] = [];
+    const all = laid.idx.length ? rawMesh(this.device, laid.v, FORMAT, laid.v.length / 6, laid.idx, laid.min, laid.max) : null, whole = new Uint16Array(COARSE * COARSE * 6); for (let j = 0, o = 0; j < COARSE; j++) for (let i = 0; i < COARSE; i++) { const a = j * (COARSE + 1) + i, c = a + COARSE + 1; whole.set([a, c, a + 1, a + 1, c, c + 1], o); o += 6; }
+    for (let i = 0; i < p.cols * p.rows; i++) {
+      p.plain[i] = null; if (!p.has[i]) continue; if (i % 24 === 23) await rest(); const c = i % p.cols, r = Math.floor(i / p.cols), x = p.x0 + c * TILE, z = p.z0 + r * TILE, at = (a: number, b: number): number => h[Math.min(h.length / w - 1, Math.max(0, r * COARSE + b)) * w + Math.min(w - 1, Math.max(0, c * COARSE + a))]!; let hilly = false, lo = 0, hi = 0; for (let b = 0; b <= COARSE; b++) for (let a = 0; a <= COARSE; a++) { const y = at(a, b); if (y) hilly = true; if (y < lo) lo = y; if (y > hi) hi = y; }
+      const n = hilly ? COARSE + 1 : 2, v = new Float32Array(n * n * 6), wide = hilly ? step : TILE; for (let b = 0, o = 0; b < n; b++) for (let a = 0; a < n; a++) { v[o++] = x + a * wide; v[o++] = (hilly ? at(a, b) : 0) - LOWER; v[o++] = z + b * wide; v[o++] = hilly ? (at(a + 1, b) - at(a - 1, b)) / (2 * step) : 0; v[o++] = hilly ? (at(a, b + 1) - at(a, b - 1)) / (2 * step) : 0; v[o++] = hilly ? 0.25 : 0; }
+      const l = [this.seen(new pc.MeshInstance(rawMesh(this.device, v, FORMAT, n * n, hilly ? whole : new Uint16Array([0, 2, 1, 1, 2, 3]), [x, lo - 1, z], [x + TILE, hi + 1, z + TILE]), p.far, new pc.GraphNode()), [x, lo - 1, z], [x + TILE, hi + 1, z + TILE])], base = ranges[i]!, end = ranges[i + 1]!;
+      if (all && end > base) { const m = new pc.Mesh(this.device); m.vertexBuffer = all.vertexBuffer; m.indexBuffer[0] = all.indexBuffer[0]!; m.primitive[0] = { ...all.primitive[0], base: base * 3, count: (end - base) * 3 } as never; l.push(this.seen(new pc.MeshInstance(m, p.ground, new pc.GraphNode()), [x, laid.min[1], z], [x + TILE, laid.max[1], z + TILE])); }
+      if (p.here.has(i)) for (const q of l) q.visible = false; p.plain[i] = l; add.push(...l);
+    } this.r.gLayer.addMeshInstances(add, true);
   }
 
   private far(p: Part, i: number, x: number, z: number): number { const a = p.x0 + (i % p.cols) * TILE, b = p.z0 + Math.floor(i / p.cols) * TILE; return Math.hypot(Math.max(a - x, 0, x - a - TILE), Math.max(b - z, 0, z - b - TILE)); }

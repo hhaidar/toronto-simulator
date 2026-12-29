@@ -6,7 +6,7 @@ import { beyond } from './core.ts';
 import { VALLEY } from './valley.ts';
 
 /** Width of the strip in metres, as `RIM` in tools/data/harbour.ts. */
-const STRIP = 60;
+export const STRIP = 60;
 /** Section through the slope: metres inwards from the edge of the plain land, height. */
 export const SIDE: readonly (readonly [inwards: number, y: number])[] = [[0, 0.16], [3, -0.8], [14, -9], [34, -26], [58, -47]];
 

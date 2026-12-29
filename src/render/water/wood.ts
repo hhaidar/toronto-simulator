@@ -55,7 +55,7 @@ export class Wood {
   /** All plain trees in one draw; the detailed ones in another. */ readonly plain: pc.MeshInstance; readonly near: pc.MeshInstance;
   private readonly groves: Grove[]; /** first tree and number of trees of every batch to draw */ private readonly batches: Uint32Array; private readonly batchBuf: pc.StorageBuffer; private readonly order: { d: number; g: Grove }[]; private readonly shown: { d: number; g: Grove }[] = [];
   private readonly trees: Float32Array; private readonly list = new Uint32Array(NEAREST + LOWEST); private readonly picked: pc.StorageBuffer; private readonly last = [1e9, 1e9, 1e9]; /** How far the detailed ones reach now. */ private readonly now = [0, 0];
-  constructor(device: pc.GraphicsDevice, maps: LandMaps, frame: pc.StorageBuffer, noise: pc.Texture) {
+  constructor(device: pc.GraphicsDevice, maps: Pick<LandMaps, 'trees' | 'groves'>, frame: pc.StorageBuffer, noise: pc.Texture) {
     const mat = wgslMaterial('Wood', WOOD_WGSL, { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE });
     const bind: Record<string, unknown> = { frame, trees: storage(device, maps.trees), masses: storage(device, crowns()), leafNoise: noise }; for (const k in bind) mat.setParameter(k, bind[k] as any);
     this.groves = maps.groves; this.order = maps.groves.map((g) => ({ d: 0, g })); this.batches = new Uint32Array(maps.groves.reduce((n, g) => n + Math.ceil(g.count / BATCH), 0) * 2); this.batchBuf = storage(device, this.batches); mat.setParameter('batches', this.batchBuf as any); mat.setParameter('reach', 1); if (LOWEST) mat.setParameter('reachLow', 1);

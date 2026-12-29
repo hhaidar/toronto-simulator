@@ -14,9 +14,11 @@ import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
-import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
+import type { PackedMap, PackedProps, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
+import type { Props } from './modules.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
-import { joinRays, joinSites, joinTops, ownRays, type Site } from '../world/joined-site.ts';
+import type { CityMesh } from '../world/city.ts';
+import { chunksOf, joinRays, joinSites, joinTops, ownRays, type Site } from '../world/joined-site.ts';
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
 import { adopt, type PackedGeo } from '../world/pack.ts';
 import { type Shelf, stow } from '../world/shelf.ts';
@@ -70,31 +72,36 @@ export async function loadEverybody(pack: Promise<Packer>, late: Late): Promise<
 export const growTrees = (): Promise<{ trees: PackedTree[]; mats: readonly Mat[] }> => run('trees');
 export function adoptTrees(r: { trees: PackedTree[]; mats: readonly Mat[] }): PackedTree[] { adopt(r.trees.flatMap((t) => [...t.wood, ...t.leaves]), r.mats); return r.trees; }
 
+/** What stands in the streets, built in the background too. `shut`: the food trucks with their hatches down. */
+export async function buildProps(): Promise<{ props: Props; shut: PackedGeo[][] }> {
+  const r = await run<PackedProps>('props'); for (const f of r.failed) console.warn('a prop was left out:', f); adopt([...r.props.flatMap((p) => p.lods), ...r.shut.flat()], r.mats); return { props: Object.fromEntries(r.props.map((p) => [p.id, p])), shut: r.shut };
+}
+
 /** A station of the subway, dug in the background. */
 export const dig = (station: MetroStation): Promise<DugStation> => run<DugStation>('metro', { station, names: surfaceNames(), land: landNow() }).catch((err: unknown) => { console.warn(`${station.name} is dug on the main thread:`, err); return digStation(station, surfaceNames()); });
 
 /** The ground around the city, cut in the background where the land bends below it. */
 export const farLand = (): Promise<LandMesh> => run<LandMesh>('land');
 
-type FromReady = { rings?: number[][]; near?: string[]; site?: PackedSite; head?: Head; top?: PackedTop; rays?: PackedRays; error?: string };
+type FromReady = { rings?: number[][]; near?: string[]; chunks?: CityMesh[]; site?: PackedSite; head?: Head; top?: PackedTop; rays?: PackedRays; error?: string };
 type FromSite = { /** Where no signs of the map may hang: landmarks bring their own. */ rings?: number[][]; site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
 /** What light can hit, as it goes to the chip: piece after piece. */ export type Rays = ReturnType<typeof joinRays>;
 /**
  * The city as it stands, built in the background: each part of the map by workers of its own, all of them at the same time. `all`: with the stairs of the stations that are not finished. `site` and `rays`,
  * what light can hit, define their materials; `rings` comes first, `top` last.
  */
-export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<Rays>; top: Promise<PackedTop>; rings: Promise<number[][]>; /** the city lies ready: whoever opens it, what light can hit, a tree for each part, and when all that lies around the visitor has been fetched */ ready: { opener: Opener; trees: Promise<Bvh[]>; near: Promise<unknown> } | null } {
+export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<Rays>; top: Promise<PackedTop>; rings: Promise<number[][]>; /** the city lies ready: whoever opens it, what light can hit, a tree for each part, and when all that lies around the visitor has been fetched */ ready: { opener: Opener; trees: Promise<Bvh[]>; near: Promise<unknown>; /** walls and roofs, which come after the rest of the site */ chunks: Promise<CityMesh[]> } | null } {
   const opener = READY ? new Opener() : null, ready = opener && HALVES.map((h, k) => open(h, k, opener)), parts: ReturnType<typeof raise>[] = ready ?? HALVES.map((h) => raise(h, all)), site = Promise.all(parts.map((p) => p.site)).then(joinSites); site.catch(() => {});
   const sorted = Promise.all([site, ...parts.map((p) => p.rays)] as const), rays = opener ? Promise.resolve({ nodes: [], prims: [] }) : sorted.then(([s, ...t]) => joinRays(t as Bvh[], s.from)), trees = opener ? sorted.then(([s, ...t]) => ownRays(t as Bvh[], s.from)) : null, top = Promise.all([site, ...parts.map((p) => p.top)] as const).then(([s, ...t]) => joinTops(t as PackedTop[], s.from)); for (const p of [rays, top, trees]) p?.catch(() => {});
-  return { site, rays, top, ready: opener && { opener, trees: trees!, near: Promise.allSettled(ready!.map((p) => p.near)) }, rings: Promise.all(parts.map((p) => p.rings)).then((r) => r.flat()) };
+  return { site, rays, top, ready: opener && { opener, trees: trees!, chunks: Promise.all([site, ...ready!.map((p) => p.chunks)] as const).then(([s, ...c]) => chunksOf(c as CityMesh[][], s.from)), near: Promise.allSettled(ready!.map((p) => p.near)) }, rings: Promise.all(parts.map((p) => p.rings)).then((r) => r.flat()) };
 }
 /** One part of a city that lies ready (world/ready.ts). A single worker opens it, and what is only seen from near by comes later, from the shelf. */
-function open(half: Half, k: number, opener: Opener): ReturnType<typeof raise> & { near: Promise<unknown> } {
-  const wait = <T>() => { let ok!: (v: T | Promise<T>) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>(), near = wait<unknown>(), { x, z } = whereabouts(), file = (name: string): string => new URL(readyPath(half, name), document.baseURI).href;
-  const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top, near]) q.no(e); };
-  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(askInTurn(m.near.map(file))); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
+function open(half: Half, k: number, opener: Opener): ReturnType<typeof raise> & { near: Promise<unknown>; chunks: Promise<CityMesh[]> } {
+  const wait = <T>() => { let ok!: (v: T | Promise<T>) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>(), near = wait<unknown>(), chunks = wait<CityMesh[]>(), { x, z } = whereabouts(), file = (name: string): string => new URL(readyPath(half, name), document.baseURI).href;
+  const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top, near, chunks]) q.no(e); };
+  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(askInTurn(m.near.map(file))); else if (m.chunks) chunks.ok(m.chunks); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
   w.onerror = (e) => fail(new Error(`the city could not be opened: ${e.message}`)); w.postMessage({ page: document.baseURI, base: file('base.bin'), from: [x, z] });
-  const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {}); return { rings: rings.p, site: site.p, rays: sorted, top: top.p, near: near.p };
+  const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {}); return { rings: rings.p, site: site.p, rays: sorted, top: top.p, near: near.p, chunks: chunks.p };
 }
 /** Tells its materials apart, and puts whatever lies in a file of its own on the shelf, in the order in which tools/ready.ts writes them. */
 function shelve(s: PackedSite, head: Head, k: number, opener: Opener): PackedSite & { ids: Uint16Array; head: Head } {

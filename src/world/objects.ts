@@ -253,13 +253,14 @@ export class Objects {
 
   /** Sort a model's fixed instances into patches of the city, so that far or hidden ones are skipped together. */
   private group(m: Model): void {
-    const f = this.f, S = 72, key = (i: number) => Math.floor(f[i * 16]! / S) * 4096 + Math.floor(f[i * 16 + 2]! / S), l = m.list.map((i) => [key(i), i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]), cells: number[] = [];
-    m.inst = Uint32Array.from(l, (q) => q[1]);
-    for (let a = 0; a < l.length; ) {
+    // patch and slot in one number, which a typed array sorts far faster than pairs: there are hundreds of thousands
+    const f = this.f, S = 72, MOST = 2 ** 20, n = m.list.length, l = new Float64Array(n), cells: number[] = []; for (let k = 0; k < n; k++) { const i = m.list[k]!; l[k] = ((Math.floor(f[i * 16]! / S) + 2048) * 4096 + Math.floor(f[i * 16 + 2]! / S) + 2048) * MOST + i; } l.sort();
+    const inst = (m.inst = new Uint32Array(n)), of = new Uint32Array(n); for (let k = 0; k < n; k++) { of[k] = Math.floor(l[k]! / MOST); inst[k] = l[k]! - of[k]! * MOST; }
+    for (let a = 0; a < n; ) {
       let b = a; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-      for (; b < l.length && l[b]![0] === l[a]![0]; b++) { const o = l[b]![1] * 16; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k]!, f[o + k]!); hi[k] = Math.max(hi[k]!, f[o + k]!); } }
+      for (; b < n && of[b] === of[a]; b++) { const o = inst[b]! * 16; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k]!, f[o + k]!); hi[k] = Math.max(hi[k]!, f[o + k]!); } }
       const c = [0, 1, 2].map((k) => (lo[k]! + hi[k]!) / 2); let r = 0;
-      for (let q = a; q < b; q++) { const o = l[q]![1] * 16, s = Math.max(f[o + 8]!, f[o + 9]!); r = Math.max(r, Math.hypot(f[o]! - c[0]!, f[o + 1]! + m.cy * f[o + 9]! - c[1]!, f[o + 2]! - c[2]!) + m.radius * s); }
+      for (let q = a; q < b; q++) { const o = inst[q]! * 16, s = Math.max(f[o + 8]!, f[o + 9]!); r = Math.max(r, Math.hypot(f[o]! - c[0]!, f[o + 1]! + m.cy * f[o + 9]! - c[1]!, f[o + 2]! - c[2]!) + m.radius * s); }
       cells.push(c[0]!, c[1]!, c[2]!, r, a, b); a = b;
     }
     m.cells = new Float32Array(cells); this.outlook.x = Infinity;

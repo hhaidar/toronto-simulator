@@ -3,6 +3,11 @@ import { fetchLand } from '../shared/joined-land.ts';
 import '../shared/awake.ts';
 import { ask } from '../shared/ask.ts';
 import { materialTable } from '../core/materials.ts';
+import { shutTruck } from '../models/props/food-trucks.ts';
+import { buildProp } from '../models/props/index.ts';
+import type { PropModel } from '../models/props/types.ts';
+import { TRUCK_IDS } from '../shared/food-trucks.ts';
+import { PROP_IDS, type PropId } from '../shared/prop-ids.ts';
 import { buildTrees } from '../models/trees/index.ts';
 import { buildFinest } from '../models/vehicles/finest.ts';
 import { buildVehicle, type ModelId, type VehicleModel } from '../models/vehicles/index.ts';
@@ -38,6 +43,7 @@ import { PEOPLE, readParts, type PeopleManifest } from '../world/people-assets.t
 
 export type PackedTree = Omit<ReturnType<typeof buildTrees>[number], 'wood' | 'leaves'> & { wood: ReturnType<typeof packGeo>[]; leaves: ReturnType<typeof packGeo>[] };
 export type PackedVehicle = Omit<VehicleModel, 'lods'> & { lods: ReturnType<typeof packGeo>[]; /** where the finest of them comes from, if it is only an outline there */ near?: Shelf };
+export interface PackedProps { props: (Omit<PropModel, 'id' | 'lods'> & { id: PropId; lods: ReturnType<typeof packGeo>[] })[]; /** in the order of TRUCK_IDS */ shut: ReturnType<typeof packGeo>[][]; failed: string[]; mats: ReturnType<typeof materialTable> }
 export interface PackedSigns { tiles: PackedTile[]; pages: string[]; pageSize: number; glazing: Glazing; mats: ReturnType<typeof materialTable>; /** see signs-near.ts */ near: Float32Array<ArrayBuffer>; /** What hangs on posts and can come loose from the tiles, see world/cuts.ts. */ cuts: CutList | null }
 export interface PackedMap { sim: PackedSim; lake: Survey }
 /** Outlines in one list, and where each of them begins. */ interface Outlines { at: Uint32Array; pts: Float64Array }
@@ -55,6 +61,11 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   vehicles(ids: ModelId[]) {
     const failed: string[] = [], models: PackedVehicle[] = ids.flatMap((id) => { try { const v = buildVehicle(id); return [{ ...v, lods: v.lods.filter((g, i) => g !== v.lods[i - 1]).map(packGeo) }]; } catch (err) { failed.push(`${id}: ${String(err)}`); return []; } });
     return { value: { models, failed, mats: materialTable() }, transfer: models.flatMap((m) => m.lods.flatMap(buffersOf)) };
+  },
+  /** What stands in the streets, and the food trucks with their hatches down. One broken model leaves a gap in the street, not a broken city. */
+  props() {
+    const failed: string[] = [], props = PROP_IDS.flatMap((id) => { try { const p = buildProp(id); return [{ ...p, id, lods: p.lods.map(packGeo) }]; } catch (err) { failed.push(`${id}: ${String(err)}`); return []; } }), shut = TRUCK_IDS.map((id) => shutTruck(id).map(packGeo));
+    const value: PackedProps = { props, shut, failed, mats: materialTable() }; return { value, transfer: [...props.flatMap((p) => p.lods), ...shut.flat()].flatMap(buffersOf) };
   },
   /** The one that the visitor drives. */
   finest(id: ModelId) { const geo = packGeo(buildFinest(id)); return { value: { geo, mats: materialTable() }, transfer: buffersOf(geo) }; },

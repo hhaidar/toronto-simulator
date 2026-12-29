@@ -5,12 +5,12 @@
  */
 import type { BuildingRec } from '../shared/city-types.ts';
 import type { LaidGround, PackedLandmark, PackedRays, PackedSite, PackedTop } from '../workers/site.ts';
-import { WALL_WORDS } from './city.ts';
+import { type CityMesh, WALL_WORDS } from './city.ts';
 import type { Tile } from './ground-mesh.ts';
 import { panelId, type ScreenPanel } from './screens.ts';
 
 type Shift = readonly [dx: number, dz: number];
-type FromSite = { rings: number[][] } | { site: PackedSite } | { top: PackedTop } | { rays: PackedRays } | { share: { marks: [number, PackedLandmark][] } } | { laid: LaidGround };
+type FromSite = { rings: number[][] } | { site: PackedSite } | { top: PackedTop } | { rays: PackedRays } | { share: { marks: [number, PackedLandmark][] } } | { laid: LaidGround } | { chunks: CityMesh[] };
 
 /** Outlines are copies: the lists of the landmarks are asked for again, and one of them often stands in two places. */
 const ring = (r: readonly number[], [dx, dz]: Shift, size = 2): number[] => r.map((v, i) => (i % size === 0 ? v + dx : i % size === size - 1 ? v + dz : v));
@@ -51,6 +51,7 @@ export function shifted<M extends FromSite>(m: M, dx: number, dz: number): M {
   if ('rings' in m) return { ...m, rings: m.rings.map((r) => ring(r, by)) };
   if ('site' in m) return { ...m, site: site(m.site, by) };
   if ('top' in m) return { ...m, top: top(m.top, by) };
+  if ('chunks' in m) { for (const k of m.chunks) run(k.positions, 4, 2, by); return { ...m, chunks: boxes(m.chunks, by) }; }
   if ('rays' in m) { run(m.rays.prims, 12, 2, by); return m; }
   if ('laid' in m) { run(m.laid.vertices, 6, 2, by); run(new Float32Array(m.laid.marks), 12, 1, by); return { ...m, laid: { ...m.laid, tiles: boxes(m.laid.tiles, by) } }; }
   return { ...m, share: { ...m.share, marks: m.share.marks.map(([i, k]) => [i, landmark(k, by)] as [number, PackedLandmark]) } };

@@ -7,7 +7,8 @@ import type { PropModel } from '../models/props/types.ts';
 import { TRUCK_IDS, TRUCKS_NOW, truckAt, truckHere, truckOpen } from '../shared/food-trucks.ts';
 import type { EnvState } from '../shared/env.ts';
 import type { Objects } from '../world/objects.ts';
-import { packed } from '../world/pack.ts';
+import type { Props } from './modules.ts';
+import { packed, type PackedGeo } from '../world/pack.ts';
 import { reliefOf, type Block, type Relief } from '../world/relief.ts';
 
 /** Places that one kind can take at the same time: there are fewer than twice as many places as trucks. */ const TWICE = 2, NEAR = 130, /** the same for a shutter */ SHUT = 70;
@@ -19,8 +20,8 @@ export class Trucks {
   private readonly shape: (Relief | null)[] = TRUCK_IDS.map(() => null);
   /** Called with the fans on the roofs when something has changed. */ onSteam: ((p: [number, number, number, number][]) => void) | null = null;
 
-  constructor(private readonly obj: Objects, props: Partial<Record<string, PropModel>>, private readonly places: [number, number, number][]) {
-    this.lit = TRUCK_IDS.map((id) => props[id]?.lights); const o = { lodDist: [18, 60], maxDist: 420, shadow: 130 }; this.open = TRUCK_IDS.map((id) => obj.addModel(id, props[id]!.lods, o)); this.shut = TRUCK_IDS.map((id) => obj.addModel(`${id}.shut`, shutTruck(id), o)); this.kind = new Int8Array(places.length).fill(-1); this.down = new Uint8Array(places.length);
+  constructor(private readonly obj: Objects, props: Props, private readonly places: [number, number, number][], shut: PackedGeo[][] | null = null) {
+    this.lit = TRUCK_IDS.map((id) => props[id]?.lights); const o = { lodDist: [18, 60], maxDist: 420, shadow: 130 }; this.open = TRUCK_IDS.map((id) => obj.addModel(id, props[id]!.lods, o)); this.shut = TRUCK_IDS.map((id, i) => obj.addModel(`${id}.shut`, shut?.[i] ?? shutTruck(id), o)); this.kind = new Int8Array(places.length).fill(-1); this.down = new Uint8Array(places.length);
   }
   /** Takes its slots. Call after everything that stands still has been placed. */
   reserve(): void { this.first = this.obj.reserve(TRUCK_IDS.length * TWICE); }

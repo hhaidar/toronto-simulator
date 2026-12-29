@@ -19,7 +19,7 @@ import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
 import type { Cards } from '../render/cards.ts';
 import { passed } from '../shared/steps.ts';
-import { PLANTED, SIGNS } from '../world/ready.ts';
+import { PLANTED, raysOf, SIGNS } from '../world/ready.ts';
 import { waterSeen } from '../render/water/index.ts';
 import { Packer } from '../render/bc.ts';
 import { Renderer, type WorldBuffers } from '../render/renderer.ts';
@@ -140,7 +140,7 @@ import { heavyThings } from '../shared/room.ts';
 import type { Engine } from './engine.ts';
 import { castAhead } from './cast.ts';
 import { looksOf } from '../sim/own.ts';
-import { adoptFleet, adoptSigns, adoptTrees, buildFleet, farLand, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
+import { adoptFleet, adoptSigns, adoptTrees, buildFleet, buildProps, farLand, growTrees, hangSigns, prepareSite, loadEverybody, loadImages, measureEdges, surveyMap } from './jobs.ts';
 import type { PackedVehicle } from '../workers/build.ts';
 import * as mod from './modules.ts';
 import type { Plan } from '../workers/site.ts';
@@ -223,7 +223,7 @@ export class World {
     const parking = (this.parking = await Parking.load('/data/parking.json', streets));
 
     // computers have nothing to do on this thread until the city arrives: what does not need it is made meanwhile
-    const propsP = LEAN ? null : mod.props(); propsP?.catch(() => {});
+    const propsP = LEAN ? null : buildProps(); propsP?.catch(() => {});
 
     await step(0.14, DEVICE === 'phone' ? 'Preparing the streets' : 'Raising landmarks', 'json');
     const site = await siteP.site, plans = new Map((this.plans = site.plans).map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;
@@ -242,7 +242,7 @@ export class World {
     // sorted in the background, like trees and vehicles; uploading the pictures meanwhile leaves them the time they need
     const { ready } = siteP, edgesP = ready ? null : Promise.all(plots.map((p, k) => measureEdges(...p.edges, HALVES[k]!))); edgesP?.catch(() => {});
     await step(0.4, 'Furnishing the sidewalks', 'city');
-    const props = await (propsP ?? mod.props());
+    const { props, shut } = await (propsP ?? mod.props().then((props) => ({ props, shut: null })));
     await step(0.46, 'Loading materials', 'props'); if (LEAN) sweep(); // (what the cutting and laying has left; the pictures that come next need the room)
     const pack = await packP, tex = await texP, rooms = await listP; this.rooms = await roomP; const leaves = (await leafP)!, sign = await signP, screenPage = (await screenP)[0]; if (sign) adoptSigns(sign); if (LEAN) await furniture(); else await furnished; const { patios } = this; applyFloors(this.city.walls, this.extras?.file.floors ?? []);
     await step(0.62, 'Growing the trees', 'textures');
@@ -259,7 +259,8 @@ export class World {
     await rest(); const screens = imageTexture(device, 'screens', screenPage ?? (await createImageBitmap(new ImageData(4, 4))), true); // (not packed: every colour channel holds a lettering of its own)
     const buf = (b: ArrayBuffer) => storage(device, new Uint8Array(b)), lampMap = await lights.bake(device).finally(() => passed('lamps')), fronts = buildFronts(this.city.shops, rooms, sign?.glazing ?? null), stickers = storage(device, fronts.stickers), records = new Uint8Array((this.city.shops.length + this.city.lobbies.length) * SHOP_BYTES + SHOP_BYTES);
     await rest(); records.set(new Uint8Array(fronts.shops, 0, this.city.shops.length * SHOP_BYTES)); records.set(new Uint8Array(lobbyRecords(this.city.lobbies, rooms)), this.city.shops.length * SHOP_BYTES);
-    await step(0.76, 'Hanging the sky', 'lamps'); const bvh = await siteP.rays, trees_ = ready && (await ready.trees); passed('rays'); await step(0.8, 'Hanging the sky', 'bvh'); let blocks: RayBlocks | null = null; if (trees_) { const more = GroundSquares.room(plots.map((p) => p.head!)); blocks = new RayBlocks(device, trees_.reduce((n, t) => n + t.nodeCount, more.nodes), trees_.reduce((n, t) => n + t.primCount, more.prims)); for (const t of trees_) { await blocks.addLarge(t); spent(t.nodes, t.prims); } trees_.length = 0; }
+    await step(0.76, 'Hanging the sky', 'lamps'); const bvh = await siteP.rays, blocks = ready ? new RayBlocks(device, HALVES.map(raysOf), GroundSquares.room(plots.map((p) => p.head!))) : null; passed('rays'); await step(0.8, 'Hanging the sky', 'bvh');
+    const sorted = ready && blocks && ready.trees.then(async (trees) => { for (const [k, t] of trees.entries()) { await blocks.addLarge(t, k); spent(t.nodes, t.prims); } trees.length = 0; passed('light tree'); }); sorted?.catch(() => {}); // (what light can hit has its room already, and comes when it is sorted)
     const bvhNodes = blocks?.nodes ?? (await stored(device, ...bvh.nodes)), bvhPrims = blocks?.prims ?? (await stored(device, ...bvh.prims)), walled = await stored(device, this.city.walls); spent(...bvh.nodes, ...bvh.prims); await breathe(); const wb: WorldBuffers = { bvhNodes, bvhPrims, bldgs: buf(this.city.bldg), walls: walled, shops: buf(records.buffer), mats: buf(buildMatTable()), pbrA: tex.pbrA, pbrB: tex.pbrB, interiors: this.rooms.far, cityHeight, heights: maps.far, groundKinds, lampMap, screens };
     const r = (this.renderer = await stageP); passed('renderer'); await rest(); r.climb(); await rest(); r.furnish(wb); await rest(); applyTexInfo(r.frame, tex.manifest);
     const lampData = new Float32Array(lights.data); r.setStaticLights(lampData, lights.count, await reachOf(lampData, lights.count, this.city.buildings, rest)); this.shine = new Shine(lampData, lights.count); boards.attach(device, r, screens, () => this.night > 0.02);
@@ -268,14 +269,13 @@ export class World {
     await rest(); this.rooms.attach(this.city.shops, this.city.lobbies, wb.shops);
     if (!LEAN) { const { x, z } = whereabouts(); late.hold(true); void here.then(() => this.rooms.ahead(x, z)).finally(() => late.hold(false)); } // what one sees first through the glass comes before the other large pictures
      passed('rooms'); const art = await sign?.art, signs = art ?? arrayTexture(device, 'signs', [new Uint8Array(16).fill(sign ? 0 : 255)], 2, true); if (sign && !art) sign.tiles = []; /* (and nothing is painted on the glass) */ this.cards = sign?.cards ?? null; const cards = this.cards?.table ?? (SIGNS ? tex2D(device, 'cardTable', 1, 1, pc.PIXELFORMAT_RGBA8, { filter: false }) : null);
-     passed('signs'); const edges = await edgesP; if (edges) for (const [k, p] of plots.entries()) { await rest(); addGround(device, r, p.ground, wb, edges[k]!, HALVES[k]!); } else { this.squares = new GroundSquares(device, r, wb, plots.map((p) => p.ground), plots.map((p) => p.head!), ready!.opener, blocks!); r.edges = this.squares.edgeMaps; } const { x: x0, z: z0 } = whereabouts(), laidOut = this.squares && Promise.all([this.squares.spread(), this.squares.arrive(x0, z0)]); laidOut?.catch(() => {}); await breathe(); const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, cards, near: this.rooms.near });
+     passed('signs'); const edges = await edgesP; if (edges) for (const [k, p] of plots.entries()) { await rest(); addGround(device, r, p.ground, wb, edges[k]!, HALVES[k]!); } else { this.squares = new GroundSquares(device, r, wb, plots.map((p) => p.ground), plots.map((p) => p.head!), ready!.opener, blocks!); r.edges = this.squares.edgeMaps; } const { x: x0, z: z0 } = whereabouts(), laidOut = this.squares && Promise.all([this.squares.spread(), this.squares.arrive(x0, z0)]); laidOut?.catch(() => {}); await breathe(); if (siteP.ready) this.city.chunks = await siteP.ready.chunks; const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, cards, near: this.rooms.near });
  passed('houses');    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + plots.reduce((n, p) => n + p.ground.indices.length / 3, 0); {
       for (const { ground: g } of plots) spent(g.vertices, g.indices, g.segs, g.segCells, g.segIdx, g.marks);
       for (const c of this.city.chunks) spent(c.positions, c.indices);
       this.uploaded(); for (const c of site.cities) c.chunks = []; bvh.nodes.length = bvh.prims.length = 0;
     } // (whoever else still knows them lets go as well)
     const doors = storage(device, DOOR_BYTES); walls.setParameter('doorsNow', doors as any); if (this.rooms.near.roomA) for (const k of ['visitA', 'visitB']) walls.setParameter(k, tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false }));
-    await rest(); const { roof, trim, track } = await siteP.top; passed('top'); this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data);
     await rest(); const pictured = { leaves, signs, cards, screens, near: this.rooms.near, panes }, obj = (this.objects = new Objects(device, r, wb, pictured)), guestsTo = (t: pc.Texture) => { walls.setParameter('guestTex', t); obj.halls.setParameter('guestTex', t); }; Occupants.nobody(device, obj.panes); if (this.rooms.near.roomA) guestsTo(tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false })); this.visits = new Visits(device, r, wb, pictured, obj); this.collider = new Collider(this.ground.kindAt, this.heightAt); const knocked = (this.knocked = new Knocked(obj, this.collider)); this.metro?.attach(e.app, e.camera.camera!, r, wb, this.collider); await rest(); this.metro?.furnish(obj); await rest(); this.collider.buildings(this.city.buildings); await rest(); for (const r of this.ground.solids) this.collider.ring(r); // (ramps, building sites)
 
  passed('collider');    this.standing = plots.map((p) => p.seen); // (as they were before they were cut: the stairs know them by their shape)
@@ -288,7 +288,8 @@ export class World {
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head
     for (const [x, z, r, top] of express.columns) if (inValley(x, z) && !top && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
     for (const t of site.tiles) await rest(), obj.place(obj.addModel('underpass', t.lods, UNDERPASS_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); for (const r of below.rings) this.collider.ring(r); for (const [x, z, r] of below.columns) this.collider.circle(x, z, r);
- passed('spans');    const propId = new Map<string, number>(), propModel = (id: string) => {
+ passed('spans');    await rest(); const { roof, trim, track } = await siteP.top; passed('top'); this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data); await rest();
+    const propId = new Map<string, number>(), propModel = (id: string) => {
       let k = propId.get(id); if (k !== undefined) return k; const p = props[id as PropId];
       k = p ? obj.addModel(id, p.lods, { lodDist: p.lodDist, maxDist: p.maxDist, shadow: 130 }) : -1; propId.set(id, k); return k;
     };
@@ -325,7 +326,7 @@ export class World {
     for (const [x, y, z, h, crown, sp] of roof.trees) { const { best, sx, sy, yaw } = chooseTree(bySpecies.get(sp) ?? bySpecies.values().next().value!, x, z, h, crown), p = { x, y, z, yaw, sx, sy, seed: rand(z, x), bits: TREE_BIT }; obj.place(best.wood, p); obj.place(best.leaf, p); standing.push({ kind: best.kind, ...p }); } // on terraces
     await rest(); this.farTrees = new FarTrees(device, r, pack, obj, grown, standing, leaves, wb.mats); await rest(); this.leafFall = new LeafFall(device, r, obj, grown, standing, leaves, this.collider);
  passed('trees');    if ((await this.extras?.place(this, r, wb, homes)) === false) await lamps(true); await rest(); patios?.place(this, device, r); this.roofBars.place(obj, device, r, this.city.buildings); this.lift = new RoofLift(obj, this.roofBars, this.city.buildings, this.city.shops, this.collider); await rest(); const feet = (x: number, z: number): number => this.feet(x, z); this.fences?.place(obj, feet); await rest(); this.fences?.collide(this.collider, feet);
-    await rest(); this.trucks = new Trucks(obj, props, streets.furniture.filter((f) => f[0] === 'food_truck').map(([, x, z, yaw]) => [x, z, yaw])); await rest(); if (props.hotdog_cart) this.stands = new Stands(obj, props.hotdog_cart, cartPlaces(streets.furniture).map(([, x, z, yaw]) => [x, z, yaw]));
+    await rest(); this.trucks = new Trucks(obj, props, streets.furniture.filter((f) => f[0] === 'food_truck').map(([, x, z, yaw]) => [x, z, yaw]), shut); await rest(); if (props.hotdog_cart) this.stands = new Stands(obj, props.hotdog_cart, cartPlaces(streets.furniture).map(([, x, z, yaw]) => [x, z, yaw]));
     for (const [x, z, yaw] of parking?.lamps ?? []) put('park_lamp', x, CURB_H, z, yaw); for (const ring of parking?.rings ?? []) this.collider.ring(ring);
     this.fair = new Fair(device, r, wb, pictured, obj, () => Fair.within(parking?.stops ?? []), this.collider, feet, [...Fair.standing(streets.trees.map(([x, z]) => [x, z, 0.3])), ...Fair.standing(streets.lamps.map(([x, z]) => [x, z, 0.18])), ...Fair.standing(streets.furniture.filter((f) => f[0] !== 'manhole').map((f) => [f[1], f[2], 0.35])), ...Fair.standing((parking?.lamps ?? []).map(([x, z]) => [x, z, 0.18]))]);
  passed('extras');
@@ -360,7 +361,7 @@ export class World {
  passed('lake');    await rest(); await this.nature.build(pack, r, this.sim, whereabouts()); passed('nature'); if (this.nature.critters) this.nature.critters.shine = this.shine; this.chopper = new NewsChopper(device, r, () => new Heights(this.buildings.buildings));
     // A function that was made here and lives on, such as r.onTargets, keeps every name of this one alive, and with them a second city: so these are emptied
     for (const { b } of marks) Object.assign(b, { geo: null, far: null, pieces: [], panes: undefined, shelf: undefined }); marks.length = 0; for (const t of [...tops, ...express.parts, ...site.tiles, ...(sign?.tiles ?? [])]) t.lods = []; for (const tr of trees) tr.wood = tr.leaves = []; for (const k of Object.keys(site)) delete (site as unknown as Record<string, unknown>)[k]; wb.heights = new Float32Array(0);
-    await laidOut; this.setSeason(Season.Summer); this.unload(); if (LEAN) for (const id in props) props[id as PropId]!.lods = [];
+    await laidOut; await sorted; this.setSeason(Season.Summer); this.unload(); if (LEAN) for (const id in props) props[id as PropId]!.lods = [];
     pack.rest(); await step(0.93, 'Switching on the lights', 'objects'); if (LEAN) sweep();
   }
 

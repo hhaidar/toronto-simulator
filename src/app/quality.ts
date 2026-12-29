@@ -91,6 +91,10 @@ export class Quality {
   get gpuMs(): number { return this.slow; }
   /** Refresh rate of the screen as measured. */ get hertz(): number { return 1000 / this.period; }
 
+  /** The first frames already say that this picture leaves the graphics chip plenty of time. */
+  get eased(): boolean { return this.m > 4 && this.ema > 0 && this.ema < this.goal * ROOM && this.brisk > 5; }
+  /** Frames one after the other that came in time. */ brisk = 0;
+
   /** Where to begin: a rung from the last visit, or a guess. */
   /** All it has found out so far, for the next city on the same machine (app/onward.ts). */
   get known(): object { const { device: _, ...all } = this as unknown as Record<string, unknown>; return structuredClone(all); }
@@ -118,7 +122,7 @@ export class Quality {
     this.clock += interval / 1000; this.beats[this.n++] = interval / this.divisor;
     const beat = this.n === this.beats.length ? this.beats.slice().sort()[18]! : 0; if (beat) { this.n = 0; this.period = Math.min(17.2, Math.max(4, beat)); }
     if (gpu > 0) { if (this.m) gpu = Math.min(gpu, this.ema * 1.6 + 2); /* one hiccup says nothing about the picture's cost */ this.ema += (gpu - this.ema) * Math.max(0.08, 1 / ++this.m); this.slow = this.slow ? this.slow + (gpu - this.slow) * 0.03 : gpu; }
-    this.mean = this.mean ? this.mean + (interval - this.mean) * 0.1 : interval;
+    this.mean = this.mean ? this.mean + (interval - this.mean) * 0.1 : interval; this.brisk = interval < this.goal * 1.5 ? this.brisk + 1 : 0;
     // the window has moved to a slower screen: do not sit through every second refresh there
     const late = interval / this.period; this.twice = this.divisor === 2 && !this.easy && ((late > 3.4 && late < 4.6) || (late > 7.2 && late < 8.8)) ? this.twice + 1 : 0; if (this.twice > 8) { this.period = FLOOR; return this.pace(1); }
     if (this.ask) { if (this.ask < ASK) this.heard.push(interval); return --this.ask ? false : this.answer(); }

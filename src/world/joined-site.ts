@@ -9,7 +9,7 @@ import type { Bvh } from '../render/bvh.ts';
 import { PrimKind } from '../render/bvh.ts';
 import type { EdgeRings } from './edges.ts';
 import type { PackedLandmark, PackedPart, PackedSite, PackedTop } from '../workers/site.ts';
-import { type CityData, sameCity, WALL_WORDS } from './city.ts';
+import { type CityData, type CityMesh, sameCity, WALL_WORDS } from './city.ts';
 import type { Overview } from './overview.ts';
 import type { Seen } from './footholds.ts';
 
@@ -35,6 +35,10 @@ export function joinSites(sites: (PackedSite & { ids: Uint16Array; head?: Head }
 }
 
 const EMPTY = new Float32Array(0);
+/** Walls and roofs of all parts: their corners carry the number of their wall or house in the common lists. */
+export function chunksOf(parts: readonly CityMesh[][], from: readonly From[]): CityMesh[] {
+  parts.forEach((l, k) => { const { walls, houses } = from[k]!; if (k) for (const { positions: p } of l) for (let i = 3; i < p.length; i += 4) p[i] = p[i]! < 0 ? p[i]! - houses : p[i]! + walls; }); return parts.flat();
+}
 /** Walls and houses in one list. `file`: that of the whole map, in which those of the second part come after all of the first (`seam`). */
 export function cityOf(file: BuildingsFile, { cities, extra, from }: Site): Omit<CityData, 'height' | 'roll'> & { height: Float32Array } {
   const own = cities.map((c, k) => { const b = k ? file.seam!.buildings : 0, s = k ? file.seam!.shops : 0, { kept, eaves, shops } = c.roll; if (b) for (let i = 0; i < kept.length; i++) kept[i] = kept[i]! + b; if (s) for (let i = 0; i < shops.length; i++) shops[i] = shops[i]! + s; return sameCity(file, { ...c.roll, kept, eaves, shops }, extra[k]!); });
@@ -48,9 +52,9 @@ export function cityOf(file: BuildingsFile, { cities, extra, from }: Site): Omit
       u[q + 5] = u[q + 5]! + houses; const s = u[q + 7]!, l = u[q + 8]!; if (s & 63 && shopsBefore) u[q + 7] = s + (shopsBefore << 6);
       if (l & 63) u[q + 8] = (((shops + roomsBefore + (l >>> 6) - mine) << 6) | (l & 63)) >>> 0; // (the records of the lobbies follow those of all shops)
     }
-    if (k) for (const m of c.chunks) for (let i = 3, p = m.positions, w = from[k]!.walls; i < p.length; i += 4) p[i] = p[i]! < 0 ? p[i]! - houses : p[i]! + w; shopsBefore += mine; roomsBefore += c.lobbies.length;
+    shopsBefore += mine; roomsBefore += c.lobbies.length;
   });
-  return { buildings: own.flatMap((o) => o.buildings), shops: own.flatMap((o) => o.shops), lobbies, bldg: bytes('bldg'), walls, wallCount: cities.reduce((n, c) => n + c.wallCount, 0), chunks: cities.flatMap((c) => c.chunks), height: EMPTY };
+  return { buildings: own.flatMap((o) => o.buildings), shops: own.flatMap((o) => o.shops), lobbies, bldg: bytes('bldg'), walls, wallCount: cities.reduce((n, c) => n + c.wallCount, 0), chunks: chunksOf(cities.map((c) => c.chunks), from), height: EMPTY };
 }
 
 /** What lies on the roofs and on the walls. */

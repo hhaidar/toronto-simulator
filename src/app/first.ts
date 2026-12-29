@@ -5,6 +5,7 @@
 import { askInTurn } from '../shared/ask.ts';
 import { at, halvesOf, packedOf } from '../shared/at.ts';
 import { fetchBundles, nearly } from '../shared/bundle.ts';
+import { HALVES, unseen } from '../shared/halves.ts';
 import { hold } from '../shared/line.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import { VALLEY } from '../shared/valley.ts';
@@ -28,7 +29,7 @@ export const EARLY = ['/textures/rooms/rooms.json'] as const;
 export const firstFiles = (ready: boolean, yards: readonly string[] = ALL_YARDS): [plan: Entry[], small: Entry[], map: Entry[]] => [
   plain(['/data/streets.json', '/data/buildings.json']), plain(['/textures/rooms/rooms.json', '/textures/manifest.json', '/assets/people/people.json', '/assets/people/wear.json', '/data/parks.json', '/data/art.json', ...MARKET, '/assets/places/cityhall.avif']),
   ready ? [...workers('raise', 'open', 'build', 'gardens'), ...plain(['/workers/extras.js', '/workers/nature.js', '/workers/land.js', '/ready/fleet/base.bin', '/ready/city/base.bin', '/ready/valley/base.bin', LAND_PATH, '/data/metro.json', '/data/homes.json', '/data/fences.json', '/data/patios.json', '/data/parking.json', '/data/extras.json', ...yards, '/data/horizon.json',
-    '/ready/signs/base.bin', '/ready/ways/ways.bin', '/data/harbour.json', '/data/ways.json', '/data/harbour.png', '/data/town.bin', '/ready/city/far.bin', '/ready/valley/far.bin', ...WILD])]
+    '/ready/signs/base.bin', '/ready/ways/ways.bin', '/data/harbour.json', '/data/ways.json', '/data/harbour.png', '/data/town.bin', '/ready/city/far.bin'])]
     : [...workers('site', 'build', 'gardens'), ...plain(['/workers/extras.js', '/workers/land.js', '/workers/nature.js', '/data/homes.json', '/data/parking.json', '/data/horizon.json', LAND_PATH, '/data/metro.json', ...yards, ...['extras', 'signs', 'roadsigns', 'patios', 'fences', 'harbour', 'ways'].map((n) => `/data/${n}.json`), '/data/town.bin', '/data/harbour.png', ...WILD])],
 ];
 /** The rest of what the first picture needs: the small copies of the pictures and the few that have none. Without them the page cannot go on building. */ const PICTURES = ['small', 'plain'] as const;
@@ -40,7 +41,7 @@ export const firstFiles = (ready: boolean, yards: readonly string[] = ALL_YARDS)
  */
 export function fetchFirst({ x, z }: { x: number; z: number }): void {
   const urls = (list: readonly Entry[]): string[] => list.flatMap(([p, more = '']) => (p.startsWith('/ready/') ? [new URL(readyAt(p), document.baseURI).href] : halvesOf(p).map(([q, folder]) => (packedOf(q, folder) ?? at(q, folder)).split('#')[0] + more)));
-  const [plan, small, map] = firstFiles(READY).map(urls) as [string[], string[], string[]]; if (PLANTED) map.push(...squaresAround(x, z, SIGHT).filter(hasPlants).map((k) => new URL(plantFile(k), document.baseURI).href));
+  const [plan, small, map] = firstFiles(READY).map(urls) as [string[], string[], string[]], far = HALVES.at(-1)!; if (READY && far.part && !unseen(far, { x, y: 0, z })) map.push(...urls(plain([`/ready/${far.part.folder}/far.bin`, ...WILD]))); if (PLANTED) map.push(...squaresAround(x, z, SIGHT).filter(hasPlants).map((k) => new URL(plantFile(k), document.baseURI).href));
   let missing = plan.length + small.length + map.length, soon!: () => void; const almost = new Promise<void>((ok) => { soon = ok; }), one = (): void => { if (--missing <= 4) soon(); };
   const sooner = askInTurn([...plan, ...small], 99, one), rest = sooner.then(() => askInTurn(map, ABREAST, one)); fetchBundles(PICTURES, almost); hold(sooner, rest, nearly(PICTURES, 1.5e6));
 }

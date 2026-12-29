@@ -2,7 +2,7 @@
  * The hot dog carts at their places: out from the late morning on, gone at night and in bad weather (sim/stalls.ts decides, and only while nobody looks). Who works there
  * is somebody of the crowd in work clothes, see `crewWeight`; what they hold is drawn by app/serving.ts.
  */
-import type { PropModel } from '../models/props/types.ts';
+import type { Prop } from './modules.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
 import { SHADES, STANDS_NOW } from '../shared/stands.ts';
@@ -13,7 +13,7 @@ import { reliefOf, type Block, type Relief } from '../world/relief.ts';
 
 export class Stands {
   private readonly model: number; private readonly shape: Relief; private first = 0; private serial = -1;
-  constructor(private readonly obj: Objects, private readonly spec: PropModel, private readonly places: [number, number, number][]) { this.model = obj.addModel('hotdog_cart', spec.lods, { lodDist: spec.lodDist, maxDist: spec.maxDist, shadow: 130 }); this.shape = reliefOf(packed(spec.lods[1] ?? spec.lods[0]!)); }
+  constructor(private readonly obj: Objects, private readonly spec: Prop, private readonly places: [number, number, number][]) { this.model = obj.addModel('hotdog_cart', spec.lods, { lodDist: spec.lodDist, maxDist: spec.maxDist, shadow: 130 }); this.shape = reliefOf(packed(spec.lods[1] ?? spec.lods[0]!)); }
   /** Takes its slots. Call after everything that stands still has been placed. */
   reserve(): void { this.first = this.obj.reserve(this.places.length); }
   update(): void {

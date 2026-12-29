@@ -2,7 +2,9 @@
 import type { StreetsFile } from '../shared/city-types.ts';
 import { PROP_IDS, type PropId } from '../shared/prop-ids.ts';
 import { buildProp } from '../models/props/index.ts';
+import type { Geo } from '../core/geo.ts';
 import type { PropModel } from '../models/props/types.ts';
+import type { PackedGeo } from '../world/pack.ts';
 import { rest } from '../shared/breathe.ts';
 import { CitySim } from '../sim/index.ts';
 import type { WorksWish } from '../sim/works.ts';
@@ -15,9 +17,12 @@ export { Lake } from '../render/water/index.ts';
 export { fetchLand } from '../render/water/land.ts';
 export { layLand } from '../render/water/land-mesh.ts';
 
+/** A prop whose shapes may have been packed already, by a worker. */
+export type Prop = Omit<PropModel, 'lods'> & { lods: (Geo | PackedGeo)[] };
+export type Props = Partial<Record<PropId, Prop>>;
 /** Every prop that builds. One broken model leaves a gap in the street, not a broken city. */
-export async function props(): Promise<Partial<Record<PropId, PropModel>>> {
-  const out: Partial<Record<PropId, PropModel>> = {};
+export async function props(): Promise<Props> {
+  const out: Props = {};
   for (const id of PROP_IDS) { await rest(); try { out[id] = buildProp(id); } catch (err) { console.warn(`prop ${id} was left out:`, err); } }
   return out;
 }

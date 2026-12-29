@@ -3,7 +3,9 @@
  * Outlines are exact; colours come from a land-cover picture (landmaps.ts); what stands on it is in wood.ts and works.ts.
  */
 import { VALLEY } from '../../shared/valley.ts';
-import { addWoods } from '../../world/woods.ts';
+import { HALVES, unseen } from '../../shared/halves.ts';
+import { fetchWoods, lifted } from '../../world/woods.ts';
+import { whereabouts } from '../late.ts';
 import { ask } from '../../shared/ask.ts';
 import { rest } from '../../shared/breathe.ts';
 import * as pc from 'playcanvas';
@@ -50,15 +52,20 @@ function halved(px: Uint8Array, w: number, h: number): Uint8Array {
 
 export class Land {
   /** Settles when everything is in place. */ readonly ready: Promise<void>;
-  private readonly parts: pc.MeshInstance[] = []; private homes: Homes | null = null; private ways: Ways | null = null; private wood: Wood | null = null; private works: Works | null = null; private boats: Boats | null = null;
+  private readonly parts: pc.MeshInstance[] = []; private homes: Homes | null = null; private ways: Ways | null = null; private wood: Wood | null = null; private woods: Wood | null = null; private works: Works | null = null; private boats: Boats | null = null;
 
   /** `noise`: tiling, mipmapped, four different noises. */
   constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly noise: pc.Texture, private readonly sea: Sea, private readonly wakes: Wakes, private readonly calm: (x: number, z: number) => number, files: Promise<LandFiles>) {
     this.ready = this.load(files).catch((e) => { console.warn('no land around the harbour:', e); });
   }
 
-  update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }, water: boolean): void { this.ways?.update(env.hour, dt); this.homes?.update(cam, this.r.planes); this.wood?.update(cam, this.r.planes); this.works?.update(env, dt, env.time, cam, this.r.planes); this.boats?.update(env, dt, cam, this.r.planes, water); }
+  update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }, water: boolean): void { this.ways?.update(env.hour, dt); this.homes?.update(cam, this.r.planes); this.wood?.update(cam, this.r.planes); this.woods?.update(cam, this.r.planes); this.works?.update(env, dt, env.time, cam, this.r.planes); this.boats?.update(env, dt, cam, this.r.planes, water); }
 
+  /** What grows wild in the Don Valley, and its shade. Nobody waits for it who cannot see it. */
+  private async plant(): Promise<void> {
+    const w = await fetchWoods(); if (!w) return; const { device, r } = this, { canopy: c } = w; await rest(); r.shade(filled(device, 'canopy', c.w, c.h, pc.PIXELFORMAT_RG8, c.px, { filter: false }));
+    await rest(); this.woods = new Wood(device, w, r.frame.buffer, this.noise); r.gLayer.addMeshInstances([this.woods.plain, this.woods.near], true); console.info(`woods: ${w.trees.length / 4} plants in ${w.groves.length} groves`);
+  }
   private async load(files: Promise<LandFiles>): Promise<void> {
     const { file, lines, maps, laid } = await files, t0 = performance.now(), { device, r } = this;
     const tex = (name: string, w: number, h: number, px: Uint8Array) => { const o = { mips: true, aniso: 8 }, F = pc.PIXELFORMAT_RGBA8; if (px.length === w * h * 4) { const t = filled(device, name, w, h, F, px, o); spent(px); return t; } const t = tex2D(device, name, w, h, F, o); (t.lock() as Uint8Array).set(px); t.unlock(); return letGo(t); };
@@ -70,7 +77,8 @@ export class Land {
     spent(g.v, g.idx); const triangles = (g.idx.length / 3) | 0, mi = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Land')); mi.cull = false; mi.drawBucket = 250; this.parts.push(mi); // late: most of it lies behind the city
     await rest(); if (town) { this.homes = new Homes(device, town, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map }); this.parts.push(this.homes.mesh); }
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
-    await rest(); if (VALLEY) { const c = await addWoods(maps); if (c) r.shade(filled(device, 'canopy', c.w, c.h, pc.PIXELFORMAT_RG8, c.px, { filter: false })); } this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
+    await rest(); if (VALLEY) lifted(maps); this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
+    const woods = VALLEY ? this.plant() : null; if (woods && !unseen(HALVES.at(-1)!, whereabouts())) await woods;
     await rest(); this.works = new Works(device, file, LAND_Y, { frame: r.frame.buffer, leafNoise: this.noise }, maps.lamps); this.parts.push(...this.works.parts);
     await rest(); if (DOWNTOWN) { this.boats = new Boats(device, { frame: r.frame.buffer, leafNoise: this.noise }, this.sea, this.wakes, this.calm); this.parts.push(...this.boats.parts); } // (their courses run between its quays)
     r.gLayer.addMeshInstances(this.parts, true);

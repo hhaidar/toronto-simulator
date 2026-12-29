@@ -17,10 +17,13 @@ import { nearOnly } from './strands.ts';
 const BEYOND = 150, CELL = 2, SIGHT = 70, REACH = 700, KIND = 20;
 const packed = (c: readonly number[]): number => (c[0]! | (c[1]! << 8) | (c[2]! << 16) | (255 << 24)) >>> 0, tenths = (v: number): number => Math.max(1, Math.min(255, Math.round(v * 10)));
 
+/** Middle and reach of every house, by which those far from a street are put aside. */
+const rounds = (houses: readonly BuildingRec[]): Float64Array => { const r = new Float64Array(houses.length * 3); houses.forEach(({ outer: o }, i) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < o.length; k += 2) { x0 = Math.min(x0, o[k]!); x1 = Math.max(x1, o[k]!); z0 = Math.min(z0, o[k + 1]!); z1 = Math.max(z1, o[k + 1]!); } r[i * 3] = (x0 + x1) / 2; r[i * 3 + 1] = (z0 + z1) / 2; r[i * 3 + 2] = Math.hypot(x1 - x0, z1 - z0) / 2; }); return r; };
 /** Along the left side of a street, seen from there: what stands across from every two metres. */
-export function opposite([x0, z0, x1, z1]: Street, houses: readonly BuildingRec[]): Uint32Array {
+export function opposite([x0, z0, x1, z1]: Street, houses: readonly BuildingRec[], round = rounds(houses)): Uint32Array {
   const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz, nz = tx, n = Math.ceil((L + 2 * BEYOND) / CELL), dist = new Float32Array(n).fill(1e9), who = new Int32Array(n).fill(-1), hits: [number, number, number][][] = Array.from({ length: n }, () => []);
   houses.forEach((b, id) => {
+    const cx = round[id * 3]! - x0, cz = round[id * 3 + 1]! - z0, r = round[id * 3 + 2]! + 0.01, q0 = cx * nx + cz * nz, s0 = cx * tx + cz * tz; if (q0 - r > SIGHT || q0 + r < 6 || s0 + r < -BEYOND || s0 - r > L + BEYOND) return;
     const o = b.outer, m = o.length / 2; let near = 1e9; for (let i = 0; i < m; i++) { const q = (o[i * 2]! - x0) * nx + (o[i * 2 + 1]! - z0) * nz; near = Math.min(near, q); } if (near > SIGHT) return;
     for (let i = 0, j = m - 1; i < m; j = i++) {
       const sa = (o[j * 2]! - x0) * tx + (o[j * 2 + 1]! - z0) * tz + BEYOND, sb = (o[i * 2]! - x0) * tx + (o[i * 2 + 1]! - z0) * tz + BEYOND, qa = (o[j * 2]! - x0) * nx + (o[j * 2 + 1]! - z0) * nz, qb = (o[i * 2]! - x0) * nx + (o[i * 2 + 1]! - z0) * nz; if (Math.abs(sa - sb) < 0.05) continue;
@@ -38,9 +41,9 @@ export class ClearGlass {
   private made: pc.MeshInstance[] = []; private mat: pc.ShaderMaterial | null = null; private eye: Renderer | null = null;
   /** For the effects layer. */ get air(): pc.MeshInstance[] { return this.made; }
   attach(device: pc.GraphicsDevice, r: Renderer, maps: { lampMap: pc.Texture; groundKinds: pc.Texture }, marks: readonly { d: Pick<LandmarkDef, 'x' | 'z' | 'yaw'>; b: { panes?: PaneMesh } }[], list: readonly Pane[], houses: readonly BuildingRec[]): void {
-    const some = marks.filter((m) => m.b.panes?.vertexCount); if (!some.length) return; const data = new Float32Array(list.length * KIND), rows: Uint32Array[] = [], at = new Map<Street, [number, number]>(); let used = 0;
+    const some = marks.filter((m) => m.b.panes?.vertexCount); if (!some.length) return; const data = new Float32Array(list.length * KIND), rows: Uint32Array[] = [], at = new Map<Street, [number, number]>(); let used = 0, round: Float64Array | undefined;
     list.forEach((k, i) => {
-      let first = 0, count = k.dark ? -1 : 0, a = [0, 0], t = [1, 0]; if (k.street) { const s = k.street, L = Math.hypot(s[2] - s[0], s[3] - s[1]); let e = at.get(s); if (!e) { const row = opposite(s, houses); at.set(s, (e = [used, row.length / 4])); rows.push(row); used += row.length / 4; } [first, count] = e; a = [s[0], s[1]]; t = [(s[2] - s[0]) / L, (s[3] - s[1]) / L]; }
+      let first = 0, count = k.dark ? -1 : 0, a = [0, 0], t = [1, 0]; if (k.street) { const s = k.street, L = Math.hypot(s[2] - s[0], s[3] - s[1]); let e = at.get(s); if (!e) { const row = opposite(s, houses, (round ??= rounds(houses))); at.set(s, (e = [used, row.length / 4])); rows.push(row); used += row.length / 4; } [first, count] = e; a = [s[0], s[1]]; t = [(s[2] - s[0]) / L, (s[3] - s[1]) / L]; }
       data.set([...k.size, ...k.joint, ...k.metal, k.mirror, ...k.tint, k.clear, k.tilt ?? 0, k.bulge ?? 0, first, count, ...a, ...t], i * KIND);
     });
     const table = new Uint32Array(Math.max(4, used * 4)); let o = 0; for (const row of rows) { table.set(row, o); o += row.length; }
