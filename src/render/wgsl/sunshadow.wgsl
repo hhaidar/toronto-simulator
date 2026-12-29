@@ -98,7 +98,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= frame.res.xy)) { return; }
   let z = textureLoad(gbDepth, id.xy, 0); if (z <= 0.0) { textureStore(outTex, id.xy, vec4f(1.0, 1.0, 1.0, 0.0)); return; }
   let uv = (vec2f(id.xy) + 0.5) * frame.res.zw; let seen = seenAt(uv, z); let land = landUnder(seen); let P = vec3f(seen.x, seen.y - land.x, seen.z); let vz = frame.camUp.w / z;
-  let N = octDecode(textureLoad(gbN, id.xy, 0).xy); let ao = nearby(id.xy, seen, land.yz, N, vz); let L = frame.keyDir.xyz; let nl = dot(N, L); let leaf = u32(textureLoad(gbA, id.xy, 0).a * 255.0 + 0.5) == 1u;
+  let N = octDecode(textureLoad(gbN, id.xy, 0).xy); let ao = nearby(id.xy, seen, land.yz, N, vz); let L = frame.keyDir.xyz; let nl = dot(N, L); let leaf = classOf(textureLoad(gbA, id.xy, 0).a) == 1u;
   // behind a closed cloud cover the sun adds less than one per cent: not worth a ray
   if ((nl <= 0.0 && !leaf) || lum(frame.keyCol.rgb) < max(1e-5, 0.03 * lum(frame.amb.rgb))) { textureStore(outTex, id.xy, vec4f(0.0, ao, 0.0, 1.0)); return; } // (w = 1: dark for good)
   if ((frame.count.y & 2u) == 0u) { textureStore(outTex, id.xy, vec4f(1.0, ao, 1.0, 2.0)); return; } // switched off in the settings (RT_FLAG in frame.ts): sun wherever a surface turns to it

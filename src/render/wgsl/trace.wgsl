@@ -99,7 +99,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let u = noise2(id.xy, fi, 3u); let r = noise1(id.xy, fi, 5u);
   let eps = 0.012 + dist * 0.0006; let pixel = 2.0 * frame.camFwd.w * frame.res.w;
 #ifdef MODE_GI
-  if (u32(textureLoad(gbA, px, 0).a * 255.0 + 0.5) == 4u) { textureStore(outTex, id.xy, vec4f(frame.ambUp.rgb * 0.5, 1e4)); return; } // water has no diffuse colour to light
+  if (classOf(textureLoad(gbA, px, 0).a) == 4u) { textureStore(outTex, id.xy, vec4f(frame.ambUp.rgb * 0.5, 1e4)); return; } // water has no diffuse colour to light
   if (rests(id.xy, uv, P, N)) { textureStore(outTex, id.xy, vec4f(0.0, 0.0, 0.0, -2.0)); return; }
   let rd = cosineDir(N, u);
   let ro = P + N * eps;
@@ -162,7 +162,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 #endif
   let h = mClosest(ro, rd, 240.0); let tc = carNear(ro, rd, h.t, &part); var hitT = select(h.t, tc, tc > 0.0); var done = false;
   if (screenTrace(ro, rd, min(hitT + 0.4, far), r, steps, &sh)) {
-    let hc = historyAt(worldAt(sh.xy, sh.z)); if (hc.a > 0.0) { let lamp = u32(textureLoad(gbA, vec2i(sh.xy * frame.res.xy), 0).a * 255.0 + 0.5) == 9u; c = select(hc.rgb, mix(vec3f(0.3), hc.rgb, mirror) * step(1e-3, mirror), lamp); hitT = sh.w; done = true; }
+    let hc = historyAt(worldAt(sh.xy, sh.z)); if (hc.a > 0.0) { let lamp = classOf(textureLoad(gbA, vec2i(sh.xy * frame.res.xy), 0).a) == 9u; c = select(hc.rgb, mix(vec3f(0.3), hc.rgb, mirror) * step(1e-3, mirror), lamp); hitT = sh.w; done = true; }
   }
   if (!done) { if (tc > 0.0) { c = shadeCar(part, ro + rd * tc, 1.0); } else { c = shadeBelow(h, ro, rd, mirror); } }
   let l = lum(c); if (l > cap) { c *= cap / l; }

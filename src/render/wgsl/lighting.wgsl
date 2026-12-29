@@ -16,8 +16,7 @@ var<storage, read> skySH: array<vec4f, 9>;
 var<storage, read> skyDisc: array<vec4f, 12>;
 var volTex: texture_2d<f32>;
 var volTexSampler: sampler;
-var skyMap: texture_2d<f32>;
-var skyMapSampler: sampler;
+#include "haze"
 #endif
 var gbA: texture_2d<f32>;
 var gbN: texture_2d<f32>;
@@ -134,7 +133,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
 #endif
   let ga = textureLoad(gbA, p, 0); let gn = textureLoad(gbN, p, 0); let ge = textureLoad(gbE, p, 0).rgb; let gv = textureLoad(gbV, p, 0);
-  let base = ga.rgb * ga.rgb; let cls = u32(ga.a * 255.0 + 0.5); let N = octDecode(gn.xy); let rough = gn.z; let metal = gn.w;
+  let base = ga.rgb * ga.rgb; let cls = classOf(ga.a); let N = octDecode(gn.xy); let rough = gn.z; let metal = gn.w;
   let P = worldAt(uv, z);
 #ifdef METRO
   if (!below(P)) { return; }
@@ -259,6 +258,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   // somebody's shadow comes or goes: the picture then must not hold on to what it remembers of this spot (taa.wgsl)
   // (not on outlines: there one frame hits the wall and the next one the sky)
   let turned = near.w * smoothstep(0.35, 0.65, abs(near.x - near.z)) * smoothstep(0.1, 0.3, lum(full) * abs(near.x - near.z) / max(lum(c) + lum(full) * max(near.z - near.x, 0.0), 1e-6));
+  // from a mile away on everything melts into the horizon, the modelled city as well as the land around it, which has done so already (melt.wgsl). The lake has its own way (waterlight.wgsl)
+  if (dist > HAZE_FROM && ga.a < 0.06 && !(cls == 4u && gv.w > 0.5)) { c = mix(c, hazeColor(-V), hazeAt(dist) * smoothstep(HAZE_FROM, HAZE_FULL, dist)); }
   // the air is worked out for blocks of pixels and remembered for some frames: before something thin or quick that is close (a wiper, a post, somebody walking by) that is the haze of the street
   // behind it. There can never be more of it than fits between the eye and this spot, in the thickest air of volume.wgsl
   let fog = frame.wx1.y; let thick = 0.000045 * frame.misc.x + 0.00055 * max(frame.wx0.x, frame.wx0.y * 1.2) + 0.00004 * frame.wx2.z + 1.45 * (0.010 * fog * fog + 0.0016 * fog);

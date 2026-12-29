@@ -76,7 +76,7 @@ fn acrossTheWater(ro: vec3f, rd: vec3f, shore: f32) -> vec4f {
 /** The same for the Don, which lies between wooded banks: what the camera sees, a bridge or a building, the crowns of the trees, and near the horizon the side of the valley. Without `rays` (the 60 fps preset of phones) bridges and buildings only show where the camera sees them; the crowns come from their map either way. */
 fn overTheRiver(ro: vec3f, rd: vec3f, sky: vec3f, pixel: f32, spread: f32, jit: f32, rays: bool) -> vec3f {
   var h = Hit(select(100.0, 900.0, rays), NO_HIT, vec2f(0.0)); if (rays) { h = traceClosest(ro, rd, 900.0); } let tree = crownAhead(ro, rd, min(h.t, 260.0), jit); let reach = min(h.t + 0.5, select(300.0, tree + 9.0, tree > 0.0)); var s: vec4f;
-  if (onScreen(ro, rd, reach, jit, &s) && u32(textureLoad(gbA, vec2i(s.xy * frame.res.xy), 0).a * 255.0 + 0.5) != 4u) { let c = lastFrame(worldAt(s.xy, s.z)); if (c.a > 0.0) { return min(c.rgb, vec3f(24.0)) - sky; } }
+  if (onScreen(ro, rd, reach, jit, &s) && classOf(textureLoad(gbA, vec2i(s.xy * frame.res.xy), 0).a) != 4u) { let c = lastFrame(worldAt(s.xy, s.z)); if (c.a > 0.0) { return min(c.rgb, vec3f(24.0)) - sky; } }
   if (tree > 0.0) { return crownLight(ro + rd * tree) - sky; } if (h.prim != NO_HIT) { return min(shadeRay(h, ro, rd, pixel + spread * 0.7, jit), vec3f(8.0)) - sky; }
   return (crownLight(ro + rd * 40.0) - sky) * smoothstep(0.17, 0.08, rd.y);
 }
@@ -152,7 +152,7 @@ fn water(px: vec2i, gn: vec4f) -> Water {
 
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  var o: FragmentOutput; let px = vec2i(input.position.xy); let gn = textureLoad(gbN, px, 0); let mine = u32(textureLoad(gbA, px, 0).a * 255.0 + 0.5) == 4u && gn.z >= 0.65;
+  var o: FragmentOutput; let px = vec2i(input.position.xy); let gn = textureLoad(gbN, px, 0); let mine = classOf(textureLoad(gbA, px, 0).a) == 4u && gn.z >= 0.65;
   var w = Water(vec3f(0.0), vec3f(0.0), 0.0, 0.0, vec3f(0.0), 0.0); if (mine) { w = water(px, gn); }
   let m = quadMean(vec4f(w.traced, select(0.0, 1.0, mine)), px); let traced = mix(w.traced, m.rgb / max(m.a, 0.25), w.wide);
   if (!mine) { discard; } // only now, so that all four pixels of the block take part

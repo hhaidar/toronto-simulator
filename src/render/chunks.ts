@@ -39,6 +39,7 @@ import hit from './wgsl/hit.wgsl' with { type: 'text' };
 import cars from './wgsl/cars.wgsl' with { type: 'text' };
 import lamps from './wgsl/lamps.wgsl' with { type: 'text' };
 import carmirror from './wgsl/carmirror.wgsl' with { type: 'text' };
+import haze from './wgsl/haze.wgsl' with { type: 'text' };
 import melt from './wgsl/melt.wgsl' with { type: 'text' };
 import canopy from './wgsl/canopy.wgsl' with { type: 'text' };
 import { CANOPY } from '../shared/wild.ts';
@@ -72,7 +73,7 @@ registerChunk('parkway', parkway);
 /** Each part of the map has its own (part-wgsl.ts). */
 HALVES.forEach((h, k) => { const own = (name: string, src: string): void => registerChunk(k ? `${name}.${k}` : name, ofPart(src, k)); own('part', partWgsl(h)); own('road', road); own('concrete', `${deckWgsl(h.valley)}\n${concrete}`); own('viaduct', viaduct); });
  registerChunk('piers', piers);
-registerChunk('melt', melt);
+registerChunk('haze', haze); registerChunk('melt', melt);
 /** Only the sunlight on the sheet of the Don Valley asks for it. */
 registerChunk('canopy', `const CANOPY_AT = vec2f(${V_BOX.minX.toFixed(1)}, ${V_BOX.minZ.toFixed(1)}); const CANOPY_SIZE = vec2f(${(V_BOX.maxX - V_BOX.minX).toFixed(1)}, ${(V_BOX.maxZ - V_BOX.minZ).toFixed(1)});\n/** Where the Don flows into the harbour. */ const DON_MOUTH = vec2f(${(-1620 + V_DX).toFixed(1)}, ${(4745 + V_DZ).toFixed(1)});\nconst CANOPY_SPOT: f32 = ${1 / CANOPY.texel};\nconst CANOPY_LOW: f32 = ${CANOPY.low.toFixed(1)};\nconst CANOPY_SPAN: f32 = ${(CANOPY.step * 255).toFixed(2)};\nconst CANOPY_TOP: f32 = 30.0;\n${canopy}`);
 registerChunk('cabin', cabin);

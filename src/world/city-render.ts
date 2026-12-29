@@ -10,8 +10,8 @@ import citySrc from '../render/wgsl/city_mat.wgsl' with { type: 'text' };
 export async function addCity(device: pc.GraphicsDevice, r: Renderer, city: Pick<CityData, 'chunks'>, w: WorldBuffers, front: { stickers: pc.StorageBuffer; signs: pc.Texture; /** where these lie in cards (render/cards.ts) */ cards: pc.Texture | null; near: Record<string, pc.Texture> }): Promise<{ list: pc.MeshInstance[]; /** the walls of the city, without the horizon */ walls: pc.ShaderMaterial }> {
   const bind = { frame: r.frame.buffer, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors } as Record<string, any>;
   const facade = (far: boolean): pc.ShaderMaterial => {
-    const mat = wgslMaterial(far ? 'CityHorizon' : 'CityFacade', citySrc, { attributes: { aPos: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE, defines: { FAR: far, FRONTS: !far, ROOMS: !far && !!front.near.roomA, CARDS: !far && !!front.cards } }); // parapets show their backs
-    for (const k in bind) mat.setParameter(k, bind[k]); if (far) mat.setParameter('skyMap', r.sky.map as any); else { mat.setParameter('stickers', front.stickers as any); mat.setParameter('signsTex', front.signs as any); if (front.cards) mat.setParameter('cardTable', front.cards as any); for (const k in front.near) mat.setParameter(k, front.near[k] as any); } return mat;
+    const mat = wgslMaterial(far ? 'CityHorizon' : 'CityFacade', citySrc, { attributes: { aPos: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE, defines: { FRONTS: !far, ROOMS: !far && !!front.near.roomA, CARDS: !far && !!front.cards } }); // parapets show their backs
+    for (const k in bind) mat.setParameter(k, bind[k]); if (!far) { mat.setParameter('stickers', front.stickers as any); mat.setParameter('signsTex', front.signs as any); if (front.cards) mat.setParameter('cardTable', front.cards as any); for (const k in front.near) mat.setParameter(k, front.near[k] as any); } return mat;
   };
   const near = facade(false), horizon = facade(true); // only the blocks on the horizon fade with distance, the city pays nothing for it
   const list: pc.MeshInstance[] = []; await each(city.chunks, (c) => {

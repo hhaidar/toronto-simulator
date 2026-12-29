@@ -11,6 +11,8 @@ fn velocityOf(w: vec3f, wp: vec3f) -> vec2f {
 fn swaying(ao: f32) -> f32 { return -max(round(ao * 255.0) / 255.0, 0.004); } // (in steps, or it would now and then come out as RIDING)
 /** The same for a pane that drives along: seen through it things shift against its frame, but it does move (taapre.wgsl knows this number). */
 const RIDING = -0.998046875;
+/** Goes along with the class of a surface that has melted into the horizon already (melt.wgsl); all others do so in the lighting. */
+const FADED: u32 = 16u; var<private> gFaded: u32 = 0u;
 fn writeSurf(s: Surf, n: vec3f, own: vec2f) -> FragmentOutput {
   var o: FragmentOutput; var vel = own;
 #if defined(ROOMS) && defined(FRONTS)
@@ -19,7 +21,7 @@ fn writeSurf(s: Surf, n: vec3f, own: vec2f) -> FragmentOutput {
 #else
   let ao = s.ao;
 #endif
-  o.color = vec4f(sqrt(sat3(s.albedo)), f32(s.cls) / 255.0);
+  o.color = vec4f(sqrt(sat3(s.albedo)), f32(s.cls | gFaded) / 255.0);
   o.color1 = vec4f(octEncode(n), clamp(s.rough, 0.015, 1.0), sat(s.metal));
   o.color2 = vec4f(min(max(s.emissive, vec3f(0.0)), vec3f(400.0)), 1.0);
   o.color3 = vec4f(vel, s.sun, ao);

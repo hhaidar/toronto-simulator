@@ -14,9 +14,6 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
 #include "facade"
 #include "weather"
 #include "gbuffer"
-#ifdef FAR // blocks on the horizon: flat roofs, and they fade with distance
-#include "melt"
-#endif
 varying vW: vec3f;
 varying @interpolate(flat, either) vId: f32;
 /** What lies on a flat roof, see src/world/covers.ts: grey gravel, white sheets welded together, tar in rolls, brown pebbles, sedum, pavers. `f` = size of a pixel. */
@@ -65,9 +62,6 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     }
     let t = pbr(T_roof_gravel, w.xz, dwx.xz, dwy.xz, 0.0); let blot = fbm2(w.xz * 0.21); var s = roofCover((B.info >> 13u) & 7u, seed, w.xz, abs(dwx.xz) + abs(dwy.xz), blot, t);
     s.n = normalize(vec3f(s.n.x, s.n.z, -s.n.y)); s = applyWeather(s, w, vec3f(0.0, 1.0, 0.0), 1.0, length(dwx));
-#ifdef FAR
-    s = meltFar(s, w, dist);
-#endif
     return writeSurf(s, s.n, vel);
   }
   let id = u32(input.vId + 0.5); let W = walls[id]; let e = leanOf(W); let T = vec3f(W.dir.x, 0.0, W.dir.y); let N = vec3f(-W.dir.y * e.y, e.x, W.dir.x * e.y); let U = vec3f(W.dir.y * e.x, e.y, -W.dir.x * e.x);
@@ -76,18 +70,12 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   if (dot(rd, N) > 0.0) { // back of a parapet, seen from the roof
     let t = pbr(T_concrete_wall, vec2f(u, w.y), dx, dy, 0.0); var s = Surf(vec3f(0.27, 0.265, 0.255) * t.tint, t.rough, normalize(-N + T * t.n.x * 0.5), 0.0, vec3f(0.0), CLS_STD, 1.0, t.ao);
     s = applyWeather(s, w, s.n, 1.0, length(dx));
-#ifdef FAR
-    s = meltFar(s, w, dist);
-#endif
     return writeSurf(s, s.n, vel);
   }
   gPixel = vec2i(input.position.xy); gOut = -dot(w - frame.camPos.xyz, N);
   var s = facade(id, u, w.y, vec3f(dot(rd, T), dot(rd, U), dot(rd, N)), vec3f(dot(L, T), dot(L, U), dot(L, N)), dx, dy, rnd);
   let n = normalize(T * s.n.x + U * s.n.y + N * s.n.z);
   s.n = n; s = applyWeather(s, w, n, 0.65, length(dx));
-#ifdef FAR
-  s = meltFar(s, w, dist);
-#endif
   if (gSeen > 0.0 && s.cls == CLS_GLASS) {
 #ifdef ROOMS
     let m = roomMove(); if (m.x != 0.0) { if (m.z == 0.0) { s.ao = swaying(s.ao); }

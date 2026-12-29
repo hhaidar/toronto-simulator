@@ -8,6 +8,8 @@ fn pow5(x: f32) -> f32 { let y = x * x; return y * y * x; }
 /** False for NaN and infinity. Tests the bits, because shader compilers may assume that NaN never happens. */
 fn finite3(c: vec3f) -> bool { return all((bitcast<vec3u>(c) & vec3u(0x7f800000u)) != vec3u(0x7f800000u)); }
 fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+/** What kind of surface a pixel shows (CLS_… in the materials), out of the alpha of the first image of the G-buffer; FADED (gbuffer.wgsl) may be added to it. */
+fn classOf(a: f32) -> u32 { return u32(a * 255.0 + 0.5) & 15u; }
 fn remap(x: f32, a: f32, b: f32, c: f32, d: f32) -> f32 { return c + (d - c) * sat((x - a) / (b - a)); }
 fn toLinear(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(2.2)); }
 fn unpackRgb(p: u32) -> vec3f { return toLinear(vec3f(f32(p & 255u), f32((p >> 8u) & 255u), f32((p >> 16u) & 255u)) / 255.0); }
