@@ -191,7 +191,9 @@ export interface Look {
   posts?: { z: number[]; x: number[]; at: ('F' | 'R')[] };
 }
 
+/** The bodies that were built last, the newest first, and how they were stretched afterwards: for whoever has to know where their panels are (src/damage/parts.ts). */ export const built: { look: Look; bent?: (p: V3) => V3 }[] = [];
 export function buildBody(k: Look, lod: number, g: Geo): Body {
+  built.unshift({ look: k }); built.length = Math.min(built.length, 2);
   const b = new Body(shellOf(k.def), lod, k.low, k.span, k.paint.body, k.paint.trunk, k.cut);
   for (const side of [1, -1] as const) {
     const h = new Geo();
@@ -216,7 +218,7 @@ function lining(b: Body, g: Geo): void {
 export const MX = m4.scale(-1, 1, 1);
 /** Bend finished geometry through a smooth map; normals follow the local stretch along each axis. */
 export function warp(g: Geo, f: (p: V3) => V3): Geo {
-  const h = 1e-3;
+  const h = 1e-3; if (built[0]) built[0].bent = f;
   for (let i = 0; i < g.pos.length; i += 3) {
     const p: V3 = [g.pos[i]!, g.pos[i + 1]!, g.pos[i + 2]!], q = f(p), n: V3 = [0, 0, 0];
     for (let k = 0; k < 3; k++) { const e = [...p] as V3; e[k]! += h; n[k] = (g.nrm[i + k]! * h) / Math.max(1e-6, f(e)[k]! - q[k]!); g.pos[i + k] = q[k]!; }
