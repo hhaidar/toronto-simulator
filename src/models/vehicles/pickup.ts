@@ -29,6 +29,9 @@ export const PICKUP: CarDef = {
   fan: { x: 0.5, zf: -2.4, zr: 2.44, rf: 0.5, rr: 0.5 }, header: 0.08,
   relief: { top: (x, z) => 0.022 * ramp(0.6 + 0.04 * z, 0.5 + 0.04 * z, x) * ramp(-2.85, -2.5, z) * ramp(-1.1, -1.35, z) },
 };
+/** The field pressed into the tailgate: half its width, from, to, and how wide the slopes at its edges are. Only near, where they have lines of their own in the mesh, and one halfway down, where they are steepest. */
+const FIELD = [0.67, 0.872, 1.178] as const, SLOPE = 0.036;
+const PRESSED: CarDef = { ...PICKUP, relief: { ...PICKUP.relief, rear(x, y) { const [w, y0, y1] = FIELD, a = Math.abs(x) - w + 0.07, b = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + 0.07; return -0.016 * ramp(0, -SLOPE, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b)) - 0.07); } } };
 /** Slot between cab and bed. */
 const GAP: V2 = [1.205, 1.232];
 
@@ -64,9 +67,9 @@ function tail(b: Body, p: Patch, side: Side): void {
   L(1.12, 1.27, VM.tail); L(1.02, 1.1, side > 0 ? VM.blinkR : VM.blinkL); L(0.93, 1.0, VM.back);
   shut(p, R([[0.755, 1.372], [0.755, 0.83], [E, 0.83]]), 0.009);
   p.region({ poly: R(rounded([[E, 1.215], [0.13, 1.215], [0.13, 1.285], [E, 1.285]], [0, 0.02, 0.02, 0], 0.03)), mat: VM.trim, inset: 0.014, wall: VM.gap });
-  p.region({ poly: R([[E, 1.13], [0.62, 1.13], [0.64, 1.145], [0.62, 1.16], [E, 1.16]]), mat: VM.gloss });
-  // the pressed field of the tailgate
-  p.region({ poly: R([[E, 0.875], [0.64, 0.875], [0.68, 0.915], [0.68, 1.06], [0.64, 1.1], [E, 1.1]]), mat: b.lid, inset: 0.014, wall: b.lid });
+  // the edges of the pressed field, the edge above that spoils the wind
+  for (const d of [0, SLOPE / 2, SLOPE]) { const [w, y0, y1] = FIELD; p.line(R(rounded([[E, y0 + d], [w - d, y0 + d], [w - d, y1 - d], [E, y1 - d]], [0, 0.07 - d * 0.8, 0.07 - d * 0.8, 0], 0.04))); }
+  p.region({ poly: R([[E, 1.335], [0.74, 1.335], [0.74, 1.35], [E, 1.35]]), mat: VM.trim });
   // step in the bumper with the plate
   p.region({ poly: R([[E, 0.56], [0.24, 0.56], [0.27, 0.72], [E, 0.72]]), mat: VM.trim, inset: 0.02, wall: VM.gap });
   p.region({ poly: R([[E, 0.752], [0.74, 0.752], [0.74, 0.768], [E, 0.768]]), mat: VM.trim });
@@ -101,10 +104,11 @@ export const PICKUP_LOOK: Look = {
     if (near) p.region({ poly: [[w + 0.004, 1.29], [1.1, 1.29], [1.1, 2.8], [w + 0.004, 2.8]], mat: VM.trim, inset: -0.006, wall: VM.trim });
   },
 };
+const NEAR: Look = { ...PICKUP_LOOK, def: PRESSED };
 export const PICKUP_WHEEL: WheelStyle = { r: 0.4, w: 0.27, rim: 0.252, kind: 'five', own: true };
 
 export function pickup(lod: number): Geo {
-  const g = new Geo(), b = buildBody(PICKUP_LOOK, lod, g);
+  const g = new Geo(), b = buildBody(lod ? PICKUP_LOOK : NEAR, lod, g);
   wheels(b, g, PICKUP_WHEEL);
   trimmings(b, g, {
     body: VM.paint, reg: 'BK 38420', mirror: { z: -0.82, y: 1.31, size: [0.235, 0.2, 0.13], round: 14, mat: VM.trim }, handles: { z: [-0.08, 0.93], up: 0.03, mat: VM.chrome },
