@@ -111,25 +111,34 @@ export function boundsOf(p: ArrayLike<number>): [number, number, number, number]
   return [a, b, c, d];
 }
 
-/** One bit per half-metre cell of the world: used for "is this asphalt?" and for a rough idea of what is open sky. */
+/**
+ * One bit per cell of the world: used for "is this asphalt?" and for a rough idea of what is open sky. Kept in squares of 32 by 32 cells. One in which nothing is set takes no room, and neither does one that is
+ * set all over (`tight`): of a map ten kilometres wide most squares are one or the other.
+ */
 export class Mask {
-  /** Cells in a row, a multiple of 32, and rows. */ readonly n: number; readonly h: number;
-  readonly bits: Uint32Array;
+  /** Cells in a row and rows, both multiples of 32. */ readonly n: number; readonly h: number;
+  /** Squares in a row, and which 32 words of `bits` each of them has: the first 32 are the empty square, the next the full one. */ private readonly w: number; private readonly of: Int32Array;
+  private bits = new Uint32Array(2048); private used = 2;
   constructor(readonly cell: number, readonly x0: number = WORLD.minX - 40, readonly z0: number = WORLD.minZ - 40, wide: number = WORLD.sizeX + 80, deep: number = WORLD.sizeZ + 80) {
-    this.n = Math.ceil(wide / cell / 32) * 32; this.h = Math.ceil(deep / cell / 32) * 32;
-    this.bits = new Uint32Array((this.n / 32) * this.h);
+    this.n = Math.ceil(wide / cell / 32) * 32; this.h = Math.ceil(deep / cell / 32) * 32; this.w = this.n / 32; this.of = new Int32Array(this.w * (this.h / 32)); this.bits.fill(0xffffffff, 32, 64);
   }
+  /** One that came from a worker, as a plain object. */ static again(m: Mask): Mask { return Object.setPrototypeOf(m, Mask.prototype) as Mask; }
+  /** The memory it takes, to hand over instead of copying. */ get buffers(): ArrayBuffer[] { return [this.of.buffer as ArrayBuffer, this.bits.buffer as ArrayBuffer]; }
   at(x: number, z: number): boolean {
     const i = Math.floor((x - this.x0) / this.cell), j = Math.floor((z - this.z0) / this.cell);
     if (i < 0 || j < 0 || i >= this.n || j >= this.h) return false;
-    return ((this.bits[(j * this.n + i) >>> 5]! >>> (i & 31)) & 1) === 1;
+    return ((this.bits[(this.of[(j >> 5) * this.w + (i >> 5)]! << 5) + (j & 31)]! >>> (i & 31)) & 1) === 1;
   }
-  set(i: number, j: number): void { if (i >= 0 && j >= 0 && i < this.n && j < this.h) { const k = (j * this.n + i) >>> 5; this.bits[k] = this.bits[k]! | (1 << (i & 31)); } }
+  /** Where the words of a square begin, now that something is to be written there. */
+  private own(q: number): number {
+    const k = this.of[q]!; if (k > 1) return k << 5; const o = this.used * 32; if (o + 32 > this.bits.length) { const more = new Uint32Array(this.bits.length * 2); more.set(this.bits); this.bits = more; }
+    if (k) this.bits.fill(0xffffffff, o, o + 32); this.of[q] = this.used++; return o;
+  }
+  set(i: number, j: number): void { if (i >= 0 && j >= 0 && i < this.n && j < this.h) { const o = this.own((j >> 5) * this.w + (i >> 5)) + (j & 31); this.bits[o] = this.bits[o]! | (1 << (i & 31)); } }
   /** Cells a..b of row j, a word at a time. */
   private span(j: number, a: number, b: number): void {
-    if (a > b) return; const row = (j * this.n) >>> 5, w0 = row + (a >>> 5), w1 = row + (b >>> 5), first = -1 << (a & 31), last = -1 >>> (31 - (b & 31)), B = this.bits;
-    if (w0 === w1) { B[w0] = B[w0]! | (first & last); return; }
-    B[w0] = B[w0]! | first; for (let w = w0 + 1; w < w1; w++) B[w] = 0xffffffff; B[w1] = B[w1]! | last;
+    if (a > b) return; const row = (j >> 5) * this.w, l = j & 31, w0 = a >> 5, w1 = b >> 5, first = -1 << (a & 31), last = -1 >>> (31 - (b & 31));
+    for (let w = w0; w <= w1; w++) { if (this.of[row + w] === 1) continue; const o = this.own(row + w) + l; this.bits[o] = this.bits[o]! | ((w === w0 ? first : -1) & (w === w1 ? last : -1)); }
   }
   /** Even-odd scanline fill, sampling cell centres. */
   fill(p: Poly): void {
@@ -155,41 +164,65 @@ export class Mask {
   }
   /** Turns it round between x0 and x1, z0 and z1, and empties it everywhere else. */
   turn(x0: number, z0: number, x1: number, z1: number): void {
-    const c = this.cell, W = this.n / 32, line = new Uint32Array(W), a = Math.max(0, Math.round((x0 - this.x0) / c)), b = Math.min(this.n, Math.round((x1 - this.x0) / c)), from = Math.round((z0 - this.z0) / c), to = Math.round((z1 - this.z0) / c); for (let i = a; i < b; i++) line[i >>> 5]! |= 1 << (i & 31);
-    for (let j = 0, k = 0; j < this.h; j++) for (let w = 0; w < W; w++, k++) this.bits[k] = j >= from && j < to ? ~this.bits[k]! & line[w]! : 0;
+    const c = this.cell, W = this.w, line = new Int32Array(W), a = Math.max(0, Math.round((x0 - this.x0) / c)), b = Math.min(this.n, Math.round((x1 - this.x0) / c)), from = Math.round((z0 - this.z0) / c), to = Math.round((z1 - this.z0) / c); for (let i = a; i < b; i++) line[i >> 5] = line[i >> 5]! | (1 << (i & 31));
+    for (let q = 0; q < this.of.length; q++) {
+      const m = line[q % W]!, j = Math.floor(q / W) * 32; if (!m || j + 31 < from || j >= to) { this.of[q] = 0; continue; } if (m === -1 && j >= from && j + 31 < to && this.of[q]! < 2) { this.of[q] = 1 - this.of[q]!; continue; }
+      const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = j + l >= from && j + l < to ? ~this.bits[o + l]! & m : 0;
+    }
   }
   /** Grow by `cells` in both axes (square structuring element). */
   grow(cells: number): void {
-    const n = this.n, h = this.h, W = n / 32, b = this.bits;
+    const W = this.w, H = this.h / 32;
     for (let pass = 0; pass < cells; pass++) {
-      const src = b.slice();
-      for (let j = 0; j < h; j++) for (let w = 0; w < W; w++) {
-        const k = j * W + w, v = src[k]!;
-        let o = v | (v << 1) | (v >>> 1);
-        if (w > 0) o |= src[k - 1]! >>> 31;
-        if (w < W - 1) o |= src[k + 1]! << 31;
-        if (j > 0) o |= src[k - W]!;
-        if (j < h - 1) o |= src[k + W]!;
-        b[k] = o;
+      const of = this.of.slice(), src = this.bits.slice(0, this.used * 32), S = (q: number, l: number): number => src[(of[q]! << 5) + l]!;
+      for (let y = 0, q = 0; y < H; y++) for (let x = 0; x < W; x++, q++) {
+        if (!of[q] && !(x > 0 && of[q - 1]) && !(x < W - 1 && of[q + 1]) && !(y > 0 && of[q - W]) && !(y < H - 1 && of[q + W])) continue; if (of[q] === 1) continue; let at = -1;
+        for (let l = 0; l < 32; l++) {
+          const v = S(q, l); let o = v | (v << 1) | (v >>> 1);
+          if (x > 0) o |= S(q - 1, l) >>> 31;
+          if (x < W - 1) o |= S(q + 1, l) << 31;
+          if (l > 0) o |= S(q, l - 1); else if (y > 0) o |= S(q - W, 31);
+          if (l < 31) o |= S(q, l + 1); else if (y < H - 1) o |= S(q + W, 0);
+          if (o !== (v | 0)) { if (at < 0) at = this.own(q); this.bits[at + l] = o; }
+        }
       }
     }
   }
+  /** Takes away what is set in `m`, which has the same cells. */
+  without(m: Mask): void { for (let q = 0; q < this.of.length; q++) { const k = m.of[q]!; if (!k || !this.of[q]) continue; const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = this.bits[o + l]! & ~m.bits[(k << 5) + l]!; } }
+  /** Adds what is set in `m`, except where `but` is set too. */
+  with(m: Mask, but: Mask): void { for (let q = 0; q < this.of.length; q++) { const k = m.of[q]!, b = but.of[q]!; if (!k || b === 1 || this.of[q] === 1) continue; const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = this.bits[o + l]! | (m.bits[(k << 5) + l]! & ~but.bits[(b << 5) + l]!); } }
+  /** When nothing more is written: gives back the squares that are set all over or not at all, and the room for more. */
+  tight(): this {
+    const B = this.bits; let n = 2; for (let q = 0; q < this.of.length; q++) { const k = this.of[q]!; if (k < 2) continue; let all = -1, any = 0; for (let o = k << 5, e = o + 32; o < e; o++) { all &= B[o]!; any |= B[o]!; } if (all === -1 || !any) this.of[q] = any ? 1 : 0; else n++; }
+    const out = new Uint32Array(n * 32); out.fill(0xffffffff, 32, 64); let at = 2; for (let q = 0; q < this.of.length; q++) { const k = this.of[q]!; if (k < 2) continue; out.set(B.subarray(k << 5, (k << 5) + 32), at * 32); this.of[q] = at++; } this.bits = out; this.used = n; return this;
+  }
+}
+
+/** What lies in each of very many cells, most of which are empty: one list after the other. Of 64 cells in a row with nothing in them only the place is kept where the next list begins. Plain numbers, so that a worker can hand it over. */
+export interface Rows { /** Which 64 numbers of `fine`; below zero: -1 minus the start of all 64. */ page: Int32Array; fine: Int32Array; list: Int32Array }
+/** Where the list of cell k begins; it ends where that of k + 1 begins. */
+export const startOf = (r: Rows, k: number): number => { const p = r.page[k >> 6]!; return p < 0 ? -1 - p : r.fine[(p << 6) + (k & 63)]!; };
+/** `at`: the cell of each entry; `what`: what is written down for it, else its number. In a cell they keep their order. */
+export function rowsOf(cells: number, at: Int32Array, what?: ArrayLike<number>): Rows {
+  const n = at.length, page = new Int32Array((cells >> 6) + 1); let k = 0, sum = 0; for (let i = 0; i < n; i++) page[at[i]! >> 6] = 1; for (let p = 0; p < page.length; p++) page[p] = page[p] ? k++ : -1;
+  const fine = new Int32Array(k * 64), list = new Int32Array(n); for (let i = 0; i < n; i++) { const q = at[i]!, o = (page[q >> 6]! << 6) + (q & 63); fine[o] = fine[o]! + 1; }
+  for (let p = 0; p < page.length; p++) { const f = page[p]!; if (f < 0) { page[p] = -1 - sum; continue; } for (let o = f << 6, e = o + 64; o < e; o++) { const c = fine[o]!; fine[o] = sum; sum += c; } }
+  const next = fine.slice(); for (let i = 0; i < n; i++) { const q = at[i]!, o = (page[q >> 6]! << 6) + (q & 63); list[next[o]!] = what ? what[i]! : i; next[o] = next[o]! + 1; } return { page, fine, list };
 }
 
 /** Points sorted into square cells, for "what is near here?". Build time only. */
 export class Buckets {
-  private readonly start: Int32Array; private readonly of: Int32Array; private readonly g: WorldGrid;
+  private readonly rows: Rows; private readonly g: WorldGrid;
   constructor(readonly x: ArrayLike<number>, readonly z: ArrayLike<number>, count: number, readonly cell: number) {
-    const g = (this.g = worldGrid(cell, 320)), n = g.w * g.h, at = (i: number) => this.row(z[i]!) * g.w + this.col(x[i]!), start = (this.start = new Int32Array(n + 1)); this.of = new Int32Array(count);
-    for (let i = 0; i < count; i++) { const k = at(i) + 1; start[k] = start[k]! + 1; } for (let k = 1; k <= n; k++) start[k] = start[k]! + start[k - 1]!;
-    const next = start.slice(); for (let i = 0; i < count; i++) { const k = at(i), q = next[k]!; next[k] = q + 1; this.of[q] = i; }
+    const g = (this.g = worldGrid(cell, 320)), at = new Int32Array(count); for (let i = 0; i < count; i++) at[i] = this.row(z[i]!) * g.w + this.col(x[i]!); this.rows = rowsOf(g.w * g.h, at);
   }
   private col(x: number): number { return clamp(Math.floor((x - this.g.x0) / this.cell), 0, this.g.w - 1); }
   private row(z: number): number { return clamp(Math.floor((z - this.g.z0) / this.cell), 0, this.g.h - 1); }
   /** Does `hit` say yes to any point in the cells within r of a place? */
   some(x: number, z: number, r: number, hit: (i: number) => boolean): boolean {
-    const i0 = this.col(x - r), i1 = this.col(x + r), j1 = this.row(z + r), w = this.g.w;
-    for (let j = this.row(z - r); j <= j1; j++) for (let k = this.start[j * w + i0]!, e = this.start[j * w + i1 + 1]!; k < e; k++) if (hit(this.of[k]!)) return true;
+    const i0 = this.col(x - r), i1 = this.col(x + r), j1 = this.row(z + r), w = this.g.w, q = this.rows;
+    for (let j = this.row(z - r); j <= j1; j++) for (let k = startOf(q, j * w + i0), e = startOf(q, j * w + i1 + 1); k < e; k++) if (hit(q.list[k]!)) return true;
     return false;
   }
 }

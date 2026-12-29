@@ -19,7 +19,7 @@ import { POST, Posts } from './posts.ts';
 import { adult, purpose, single } from './purpose.ts';
 import { EDGE, NEAR, OUT, type Roadway } from './roadway.ts';
 import { ACT, PFLAG, WHO, type PedState } from './types.ts';
-import { Rand, clamp, clamp01, hash2, hypot, smooth, wrap } from './util.ts';
+import { Rand, clamp, clamp01, hash2, hypot, smooth, startOf, wrap } from './util.ts';
 import { landAt } from '../shared/land.ts';
 import { LEISURE, isSpare, onSand, onTheWay, seated, spareNow } from './spare.ts';
 import { Below } from './below.ts';
@@ -512,7 +512,7 @@ export class Peds {
     while (k < NB) this.nb[base + k++] = -1; this.np = n;
     for (const q of this.rooms) { const ex = q.x - x, ez = q.z - z; if (ex * ex + ez * ez > (LOOK + q.r) ** 2 || n > MAXN - 3 || ex * dx + ez * dz < -0.4 || q.own.has(this.id[i]!)) continue; this.NX[n] = ex; this.NZ[n] = ez; this.NVX[n] = this.NVZ[n] = 0; this.NR[n++] = q.r + 0.12; }
     const w = this.w, i0 = Math.floor((x + Math.min(0, dx * LOOK) - 0.9 - w.cx0) / OCELL), i1 = Math.floor((x + Math.max(0, dx * LOOK) + 0.9 - w.cx0) / OCELL), j0 = Math.floor((z + Math.min(0, dz * LOOK) - 0.9 - w.cz0) / OCELL), j1 = Math.floor((z + Math.max(0, dz * LOOK) + 0.9 - w.cz0) / OCELL);
-    if (i0 >= 0 && j0 >= 0 && i1 < w.on && j1 < w.on) for (let q = j0; q <= j1; q++) for (let p = i0; p <= i1; p++) for (let o = w.obS[q * w.on + p]!, oe = w.obS[q * w.on + p + 1]!; o < oe && n < MAXN - 1; o++) { const m = w.obI[o]!, ex = w.obX[m]! - x, ez = w.obZ[m]! - z, d2 = ex * ex + ez * ez; if (d2 > 14 || ex * dx + ez * dz < -0.4) continue; if (d2 < pd && m < this.poles) { pd = d2; this.pole = m; } this.NX[n] = ex; this.NZ[n] = ez; this.NVX[n] = 0; this.NVZ[n] = 0; this.NR[n++] = w.obR[m]! + BODY - 0.04 - Math.min(0.12, slim * 0.6); }
+    if (i0 >= 0 && j0 >= 0 && i1 < w.on && j1 < w.on) for (let q = j0; q <= j1; q++) for (let p = i0; p <= i1; p++) for (let o = startOf(w.things, q * w.on + p), oe = startOf(w.things, q * w.on + p + 1); o < oe && n < MAXN - 1; o++) { const m = w.things.list[o]!, ex = w.obX[m]! - x, ez = w.obZ[m]! - z, d2 = ex * ex + ez * ez; if (d2 > 14 || ex * dx + ez * dz < -0.4) continue; if (d2 < pd && m < this.poles) { pd = d2; this.pole = m; } this.NX[n] = ex; this.NZ[n] = ez; this.NVX[n] = 0; this.NVZ[n] = 0; this.NR[n++] = w.obR[m]! + BODY - 0.04 - Math.min(0.12, slim * 0.6); }
     const c = this.ctx; if (c.playerOn && !c.playerHigh) { const ex = c.px - x, ez = c.pz - z; if (ex * ex + ez * ez < 16) { this.NX[n] = ex; this.NZ[n] = ez; this.NVX[n] = this.pvx; this.NVZ[n] = this.pvz; this.NR[n++] = this.berth(i) + 0.13; } }
     if (this.own) for (const o of this.own.list) { if (n >= MAXN) break; if (Math.abs(o.y) > 2.5) continue; const d = this.own.apart(o, x, z); if (d > 4) continue; this.NX[n] = this.own.X - x; this.NZ[n] = this.own.Z - z; this.NVX[n] = o.vx; this.NVZ[n] = o.vz; this.NR[n++] = Math.min(BODY + 0.12, Math.max(0.05, d - 0.02)); }
     for (let k = 0; k < this.flapN && n < MAXN; k++) { const ex = this.flaps[k * 2]! - x, ez = this.flaps[k * 2 + 1]! - z; if (ex * ex + ez * ez > 14 || ex * dx + ez * dz < -0.4) continue; this.NX[n] = ex; this.NZ[n] = ez; this.NVX[n] = this.NVZ[n] = 0; this.NR[n++] = 0.36 + BODY; }

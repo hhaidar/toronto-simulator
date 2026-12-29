@@ -31,7 +31,7 @@ export function layPaths(streets: StreetsFile, roads: Roads, seed: number, solid
 
 /** Own fields of an object; null in place of the shared ones it points to. The empty places matter: V8 stores objects that get many fields later on in a form that is half as fast. */
 const bare = <T extends object, K extends keyof T = never>(o: T, ...shared: K[]): Omit<T, K> => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, shared.includes(k as K) ? null : v])) as unknown as Omit<T, K>;
-export const packSim = (p: Prebuilt) => ({ road: bare(p.road), trams: p.trams, rails: p.rails, net: bare(p.net, 'streets', 'road'), walk: bare(p.walk, 's', 'net', 'noGo'), noGo: bare(p.walk.noGo), posts: bare(p.posts), doors: p.doors, bays: p.bays });
+export const packSim = (p: Prebuilt) => ({ road: bare(p.road.tight()), trams: p.trams, rails: p.rails, net: bare(p.net, 'streets', 'road'), walk: bare(p.walk, 's', 'net', 'noGo'), noGo: bare(p.walk.noGo.tight()), posts: bare(p.posts), doors: p.doors, bays: p.bays });
 export type PackedSim = ReturnType<typeof packSim>;
 
 /** Gives the numbers their classes back. */

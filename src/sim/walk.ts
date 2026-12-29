@@ -12,7 +12,7 @@ import type { Signals } from './signals.ts';
 import type { Ctx } from './ctx.ts';
 import { crowdOn, outdoors, type Pull } from './demand.ts';
 import { SCENE, type Fronts } from './fronts.ts';
-import { Mask, Rand, clamp, csr, hash2, hypot } from './util.ts';
+import { Mask, Rand, type Rows, clamp, csr, hash2, hypot, rowsOf, startOf } from './util.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { CLUTTER } from '../models/landmarks/square-seats.ts';
 import { GATE_IRON } from '../shared/cow-gates.ts';
@@ -71,9 +71,9 @@ export class Walk {
   /** People at peak per cell and hourly curve. */ readonly cellD: Float32Array;
   /** Streaming cells: columns, rows, corner. */ readonly cn: number; readonly cm: number; readonly cx0: number; readonly cz0: number; readonly cellS: Int32Array; readonly cellE: Int32Array;
   // obstacles
-  readonly on: number; readonly om: number; obS!: Int32Array; obI!: Int32Array; obX: Float32Array; obZ: Float32Array; obR: Float32Array;
+  readonly on: number; readonly om: number; /** Which of them stand in each square. */ things!: Rows; obX: Float32Array; obZ: Float32Array; obR: Float32Array;
   /** Water, pools and the inside of buildings. */ readonly noGo: Mask;
-  /** Walls as they stand, which the half-metre squares of `noGo` only know roughly: start, direction and length of each (five numbers, the open side on the right hand as one goes along), sorted into the same squares as the obstacles. */ readonly wl: Float32Array; readonly wlS: Int32Array; readonly wlI: Int32Array; /** Where keep() moved somebody to. */ KX = 0; KZ = 0;
+  /** Walls as they stand, which the half-metre squares of `noGo` only know roughly: start, direction and length of each (five numbers, the open side on the right hand as one goes along), sorted into the same squares as the obstacles. */ readonly wl: Float32Array; readonly wall: Rows; /** Where keep() moved somebody to. */ KX = 0; KZ = 0;
   /** Sideways stretches of every edge that something solid takes up: pairs from, to in ascending order. */ private blS!: Int32Array; private bl!: Float32Array;
   /** Multiplier per hourly curve for the current time and weather. */ readonly level = new Float32Array(PULLS.length);
   /** Crossing → elements of the road network that pass over it: element and where. */ readonly overS: Int32Array; readonly overL: Int32Array; readonly over0: Float32Array; readonly over1: Float32Array; readonly overU: Float32Array;
@@ -88,7 +88,7 @@ export class Walk {
     net.crossings.forEach((q, i) => { this.cross[q.walk] = i; this.k0[q.walk] = q.k0; this.k1[q.walk] = q.k1; if (q.signal) { const e = sig.endOf(q.node, q.edge); if (e >= 0 && sig.endCtrl[e]! >= 0) this.crossEnd[q.walk] = e; } });
 
     const wet = (this.noGo = new Mask(0.5)); for (const p of s.lake) wet.fill(p); for (const p of s.pool) wet.fill(p);
-    const pier = new Mask(0.5); for (const p of s.boardwalk) pier.fill(p); for (let i = 0; i < wet.bits.length; i++) wet.bits[i] = wet.bits[i]! & ~pier.bits[i]!;
+    const pier = new Mask(0.5); for (const p of s.boardwalk) pier.fill(p); wet.without(pier);
     for (const outer of solid) wet.fill({ outer });
     const thick = thicket?.length ? new Mask(0.5) : null; if (thick) for (const { cells, dx, dz } of thicket!) readThicket(cells, (x, z) => thick.set(Math.floor((x - thick.x0) / 0.5), Math.floor((z - thick.z0) / 0.5)), dx, dz);
     const lawn = new Mask(0.5); if (solid.length) for (const p of s.grass) lawn.fill(p);
@@ -124,10 +124,10 @@ export class Walk {
     };
     const plan = worldGrid(CELL, 160, 352); this.cn = plan.w; this.cm = plan.h; this.cx0 = plan.x0; this.cz0 = plan.z0; this.on = Math.ceil((this.cn * CELL) / OCELL); this.om = Math.ceil((this.cm * CELL) / OCELL);
     { const W: number[] = []; for (const r of solid) { const n = r.length; let area = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; area += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; } const turn = area > 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, a = turn ? j : i, b = turn ? i : j, x = r[a]!, z = r[a + 1]!, dx = r[b]! - x, dz = r[b + 1]! - z, L = hypot(dx, dz); if (L > 0.01) W.push(x, z, dx / L, dz / L, L); } }
-      const rows: number[][] = Array.from({ length: this.on * this.om }, () => []), P = 0.5; for (let i = 0; i < W.length; i += 5) { // into every square it comes near
+      const cells: number[] = [], items: number[] = [], P = 0.5; for (let i = 0; i < W.length; i += 5) { // into every square it comes near
         const x = W[i]!, z = W[i + 1]!, L = W[i + 4]!, X = x + W[i + 2]! * L, Z = z + W[i + 3]! * L, a0 = Math.max(0, Math.floor((Math.min(x, X) - P - this.cx0) / OCELL)), a1 = Math.min(this.on - 1, Math.floor((Math.max(x, X) + P - this.cx0) / OCELL)), b0 = Math.max(0, Math.floor((Math.min(z, Z) - P - this.cz0) / OCELL)), b1 = Math.min(this.om - 1, Math.floor((Math.max(z, Z) + P - this.cz0) / OCELL));
-        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const cx = this.cx0 + (a + 0.5) * OCELL - x, cz = this.cz0 + (b + 0.5) * OCELL - z, t = clamp(cx * W[i + 2]! + cz * W[i + 3]!, 0, L); if (hypot(cx - t * W[i + 2]!, cz - t * W[i + 3]!) < OCELL * 0.708 + P) rows[b * this.on + a]!.push(i); }
-      } const c = csr(rows); this.wl = Float32Array.from(W); this.wlS = c.start; this.wlI = c.list; }
+        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const cx = this.cx0 + (a + 0.5) * OCELL - x, cz = this.cz0 + (b + 0.5) * OCELL - z, t = clamp(cx * W[i + 2]! + cz * W[i + 3]!, 0, L); if (hypot(cx - t * W[i + 2]!, cz - t * W[i + 3]!) < OCELL * 0.708 + P) { cells.push(b * this.on + a); items.push(i); } }
+      } this.wl = Float32Array.from(W); this.wall = rowsOf(this.on * this.om, Int32Array.from(cells), items); }
     for (let i = 0; i < m; i++) fit(i);
     // nodes drawn too close to a wall or a kerb leave no room to walk: move them to where there is some
     const touch = csr(((r) => { E.forEach((e, i) => { r[e.a]!.push(i); if (e.b !== e.a) r[e.b]!.push(i); }); return r; })(Array.from({ length: n }, (): number[] => []))), moved = new Set<number>();
@@ -178,7 +178,7 @@ export class Walk {
     for (const q of (s as unknown as { columns?: [number, number, number][] }).columns ?? []) put(q[0], q[1], 0.75); for (const [x, z, r, foot] of s.pillars ?? []) if (foot < 1) put(x, z, r);
     if (thick) { const had = new Set<number>(); for (const e of tight) { if (this.shut[e]) continue; const X = this.X[this.A[e]!]!, Z = this.Z[this.A[e]!]!, ux = this.ux[e]!, uz = this.uz[e]!; for (let s = 0; s <= this.len[e]!; s += 0.4) for (let l = this.lo[e]! - 0.5; l <= this.hi[e]! + 0.5; l += 0.4) {
       const x = X + ux * s - uz * l, z = Z + uz * s + ux * l; if (!thick.at(x, z) || road.at(x, z)) continue; const i = Math.floor((x - thick.x0) / 0.5), j = Math.floor((z - thick.z0) / 0.5), key = i * 65536 + j; if (had.has(key)) continue; had.add(key); put(thick.x0 + (i + 0.5) * 0.5, thick.z0 + (j + 0.5) * 0.5, 0.28); } } }
-    if (thick) for (let i = 0; i < wet.bits.length; i++) wet.bits[i] = wet.bits[i]! | (thick.bits[i]! & ~road.bits[i]!); // from here on nobody steps into them
+    if (thick) wet.with(thick, road); wet.tight(); // from here on nobody steps into them
     this.obX = Float32Array.from(ox); this.obZ = Float32Array.from(oz); this.obR = Float32Array.from(or); this.sort(); this.strips();
 
     // which vehicle paths cross which crossing
@@ -190,7 +190,7 @@ export class Walk {
   /** Narrow the usable range of edge e to what the walls really leave: shoulders keep ROOM from them. */
   private trim(e: number): void {
     const a = this.A[e]!, X = this.X[a]!, Z = this.Z[a]!, ux = this.ux[e]!, uz = this.uz[e]!, L = this.len[e]!, W = this.wl, far = Math.max(-this.lo[e]!, this.hi[e]!) + 0.6, taken: [number, number][] = [], had = new Set<number>();
-    for (let s = 0; ; s += OCELL * 0.7) { const at = Math.min(s, L); for (let l = -far; ; l += OCELL * 0.7) { const o = Math.min(l, far), c = this.obCell(X + ux * at - uz * o, Z + uz * at + ux * o); for (let k = this.wlS[c]!; k < this.wlS[c + 1]!; k++) had.add(this.wlI[k]!); if (l >= far) break; } if (s >= L) break; }
+    for (let s = 0; ; s += OCELL * 0.7) { const at = Math.min(s, L); for (let l = -far; ; l += OCELL * 0.7) { const o = Math.min(l, far), c = this.obCell(X + ux * at - uz * o, Z + uz * at + ux * o); for (let k = startOf(this.wall, c), z = startOf(this.wall, c + 1); k < z; k++) had.add(this.wall.list[k]!); if (l >= far) break; } if (s >= L) break; }
     for (const w of had) { // the part of the wall beside the edge
       const px = W[w]! - X, pz = W[w + 1]! - Z, s0 = px * ux + pz * uz, l0 = -px * uz + pz * ux, ds = (W[w + 2]! * ux + W[w + 3]! * uz) * W[w + 4]!, dl = (-W[w + 2]! * uz + W[w + 3]! * ux) * W[w + 4]!; let t0 = 0, t1 = 1; if (Math.abs(ds) < 1e-6) { if (s0 < -0.2 || s0 > L + 0.2) continue; } else { const p = (-0.2 - s0) / ds, q = (L + 0.2 - s0) / ds; t0 = Math.max(0, Math.min(p, q)); t1 = Math.min(1, Math.max(p, q)); if (t0 > t1) continue; }
       const a = l0 + dl * t0, b = l0 + dl * t1; taken.push([Math.min(a, b) - ROOM, Math.max(a, b) + ROOM]);
@@ -205,7 +205,7 @@ export class Walk {
   stands(x: number, z: number, r: number): boolean { return !this.close(x, z, r) && (!this.noGo.at(x, z) || (this.wl.length > 0 && this.close(x, z, 0.42))); }
   /** Somebody with shoulders r wide each way who is at x, z: if they touch a wall, the closest place where they do not is in KX, KZ. */
   keep(x: number, z: number, r: number): boolean {
-    const c = this.obCell(x, z), S = this.wlS, from = S[c]!, to = S[c + 1]!; if (from === to) return false; const W = this.wl, I = this.wlI; let hit = false;
+    const c = this.obCell(x, z), from = startOf(this.wall, c), to = startOf(this.wall, c + 1); if (from === to) return false; const W = this.wl, I = this.wall.list; let hit = false;
     for (let turn = 0; turn < 3; turn++) {
       let best = IN, bx = 0, bz = 0, out = false;
       for (let k = from; k < to; k++) {
@@ -228,9 +228,7 @@ export class Walk {
   lateShare(e: number): number { const q = this.late[e]! * this.level[PULL.Late]!; return q > 0 ? q / (q + this.dens[e]! * this.level[this.pull[e]!]!) : 0; }
   /** Puts the things on the pavement into cells. */
   private sort(): void {
-    const n = this.obX.length, cells = this.on * this.om, cnt = new Int32Array(cells + 1), at = (i: number) => this.obCell(this.obX[i]!, this.obZ[i]!);
-    for (let i = 0; i < n; i++) cnt[at(i) + 1] = cnt[at(i) + 1]! + 1; for (let i = 0; i < cells; i++) cnt[i + 1] = cnt[i + 1]! + cnt[i]!;
-    this.obS = cnt; this.obI = new Int32Array(n); const fill = cnt.slice(); for (let i = 0; i < n; i++) { const q = at(i); this.obI[fill[q]!] = i; fill[q] = fill[q]! + 1; }
+    const n = this.obX.length, at = new Int32Array(n); for (let i = 0; i < n; i++) at[i] = this.obCell(this.obX[i]!, this.obZ[i]!); this.things = rowsOf(this.on * this.om, at);
   }
   /** What each edge has to be walked around, seen along the edge: for all of them, or again for those that `some` names. */
   private strips(some?: ReadonlySet<number>): void {
@@ -238,7 +236,7 @@ export class Walk {
     for (let e = 0; e < m; e++) {
       from[e] = list.length / 2; if (this.kind[e] === CROSSING || this.shut[e]) continue; if (some && !some.has(e)) { for (let k = wasS[e]! * 2; k < wasS[e + 1]! * 2; k++) list.push(was[k]!); continue; } near.length = 0;
       const a = this.A[e]!, b = this.B[e]!, X = this.X[a]!, Z = this.Z[a]!, L = this.len[e]!, ex = this.ux[e]!, ez = this.uz[e]!, w = Math.max(-this.lo[e]!, this.hi[e]!) + 1.5, i0 = this.obCell(Math.min(X, this.X[b]!) - w, 0) % this.on, i1 = this.obCell(Math.max(X, this.X[b]!) + w, 0) % this.on, j0 = Math.floor(this.obCell(0, Math.min(Z, this.Z[b]!) - w) / this.on), j1 = Math.floor(this.obCell(0, Math.max(Z, this.Z[b]!) + w) / this.on);
-      for (let j = j0; j <= j1; j++) for (let k = this.obS[j * this.on + i0]!, z = this.obS[j * this.on + i1 + 1]!; k < z; k++) { const o = this.obI[k]!, px = ox[o]! - X, pz = oz[o]! - Z, r = or[o]!, s = px * ex + pz * ez, l = -px * ez + pz * ex; if (s > -r && s < L + r && l > this.lo[e]! - r - 0.35 && l < this.hi[e]! + r + 0.35) near.push([l - r - 0.35, l + r + 0.35]); }
+      for (let j = j0; j <= j1; j++) for (let k = startOf(this.things, j * this.on + i0), z = startOf(this.things, j * this.on + i1 + 1); k < z; k++) { const o = this.things.list[k]!, px = ox[o]! - X, pz = oz[o]! - Z, r = or[o]!, s = px * ex + pz * ez, l = -px * ez + pz * ex; if (s > -r && s < L + r && l > this.lo[e]! - r - 0.35 && l < this.hi[e]! + r + 0.35) near.push([l - r - 0.35, l + r + 0.35]); }
       near.sort((p, q) => p[0] - q[0]); let end = -1e9; for (const [p, q] of near) { if (p > end + 0.05) list.push(p, q); else if (q > end) list[list.length - 1] = q; end = Math.max(end, q); }
     }
     from[m] = list.length / 2; this.blS = from; this.bl = Float32Array.from(list);
@@ -258,7 +256,7 @@ export class Walk {
   /** Is there something solid within r of the point? */
   bump(x: number, z: number, r: number): boolean {
     const i = Math.floor((x - this.cx0) / OCELL), j = Math.floor((z - this.cz0) / OCELL);
-    for (let b = Math.max(0, j - 1); b <= Math.min(this.om - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(this.on - 1, i + 1); a++) { const q = b * this.on + a; for (let k = this.obS[q]!; k < this.obS[q + 1]!; k++) { const o = this.obI[k]!; if (hypot(this.obX[o]! - x, this.obZ[o]! - z) < this.obR[o]! + r) return true; } }
+    for (let b = Math.max(0, j - 1); b <= Math.min(this.om - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(this.on - 1, i + 1); a++) { const q = b * this.on + a; for (let k = startOf(this.things, q), e = startOf(this.things, q + 1); k < e; k++) { const o = this.things.list[k]!; if (hypot(this.obX[o]! - x, this.obZ[o]! - z) < this.obR[o]! + r) return true; } }
     return false;
   }
   /** Sideways position closest to l that leads past whatever stands along edge e; `u` 0..1 keeps people from all taking the same one. */

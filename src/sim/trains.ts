@@ -69,7 +69,7 @@ export class Trains {
       for (let k = 0; k < n; k++) { let v = 99; for (let j = Math.max(0, k - len); j <= k; j += 5) v = Math.min(v, limitAt(r.x[j * 4]!)); o[k] = Math.min(v, limitAt(r.x[k * 4]!)); }
       for (let k = n - 2; k >= 0; k--) o[k] = Math.min(o[k]!, Math.sqrt(o[k + 1]! ** 2 + 8 * BRAKE)); return o;
     });
-    const m = (this.open = new Mask(4)), pts: number[] = []; if (this.routes.length) { for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p); for (const d of s.decks) if (d.kind === 'rail' || d.kind === 'cut') m.fill(d.poly); m.grow(3); }
+    const m = (this.open = new Mask(4)), pts: number[] = []; if (this.routes.length) { for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p); for (const d of s.decks) if (d.kind === 'rail' || d.kind === 'cut') m.fill(d.poly); m.grow(3); } m.tight();
     for (const r of [this.routes[0], this.routes[7]]) if (r) for (let i = 0; i < r.n; i += 40) pts.push(r.x[i]!, r.z[i]!); this.along = Float32Array.from(pts);
   }
   get count(): number { let n = 0; for (const t of this.trains) if (t.on >= 0) n++; return n; }

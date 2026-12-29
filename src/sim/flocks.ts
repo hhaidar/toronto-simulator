@@ -51,7 +51,7 @@ export function wallsOf(solid: readonly number[][]): Mask {
   const m = new Mask(1); for (const r of solid) {
     m.fill({ outer: r }); let area = 0, round = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; area += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; round += hypot(r[j]! - r[i]!, r[j + 1]! - r[i + 1]!); } if (Math.abs(area) > round * 1.4) continue; // (narrower than about 1.4 m)
     for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n, dx = r[j]! - r[i]!, dz = r[j + 1]! - r[i + 1]!, k = Math.max(1, Math.ceil(hypot(dx, dz) / 0.4)); for (let q = 0; q < k; q++) m.set(Math.floor((r[i]! + (dx * q) / k - m.x0) / m.cell), Math.floor((r[i + 1]! + (dz * q) / k - m.z0) / m.cell)); }
-  } return m;
+  } return m.tight();
 }
 
 export class Flocks {

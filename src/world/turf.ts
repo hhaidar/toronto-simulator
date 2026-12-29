@@ -7,7 +7,7 @@ import * as pc from 'playcanvas';
 import { rawMesh, wgslMaterial } from '../render/material.ts';
 import { storage, upload } from '../render/gpu.ts';
 import type { Renderer } from '../render/renderer.ts';
-import { Rand } from '../sim/util.ts';
+import { Mask, Rand } from '../sim/util.ts';
 import type { Lawns } from './planting.ts';
 import roadSrc from '../render/wgsl/road.wgsl' with { type: 'text' };
 import turfSrc from '../render/wgsl/turf.wgsl' with { type: 'text' };
@@ -31,7 +31,7 @@ export class Turf {
   private readonly tex: pc.Texture; private readonly map = new Uint8Array(PIX * PIX); private readonly has = new Int32Array(SIDE * SIDE).fill(-1); private readonly T = new Float32Array(ROOM * 4); private readonly buf: pc.StorageBuffer; private readonly near: pc.MeshInstance; private readonly wide: pc.MeshInstance; private readonly tris: [number, number]; private x = 1e9; private z = 0; private a = 0; private b = 0;
 
   constructor(device: pc.GraphicsDevice, r: Renderer, private readonly lawns: Lawns, /** of every part of the map */ edges: readonly pc.Texture[]) {
-    this.tex = new pc.Texture(device, { name: 'lawnEdges', width: PIX, height: PIX, format: pc.PIXELFORMAT_R8, mipmaps: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [this.map] }); this.buf = storage(device, ROOM * 16);
+    Mask.again(lawns.mask); this.tex = new pc.Texture(device, { name: 'lawnEdges', width: PIX, height: PIX, format: pc.PIXELFORMAT_R8, mipmaps: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [this.map] }); this.buf = storage(device, ROOM * 16);
     const src = TURF_WGSL, add: pc.MeshInstance[] = [], make = (name: string, t: { mesh: pc.Mesh }, reach: number[]): pc.MeshInstance => { const mat = wgslMaterial(name, src, { attributes: { aPos: pc.SEMANTIC_POSITION, aOwn: pc.SEMANTIC_COLOR }, cull: pc.CULLFACE_NONE }), bind: Record<string, any> = { frame: r.frame.buffer, turfTiles: this.buf, field: this.tex, edges: edges[0]!, ...(edges[1] ? { edges1: edges[1] } : {}), reach }; for (const k in bind) mat.setParameter(k, bind[k]); const mi = new pc.MeshInstance(t.mesh, mat, new pc.GraphNode()); mi.cull = false; mi.setInstancing(true as any); (mi as any).instancingCount = 0; mi.visible = false; mi.setParameter('first', 0); add.push(mi); return mi; };
     const a = tile(device, 676, 3, 71), b = tile(device, 256, 2, 72); this.near = make('Turf', a, [NEAR, NEAR + 1.4, -2, -1]); this.wide = make('Turf far', b, [FAR - 4.5, FAR, NEAR - 0.6, NEAR + 1.2]); this.tris = [a.tris, b.tris]; r.gLayer.addMeshInstances(add, true);
   }
@@ -49,7 +49,7 @@ export class Turf {
     const same = (q: Float32Array, l: Float32Array[]): boolean => l.some((p) => p[0] === q[0] && p[1] === q[1]), news = [...list.filter((q) => !same(q, this.rugs)), ...this.rugs.filter((q) => !same(q, list))]; this.rugs = list;
     for (const q of news) for (let j = Math.floor((q[1]! - 1.9) / BLOCK); j <= Math.floor((q[1]! + 1.9) / BLOCK); j++) for (let i = Math.floor((q[0]! - 1.9) / BLOCK); i <= Math.floor((q[0]! + 1.9) / BLOCK); i++) { const s = (((j % SIDE) + SIDE) % SIDE) * SIDE + (((i % SIDE) + SIDE) % SIDE); if (this.has[s] === (j + 4096) * 8192 + i + 4096) { this.has[s] = -1; this.x = 1e9; } }
   }
-  private lawn(x: number, z: number): boolean { const L = this.lawns, i = Math.floor((x - L.mx) * 2), j = Math.floor((z - L.mz) * 2); return i >= 0 && j >= 0 && i < L.mn && j < L.mm && ((L.mask[(j * L.mn + i) >>> 5]! >>> (i & 31)) & 1) === 1; }
+  private lawn(x: number, z: number): boolean { return this.lawns.mask.at(x, z); }
 
   update(cam: { x: number; y: number; z: number }, F: Float32Array): void {
     const low = cam.y - landAt(cam.x, cam.z) < 6; if (!low) { this.near.visible = this.wide.visible = false; this.x = 1e9; return; }

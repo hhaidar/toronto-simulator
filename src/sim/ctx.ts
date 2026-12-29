@@ -33,13 +33,13 @@ export class Ctx {
   constructor(s: StreetsFile, road: Mask, solid: readonly number[][] = []) {
     this.road = road; for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 });
     // Along the parkway there are no blocks, but slopes and woods that nobody has drawn an outline of: only buildings hide anything there.
-    if (VALLEY && !EAST && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); this.clear = false; return; }
+    if (VALLEY && !EAST && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); m.tight(); this.clear = false; return; }
     // Streets, squares, parks and water are open to view; the inside of a block is assumed to be built up.
     const m = (this.open = new Mask(2));
     for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) if (!EAST || !inValley(p.outer[0]!, p.outer[1]!)) m.fill(p);
-    m.grow(3); if (!EAST) return;
+    m.grow(3); if (!EAST) { m.tight(); return; }
     // Where the map has both, everything is marked that nobody can look through.
-    const c = PIECES[0]!; m.turn(c.minX - 60, c.minZ - 60, EAST_X, c.maxZ + 60); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); this.clear = false;
+    const c = PIECES[0]!; m.turn(c.minX - 60, c.minZ - 60, EAST_X, c.maxZ + 60); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); m.tight(); this.clear = false;
   }
 
   begin(dt: number, cam: SimCamera, env: EnvState): void {
