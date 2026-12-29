@@ -157,7 +157,7 @@ export class Flow {
     // do not feed a street that is already standing still
     const tr = this.tr; let still = 0, m = 0;
     for (let e = tr.elRear[l]!; e >= 0; e = tr.enAhead[e]!) { m++; if (tr.vel[tr.enV[e]!]! < 0.5) still++; }
-    return m > 0 && still * 7.5 > this.net.len[l]! * (tr.press[l]! > 1.5 ? 0.85 : 0.55);
+    return m > 0 && still * 7.5 > this.net.len[l]! * (this.ctx.grid ? 0.95 : tr.press[l]! > 1.5 ? 0.85 : 0.55);
   }
   /** One more on a lane that leads to a jam. For it somebody goes elsewhere, where nobody looks, so that there are never more on the road than without jams. */
   feed(l: number): boolean {

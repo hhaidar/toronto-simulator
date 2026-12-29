@@ -20,7 +20,7 @@ export class Ctx {
   /** 0 dry … 1 sheet of ice: longer gaps, lower speeds. */ slick = 0;
   /** Darkness as drivers feel it: night, heavy rain, snow, fog. */ dim = 0;
   /** No events while the streets are being filled. */ quiet = false;
-  /** How many times the usual number of people are out, and of vehicles: the visitor's wish (CitySim.dose). */ folks = 1; busy = 1;
+  /** How many times the usual number of people are out, and of vehicles: the visitor's wish (CitySim.dose). */ folks = 1; busy = 1; /** The Toronto Experience (gridlock.ts). */ grid = false;
   /** Player on foot, and whether that is up on the expressway or a ramp. */ px = 1e9; pz = 1e9; playerOn = false; playerHigh = false;
   readonly events: SimEvent[] = [];
   private readonly pool: SimEvent[] = [];

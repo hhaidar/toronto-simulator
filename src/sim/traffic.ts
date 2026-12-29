@@ -13,6 +13,7 @@
  * at a limited rate and steer the front axle along the path, the rear axle is towed, and the body dips and leans on springs.
  */
 import { angry, burst, DARING, ONE_IN, temper } from './temper.ts';
+import { KNOT, creep, type Gridlock } from './gridlock.ts';
 import { AMBER, GREEN, type Signals } from './signals.ts';
 import { CF, CONN, F, LANE, RULE, TURN, type Net } from './lanes.ts';
 import type { Ctx } from './ctx.ts';
@@ -131,7 +132,7 @@ export class Traffic {
   private seq = 1; nextId = 1;
   /** Path sample: x, y, z, tangent x, tangent z. */ readonly P = new Float64Array(5);
   /** Leader: gap, speed. */ private readonly L = new Float64Array(2); /** The same for everybody, from the last step. */ private readonly gapTo: Float32Array; private readonly leadV: Float32Array;
-  readonly load: CrossLoad;
+  readonly load: CrossLoad; /** The Toronto Experience, see gridlock.ts; null on an ordinary day. */ grid: Gridlock | null = null;
   /** Allowed speed per sample of the network, for cars, heavy vehicles and bikes. */ private readonly bends: readonly Float32Array[];
   /** Hook: fills route[] for streetcars. */ tramRoute: ((v: number) => void) | null = null;
   /** Called when a vehicle reaches the end of the world. */ onExit: ((v: number) => void) | null = null;
@@ -429,7 +430,7 @@ export class Traffic {
         if (f > b0 - 0.4) {
           if (kind === CF.Merge && n.len[o]! - f < n.len[c]! - sF) continue; // follow it through, see leader()
           if (vw > 0.8 && (b1 - r) / vw + 0.3 < tIn) continue;
-          if (this.wait[v]! > 24 && this.wait[w]! > 10 && this.el[v] === c && (this.id[v]! < this.id[w]! || this.wait[v]! > 40)) continue; // locked together: squeeze past
+          const long = this.grid ? KNOT : 1; if (this.wait[v]! > 24 * long && this.wait[w]! > 10 * long && this.el[v] === c && (this.id[v]! < this.id[w]! || this.wait[v]! > 40 * long)) continue; // locked together: squeeze past
           lim = Math.min(lim, a0); this.whom[v] = w; break;
         }
         if (solidOnly && this.commit[w] === 0) continue;
@@ -490,7 +491,7 @@ export class Traffic {
       if (this.wait[v]! > 8 && s0 - sF < 26 && this.vel[v]! < 0.5) L.yield(q, this.ctx.clock);
       const vm = Math.max(3, n.V[n.p0[el]!]!), tIn = this.reach(s0 - sF, vv, a, vm), tOut = this.reach(s1 + this.len[v]! - sF, vv, a, vm), u = n.xhU[k]!;
       if (L.claim[q] && s0 - sF > (vv * vv) / 5 + 1.5) return s0 - 1.2;
-      const nose = sF > s0 - 0.35 ? this.wid[v]! / 2 + 0.15 : INF; // over the stripes: people stop beside it and wait for it to go on, see scan() in peds.ts
+      const nose = sF > s0 - 0.35 || (this.grid && this.wait[v]! > 4 + 5 * this.care[v]!) ? this.wid[v]! / 2 + 0.15 : INF; // over the stripes: people stop beside it and wait for it to go on, see scan() in peds.ts (in gridlock those who stand beside its path may wait for a car behind this one, which cannot go on before this one does)
       for (let i = q * CrossLoad.MAX, ie = i + m; i < ie; i++) {
         const pv = L.v[i]!, sp = Math.abs(pv), rel = pv >= 0 ? u - L.u[i]! : L.u[i]! - u;
         if (rel < -hw || (sp < 0.2 && Math.abs(rel) > nose)) continue; // already past my side, or waiting for me
@@ -570,7 +571,7 @@ export class Traffic {
         if (lim < INF && s <= Math.max(w, 0) + 0.6) hold = Math.min(hold, base + Math.max(w, s));
         else this.commit[v] = this.seq++;
       }
-      if (this.commit[v]) { const lim = this.conflicts(v, E, s, RANK_CLEAR, true); this.why[v] = lim < INF ? 2 : 0; if (lim < INF) hold = Math.min(hold, base + Math.max(s, lim - 0.5)); }
+      if (this.commit[v]) { const lim = this.conflicts(v, E, s, RANK_CLEAR, true); this.why[v] = lim < INF ? 2 : 0; if (lim < INF) hold = Math.min(hold, base + Math.max(s, lim - 0.5)); if (this.grid && this.leadV[v]! < 1.5) hold = Math.min(hold, base + this.grid.stopShort(v, E, s, this.gapTo[v]!)); }
       this.hold[v] = hold;
       return;
     }
@@ -595,7 +596,7 @@ export class Traffic {
     } else if (rule === RULE.Stop || rule === RULE.AllWay) { if (!this.halted[v] || this.ctx.clock - this.haltT[v]! < 0.5 + 0.7 * this.care[v]!) go = false; }
     this.why[v] = go ? 0 : 3; if (go && !late && this.urgent >= 0 && this.heeds?.(v, c)) { go = false; this.why[v] = 8; }
     if (go && n.turn[c] === TURN.Right && this.squeezed(v, E)) { go = false; this.why[v] = 6; }
-    if (go) { if (!this.first(v)) { go = false; this.why[v] = 4; } else if (!this.room(v, c)) { go = false; this.why[v] = 5; } else if (!this.clearStart(v, c)) { go = false; this.why[v] = 6; } if (late && V > 2.5) go = true; }
+    if (go) { if (!this.first(v)) { go = false; this.why[v] = 4; } else if (!this.room(v, c) && !this.grid?.barges(v, c)) { go = false; this.why[v] = 5; this.grid && this.reroute(v, E, c); } else if (!this.clearStart(v, c)) { go = false; this.why[v] = 6; } if (late && V > 2.5) go = true; }
     if (!go) { this.commit[v] = 0; this.hold[v] = Math.min(hold, line); return; }
     let lim = this.conflicts(v, c, -d, rank, false);
     const w = this.people(v, c, -d), turn = n.turn[c]!;
@@ -608,6 +609,8 @@ export class Traffic {
     else { this.why[v] = 7; this.commit[v] = 0; hold = Math.min(hold, n.waitS[c]! > 0 && lim > n.waitS[c]! ? base + len + n.waitS[c]! : line); }
     this.hold[v] = hold;
   }
+  /** Gridlock: no room where v wants to turn, so it takes another way out of its lane. */
+  private reroute(v: number, E: number, c: number): void { const o = this.grid!.elsewhere(v, E, c, (q) => this.room(v, q)); if (o < 0) return; this.route[v * RT] = o; this.fillRoute(v, 1); }
   /** A cyclist waits at the line in the corner I would cut across. */
   private squeezed(v: number, E: number): boolean {
     const n = this.net, b = n.beside[E]!; if (b < 0 || this.wait[v]! > 25 || this.type[v] === VT.Cyclist || n.besideGap[E]! > 2.6) return false;
@@ -817,6 +820,7 @@ export class Traffic {
     const lock = Math.abs(this.steer[v]!); if (lock > 0.05) lim = Math.min(lim, Math.max(1.6, Math.sqrt((1.2 * ride.side * this.wb[v]!) / Math.tan(lock)))); // and no faster than the front wheels are turned
     let v0 = Math.min(lim, n.limit[E]! * this.pace[v]!) * (1 - 0.32 * slick);
     if (this.type[v] === VT.Cyclist) v0 = Math.min(v0, 11.1 * this.pace[v]!);
+    if (this.grid && n.limit[E]! > 15) { const q = this.yaw[v]!; v0 = Math.min(v0, creep(-Math.sin(q) * this.x[v]! - Math.cos(q) * this.z[v]!, this.ctx.clock + 7 * n.idx[E]!)); }
     if (this.give[v]) v0 = Math.min(v0, this.give[v] === 2 ? 0.01 : 4); else if (v === this.urgent && this.dodge < -0.4) v0 = Math.min(v0, this.bias[v]! - this.dodge > 0.12 ? 3 : 6.5);
     this.leader(v);
     const T = this.T[v]! * (1 + 0.6 * slick), gap = this.L[0]!;
@@ -866,7 +870,7 @@ export class Traffic {
   }
   /** A short honk (streetcars ring their gong instead); never more than one at a time. */
   private hoot(v: number): void {
-    const c = this.ctx; if (c.clock < this.hooted) return; this.hooted = c.clock + 2.5 + 6 * this.care[v]!;
+    const c = this.ctx; if (c.clock < this.hooted) return; this.hooted = c.clock + (this.grid ? 0.4 : 2.5 + 6 * this.care[v]!);
     if (hypot(this.x[v]! - c.x, this.z[v]! - c.z) < 140) c.emit(this.tram[v]! >= 0 ? 'bell' : 'horn', this.x[v]!, this.z[v]!);
   }
   /** An angry one behind somebody who is in the way: a burst of honks, a pause, the next. Not while the light is red. */
@@ -874,6 +878,12 @@ export class Traffic {
     const c = this.ctx, id = this.id[v]!; if (this.honks[v]! > 0) { if (c.clock < this.horn[v]!) return; const q = burst(id, this.fits[v]!); if (hypot(this.x[v]! - c.x, this.z[v]! - c.z) < 170) c.emit('horn', this.x[v]!, this.z[v]!); this.hooted = c.clock + 2; this.horn[v] = c.clock + (--this.honks[v]! ? q.gap : q.rest); return; }
     const V = this.vel[v]!, free = this.gapTo[v]! > 7 + V * 1.3 || this.leadV[v]! > 0.7 * this.pace[v]! * this.net.limit[this.el[v]!]!, red = this.hold[v]! - this.odo[v]! < 60;
     this.rage[v] = free || red ? Math.max(0, this.rage[v]! - dt) : this.rage[v]! + dt; if (this.rage[v]! > 0.9 && c.clock > this.horn[v]!) { this.fits[v] = (this.fits[v]! + 1) % 40; this.honks[v] = burst(id, this.fits[v]!).honks; this.rage[v] = 0; }
+  }
+  /** v stands in a lane whose light is green. */ private ahead(v: number): boolean { const n = this.net, E = this.el[v]!; return n.kind[E] === LANE && n.rule[E] === RULE.Signal && this.sig.light(n.leg[E]!) === GREEN; }
+  /** Gridlock: who has green and stands there all the same leans on the horn, and so does now and then somebody further back who has not moved for long. */
+  private blare(v: number, dt: number): void {
+    const c = this.ctx, w = this.wait[v]!, why = this.why[v]!; if (w < 2.5 || c.clock < this.hooted || this.type[v] === VT.Cyclist || this.warn[v] || this.hot[v]) return; const q = this.whom[v]!, held = why === 5 || (why === 7 && q >= 0 && this.vel[q]! < 0.3), rate = held ? 0.2 : w > 5 && this.ahead(v) ? 0.03 : w > 20 ? 0.004 : 0;
+    if (!rate) return; const d = hypot(this.x[v]! - c.x, this.z[v]! - c.z); if (d > 260 || this.rnd.next() > rate * (d < 60 ? 2 : d < 140 ? 1 : 0.5) * (1.5 - this.care[v]!) * dt) return; this.hooted = c.clock + 0.2 + 0.7 * this.rnd.next(); c.emit(this.tram[v]! >= 0 ? 'bell' : 'horn', this.x[v]!, this.z[v]!);
   }
   /** Somebody on foot is in a cyclist's way. Not everybody rings. */
   private ring(v: number): void { if (this.type[v] === VT.Cyclist && this.vel[v]! > 1.5 && this.care[v]! < 0.6) this.ctx.ring(this.x[v]!, this.z[v]!, 9 + 26 * this.care[v]!); }
@@ -1015,7 +1025,7 @@ export class Traffic {
       this.acc[v] = a; const step = (V + W) * 0.5 * dt;
       this.vel[v] = W; this.odo[v] = this.odo[v]! + step;
       if (W < 0.4) { const w = (this.wait[v] = this.wait[v]! + dt); if (w > 28 && w - dt <= 28 && this.care[v]! < 0.3 && this.type[v] !== VT.Cyclist && !this.warn[v]) this.hoot(v); } else if (W > 2.5) this.wait[v] = 0;
-      if (this.hot[v]) this.fume(v, dt); if (this.sore[v]! > 0) this.sulk(v, dt);
+      if (this.grid && W < 0.4) this.blare(v, dt); if (this.hot[v]) this.fume(v, dt); if (this.sore[v]! > 0) this.sulk(v, dt);
       if (!this.advance(v)) continue;
       const g = this.ghost[v]!; if (g >= 0) this.tidy(g); if (v === this.urgent) for (let e = this.vOld[v]!; e >= 0; e = this.enNewer[e]!) this.tidy(e); // it passes others within a lane
       if (this.moor[v]) this.mooring(v);

@@ -14,6 +14,7 @@ import { Far } from './far.ts';
 import { Fares } from './fares.ts';
 import { Flow } from './flow.ts';
 import { GreatHall } from './greathall.ts';
+import { FURIOUS, Gridlock } from './gridlock.ts';
 import { Platforms } from './platforms.ts';
 import { Jams } from './jams.ts';
 import { Kerb } from './kerb.ts';
@@ -21,6 +22,7 @@ import { Net } from './lanes.ts';
 import { Heaps } from './heaps.ts';
 import { Nights } from './nights.ts';
 import type { Scolding } from './alarm.ts';
+import { ONE_IN } from './temper.ts';
 import { Owned, type Own } from './own.ts';
 import { Parked } from './parked.ts';
 import { Takeover } from './takeover.ts';
@@ -71,7 +73,7 @@ export class CitySim {
     const { seed, made, most = 1 } = opts, many = Math.ceil(opts.maxVehicles * most), road = made?.road ?? new Mask(0.5); if (!made) for (const p of streets.road) road.fill(p);
     const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road); yield;
     const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed); yield;
-    const far = new Far(net, sig, ctx, traffic, seed); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
+    const far = new Far(net, sig, ctx, traffic, seed, opts.maxVehicles >= 400); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
     const trams = new Trams(net, sig, ctx, traffic, routes, Math.min(16, Math.floor((opts.maxVehicles * 0.16) / SECTIONS)), seed); far.dug = traffic.shutTo; trams.far = far; far.table = trams; yield;
     const buses = new Buses(net, ctx, traffic, seed), jams = new Jams(net, ctx, traffic, flow, seed); jams.onLane = (l) => far.call(l); yield; const kerb = made?.bays ? new Kerb(net, ctx, traffic, made.bays, seed) : null; yield; const parked = new Parked(net, ctx, many, seed, made?.bays?.keep, made?.doors); yield;
     const trains = new Trains(streets, ctx, made?.rails ?? railRoutes({ ...streets, rail: throughRails(streets) }), opts.maxVehicles >= 240 ? 8 : 5, seed); yield;
@@ -150,7 +152,7 @@ export class CitySim {
     c.quiet = false; c.events.length = 0;
   }
   /** Share of the vehicle budget for moving cars; the rest is for streetcars, trains, bicycles and whatever is parked. */
-  private moving(): number { return Math.floor(this.maxVehicles * 0.452 * this.share); }
+  private moving(): number { return Math.floor(this.maxVehicles * 0.452 * this.share * (this.ctx.grid ? 1.5 : 1)); }
   /**
    * How many are out: `busy` and `folks` times as many vehicles and people as usual want to be in the streets, and there is room for `cars` and `people` times as many as usual. Where they do
    * not all fit, the streets close by are full and those further away get emptier. With `now` everybody is exchanged at once; otherwise they come and go where nobody looks.
@@ -160,8 +162,15 @@ export class CitySim {
     if (now && this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
   }
 
+  private locks: Gridlock | null = null;
+  /** The Toronto Experience, on or off (gridlock.ts). Everybody is exchanged at once. */
+  gridlock(on: boolean): void {
+    if (on === this.ctx.grid) return; this.ctx.grid = on; this.traffic.grid = on ? (this.locks ??= new Gridlock(this.net, this.traffic)) : null; this.traffic.oneIn = on ? FURIOUS : ONE_IN; this.flow.budget = this.far.budget = this.moving();
+    if (this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
+  }
+
   private pack(): void {
-    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.floor(this.maxVehicles * this.share);
+    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.floor(this.maxVehicles * this.share * (this.ctx.grid ? 1.25 : 1));
     o.rock.fill(0); o.roll.fill(0); o.flags.fill(0); let n = this.own.write(o, this.trams.write(o, 0), max);
     for (let v = 0; v < tr.hi && n < max; v++) {
       if (!tr.alive[v] || tr.tram[v]! >= 0) continue;
