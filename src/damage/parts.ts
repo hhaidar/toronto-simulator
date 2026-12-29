@@ -53,7 +53,7 @@ function planOf(id: ModelId, g: Mesh, parts: PartDef[]): Plan {
   const F = box([VM.head, FM.head], -1), R = box([VM.tail, FM.tail], 1), seen = built[0], look = CARS.has(id) ? seen?.look : undefined, bent = seen?.bent ?? ((p: V3): V3 => p);
   const cover = (l: Lid, end: number, bow: number): Cover => ({ top: l.top.map(([x, z]) => { const p = bent([x, 1, z]); return [p[0], p[2]] as V2; }), face: l.face.map(([x, y]) => { const p = bent([x, y, 0]); return [p[0], p[1]] as V2; }), end: bent([0, 1, end])[2], bow });
   const sc = look?.screen, hood = look?.hood && cover(look.hood, sc ? sc.z0 - sc.cowl : look.hood.top[look.hood.top.length - 1]![1], sc ? look.def.screen.bow : 0), trunk = look?.trunk && cover(look.trunk, look.trunk.top[look.trunk.top.length - 1]![1], 0);
-  const yF = Math.min((F?.lo ?? 0.62) - 0.012, (hood ? along(hood.face, 0.6, 0) : 9) - 0.02), yR = Math.min((R?.lo ?? 0.62) - 0.012, (trunk?.face[0]![1] ?? 9) - 0.015, low + 0.52);
+  const yF = Math.min((F?.lo ?? 0.62) - 0.012, (hood ? along(hood.face, 0.6, 0) : 9) - 0.02), yR = Math.min((R?.lo ?? 0.62) - 0.012, (trunk?.face[0]![1] ?? 9) - 0.015, trunk ? 9 : low + 0.55);
   const p: Plan = { hull: { hw, hl, mid: 0.8, zF, zR, arch: r + 0.05 }, yF, yR, hood, trunk, inF: (F?.in ?? 0.45) - 0.015, nose, rear, half, low, mirrors: {}, panes: [], quiet: QUIET.has(id), ends: CARS.has(id) };
   p.hull.mid = hood ? along(hood.face, 0, 0) + 0.12 : 0.95;
   // mirrors: around their glass, from just outside the side windows
