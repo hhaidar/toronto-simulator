@@ -108,7 +108,7 @@ export class Ears {
 
   private traffic(s: VehicleState | null): void {
     const f = this.frame, out = f.vehicles; f.siren = null; let near = SIREN, n = 0, best = 0, bx = 0, bz = 0, by = 0, bv = 0;
-    const put = (kind: AudioVehicle['kind'], id: number, x: number, y: number, z: number, speed: number) => { const v = (this.pool[n] ??= { x: 0, z: 0, speed: 0, kind: 'car', id: 0, y: 0 }); v.kind = kind; v.id = id; v.x = x; v.y = y + 0.6; v.z = z; v.speed = speed; out[n++] = v; };
+    const put = (kind: AudioVehicle['kind'], id: number, x: number, y: number, z: number, speed: number) => { const v = (this.pool[n] ??= { x: 0, z: 0, speed: 0, kind: 'car', id: 0, y: 0 }); v.kind = kind; v.type = undefined; v.id = id; v.x = x; v.y = y + 0.6; v.z = z; v.speed = speed; out[n++] = v; };
     /** Nearest point of a long vehicle, looking at one of its sections. */
     const along = (i: number) => { const st = s!, half = DIMS[st.type[i]!]!.length / 2, a = -Math.sin(st.yaw[i]!), b = -Math.cos(st.yaw[i]!), t = Math.max(-half, Math.min(half, (f.x - st.x[i]!) * a + (f.z - st.z[i]!) * b)), x = st.x[i]! + a * t, z = st.z[i]! + b * t, q = (x - f.x) ** 2 + (z - f.z) ** 2; if (q < best) { best = q; bx = x; bz = z; by = st.y[i]!; bv = Math.abs(st.speed[i]!); } };
     if (s) {
@@ -118,9 +118,10 @@ export class Ears {
         if (s.flags[i]! & VFLAG.Siren) { const d = Math.hypot(s.x[i]! - f.x, s.z[i]! - f.z); if (d < near) { near = d; this.call.x = s.x[i]!; this.call.z = s.z[i]!; this.callId = s.id[i]!; this.call.kind = FIRE.has(t) ? 'fire' : t === VT.Ambulance ? 'ambulance' : 'police'; f.siren = this.call; } }
         if (t === VT.TramFront) { const id = s.id[i]! >>> 3; best = R2; const from = best; for (along(i); i + 1 < s.count && (s.type[i + 1] === VT.TramMid || s.type[i + 1] === VT.TramRear); ) along(++i); if (best < from) put('streetcar', id, bx, by, bz, bv); continue; }
         if (t === VT.Loco || t === VT.Coach || (t >= VT.CabCar && t <= VT.AirportMid)) { if (rail < 0) rail = i; continue; }
-        if (t > VT.Bus && t !== VT.Police && t !== VT.Ambulance && !FIRE.has(t) && !SPORT.has(t) && t !== VT.Chauffeur && t !== VT.TallHatch && !(ELECTRIC.has(t) && Math.abs(s.speed[i]!) > 7)) continue; // bicycles, boats and aircraft keep quiet, and electric cars until their tyres are heard
+        if (t > VT.Bus && t !== VT.Police && t !== VT.Ambulance && !FIRE.has(t) && !SPORT.has(t) && t !== VT.Chauffeur && t !== VT.TallHatch && !ELECTRIC.has(t)) continue; // bicycles, boats and aircraft keep quiet
         const id = looksOf(s.id[i]!), v = Math.abs(s.speed[i]!), slot = id % SLOTS; if (v > 0.3) this.moved[slot] = this.t; else if (this.t - this.moved[slot]! > 100) continue;
-        const x = s.x[i]!, z = s.z[i]!; if ((x - f.x) ** 2 + (z - f.z) ** 2 < 150 * 150) { put(t === VT.Bus || t === VT.BoxTruck || FIRE.has(t) ? 'bus' : 'car', id, x, s.y[i]!, z, v); if (SPORT.size) out[n - 1]!.sport = SPORT.has(t); }
+        const x = s.x[i]!, z = s.z[i]!; if ((x - f.x) ** 2 + (z - f.z) ** 2 < (ELECTRIC.has(t) && v < 6 ? 30 * 30 : 150 * 150)) { // (an electric car that creeps hums, but not across the street)
+          put(t === VT.Bus || t === VT.BoxTruck || FIRE.has(t) ? 'bus' : 'car', id, x, s.y[i]!, z, v); out[n - 1]!.type = t; if (SPORT.size) out[n - 1]!.sport = SPORT.has(t); }
       }
       if (rail >= 0) { best = R2; for (let i = rail; i < s.count; i++) if (s.type[i] === VT.Loco || s.type[i] === VT.Coach || (s.type[i]! >= VT.CabCar && s.type[i]! <= VT.AirportMid)) along(i); if (best < R2) put('train', 1, bx, by, bz, bv); }
     }
