@@ -39,6 +39,7 @@ function stretches(t: readonly number[], off: number, on: (x: number, z: number)
   };
   let run: Spot[] = []; for (let i = 0; i < t.length; i += 2) if (on(t[i]!, t[i + 1]!)) run.push([t[i]!, t[i + 1]!]); else { lay(run); run = []; } lay(run); return out;
 }
+/** So far from the edge of the road ends the bed of a street tree. */ const KERB_STONE = 0.17;
 const MARK_MANHOLE = 8, MARK_DRAIN = 9, MARK_TACTILE = 10, MARK_TREE = 11, MARK_LID = 12, MARK_SPRAY = 14;
 
 export interface GroundData {
@@ -578,8 +579,6 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const paved = (x: number, z: number) => { const k = kindAt(x, z); return k === K.Walk || k === K.Plaza; }, tubs = new Map<number, number[][]>(), tubAt = (x: number, z: number): number => Math.floor(x / 1.2) * 65536 + Math.floor(z / 1.2); for (const f of s.furniture) if (f[0] === 'planter') { const k = tubAt(f[1], f[2]), l = tubs.get(k); if (l) l.push([f[1], f[2]]); else tubs.set(k, [[f[1], f[2]]]); }
   const byTub = (x: number, z: number): boolean => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (tubs.get(tubAt(x, z) + i * 65536 + j)?.some((f) => Math.abs(f[0]! - x) < 1.2 && Math.abs(f[1]! - z) < 1.2)) return true; return false; };
   const trail = (s as StreetsFile & { trails?: number[][] }).trails?.[0] ?? [], treeBed = (x: number, z: number): number => { let d = 1e9; if (x > QUAY_TRAIL[0] && x < QUAY_TRAIL[1]) for (let i = 0; i + 3 < trail.length; i += 2) { const ax = trail[i]!, az = trail[i + 1]!, dx = trail[i + 2]! - ax, dz = trail[i + 3]! - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = x - ax - dx * u, ez = z - az - dz * u; if (ex * ex + ez * ez < d * d * 1.000001) d = Math.min(d, Math.hypot(ex, ez)); } return d < 9.5 ? Math.min(0.9, d - 1.87) : 0; };
-  for (const [x, z] of s.trees) if (treeBed(x, z)) { const r = treeBed(x, z); if (r > 0.35 && paved(x, z)) mark(x - r, z, 1, 0, r * 2, r, MARK_TREE, 0, 0, 0, 1 + (((x * 7.3) % 1) + 1) / 2.1); } // (a seed above 1: round, with broken stone, as wide as the strip beside the trail allows)
-  else if (paved(x, z) && [-0.9, 0.9].every((o) => paved(x + o, z) && paved(x, z + o)) && !byTub(x, z)) { const h = 0.7 + 0.12 * Math.floor(R() * 3), long = R() < 0.3 ? h * 1.6 : h; if (R() < 0.5) mark(x - long, z, 1, 0, long * 2, h, MARK_TREE); else mark(x, z - long, 0, 1, long * 2, h, MARK_TREE); }
   // kerb stones by place, to find where a crossing meets the pavement
   const near = new Map<number, number[]>(), key = (x: number, z: number) => Math.floor(x / 8) * 4096 + Math.floor(z / 8), kerb: number[] = [];
   for (const poly of s.road) for (const ring of [poly.outer, ...(poly.holes ?? [])]) for (let i = 0, n = ring.length / 2; i < n; i++) {
@@ -590,6 +589,14 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
       const o = 1.75 + R() * 1.1, x = x0 + ((x1 - x0) * d) / L + nx * o, z = z0 + ((z1 - z0) * d) / L + nz * o, ux = (x1 - x0) / L, uz = (z1 - z0) / L; if (![-0.8, 0, 0.8].every((q) => paved(x + ux * q, z + uz * q) && paved(x + nx * q, z + nz * q))) continue;
       const big = R() < 0.35, len = big ? 0.92 : 0.36, half = big ? 0.32 : 0.18; mark(x - (ux * len) / 2, z - (uz * len) / 2, ux, uz, len, half, MARK_LID); if (R() < 0.4) { const a = R() * Math.PI * 2, q = 0.6 + R() * 0.9; mark(x + Math.cos(a) * 0.7, z + Math.sin(a) * 0.7, Math.cos(a), Math.sin(a), q, 0.17, MARK_SPRAY); }
     }
+  }
+  // Beds of the street trees. The map of kinds is too coarse to tell how far a tree stands from the kerb, the kerb stones know it: a bed lies along them and ends before them
+  const kerbBy = (x: number, z: number): { d: number; ux: number; uz: number } | null => { let d = 2.6, best = -1; for (const ox of [-3, 3]) for (const oz of [-3, 3]) for (const i of near.get(key(x + ox, z + oz)) ?? []) { const ax = kerb[i]!, az = kerb[i + 1]!, ex = kerb[i + 2]! - ax, ez = kerb[i + 3]! - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), q = Math.hypot(x - ax - ex * t, z - az - ez * t); if (q < d) { d = q; best = i; } } if (best < 0) return null; const ex = kerb[best + 2]! - kerb[best]!, ez = kerb[best + 3]! - kerb[best + 1]!, l = Math.hypot(ex, ez), out = (z - kerb[best + 1]!) * ex - (x - kerb[best]!) * ez > 0; return { d: out ? d : -d, ux: ex / l, uz: ez / l }; }; // (less than nothing on the road)
+  for (const [x, z] of s.trees) if (treeBed(x, z)) { const r = treeBed(x, z); if (r > 0.35 && paved(x, z)) mark(x - r, z, 1, 0, r * 2, r, MARK_TREE, 0, 0, 0, 1 + (((x * 7.3) % 1) + 1) / 2.1); } // (a seed above 1: round, with broken stone, as wide as the strip beside the trail allows)
+  else if (!byTub(x, z)) {
+    const c = kerbBy(x, z), half = Math.min(0.7 + 0.12 * Math.floor(R() * 3), c ? c.d - KERB_STONE : 9), long = Math.max(half, 0.7) * (R() < 0.3 ? 1.6 : 1), turn = R() < 0.5, [ux, uz] = c ? [c.ux, c.uz] : turn ? [1, 0] : [0, 1]; if (half < 0.42) continue;
+    const by = (a: number, b: number): boolean => { const px = x + ux * a - uz * b, pz = z + uz * a + ux * b; return paved(px, pz) || (c !== null && kindAt(px, pz) === K.Road); }; // (inside the kerb a square of road in the coarse map is still pavement)
+    if ((paved(x, z) || c) && [-1, 1].every((o) => by(o * (long + 0.2), 0) && by(0, o * (half + 0.2)))) mark(x - ux * long, z - uz * long, ux, uz, long * 2, half, MARK_TREE);
   }
   const plates = new Map<number, number[][]>(); // by place, 8 m apart: the plates of one corner are of one cast, and where two crossings meet and theirs overlap, one lies on the other
   for (const c of s.walkEdges) {

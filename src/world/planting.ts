@@ -29,7 +29,7 @@ import { landBase, riseAt } from '../shared/rise.ts';
 import type { Bed } from './soil.ts';
 
 /** A bed around a street tree, as src/world/ground.ts draws it: middle, half sizes along x and z, and the number that decides what lies in it. */
-export interface TreeBed { x: number; z: number; hx: number; hz: number; seed: number }
+/** `hx` along the direction `ux, uz`, `hz` across it. */ export interface TreeBed { x: number; z: number; hx: number; hz: number; seed: number; ux: number; uz: number }
 /** What the gardener has done: seven numbers a plant (x, y, z, yaw, size, height by width, seed), the colours of its flowers, its kind; the beds; the edges of all lawns with the grass on their left, and every half metre that is mown. */
 export interface Planted { f: ArrayLike<number>; tint: ArrayLike<number>; kinds: ArrayLike<number>; soil: Bed[]; lines: ArrayLike<number>; mown: Mask | null }
 /** Height above the pavement at which two flower baskets hang on a street lamp, 0 = none there. Signs on lamps keep clear of them. */
@@ -92,9 +92,9 @@ export function lookRound(s: StreetsFile, b: BuildingsFile, seed: number, fences
   return (beds) => {
   // around street trees: a street has one gardener, so neighbours look alike
   for (const t of beds) {
-    if (t.seed >= 0.58 || front?.hasBed(t.x, t.z) || planterAt(t.x, t.z)) continue; const h = hash2(Math.round(t.x / 70 + t.z / 190), Math.round(t.z / 70 - t.x / 190)), own = hash2(Math.round(t.x * 7), Math.round(t.z * 7)); if (h < 0.16 || own < 0.1) { if (own < 0.6) for (let k = 0; k < 4; k++) g.put('tuft', t.x + R.range(-t.hx, t.hx) * 0.75, t.z + R.range(-t.hz, t.hz) * 0.75, R.next() * 6.28, R.range(0.6, 1)); continue; }
+    if (t.seed >= 0.58 || front?.hasBed(t.x, t.z) || planterAt(t.x, t.z)) continue; const h = hash2(Math.round(t.x / 70 + t.z / 190), Math.round(t.z / 70 - t.x / 190)), own = hash2(Math.round(t.x * 7), Math.round(t.z * 7)); if (h < 0.16 || own < 0.1) { if (own < 0.6) for (let k = 0; k < 4; k++) { const a = R.range(-t.hx, t.hx) * 0.75, b = R.range(-t.hz, t.hz) * 0.75; g.put('tuft', t.x + a * t.ux - b * t.uz, t.z + a * t.uz + b * t.ux, R.next() * 6.28, R.range(0.6, 1)); } continue; }
     const kind = h < 0.32 ? 'hosta' : h < 0.4 ? 'hostaPale' : h < 0.56 ? 'annual' : h < 0.66 ? 'daylily' : h < 0.8 ? 'carpet' : h < 0.87 ? 'sedum' : h < 0.94 ? 'fountain' : 'spike', p = PLANTS[K[kind]!]!, size = kind === 'fountain' ? 0.55 : kind === 'daylily' ? 0.75 : kind === 'hosta' || kind === 'hostaPale' ? 0.8 : 0.9, w = p.wide * size, ix = t.hx - 0.08 - w * 0.42, iz = t.hz - 0.08 - w * 0.42, nx = Math.max(2, Math.round((2 * ix) / (w * 0.92)) + 1), nz = Math.max(2, Math.round((2 * iz) / (w * 0.92)) + 1);
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = t.x + (nx > 1 ? -ix + (2 * ix * i) / (nx - 1) : 0) + R.range(-0.04, 0.04), z = t.z + (nz > 1 ? -iz + (2 * iz * j) / (nz - 1) : 0) + R.range(-0.04, 0.04); if (Math.hypot(x - t.x, z - t.z) < 0.2 + w * 0.22 || R.next() < 0.07) continue; g.put(kind, x, z, R.next() * 6.283, size * R.range(0.82, 1.08), R.range(0.88, 1.1), g.colour(kind, x, z)); }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = (nx > 1 ? -ix + (2 * ix * i) / (nx - 1) : 0) + R.range(-0.04, 0.04), b = (nz > 1 ? -iz + (2 * iz * j) / (nz - 1) : 0) + R.range(-0.04, 0.04), x = t.x + a * t.ux - b * t.uz, z = t.z + a * t.uz + b * t.ux; if (Math.hypot(x - t.x, z - t.z) < 0.2 + w * 0.22 || R.next() < 0.07) continue; g.put(kind, x, z, R.next() * 6.283, size * R.range(0.82, 1.08), R.range(0.88, 1.1), g.colour(kind, x, z)); }
   }
   // strips and small patches; on a slope they stay lawn, the earth of a bed is a flat sheet
   const slopes = (r: readonly number[]): boolean => r.some((x, i) => !(i & 1) && Math.abs(landAt(x, r[i + 1]!)) > 0.03);
