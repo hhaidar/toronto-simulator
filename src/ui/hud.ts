@@ -211,7 +211,7 @@ class Interface implements Hud {
     if (this.over === 'panel') this.panel.frame(s, now); else if (this.over === 'stage') this.stage.frame(s, now);
     // a mouse that is free finds buttons at the top; the first moments show them too, with their keys. And after a moment a word on how to look around again
     const bare = this.bare, loose = street && !s.locked && !bare; this.fLoose.set(loose || (street && !bare && now - this.enteredAt < 9000));
-    if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (!s.prompt && now - this.freeSince > 700 && now > this.hintUntil) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
+    if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (!s.prompt && now - this.freeSince > 700 && now > this.hintUntil && !this.stage.coming) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
     this.fHint.set(now < this.hintUntil); const free = street && now > this.hintUntil, ask = s.prompt; if (ask && ask !== this.asked) this.offer(s.touch.on ? ask.replace(/: press [A-Z]$/, '') : ask); this.asked = ask; this.fAsk.set(!!ask && free);
     this.fSlow.set(street && s.pace !== 1); if (s.pace !== 1) this.pace.set(s.pace ? (s.pace < 0.4 ? 'Quarter speed' : 'Half speed') : 'Frozen');
     if (this.newcomer) this.teach(s, free && !ask && now - this.enteredAt > 1100 && s.mode === 'walk'); else if (this.untold) this.mention(s, free && !ask && s.mode === 'walk', dt);
@@ -335,7 +335,7 @@ class Interface implements Hud {
 
   // --- keys ---------------------------------------------------------------------------------------------------------
   private key(e: KeyboardEvent): void {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, /** the key left of the 1, whatever is printed on it. A Mac from Europe calls it by another name, and has that one beside the left Shift key, where one runs */ tilde = (e.code === 'Backquote' && !/^[<>]$/.test(k)) || (e.code === 'IntlBackslash' && /Mac/.test(navigator.userAgent)) || k === '`' || k === '~' || k === '§';
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, /** the key left of the 1, whatever is printed on it. A Mac from Europe calls it by another name, and has that one beside the left Shift key, where one runs */ tilde = (e.code === 'Backquote' && !/^[<>]$/.test(k)) || (e.code === 'IntlBackslash' && /Mac/.test(navigator.userAgent)) || k === '`' || k === '~' || (k === '§' && !e.code) /* (a § is also on the 3 in Germany and on the 6 in France, and those lead to places) */;
     if (e.ctrlKey || e.metaKey || e.altKey || ((this.atlas.typing || this.stage?.typing) && !tilde)) return;
     if (!this.inside) {
       if (k === '?') { this.go(this.over === 'help' ? 'none' : 'help'); return; } if (this.over !== 'none') { if (k === 'Escape' || (k === 'Tab' && this.over === 'panel')) { e.preventDefault(); this.go('none'); } else if (this.over === 'panel' && this.panel.key(e)) e.preventDefault(); return; }

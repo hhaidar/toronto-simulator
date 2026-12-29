@@ -127,9 +127,9 @@ export class Backstage implements StageApi {
   private turns = 0;
   /** Into the driver's seat, right here; whoever is driving something else gets this instead. */
   private wheel(r: Ride, tint: number): Said {
-    const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider; if (p.mode === 'tour') s.setMode('walk'); const old = s.drive.own, high = !old && (p.mode === 'fly' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, z] = old ? [old.x, old.z] : high ? this.below(s.state.x, s.state.y, s.state.z, p.yaw, p.pitch) : [p.x, p.z], y = old?.y ?? (high ? 0 : Math.max(0, p.feet)), yaw = old?.yaw ?? p.yaw;
+    const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider, st = s.state, tour = p.mode === 'tour', old = s.drive.own, high = !old && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, z] = old ? [old.x, old.z] : high ? this.below(st.x, st.y, st.z, st.yaw, tour ? s.tour.pitch : p.pitch) : [p.x, p.z], y = old?.y ?? (high ? 0 : Math.max(0, p.feet)), yaw = old?.yaw ?? st.yaw;
     const want = (q: { x: number; y: number; z: number }): Own | null => sim.berths.put({ type: r.type, ...q, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id }, this.ground, tint); let o = want({ x, y, z }); if (!o) { const q = sim.berths.street(x, z); o = q && want(q); } /* (whoever wants to drive gets to a street, also from the tower, from an island or out of the tour over the lake) */ if (!o) return no(NOWHERE(r));
-    if (Math.hypot(o.x - p.x, o.z - p.z) > ELSEWHERE) this.note();
+    if (tour || Math.hypot(o.x - p.x, o.z - p.z) > ELSEWHERE) this.note();
     if (old) { s.drive.eject(); const i = sim.own.list.indexOf(old); if (i >= 0) sim.own.drop(i); this.mine.delete(old.id); }
     this.mine.add(o.id); s.arrive({ x: o.x, z: o.z, yaw: o.yaw, level: o.y }); s.drive.board(o); s.moved(); return yes(s.state.touch.on || s.state.pad.on ? `${r.bike ? 'On' : 'At the wheel of'} ${one(called(r))}` : r.bike ? 'W to pedal, E to get off' : 'W to go, E to get out');
   }
@@ -146,12 +146,12 @@ export class Backstage implements StageApi {
   // --- the way back
   begin(): void { this.trail.length = 0; }
   /** Called before every jump to another place. */
-  note(sky = false): void { const s = this.sim; if (!this.ready) return; this.trail.push({ name: s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky }); if (this.trail.length > 20) this.trail.shift(); }
+  note(sky = false): void { const s = this.sim; if (!this.ready) return; this.trail.push({ name: s.player.mode === 'tour' ? 'the tour' : s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky }); if (this.trail.length > 20) this.trail.shift(); }
   get way(): string { return this.trail.at(-1)?.name ?? ''; }
   back(): Said {
     const q = this.trail.pop(), s = this.sim, v = q?.visit; if (!q || !v?.spot) return no('You have not been anywhere else yet.'); const d = s.director, { car, ...spot } = v.spot;
     if (q.sky) { d.setSeason(v.season); d.setWeather(v.weather, true); if (v.auto) d.setWeather('auto'); Object.assign(d.env, { day: v.day, date: v.date, mood: v.mood, draw: v.draw }); d.setHour(v.hour); s.world.encounters?.stop(); }
-    const own = car && s.world.sim?.own.list.find((o) => !o.driven && !o.loose && o.type === car.type && o.tint === car.tint && Math.hypot(o.x - spot.x, o.z - spot.z) < 6); s.go({ ...spot, ...(own ? {} : { car }) }); if (own) s.drive.board(own); return yes(`Back at ${q.name}`);
+    const own = car && s.world.sim?.own.list.find((o) => !o.driven && !o.loose && o.type === car.type && o.tint === car.tint && Math.hypot(o.x - spot.x, o.z - spot.z) < 6); s.go({ ...spot, ...(own ? {} : { car }) }); if (own) s.drive.board(own); if (v.mode !== 'tour') return yes(`Back at ${q.name}`); s.setMode('tour'); return yes('Back on the tour');
   }
   link(): string {
     const s = this.sim, u = new URL(location.pathname, location.origin), q = u.searchParams, r = (n: number, d: number): string => String(+n.toFixed(d)), d = s.director; if (SHEET.id !== 'downtown') q.set('sheet', SHEET.id); if (!this.ready) return u.href;
@@ -207,7 +207,7 @@ export class Backstage implements StageApi {
   private dusk(): number { const e = structuredClone(this.sim.director.env); if (deriveEnv(e).night > 0.35) return e.hour; for (e.hour = 15; e.hour < 23; e.hour += 0.05) if (deriveEnv(e).night > DUSK) return e.hour; return 22; }
   async fair(): Promise<Said> { const s = this.sim; await Promise.race([s.world.fair?.ready(), new Promise((done) => setTimeout(done, 12_000))]); this.note(true); s.go(PLACES.find((p) => p.fair)!); return yes('Walk in, everything is open.'); }
   async helicopter(): Promise<Said> {
-    const s = this.sim, d = s.director, c = s.world.chopper!; if (s.deep()) return no('No sky down here. Try it up on the street.'); if (NewsChopper.grounded(d.env)) { d.clearUp(); if (NewsChopper.grounded(d.env)) d.setWeather('fair', true); s.moved(); }
+    const s = this.sim, d = s.director, c = s.world.chopper!; if (s.deep()) return no('No sky down here. Try it up on the street.'); if (NewsChopper.grounded(d.env)) { this.note(true); const { auto } = d; if (!d.clearUp() || NewsChopper.grounded(d.env)) d.setWeather('fair', true); d.auto = auto; /* (it may change again by itself) */ s.moved(); }
     const { x: X, y: Y, z: Z } = s.state, p = s.player, cars = s.world.sim?.vehicles ?? null, h = s.world.heightAt, turned = (u: number, v: number): number => { const a = Math.atan2(X - u, Z - v) - p.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
     // over the roofs it must come, near enough to be made out, and best where one looks already
     const at = c.show(s.state, d.env.time, cars, (q) => { const dx = q.x - X, dy = q.y - Y, dz = q.z - Z, l = Math.hypot(dx, dz), far = Math.hypot(l, dy); if (far > 750 || dy > 1.5 * l) return 0; for (let t = 4; t < l; t += 5) if (h(X + (dx * t) / l, Z + (dz * t) / l) > Y + (dy * t) / l) return 0; return (260 / Math.max(260, far)) * (1.15 - Math.abs(turned(q.x, q.z)) / Math.PI); });

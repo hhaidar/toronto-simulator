@@ -31,9 +31,9 @@
 .th-pads > span { display: flex; align-items: center; gap: .42em; }
 .is-pad .th-hintbox { bottom: calc(max(var(--s4), var(--sb)) + var(--u) * 3.6); }
 /* beside the menu */
-.th.is-in[data-over='panel'] .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); }
+.th.is-in:is([data-over='panel'], [data-over='stage']) .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); }
 .th:not(.is-in)[data-over='panel'] .th-pads { left: calc(50% + var(--u) * 26); width: max-content; max-width: calc(100% - var(--u) * 56); }
 /* beside the card of the map, not over it, and above the line that says who drew the streets */
-.th:is(:not(.is-in), [data-over='map']):not([data-over='panel'], [data-over='help']) .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); bottom: calc(max(var(--s3), var(--sb)) + var(--u) * 4.4); }
-@media (max-aspect-ratio: 1/1), (max-width: 900px) { .th[data-over='panel'] .th-pads { bottom: auto !important; top: max(var(--s4), var(--st)); } .th .th-pads { left: 50% !important; max-width: calc(100% - var(--u) * 1.2) !important; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s4); } }
+.th:is(:not(.is-in), [data-over='map']):not([data-over='panel'], [data-over='stage'], [data-over='help']) .th-pads { left: calc(50% + var(--u) * 13); max-width: calc(100% - var(--u) * 29); bottom: calc(max(var(--s3), var(--sb)) + var(--u) * 4.4); }
+@media (max-aspect-ratio: 1/1), (max-width: 900px) { .th:is([data-over='panel'], [data-over='stage']) .th-pads { bottom: auto !important; top: max(var(--s4), var(--st)); } .th .th-pads { left: 50% !important; max-width: calc(100% - var(--u) * 1.2) !important; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s4); } }
 @media (prefers-reduced-motion: reduce) { .th-pads { transition: opacity .2s; transform: none; } }

@@ -4,7 +4,7 @@
  *   bun tools/sim/gridlock.ts [place,place = kingwest,dundas,spadina] [--minutes 10] [--hour 17] [--only on|off] [--lines: the lines where nobody got on for longest]   (exit code 1 if something is wrong)
  */
 import { CitySim } from '../../src/sim/index.ts';
-import { CONN, LANE, RULE } from '../../src/sim/lanes.ts';
+import { CONN, F, LANE, RULE, TURN } from '../../src/sim/lanes.ts';
 import { VT } from '../../src/sim/types.ts';
 import { lastOne } from '../../src/shared/calendar.ts';
 import { AREAS, env, load } from './town.ts';
@@ -16,6 +16,11 @@ for (const place of places) {
   const [X, Z] = AREAS[place]!; let calm: { speed: number; touch: number; feet: number } | null = null;
   for (const on of only ? [only === 'on'] : [false, true]) {
     const sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }), t = sim.traffic, n = sim.net, p = sim.peds, cam = { x: X, y: 1.7, z: Z, yaw: 0.6 }, e = env(hour, { date: lastOne(2) }); sim.stairs(S.stairs); sim.gridlock(on);
+    if (on) { // whoever finds no room where they want to turn is sent another way: at no corner onto the tracks of the streetcars or into a dead end, and a bus only where buses go
+      const g = t.grid!, { wait, care, type } = t, was = [wait[0]!, care[0]!, type[0]!]; let turns = 0, astray = 0; wait[0] = 1e6; care[0] = 0;
+      for (const kind of [VT.Sedan, VT.Bus]) { type[0] = kind; for (let E = 0; E < n.n; E++) { if (n.kind[E] !== LANE || n.flag[E]! & (F.Rail | F.Trap | F.Bike)) continue; for (let k = n.outS[E]!; k < n.outS[E + 1]!; k++) { const c = n.outL[k]!; if (n.turn[c] === TURN.Straight) continue; turns++; const o = g.elsewhere(0, E, c, () => true); if (o >= 0 && ((n.flag[o]! | n.flag[n.to[o]!]!) & (F.Rail | F.Trap | F.Bike) || (kind === VT.Bus && !t.busEdge[n.edge[n.to[o]!]!]))) astray++; } } }
+      [wait[0], care[0], type[0]] = was as [number, number, number]; say(!astray, `${astray} of ${turns} turns from which somebody is sent where they should not be`);
+    }
     const from = performance.now(); sim.update(DT, cam, e); const warm = performance.now() - from, begins = { cars: t.count - t.trams - sim.flow.bikes, far: sim.far.count, still: 0 }; for (let v = 0; v < t.hi; v++) if (t.alive[v] && t.tram[v]! < 0 && t.type[v] !== VT.Cyclist && t.vel[v]! < 0.3) begins.still++;
     let speed = 0, still = 0, m = 0, honks = 0, box = 0, boxes = 0, looks = 0, worst = 0, fleet = 0, afar = 0, cost = 0, tram = 0, tramN = 0; const touch = new Set<string>(), feet = new Set<string>(), said = new Map<number, number>(), over = new Map<number, number>(), waits: number[] = [], passed = new Map<number, number>(), last = new Map<number, number>(), long: [number, number][] = [], nodes = new Set<number>(); let watched = new Set<number>(), through = 0, zebra = 0, jams = 0;
     /** Is a point inside the outline of v, with `by` metres to spare? */ const inside = (v: number, x: number, z: number, by: number): boolean => { const dx = x - t.x[v]!, dz = z - t.z[v]!, a = t.yaw[v]!, u = -Math.sin(a) * dx - Math.cos(a) * dz, w = Math.cos(a) * dx - Math.sin(a) * dz; return Math.abs(u) < t.len[v]! / 2 - by && Math.abs(w) < t.wid[v]! / 2 - by; }, ends = (v: number, k: number): [number, number] => { const a = t.yaw[v]!, l = (k * t.len[v]!) / 2; return [t.x[v]! - Math.sin(a) * l, t.z[v]! - Math.cos(a) * l]; };

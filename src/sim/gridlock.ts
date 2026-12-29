@@ -6,7 +6,7 @@
  * order runs through the whole city, and nobody who follows it round a block ever comes back to where they began. Those who cross for whom it takes too long are left the gap, and whoever finds
  * no room in the street they want to turn into drives on and tries the next one.
  */
-import { CF, CLASS_ID, CONN, LANE, RULE, TURN, type Net } from './lanes.ts';
+import { CF, CLASS_ID, CONN, F, LANE, RULE, TURN, type Net } from './lanes.ts';
 import type { Traffic } from './traffic.ts';
 import { VT } from './types.ts';
 
@@ -38,6 +38,9 @@ export class Gridlock {
   stopShort(v: number, c: number, s: number, free: number): number {
     const n = this.net, k = n.xhS[c + 1]! - 1; if (k < n.xhS[c]! || this.tr.care[v]! < FAIR) return Infinity; const from = n.xh0[k]!; return from < n.len[c]! * 0.5 || s > from - 0.3 || s + free > n.xh1[k]! + this.tr.len[v]! + 1.5 ? Infinity : from - 0.6;
   }
-  /** The street that v wants to turn into has been full for long: another way out of its lane that has room, or -1. */
-  elsewhere(v: number, E: number, c: number, room: (c: number) => boolean): number { const n = this.net; if (n.turn[c] === TURN.Straight || this.tr.wait[v]! < ENOUGH + 20 * this.tr.care[v]!) return -1; for (let k = n.outS[E]!; k < n.outS[E + 1]!; k++) { const o = n.outL[k]!; if (o !== c && n.kind[n.to[o]!] === LANE && room(o)) return o; } return -1; }
+  /** The street that v wants to turn into has been full for long: another way out of its lane that has room, or -1. Never the tracks of the streetcars, a dead end or a lane that is closed, and a bus stays on its streets. */
+  elsewhere(v: number, E: number, c: number, room: (c: number) => boolean): number {
+    const n = this.net, tr = this.tr; if (n.turn[c] === TURN.Straight || tr.wait[v]! < ENOUGH + 20 * tr.care[v]!) return -1;
+    for (let k = n.outS[E]!; k < n.outS[E + 1]!; k++) { const o = n.outL[k]!, t = n.to[o]!; if (o !== c && n.kind[t] === LANE && !((n.flag[o]! | n.flag[t]!) & (F.Rail | F.Trap)) && !tr.shutAt[t] && (tr.type[v] !== VT.Bus || tr.busEdge[n.edge[t]!]) && room(o)) return o; } return -1;
+  }
 }
