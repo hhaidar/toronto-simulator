@@ -4,7 +4,7 @@
  * the same scene that a walk through the right streets meets once in a while (world/encounters.ts and others).
  */
 import { ENCOUNTER_PLACES, type EncounterPlace } from '../shared/encounter-places.ts';
-import { Season } from '../shared/env.ts';
+import { deriveEnv, Season } from '../shared/env.ts';
 import { PURRARI_SHARE } from '../shared/paint.ts';
 import { SHEET } from '../shared/sheets.ts';
 import type { Paint, Ride, Said, Show, StageApi } from '../ui/api.ts';
@@ -63,7 +63,7 @@ const SCENES: readonly Scene[] = [
 /** Hours between the change of the clock and the time at which nobody would come any more, or not yet. */ const SOON = 0.25, LATE = 0.75;
 /** So far around somebody one counts how traffic goes, m. */ const NEAR = 300;
 /** So many places are tried before it is said that nothing comes of it. */ const TRIES = 3;
-/** Light at a bin under a street lamp: where it is darker nobody would see what sits in there. */ const BRIGHT = 0.1;
+/** Light from a street lamp on the face of whoever sits in a bin: where there is less nobody would see it. And how dark it is when it comes, from 0 to 1. */ const BRIGHT = 0.08, DUSK = 0.6;
 /** Seconds that the helicopter has been on its way already when it shows nowhere: somebody waits for it. */ const AHEAD = 45;
 
 /** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean }
@@ -139,7 +139,7 @@ export class Backstage implements StageApi {
 
   // --- special events
   get shows(): readonly Show[] { return this.ready ? SCENES.filter((q) => q.here(this)) : []; }
-  async show(id: string): Promise<Said> { const q = SCENES.find((c) => c.id === id); if (!q || !this.ready || !q.here(this)) return no('That does not happen here.'); if (this.busy) return no('One moment, the last one is still on its way.'); this.busy = true; try { return await q.go(this); } finally { this.busy = false; } }
+  async show(id: string): Promise<Said> { const q = SCENES.find((c) => c.id === id); if (!q || !this.ready || !q.here(this)) return no('That does not happen here.'); if (this.busy) return no('One moment, the last one is still on its way.'); this.busy = true; try { return await q.go(this); } catch (why) { console.error(why); return no('Nobody came this time. Try it again.'); /* (its people did not get here over the network) */ } finally { this.busy = false; } }
 
   /** Where one of the rare scenes can be, on this part of the map; nowhere on a phone, which has no people to spare for it. */
   stageOf(act: Act): EncounterPlace[] { return this.sim.world?.encounters ? ENCOUNTER_PLACES.filter((p) => p.act === act && (p.sheet ?? 'downtown') === SHEET.id) : []; }
@@ -162,9 +162,9 @@ export class Backstage implements StageApi {
   private view(p: EncounterPlace): Look | null { if (p.act === 'chair') return this.across(p); const ways: (readonly [number, number])[] = []; for (const q of [p.door, p.car, p.steps?.down[0]]) if (q) ways.push([q[0]!, q[1]!]); return this.stand(p.x, p.z, p.yaw, EYES[p.act], AWAY[p.act], ways); }
   /** Something falls from high up: from over there one sees it against the sky, and the pavement on which it lands is at the lower edge of the picture. */
   private across({ x, z, view }: EncounterPlace): Look | null { const [X, Z] = view ?? [x, z + 30], r = Math.hypot(X - x, Z - z), half = ((this.sim.engine.camera.camera?.fov ?? 62) * Math.PI) / 360; return this.sim.stands(X, Z) ? { x: X, z: Z, yaw: Math.atan2(X - x, Z - z), pitch: half - Math.atan2(EYE, r) - 0.1 } : null; }
-  private stand(x: number, z: number, yaw: number, high: number, away: readonly number[], ways: readonly (readonly [number, number])[] = []): Look | null {
+  private stand(x: number, z: number, yaw: number, high: number, away: readonly number[], ways: readonly (readonly [number, number])[] = [], /** how far to the side at most */ round = 1.6): Look | null {
     const s = this.sim, C = s.world.collider, h = s.world.heightAt; let best: Look | null = null, b = Infinity;
-    for (const [n, r] of away.entries()) for (let k = 0; k < 13; k++) {
+    for (const [n, r] of away.entries()) for (let k = 0; ((k + 1) >> 1) * 0.26 < round; k++) {
       const a = ((k + 1) >> 1) * (k & 1 ? 1 : -1) * 0.26, X = x - Math.sin(yaw + a) * r, Z = z - Math.cos(yaw + a) * r; let cost = n * 0.8 + Math.abs(a) * 1.6; if (cost >= b || !s.stands(X, Z) || ways.some(([u, v]) => aside(X, Z, x, z, u, v) < 3.2)) continue;
       const steps = Math.ceil(r / 0.4); for (let i = 1; i < steps - 2 && cost < b; i++) { const t = i / steps, u = X + (x - X) * t, v = Z + (z - Z) * t; if (h(u, v) > 2.4) cost = Infinity; else if (C.blocked(u, v, 0.1)) cost += 0.7; } /* (over a bench one sees, through a tree a little) */
       if (cost < b) { b = cost; best = { x: X, z: Z, yaw: Math.atan2(X - x, Z - z), pitch: Math.atan2(high - EYE, r) }; }
@@ -174,13 +174,15 @@ export class Backstage implements StageApi {
   async darwin(): Promise<Said> { const f = this.shop!, s = this.sim; this.note(); s.world.sim!.wild!.callDarwin(); s.go({ x: f.door.x + 3.8 * f.nx + 0.65 * f.tx, z: f.door.z + 3.8 * f.nz + 0.65 * f.tz, yaw: Math.atan2(f.nx, f.nz), pitch: -0.455 }); return yes('Look down.'); }
   async dk(): Promise<Said> { const at = this.stand(DK_AT.x, DK_AT.z, DK_AT.yaw, 0.9, [6.5, 5.5, 8, 10, 13]); if (!at) return no('Nobody came this time. Try it again.'); this.note(); this.sim.world.dk.here = true; this.sim.go(at); return yes('He has all day.'); }
   async raccoon(): Promise<Said> {
-    const s = this.sim, d = this.den!, X = s.state.x, Z = s.state.z, last = this.been.get('raccoon') ?? [], l = d.bins.map((b, i) => ({ b, i, far: Math.hypot(b.x - X, b.z - Z) + 900 * Math.max(0, 1 - s.world.shine.lit(b.x, b.y + 0.9, b.z) / BRIGHT) + (last.includes(i) ? 1e5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 60);
+    const s = this.sim, d = this.den!, X = s.state.x, Z = s.state.z, last = this.been.get('raccoon') ?? [], l = d.bins.map((b, i) => ({ b, i, far: Math.hypot(b.x - X, b.z - Z) + 5000 * Math.max(0, 1 - s.world.shine.lit(b.x, b.y + 1, b.z, -Math.sin(b.yaw), -Math.cos(b.yaw)) / BRIGHT) + (b.kind === 'cart_black' ? 0 : 1500) /* (without a lid there is little to see) */ + (last.includes(i) ? 1e5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 60);
     for (const { b, i } of l) {
-      const at = this.stand(b.x, b.z, b.yaw, 1, [5.5, 4.8, 6.5]); if (!at) continue; this.been.set('raccoon', [...last, i].slice(-12)); this.note(true); if (s.director.clearUp()) s.world.renderer.cut(); if (s.director.env.night < 0.5) s.setHour(22); s.go(at);
+      const at = this.stand(b.x, b.z, b.yaw, 1, [4.1, 4.8, 5.5], [], 0.8) /* (it ducks when somebody comes nearer than three metres) */; if (!at) continue; this.been.set('raccoon', [...last, i].slice(-12)); this.note(true); if (s.director.clearUp()) s.world.renderer.cut(); const h = this.dusk(); if (h !== s.director.env.hour) s.setHour(h); s.go(at);
       await this.frames(3); d.summon(b.x, b.z); return yes('Keep still. It is shy.'); // (the jump has emptied all bins)
     }
     return no('No bin near here that one could look at.');
   }
+  /** Now, if it is dark; or else when the lamps are on already and the sky still gives some light: then one sees most of what comes out in the dark. */
+  private dusk(): number { const e = structuredClone(this.sim.director.env); if (deriveEnv(e).night > 0.35) return e.hour; for (e.hour = 15; e.hour < 23; e.hour += 0.05) if (deriveEnv(e).night > DUSK) return e.hour; return 22; }
   async fair(): Promise<Said> { const s = this.sim; await Promise.race([s.world.fair?.ready(), new Promise((done) => setTimeout(done, 12_000))]); this.note(true); s.go(PLACES.find((p) => p.fair)!); return yes('Walk in, everything is open.'); }
   async helicopter(): Promise<Said> {
     const s = this.sim, d = s.director, c = s.world.chopper!; if (s.deep()) return no('No sky down here. Try it up on the street.'); if (NewsChopper.grounded(d.env)) { d.clearUp(); if (NewsChopper.grounded(d.env)) d.setWeather('fair', true); s.moved(); }

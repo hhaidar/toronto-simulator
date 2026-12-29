@@ -26,7 +26,7 @@ const S = await load(), DT = 1 / 30, C = new Collider(S.base.kindAt, S.heightAt)
 
 /** As much of the app as the backstage touches. */
 function app(city: any, at: { x: number; z: number; yaw: number }): any {
-  const s: any = { frames: 0, state: { x: at.x, y: 1.7, z: at.z, yaw: at.yaw, nearby: '', street: 'here', touch: { on: false }, pad: { on: false } }, player: { mode: 'walk', x: at.x, y: 1.7, z: at.z, yaw: at.yaw, pitch: 0, feet: 0.15 }, drive: { own: null, eject() { s.drive.own = null; }, board(o: any) { o.driven = o.mine = true; s.drive.own = o; } }, director: new Director(), deep: () => null, moved() {}, setHour(h: number) { s.director.setHour(h); },
+  const s: any = { frames: 0, state: { x: at.x, y: 1.7, z: at.z, yaw: at.yaw, nearby: '', street: 'here', touch: { on: false }, pad: { on: false } }, engine: { camera: { camera: { fov: 62 } } }, player: { mode: 'walk', x: at.x, y: 1.7, z: at.z, yaw: at.yaw, pitch: 0, feet: 0.15 }, drive: { own: null, eject() { s.drive.own = null; }, board(o: any) { o.driven = o.mine = true; s.drive.own = o; } }, director: new Director(), deep: () => null, moved() {}, setHour(h: number) { s.director.setHour(h); },
     world: { sim: city, collider: C, heightAt: S.heightAt, buildings: S.buildings, fleet: { palettes: Array.from({ length: 32 }, () => new Uint32Array(64)) }, renderer: { cut() {} }, encounters: null, dk: { here: false } },
     stands: (x: number, z: number) => { const k = C.surface(x, z); return k !== K.Road && k !== K.Track && k !== K.Pool && C.ground(x, z) > -1 && !C.blocked(x, z, 0.45); },
     arrive(q: any) { Object.assign(s.player, { x: q.x, z: q.z, yaw: q.yaw, feet: q.level ?? 0.15 }); Object.assign(s.state, { x: q.x, z: q.z, yaw: q.yaw }); }, go(q: any) { s.drive.eject(); s.arrive(q); } };

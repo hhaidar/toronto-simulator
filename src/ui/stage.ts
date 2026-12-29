@@ -24,7 +24,7 @@ export interface StageActions {
 /** The four pages, in this order. */ type Side = 'vehicles' | 'events' | 'places' | 'city';
 const SIDES: readonly [Side, string][] = [['vehicles', 'Vehicles'], ['events', 'Events'], ['places', 'Places'], ['city', 'City']];
 const PACES: readonly [number, string, string][] = [[1, 'Normal', 'As fast as it always is'], [0.5, 'Half', 'Half as fast'], [0.25, 'Quarter', 'A quarter as fast'], [0, 'Frozen', 'Everything stands still but you']];
-const CALM = 'Realistic traffic: everybody drives, nobody moves';
+const CALM = 'Realistic traffic: nobody moves';
 /** Longer than this, in ms, and somebody who has asked for an event is told that it is on its way. */ const SOON = 900;
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1), count = new Intl.NumberFormat('en-CA');
 /** How wide a picture is, for the widest = 1: a bus is longer than a car and a bike shorter, but not so much that one of them could not be seen. */
@@ -64,7 +64,7 @@ export class Stage {
     const events = el('div', 'th-page', null, this.shows, this.more);
 
     // places
-    this.input = el('input', '', { type: 'search', placeholder: 'Street, corner, building, coordinates', 'aria-label': 'Where to', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+    this.input = el('input', '', { type: 'text', placeholder: 'Street, corner, building, coordinates', 'aria-label': 'Where to', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go' });
     const wipe = el('button', 'th-clear', { type: 'button', 'aria-label': 'Clear' }, svg(ICON.close)); wipe.addEventListener('click', () => { this.input.value = ''; this.search(); this.input.focus({ preventScroll: true }); }); this.find = el('div', 'th-find', null, svg(ICON.search), this.input, wipe);
     this.input.addEventListener('input', () => this.search()); this.input.addEventListener('keydown', (e) => this.type(e));
     const places = el('div', 'th-page', null, this.find, this.none, this.found);
@@ -104,7 +104,7 @@ export class Stage {
     if (now > this.due) { this.due = now + 500; this.stale = true; } if (this.stale) { this.stale = false; this.sync(s); }
   }
   private sync(s: HudState): void {
-    const S = this.api.stage; mark(this.jam, 'aria-checked', s.gridlock); const f = s.gridlock ? S.flow : null, t = f?.cars ? `${f.kmh.toFixed(f.kmh < 9.95 ? 1 : 0)} km/h around you, ${Math.round(f.still * 100)} % stand still` : s.gridlock ? 'Everybody drives, nobody moves' : CALM; if (this.going.textContent !== t) this.going.textContent = t;
+    const S = this.api.stage; mark(this.jam, 'aria-checked', s.gridlock); const f = s.gridlock ? S.flow : null, t = f?.cars ? `${f.kmh.toFixed(f.kmh < 9.95 ? 1 : 0)} km/h near you, ${Math.round(f.still * 100)}% stopped` : CALM; if (this.going.textContent !== t) this.going.textContent = t;
     this.way.set(S.way); this.home.hidden = !S.way;
     if (this.side === 'vehicles') {
       this.where.forEach((b, i) => mark(b, 'aria-pressed', (i === 1) === this.drives)); this.paints.forEach((b, i) => mark(b, 'aria-pressed', S.paints[i]!.id === this.paint)); for (const [r, b] of this.rides) { const c = S.colour(r.id, this.paint); if (b.style.getPropertyValue('--c') !== c) b.style.setProperty('--c', c); }
