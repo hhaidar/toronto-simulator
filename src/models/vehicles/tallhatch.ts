@@ -5,7 +5,7 @@
 import { Geo, type V2 } from '../../core/geo.ts';
 import { defineMaterial } from '../../core/materials.ts';
 import type { Tint } from '../../shared/paint.ts';
-import { arch, type Body, buildBody, flap, type Look, shut, type Side } from './kit/body.ts';
+import { arch, type Body, brim, buildBody, flap, type Look, rounds, shut, type Side } from './kit/body.ts';
 import type { CarDef } from './kit/carshell.ts';
 import { circle, grille, lamp, skirt, trimmings, wheels } from './kit/features.ts';
 import { VM } from './kit/mats.ts';
@@ -25,41 +25,47 @@ const CLAD = defineMaterial('vehicle.cladding', { color: [0.235, 0.24, 0.246], r
 export const TALLHATCH: CarDef = {
   len: 4.35, zF: -1.31, zR: 1.29, tyreR: 0.318, tyreW: 0.205, track: 0.765, archR: 0.368,
   half: [[-2.175, 0.825], [-1.8, 0.858], [-1.31, 0.88], [-0.5, 0.866], [0.4, 0.866], [1.29, 0.884], [1.75, 0.868], [2.175, 0.822]],
-  crease: [[-2.175, 0.76], [-1.75, 0.805], [-1.31, 0.838], [-0.5, 0.868], [0.5, 0.898], [1.3, 0.932], [2.175, 0.95]],
+  crease: [[-2.175, 0.77], [-1.75, 0.815], [-1.31, 0.846], [-0.5, 0.874], [0.5, 0.902], [1.3, 0.934], [2.175, 0.952]],
   belt: [[-2.175, 0.95], [-1.3, 0.985], [-0.9, 0.995], [0, 1.008], [0.5, 1.022], [0.76, 1.07], [1.05, 1.142], [1.4, 1.18], [2.175, 1.195]],
   sill: 0.2, ledge: [[-1.6, 0], [-1.2, 0.014], [-0.8, 0.024], [0.8, 0.028], [1.3, 0.036], [1.8, 0.045], [2.175, 0.045]],
   ledgeSoft: [[-1.2, 0.03], [0.6, 0.026], [1.2, 0.04], [2.175, 0.06]],
-  glass: [0.27, 0.24], flare: [0.02, 0.18], creaseSoft: 0.02, barrel: 0.085, hollow: 0.014,
-  lower: [[-2.175, 0.775], [-2.02, 0.845], [-1.8, 0.905], [-1.5, 0.965], [-1.2, 1.01], [-0.95, 1.035], [0, 1.05], [2.175, 1.1]],
-  crown: [[-2.175, 0.14], [-1.6, 0.12], [-0.9, 0.1], [2.175, 0.05]],
+  glass: [0.27, 0.24], flare: [0.02, 0.18], barrel: 0.085,
+  // an older hand: rounder edges than the cars of today, a flat rubbing ledge instead of a sharp pressing
+  creaseSoft: 0.013, lean: 0.36, undercut: [0.007, 0.2], swage: { line: [[-1.0, 0.36], [0, 0.375], [0.9, 0.4]], deep: 0.016, over: 0.27, lip: 0.045 }, rocker: [0.27, 0.007],
+  lower: [[-2.175, 0.825], [-2.02, 0.878], [-1.8, 0.925], [-1.5, 0.975], [-1.2, 1.013], [-0.95, 1.036], [0, 1.05], [2.175, 1.1]],
+  crown: [[-2.175, 0.11], [-1.6, 0.11], [-0.9, 0.1], [2.175, 0.05]],
   screen: { a: [-1.2, 1.005], b: [-0.3, 1.475], sag: 0.022, bow: 0.32 },
   roof: vault([0.35, 1.553], [[-0.6, 9.5], [-0.2, 5], [0.05, 1.8], [0.35, 0], [1, -1.3], [1.6, -2.5], [2.2, -3.8]]), roofCrown: 0.055,
-  nose: [[0.13, -2.03], [0.22, -2.09], [0.34, -2.14], [0.46, -2.168], [0.57, -2.175], [0.67, -2.162], [0.76, -2.115], [0.84, -2.02], [0.92, -1.87], [1.02, -1.62]],
-  tail: [[0.16, 2.02], [0.27, 2.085], [0.4, 2.14], [0.52, 2.172], [0.61, 2.175], [0.68, 2.155], [0.74, 2.115], [0.85, 2.1], [1.0, 2.088], [1.1, 2.066], [1.2, 2.025], [1.3, 1.975], [1.38, 1.935], [1.415, 1.955], [1.45, 2.0], [1.49, 2.01], [1.53, 1.985], [1.62, 1.88]],
-  noseBow: [0.17, 0.32], tailBow: [0.12, 0.2], cornerF: [0.4, 0.5], cornerR: [0.28, 0.36],
-  edgeIn: [[-2.175, 0.18], [-1.5, 0.14], [-1.0, 0.09], [-0.5, 0.08], [0.3, 0.13], [1.2, 0.13], [2.175, 0.13]],
-  edgeDown: [[-2.175, 0.11], [-1.5, 0.1], [-1.0, 0.08], [-0.5, 0.075], [0.3, 0.1], [1.2, 0.095], [2.175, 0.085]],
+  nose: [[0.13, -2.04], [0.22, -2.1], [0.34, -2.142], [0.46, -2.165], [0.548, -2.174], [0.578, -2.175], [0.606, -2.16], [0.68, -2.146], [0.76, -2.118], [0.83, -2.06], [0.91, -1.92], [1.01, -1.66]],
+  tail: [[0.16, 2.03], [0.27, 2.09], [0.4, 2.138], [0.5, 2.158], [0.52, 2.17], [0.62, 2.175], [0.69, 2.172], [0.708, 2.156], [0.732, 2.118], [0.76, 2.106], [0.88, 2.1], [1.0, 2.09], [1.1, 2.066], [1.2, 2.025], [1.3, 1.975], [1.372, 1.938], [1.384, 1.939], [1.42, 1.978], [1.452, 2.004], [1.488, 2.01], [1.53, 1.986], [1.62, 1.88]],
+  crisp: [0.012, 0.01],
+  noseBow: [0.16, 0.27], tailBow: [0.11, 0.18], cornerF: [0.36, 0.46], cornerR: [0.25, 0.33],
+  edgeIn: [[-3, 0.1], [-2.175, 0.11], [-1.8, 0.14], [-1.5, 0.14], [-1.0, 0.09], [-0.5, 0.08], [0.3, 0.13], [1.2, 0.13], [1.7, 0.12], [2.175, 0.09], [3, 0.09]],
+  edgeDown: [[-3, 0.07], [-2.175, 0.075], [-1.8, 0.095], [-1.5, 0.1], [-1.0, 0.08], [-0.5, 0.075], [0.3, 0.1], [1.2, 0.095], [1.7, 0.085], [2.175, 0.065], [3, 0.065]],
   fan: { x: 0.43, zf: -1.72, zr: 1.7, rf: 0.48, rr: 0.46 }, header: 0.08,
+  relief: { side: (z, y) => (z > 1.6 && y > 0.42 && y < 0.8 ? 0.012 * ramp(1.62, 1.9, z) * ramp(0.73, 0.7, y) * ramp(0.44, 0.6, y) : 0) },
 };
 
-function nose(b: Body, p: Patch, side: Side): void {
+function nose(b: Body, p: Patch, side: Side, clad: boolean): void {
   const near = b.lod === 0, s = b.s, F = (l: V2[]) => b.front(l), cy = (u: number) => b.crestU(u);
+  if (!b.lod) rounds(b, p, false, -1.74, [0.565, 0.612]);
   if (b.lod < 2) {
     // a narrow grille between the lamps, bumper bar, wide mouth below
-    grille(b, p, near ? [[0, 0.636], [0.3, 0.639], [0.43, 0.652], [0.455, 0.682], [0.44, 0.722], [0.3, 0.732], [0, 0.736]] : [[0, 0.636], [0.45, 0.652], [0.44, 0.722], [0, 0.736]], [{ y: 0.68, h: 0.016, x: 0.425, rise: 0.004, mat: b.paint, in: 0.006 }], { depth: 0.032, wall: VM.gloss });
-    grille(b, p, near ? [[0, 0.27], [0.36, 0.272], [0.44, 0.29], [0.47, 0.36], [0.43, 0.43], [0.3, 0.444], [0, 0.447]] : [[0, 0.27], [0.45, 0.29], [0.43, 0.43], [0, 0.447]], [0.315, 0.36, 0.405].map((y) => ({ y, h: 0.013, x: 0.42, rise: 0.002, mat: VM.trim, in: 0.01 })), { depth: 0.04, wall: VM.trim });
-    if (near) { p.region({ poly: F([[0.56, 0.3], [0.7, 0.305], [0.75, 0.34], [0.74, 0.415], [0.66, 0.43], [0.57, 0.42]]), mat: VM.trim, inset: 0.018, wall: VM.gap }); p.region({ poly: circle(s.ux(0.655, 0.362), 0.362, 0.045, 12, 0.041), mat: VM.lens, inset: 0.008, wall: VM.chrome }); }
+    grille(b, p, near ? [[0, 0.642], [0.3, 0.645], [0.43, 0.658], [0.46, 0.69], [0.448, 0.752], [0.3, 0.764], [0, 0.768]] : [[0, 0.642], [0.455, 0.658], [0.448, 0.752], [0, 0.768]], [{ y: 0.7, h: 0.02, x: 0.432, rise: 0.004, mat: b.paint, in: 0.008 }], { depth: 0.042, wall: VM.gloss });
+    grille(b, p, near ? [[0, 0.27], [0.36, 0.272], [0.45, 0.29], [0.485, 0.36], [0.45, 0.45], [0.3, 0.466], [0, 0.47]] : [[0, 0.27], [0.465, 0.29], [0.45, 0.45], [0, 0.47]], [0.32, 0.37, 0.42].map((y) => ({ y, h: 0.014, x: 0.44, rise: 0.002, mat: VM.trim, in: 0.018 })), { depth: 0.055, wall: VM.trim });
+    if (near) { p.region({ poly: F([[0.56, 0.3], [0.7, 0.305], [0.75, 0.34], [0.74, 0.415], [0.66, 0.43], [0.57, 0.42]]), mat: VM.trim, inset: 0.028, wall: VM.gap }); p.region({ poly: circle(s.ux(0.655, 0.362), 0.362, 0.045, 12, 0.041), mat: VM.lens, inset: 0.014, wall: VM.chrome }); } else if (!clad) p.region({ poly: F([[0.57, 0.305], [0.735, 0.32], [0.73, 0.42], [0.58, 0.42]]), mat: VM.trim });
   } else p.region({ poly: F([[-0.1, 0.27], [0.46, 0.28], [0.43, 0.44], [-0.1, 0.446]]), mat: VM.gap });
   // large lamps, drawn back along the wing
-  const u0 = s.ux(0.485, 0.7), u1 = s.uz(-1.5, 0.82), at = lamp(b, p, side, {
+  const u0 = s.ux(0.488, 0.73), u1 = s.uz(-1.5, 0.84), at = lamp(b, p, side, {
     u0, u1, base: VM.housing, top: (u, t) => cy(u) - mix(0.036, 0.014, t), h: (t) => mix(0.115, 0.175, ramp(0, 0.38, t)) * (1 - ramp(0.42, 1.03, t)) + 0.014 * (1 - t),
     glow: [{ t: [0.08, 0.2], f: [0.2, 0.8], mat: VM.lens, n: 2 }, { t: [0.6, 0.82], f: [0.3, 0.84], mat: 'blink', n: 2 }], eyes: [[0.21, 0.5, 0.05], [0.44, 0.52, 0.058]], block: { t: [0.06, 0.56], f: [0.14, 0.86], mat: VM.head },
   });
-  if (near) shut(p, [at((s.uz(-1.76, 0.74) - u0) / (u1 - u0), -0.05), ...b.side([[-1.72, 0.7], [-1.66, 0.668], [-1.6, 0.65]])]);
+  if (near) shut(p, [at((s.uz(-1.76, 0.76) - u0) / (u1 - u0), -0.05), ...b.side([[-1.72, 0.7], [-1.66, 0.668], [-1.6, 0.65]])]);
 }
 
-function tail(b: Body, p: Patch, side: Side): void {
+function tail(b: Body, p: Patch, side: Side, clad: boolean): void {
   const { lod, s } = b, near = lod === 0, R = (l: V2[]) => b.rear(l);
+  rounds(b, p, true, 1.66, near ? [0.51, 0.62, 0.686, 0.712, 0.752] : [0.7]);
   // the window, a pane of its own in a black frame, with handle and wiper
   const g: V2[] = [[-0.08, 1.07], [0.4, 1.068], [0.6, 1.078], [0.622, 1.11], [0.575, 1.31], [0.54, 1.35], [0.3, 1.36], [-0.08, 1.362]];
   if (near) {
@@ -71,15 +77,16 @@ function tail(b: Body, p: Patch, side: Side): void {
     u0, u1, base: near ? VM.red2 : VM.tail, top: (_, t) => 1.335 - 0.012 * t, h: (t) => 0.47 + 0.075 * t, n: 5,
     glow: [{ t: [0.16, 0.86], f: [0.56, 0.95], mat: VM.tail, n: 3 }, { t: [0.16, 0.86], f: [0.3, 0.5], mat: 'blink', n: 3 }, { t: [0.16, 0.86], f: [0.08, 0.25], mat: VM.back, n: 3 }], block: { t: [0.05, 0.95], f: [0.36, 0.98], mat: VM.tail },
   });
-  if (lod < 2) for (const y of near ? [1.378, 1.408, 1.45] : [1.385, 1.44]) p.line(R([[-0.08, y], [0.25, y - 0.003], [0.47, y - 0.012]])); // the lip of the roof needs edges of its own, or it is hit here and missed there
+  if (lod < 2) for (const y of near ? [1.385, 1.418, 1.462] : [1.385, 1.45]) p.line(R([[-0.08, y], [0.2, y], [0.4, y], [0.52, y]])); // the lip of the roof needs edges of its own, or it is hit here and missed there
   if (!near) return;
   p.region({ poly: R([[-0.08, 1.428], [0.15, 1.426], [0.15, 1.441], [-0.08, 1.443]]), mat: VM.stop });
-  p.region({ poly: R([[-0.08, 0.79], [0.2, 0.79], [0.24, 0.81], [0.255, 0.975], [0.215, 0.99], [-0.08, 0.99]]), mat: b.paint, inset: 0.016, wall: b.paint });
+  p.region({ poly: R([[-0.08, 0.782], [0.21, 0.782], [0.25, 0.802], [0.265, 0.972], [0.225, 0.99], [-0.08, 0.99]]), mat: b.paint, inset: 0.028, wall: b.paint });
   p.region({ poly: R([[0.27, 0.995], [0.27, 1.018], [-0.08, 1.02], [-0.08, 0.997]]), mat: VM.trim });
-  p.region({ poly: R([[0.62, 0.46], [0.78, 0.465], [0.78, 0.49], [0.62, 0.487]]), mat: VM.red2 });
+  p.region({ poly: R(clad ? [[0.62, 0.455], [0.78, 0.46], [0.78, 0.49], [0.62, 0.487]] : [[0.6, 0.385], [0.77, 0.39], [0.77, 0.42], [0.6, 0.417]]), mat: VM.red2 });
+  if (clad) p.region({ poly: R([[0.5, 0.25], [0.46, 0.345], [-0.08, 0.35], [-0.08, 0.25]]), mat: VM.gap, inset: 0.03, wall: VM.trim });
   // the gate stands on the bumper
-  shut(p, R([[-0.08, 0.735], [0.3, 0.735], [0.57, 0.74], [0.625, 0.77], [0.64, 0.85]]));
-  shut(p, b.side([[1.98, 0.845], [1.93, 0.75], [1.8, 0.7], [1.66, 0.685]]));
+  shut(p, R([[-0.08, 0.742], [0.3, 0.742], [0.58, 0.744], [0.635, 0.775], [0.65, 0.85]]));
+  shut(p, b.side([[1.98, 0.845], [1.93, 0.765], [1.8, 0.735], [1.66, 0.72]]));
 }
 /** Grey plastic: both bumpers up to the middle, the arches, the sills. */
 function cladding(b: Body, p: Patch): void {
@@ -97,20 +104,21 @@ const look = (clad: boolean): Look => ({
     [[-0.8, 0.99], [-0.825, 0.89], [-0.835, 0.74], [-0.825, 0.57], [-0.79, 0.41], [-0.73, 0.287], [-0.5, 0.281], [-0.2, 0.279], [0.3, 0.279], [0.72, 0.281], [0.83, 0.305], [0.875, 0.39], [0.91, 0.52], [0.985, 0.67], [1.09, 0.82], [1.16, 0.94], [1.18, 1.03], [1.185, 1.15]],
     [[0.1, 1.01], [0.107, 0.89], [0.11, 0.72], [0.107, 0.52], [0.1, 0.28]],
   ],
-  hood: { face: [[0, 0.756], [0.25, 0.752], [0.43, 0.745], [0.52, 0.748], [0.585, 0.762]], top: [[0.7, -1.78], [0.725, -1.55], [0.735, -1.35], [0.73, -1.15], [0.715, -1.012]] },
-  screen: { pillar: 0.055, z0: -1.13, z1: -0.29, cowl: 0.042 }, ditch: true, frameSeam: 0.026, upper: 0.062,
+  hood: { face: [[0, 0.787], [0.25, 0.783], [0.45, 0.773], [0.52, 0.778], [0.585, 0.795]], top: [[0.7, -1.78], [0.725, -1.55], [0.735, -1.35], [0.73, -1.15], [0.715, -1.012]] },
+  screen: { pillar: 0.055, z0: -1.13, z1: -0.29, cowl: 0.042 }, ditch: true, frameSeam: 0.026, upper: 0.07, ends: 0.14,
   belt(b, p, side) {
-    if (clad) cladding(b, p); else if (!b.lod) { skirt(b, p, -0.05, b.s.uz(-1.7, 0.25), (u) => 0.232 + 0.015 * ramp(0.7, 1.1, u)); p.region({ poly: b.rear([[0.8, 0.1], [0.78, 0.27], [0.6, 0.3], [-0.08, 0.305], [-0.08, 0.1]]), mat: VM.trim }); }
-    nose(b, p, side); tail(b, p, side); if (side < 0 && !b.lod) flap(b, p, 1.6, 0.96, 0.15, 0.14, b.paint);
+    if (clad) cladding(b, p); else { if (!b.lod) skirt(b, p, -0.05, b.s.uz(-1.7, 0.25), (u) => 0.235 + 0.015 * ramp(0.7, 1.1, u)); p.region({ poly: b.rear([[0.82, 0.1], [0.81, 0.33], [0.72, 0.365], [-0.08, 0.37], [-0.08, 0.1]]), mat: VM.trim, ...(b.lod ? {} : { inset: 0.01, wall: VM.gap }) }); }
+    nose(b, p, side, clad); tail(b, p, side, clad); if (side < 0 && !b.lod) flap(b, p, 1.6, 0.96, 0.15, 0.14, b.paint);
   },
+  over(b, p) { if (!b.lod) brim(b, p, true, false, 0.66, [0.05]); },
 });
 const PLAIN = look(false), CLADDED = look(true), WHEEL: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'five' }, CAPS: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'steel', cap: true };
 
 export function tallhatch(lod: number, clad = false): Geo {
   const g = new Geo(), b = buildBody(clad ? CLADDED : PLAIN, lod, g); wheels(b, g, clad ? CAPS : WHEEL);
   trimmings(b, g, {
-    body: VM.paint, reg: 'AVKT 472', mirror: { z: -0.68, y: 1.025, size: [0.19, 0.14, 0.12], mat: clad ? VM.trim : VM.paint }, handles: { z: [-0.09, 0.93], up: 0.03, mat: clad ? VM.trim : VM.paint },
-    plateF: 0.52, plateR: 0.89, wipers: { z0: -1.13, bow: 0.32, x: [[-0.55, 0.31], [-0.02, 0.64]], blade: [0.61, 0.48] },
+    body: VM.paint, reg: 'AVKT 472', mirror: { z: -0.68, y: 1.025, size: [0.19, 0.14, 0.12], round: 14, mat: clad ? VM.trim : VM.paint }, handles: { z: [-0.09, 0.93], up: 0.03, mat: clad ? VM.trim : VM.paint },
+    plateF: 0.53, plateR: 0.886, sink: 0.012, wipers: { z0: -1.13, bow: 0.32, x: [[-0.55, 0.31], [-0.02, 0.64]], blade: [0.61, 0.48] },
   });
   return g;
 }
