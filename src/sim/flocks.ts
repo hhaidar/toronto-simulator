@@ -3,6 +3,7 @@
  * they step aside, and when it gets too much one takes off and the rest go after it in a wave, fly a bow together (wings.ts), come down somewhere else and
  * return when it is quiet again. A few bold ones stay longer and go after the others late. Sparrows are gone sooner and not as far, gulls take their time. Nothing here allocates once it is set up.
  */
+import { outside } from '../shared/core.ts';
 import { PIGEON_COATS } from '../models/animals/count.ts';
 import { PARASOLS } from '../models/landmarks/square-seats.ts';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
@@ -66,7 +67,7 @@ export class Flocks {
 
   constructor(private readonly g: Homes, private readonly c: Ctx, air: Air, seed: number) {
     const n = g.hx.length; this.s = g.state; this.rnd = new Rand(seed ^ 0x91d); this.nerves = new Nerves(n); this.wings = new Flights(WILD_MAX, air); this.live = new Int32Array(n); this.alarm = new Float32Array(n); this.back = new Float32Array(n); this.way = new Float32Array(n * 6); this.lampOf = new Int32Array(n).fill(-1);
-    for (let h = 0; h < n; h++) if (WAYS[g.hk[h]!] && g.hw[h] !== 2 && (g.hx[h]! < WORLD.minX || g.hx[h]! > WORLD.maxX || g.hz[h]! < WORLD.minZ || g.hz[h]! > WORLD.maxZ)) g.hn[h] = 0; // nobody knows there what is water and what is a wall
+    for (let h = 0; h < n; h++) if (WAYS[g.hk[h]!] && g.hw[h] !== 2 && outside(g.hx[h]!, g.hz[h]!) > 0) g.hn[h] = 0; // nobody knows there what is water and what is a wall
   }
   /** Is this one of ours? Gulls that circle over the harbour are not. */ mine(i: number): boolean { const k = this.s.kind[i]!; return k === BEAST.Pigeon || k === BEAST.Sparrow || (k === BEAST.Gull && this.g.hw[this.g.home[i]!] !== 2); }
   /** A new bird in slot `i`. False if there is no room for its feet anywhere near. */
@@ -179,7 +180,7 @@ export class Flocks {
   }
   /** Room for a flock, in the world, not too far from home, and nobody there? */
   private landing(h: number, x: number, z: number): boolean {
-    const g = this.g, p = this.peds; if (x < WORLD.minX + 20 || x > WORLD.maxX - 20 || z < WORLD.minZ + 20 || z > WORLD.maxZ - 20 || hypot(x - g.hx[h]!, z - g.hz[h]!) > WAYS[g.hk[h]!]!.stray || !this.roomy(x, z)) return false;
+    const g = this.g, p = this.peds; if (outside(x, z) > -20 || hypot(x - g.hx[h]!, z - g.hz[h]!) > WAYS[g.hk[h]!]!.stray || !this.roomy(x, z)) return false;
     for (let e = 0; e < 6; e++) { const b = e * 1.047, m = e & 1 ? 1.8 : 0.9; if (!g.free(x + Math.cos(b) * m, z + Math.sin(b) * m)) return false; } if (p) for (let j = 0; j < p.count; j++) if (Math.abs(p.x[j]! - x) < 2.2 && Math.abs(p.z[j]! - z) < 2.2) return false; return true;
   }
   private keep(h: number): void { const w = this.way, o = h * 6, W = this.course; w[o] = W.out; w[o + 1] = W.into; w[o + 2] = W.k0; w[o + 3] = W.k1; w[o + 4] = W.high; w[o + 5] = W.low ? 1 : 0; }

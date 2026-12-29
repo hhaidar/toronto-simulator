@@ -3,6 +3,7 @@
  * dark. No emblems: where a bank shows one there is a plain disc or a plain board. The walls are looked up in the baked city, so a name moves with its
  * tower; letters on a curved front turn one by one.
  */
+import { DOWNTOWN } from '../../shared/sheets.ts';
 import { Geo, type V2 } from '../../core/geo.ts';
 import { defineMaterial, Emit } from '../../core/materials.ts';
 import type { BuildingsFile } from '../../shared/city-types.ts';
@@ -95,7 +96,7 @@ export function buildTowerNames(city: BuildingsFile, lost: string[] = []): Geo {
     if (n.tail) { const e = sheet(r, s0 + W, s0 + W + n.h * 0.4, y); letters(g, e, n.cut, n.tail[0], n.h * 0.04, 0, n.h * 1.35, { ...o, face: INK[n.tail[1]] }); }
     if (n.disc) { const q = n.disc, u = (q.after ? W : 0) + q.x * n.h, R = q.r * n.h, e = sheet(r, s0 + u - R, s0 + u + R, y), c = (a: number, d_: number) => e.p(R + Math.cos(a) * R, q.y * n.h + Math.sin(a) * R, d_), N = 28; g.use(INK[q.ink]); const mid = g.v(e.p(R, q.y * n.h, deep), e.n), rim = Array.from({ length: N }, (_, k) => g.v(c((k / N) * Math.PI * 2, deep), e.n)); for (let k = 0; k < N; k++) g.tri(mid, rim[k]!, rim[(k + 1) % N]!); g.use(INK.side); for (let k = 0; k < N; k++) { const a = (k / N) * Math.PI * 2, b = ((k + 1) / N) * Math.PI * 2; g.quad(c(a, 0), c(b, 0), c(b, deep), c(a, deep)); } if (q.peaks) peaks(g, INK.white, (px, py) => e.p(R + px * R, q.y * n.h + py * R, deep + 0.03)); }
   }
-  spire(g, 159.2, 105.7, 249.6, 4.8); return g;
+  if (DOWNTOWN) spire(g, 159.2, 105.7, 249.6, 4.8); return g;
 }
 /** The four lit boards round the mast of the TD Canada Trust Tower. */
 function spire(g: Geo, x: number, z: number, y: number, w: number): void {

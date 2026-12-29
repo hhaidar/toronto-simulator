@@ -25,7 +25,7 @@ import { AREAS, env } from '../sim/town.ts';
 import { lap, Witness, type Box } from './witness.ts';
 
 const parts = (process.argv[2] ?? 'open,chain,street,angles,deck,left,cost').split(','), say = !!process.env.TELL, S = await street(), C = S.col; C.holds = S.holds; C.sky = new Skyway(S.streets);
-const patios = (await Bun.file(baked('patios.json')).json()) as PatiosFile; addTables(patios, S.streets.furniture); const thicket = Bun.file(baked('thicket.bin')), made = layPaths(S.streets, layRoads(S.streets), 7, S.solid, layFronts(S.buildings), patios, (await thicket.exists()) ? await thicket.arrayBuffer() : null);
+const patios = (await Bun.file(baked('patios.json')).json()) as PatiosFile; addTables(patios, S.streets.furniture); const thicket = Bun.file(baked('thicket.bin')), made = layPaths(S.streets, layRoads(S.streets), 7, S.solid, layFronts(S.buildings), patios, (await thicket.exists()) ? [{ cells: await thicket.arrayBuffer(), dx: 0, dz: 0 }] : []);
 const DT = 1 / 60, NAME = Object.fromEntries(Object.entries(VT).map(([k, v]) => [v, k.toLowerCase()])), kmh = (v: number): string => (v * 3.6).toFixed(0), wrong: string[] = []; const fail = (what: string): void => { wrong.push(what); console.log(`   WRONG: ${what}`); };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;

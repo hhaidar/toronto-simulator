@@ -1,0 +1,33 @@
+/**
+ * Shader text for the ground of one part of the map (shared/halves.ts). Its lists of roads, its deck and its map of distances to the kerbs count in the part's own metres, so each part is drawn by programs of
+ * its own: the same text with other constants. The first part has the plain names of the pieces (`#include "road"`), the second one `road.1` and so on.
+ */
+import { type Half, HALVES } from '../shared/halves.ts';
+import { EAST_X } from '../shared/sheets.ts';
+
+/** Pieces that differ from part to part. */ const OWN = /#include "(part|concrete|road|viaduct)"/g;
+/** The same shader for part `k`. */
+export const ofPart = (src: string, k: number): string => (k ? src.replace(OWN, `#include "$1.${k}"`) : src);
+
+/** Is a place `p` one of the second part? The few metres around the ramp to Lake Shore Boulevard (EARLY) are all asphalt, where nothing grows. */ const SEAM = `p.x > ${EAST_X.toFixed(1)}`;
+const v2 = (x: number, z: number): string => `vec2f(${x.toFixed(2)}, ${z.toFixed(2)})`;
+/** The constants of a part; `IN_VALLEY`: it is drawn as the valley of the Don is, wherever that differs from downtown. */
+export function partWgsl(h: Half): string {
+  const w = Math.ceil(h.sizeX / 16), n = Math.ceil(h.sizeZ / 16);
+  return `const IN_VALLEY: bool = ${h.valley};
+/** What to take away from a place to have it in the metres of this part of the map; corner and size of the maps in these. */
+const PART_AT: vec2f = ${v2(h.dx, h.dz)};
+const PART_MIN: vec2f = ${v2(h.minX, h.minZ)};
+const PART_SIZE: vec2f = ${v2(h.sizeX, h.sizeZ)};
+/** Number of the cell of 16 m in the part's lists of centrelines, -1 outside. In its own metres. */
+fn partCell(p: vec2f) -> i32 { let c = vec2i(floor((p - PART_MIN) / 16.0)); if (any(c < vec2i(0)) || any(c >= vec2i(${w}, ${n}))) { return -1; } return c.y * ${w} + c.x; }
+fn valleyHere(p: vec2f) -> bool { return IN_VALLEY; }
+`;
+}
+
+/** How far a place is from the kerb, for whatever grows on any part of the map: it takes the map of the part that the place belongs to. `edges1` is there only if there are two. */
+export function edgesEverywhere(): string {
+  const at = (h: Half, map: string): string => `textureSampleLevel(${map}, ${map}Sampler, (p - ${v2(h.minX + h.dx, h.minZ + h.dz)}) / ${v2(h.sizeX, h.sizeZ)}, 0.0).xy`, [a, b] = HALVES;
+  return `${b ? 'var edges1: texture_2d<f32>;\nvar edges1Sampler: sampler;\n' : ''}fn valleyHere(p: vec2f) -> bool { return ${b ? SEAM : String(a!.valley)}; }
+fn edgeAt(p: vec2f) -> vec2f { ${b ? `if (${SEAM}) { return ${at(b, 'edges1')}; } ` : ''}return ${at(a!, 'edges')}; }`;
+}

@@ -2,6 +2,7 @@
  * How a car gets back into traffic from wherever somebody has left it: forwards and backwards in arcs that its front wheels can steer, past walls, posts and parked cars, until it
  * stands beside a lane in the right direction. A search over place and heading (hybrid A*), a little of it in every step of the simulation.
  */
+import { outside } from '../shared/core.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { swingIn } from './bays.ts';
 import { F, LANE, type Net } from './lanes.ts';
@@ -29,7 +30,7 @@ export class Finder {
   /** Can a disc stand there? Every square is looked at once. */
   private open(x: number, z: number): boolean {
     const i = Math.floor((x - this.x0) / FINE), j = Math.floor((z - this.z0) / FINE); if (i < 0 || j < 0 || i >= NF || j >= NF) return false; const k = j * NF + i, c = this.cells[k]!; if (c) return c === 1;
-    const cx = this.x0 + (i + 0.5) * FINE, cz = this.z0 + (j + 0.5) * FINE, r = this.r; let ok = cx > WORLD.minX + 10 && cx < WORLD.maxX - 10 && cz > WORLD.minZ + 10 && cz < WORLD.maxZ - 10 && !this.solid(cx, cz, r);
+    const cx = this.x0 + (i + 0.5) * FINE, cz = this.z0 + (j + 0.5) * FINE, r = this.r; let ok = outside(cx, cz) < -10 && !this.solid(cx, cz, r);
     for (let b = 0; ok && b < this.boxes.length; b++) { const o = this.boxes[b]!, dx = cx - o.x, dz = cz - o.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const s = Math.sin(o.yaw), c2 = Math.cos(o.yaw); ok = hypot(Math.max(0, Math.abs(-s * dx - c2 * dz) - o.hl), Math.max(0, Math.abs(c2 * dx - s * dz) - o.hw)) > r; }
     this.cells[k] = ok ? 1 : 2; return ok;
   }

@@ -1,9 +1,9 @@
 /** The water of the Don and its branches (tools/valley/river.ts) as one ribbon per piece. It reaches a little way under the banks, so the shore is where the land comes out of it. */
 import earcut from 'earcut';
-import { valleyNow } from '../shared/valley.ts';
+import { V_DX, V_DZ, valleyNow } from '../shared/valley.ts';
 
 /** Middle of the bridges of Lake Shore Boulevard over the mouth of the Don: how far beyond that line a place lies. From there on the river is the harbour's water (src/render/water); in its shadow nobody sees where one ends and the other begins. */
-const LAST_BRIDGE = { x: -1640, z: 4684, slope: -0.29 }, past = (x: number, z: number): number => (Math.abs(x - LAST_BRIDGE.x) < 150 ? z - LAST_BRIDGE.z - (x - LAST_BRIDGE.x) * LAST_BRIDGE.slope : -1);
+const LAST_BRIDGE = { x: -1640 + V_DX, z: 4684 + V_DZ, slope: -0.29 }, past = (x: number, z: number): number => (Math.abs(x - LAST_BRIDGE.x) < 150 ? z - LAST_BRIDGE.z - (x - LAST_BRIDGE.x) * LAST_BRIDGE.slope : -1);
 
 /** `corner` takes a place, metres down the river and metres to the right of its middle there, `quad` four corners in a row around it. */
 export function riverWater(corner: (x: number, y: number, z: number, u: number, v: number) => number, quad: (a: number, b: number, c: number, d: number) => void): void {

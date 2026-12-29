@@ -1,4 +1,7 @@
 /** Registers the WGSL files as include chunks. Import once before building kernels or materials. */
+import { V_BOX, V_DX, V_DZ } from '../shared/valley.ts';
+import { ofPart, partWgsl } from './part-wgsl.ts';
+import { HALVES } from '../shared/halves.ts';
 import { registerChunk } from './gpu.ts';
 import { HALL_PAST } from '../shared/rooms.ts';
 import { MOTION_REACH } from '../world/people-assets.ts';
@@ -63,10 +66,13 @@ registerChunk('gbuffer', gbuffer);
 registerChunk('weather', weather);
 registerChunk('hit', hit);
 registerChunk('cars', cars); registerChunk('carmirror', carmirror); registerChunk('lamps', lamps);
-registerChunk('parkway', parkway); registerChunk('road', road); registerChunk('concrete', `${deckWgsl()}\n${concrete}`); registerChunk('viaduct', viaduct); registerChunk('piers', piers);
+registerChunk('parkway', parkway);
+/** Each part of the map has its own (part-wgsl.ts). */
+HALVES.forEach((h, k) => { const own = (name: string, src: string): void => registerChunk(k ? `${name}.${k}` : name, ofPart(src, k)); own('part', partWgsl(h)); own('road', road); own('concrete', `${deckWgsl(h.valley)}\n${concrete}`); own('viaduct', viaduct); });
+ registerChunk('piers', piers);
 registerChunk('melt', melt);
 /** Only the sunlight on the sheet of the Don Valley asks for it. */
-registerChunk('canopy', `const CANOPY_SPOT: f32 = ${1 / CANOPY.texel};\nconst CANOPY_LOW: f32 = ${CANOPY.low.toFixed(1)};\nconst CANOPY_SPAN: f32 = ${(CANOPY.step * 255).toFixed(2)};\nconst CANOPY_TOP: f32 = 30.0;\n${canopy}`);
+registerChunk('canopy', `const CANOPY_AT = vec2f(${V_BOX.minX.toFixed(1)}, ${V_BOX.minZ.toFixed(1)}); const CANOPY_SIZE = vec2f(${(V_BOX.maxX - V_BOX.minX).toFixed(1)}, ${(V_BOX.maxZ - V_BOX.minZ).toFixed(1)});\n/** Where the Don flows into the harbour. */ const DON_MOUTH = vec2f(${(-1620 + V_DX).toFixed(1)}, ${(4745 + V_DZ).toFixed(1)});\nconst CANOPY_SPOT: f32 = ${1 / CANOPY.texel};\nconst CANOPY_LOW: f32 = ${CANOPY.low.toFixed(1)};\nconst CANOPY_SPAN: f32 = ${(CANOPY.step * 255).toFixed(2)};\nconst CANOPY_TOP: f32 = 30.0;\n${canopy}`);
 registerChunk('cabin', cabin);
 registerChunk('hall', `${ledWgsl('TIFF CINEMATHEQUE * TONIGHT 6:30 METROPOLIS (1927) * 9:15 NOSFERATU (1922) * SUNDAY 1 PM THE GENERAL (1926) WITH LIVE PIANO * FIVE CINEMAS, ONE GALLERY, A LIBRARY OF FILM * ')}\n${hall}`);
 registerChunk('inst', inst);

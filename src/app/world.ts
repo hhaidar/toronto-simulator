@@ -1,4 +1,5 @@
 /** Loads the baked city, builds every model, uploads it to the GPU and keeps the living parts moving. */
+import { fetchLand } from '../shared/joined-land.ts';
 import { MOST } from './crowding.ts';
 import { ask } from '../shared/ask.ts';
 import type { Traffic } from '../sim/traffic.ts';
@@ -11,18 +12,20 @@ import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { Season, type EnvState } from '../shared/env.ts';
 import { BIN_LOOKS, BIN_SPAN, binTone, isBin } from '../shared/bin-looks.ts';
 import type { PropId } from '../shared/prop-ids.ts';
-import { heightMap } from '../render/floatmap.ts';
 import { filled, registerChunk, spent, storage, stored, tex2D } from '../render/gpu.ts';
 import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
 import { waterSeen } from '../render/water/index.ts';
 import { Packer } from '../render/bc.ts';
 import { Renderer, type WorldBuffers } from '../render/renderer.ts';
-import { HF_H, HF_TEXEL, HF_W, sameCity, type CityData } from '../world/city.ts';
+import type { CityData } from '../world/city.ts';
+import { cityOf, type Plot } from '../world/joined-site.ts';
+import { overSeam, wholeMaps } from '../world/whole-maps.ts';
+import { halfAt, HALVES, texelOf } from '../shared/halves.ts';
 import { addCity } from '../world/city-render.ts';
 import { packed } from '../world/pack.ts';
 import { finder, K } from '../world/ground.ts';
-import type { GroundMesh } from '../world/ground-mesh.ts';
+import type { GroundData } from '../world/ground.ts';
 import { addGround } from '../world/ground-render.ts';
 import { Objects, TREE_BIT } from '../world/objects.ts';
 import { buildMatTable } from '../world/mats.ts';
@@ -148,11 +151,12 @@ import { Spare, spareSlots } from './spare.ts';
 import { DEVICE, LEAN } from '../shared/device.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import { inTurn, sweep } from '../shared/room.ts';
-import { spanned, VALLEY } from '../shared/valley.ts';
+import { inValley, spanned, V_DZ } from '../shared/valley.ts';
 import { Shelf } from '../world/shelf.ts';
 import { deepRooms } from '../render/floatmap.ts';
 
 export type Progress = (fraction: number, label: string) => void;
+/** The ground of the whole map, as far as somebody on it wants to know. */ export type Floor = Pick<GroundData, 'kindAt' | 'solids' | 'vents'>;
 /** The height field reaches down so far, metres. */ const DEEP = 20;
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 const json = async <T>(url: string): Promise<T> => { const r = await ask(at(url)); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return (await r.json()) as T; };
@@ -161,14 +165,15 @@ const rgb8 = (c: readonly number[]) => (Math.round(c[0]! * 255) | (Math.round(c[
 
 /** The baked map, fetched once and shared with the HUD. */
 export type CityFiles = Promise<{ buildings: BuildingsFile; streets: StreetsFile }>;
-export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLines<RiseFile>(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets }; };
+export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets }; };
 
 /** Vehicles that are solid for somebody on foot. */
 const SOLID: ReadonlySet<number> = new Set([VT.Sedan, VT.Hatch, VT.Suv, VT.Taxi, VT.Pickup, VT.Van, VT.BoxTruck, VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, VT.Police, VT.Ambulance, VT.Electric, VT.Crossover, VT.Fastback, VT.Supercar, VT.SuperGt, VT.FireEngine, VT.Chauffeur, VT.TallHatch]);
 
 export class World {
   renderer!: Renderer; objects!: Objects; collider!: Collider;
-  buildings!: BuildingsFile; streets!: StreetsFile; city!: CityData; ground!: GroundMesh; height!: Float32Array;
+  buildings!: BuildingsFile; streets!: StreetsFile; city!: Omit<CityData, 'height' | 'roll'>; /** What lies under a point, where steam may rise, and what stands in the way. */ ground!: Floor;
+  /** Everything that stays apart for each part of the map (halves.ts): its ground, its height field. */ private plots: Plot[] = [];
   /** The streets below the railway at Union Station. */ underpass?: Underpasses; /** The lifts and the observation level of the CN Tower. */ tower?: Tower; /** The lifts to the bars on the roofs. */ lift!: RoofLift;
   sky!: InstanceType<typeof mod.SkySystem>; fx!: InstanceType<typeof mod.WeatherFx>;
   trim!: Trim; rooms!: Rooms; readonly clear = new ClearGlass(); parking: Parking | null = null; guests: Guests | null = null; solids: Solids | null = null; extras: Extras | null = null; fences: Fences | null = null; occupants: Occupants | null = null;
@@ -181,8 +186,8 @@ export class World {
     const w = new World(); heavyThings(w); await w.build(e, data, progress); return w;
   }
 
-  heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); if (i < 0 || j < 0 || i >= HF_W || j >= HF_H) return 0; const k = j * HF_W + i; return this.low ? this.low[k]! / 100 - DEEP : this.height[k]!; };
-  /** The same heights in centimetres over DEEP, half as large: they take the place of `height` when all is built. */ private low: Uint16Array | null = null;
+  heightAt = (x: number, z: number): number => { const k = halfAt(x, z), i = texelOf(HALVES[k]!, x, z); return i < 0 ? 0 : this.low.length ? this.low[k]![i]! / 100 - DEEP : this.plots[k]?.height[i] ?? 0; };
+  /** The height fields in centimetres over DEEP, half as large: they take the place of those of `plots` when all is built. */ private low: Uint16Array[] = [];
 
   /** What takes longest is to compile the programs, so they are asked for right away, while the files are on their way. */
   private async overture({ app, device, camera }: Engine, list: Promise<unknown>): Promise<Renderer> {
@@ -215,18 +220,18 @@ export class World {
 
     await step(0.14, DEVICE === 'phone' ? 'Preparing the streets' : 'Raising landmarks', 'json');
     const site = await siteP.site, plans = new Map((this.plans = site.plans).map((d) => [d.id, d])), marks = site.marks.map((b) => ({ d: plans.get(b.id)!, b })), { tops, express } = site;
-    const thinned = new Map(LEAN ? marks.map(({ d, b }) => { return [d, new Shelf(b.shelf ?? b.geo, b.shelf && site.ids)] as const; }) : []); // (phones: the worker has put their fine shapes away)
+    const thinned = new Map(LEAN ? marks.map(({ d, b }) => { return [d, new Shelf(b.shelf ?? b.geo, b.shelf && site.plots[0]!.ids)] as const; }) : []); // (phones: the worker has put their fine shapes away)
 
     await step(0.32, 'Raising the towers', 'site');
-    this.height = site.height; this.ground = { ...site.ground, kindAt: finder(site.ground.kinds) };
-    this.nature = new Nature(this.ground, mod.SEED, streets.trees.length, plantP);
+    const plots = (this.plots = site.plots); overSeam(plots); this.ground = { kindAt: finder(...plots.map((p) => p.ground.kinds)), solids: plots.flatMap((p) => p.ground.solids), vents: plots.flatMap((p) => p.ground.vents) };
+    this.nature = new Nature(plots.map((p) => p.ground), mod.SEED, streets.trees.length, plantP);
     this.nature.sky = this.heightAt; this.nature.otherLamp = (i) => !!this.extras?.hasLamp(i); // for whoever flies
-    { const { lobbies, ...walls } = site.city, own = sameCity(buildings, walls.roll, marks.flatMap((m) => m.b.buildings ?? [])); this.city = { ...walls, ...own, height: this.height, lobbies: lobbies.map((l, i) => ({ ...l, b: own.buildings[walls.roll.lobbies[i]!]! })) }; }
+    this.city = cityOf(buildings, site); await rest();
     const panes = this.city.shops.length + this.city.lobbies.length; this.city.lobbies.push(...paneLobbies()); const homes = await homesP;
     const below = (this.underpass = Object.assign(Object.create(Underpasses.prototype) as Underpasses, site.below)), boards = new Boards(site.panels, site.screens);
-    const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; map.city(barred, this.height); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
+    const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; const maps = await wholeMaps(device, plots), { cityHeight, groundMap } = maps; map.city(barred, maps.far); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
     // sorted in the background, like trees and vehicles; uploading the pictures meanwhile leaves them the time they need
-    const edgesP = measureEdges(...site.edges);
+    const edgesP = Promise.all(plots.map((p, k) => measureEdges(...p.edges, HALVES[k]!))); edgesP.catch(() => {});
     await step(0.4, 'Furnishing the sidewalks', 'city');
     const props = await (propsP ?? mod.props());
     await step(0.46, 'Loading materials', 'props'); if (LEAN) sweep(); // (what the cutting and laying has left; the pictures that come next need the room)
@@ -238,16 +243,14 @@ export class World {
     await each(streets.lamps, ([x, z, yaw, kind]) => lights.add(props[lampKind[kind] ?? 'lamp_cobra']?.lights, x, this.feet(x, z), z, yaw));
     await each(streets.furniture, (f) => { const p = props[f[0] as PropId]; if (p?.lights && f[0] !== 'food_truck' && f[0] !== 'hotdog_cart') lights.add(p.lights, f[1], this.feet(f[1], f[2]), f[2], f[3]); });
     const quay = quayLamps(streets, this.ground.kindAt); for (const [x, z, yaw] of quay) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    for (const [x, y, z, yaw] of express.lamps) lights.add(VALLEY ? (lowPole(z) ? POLE_LIGHT : HIGH_LIGHT) : MAST_LIGHT, x, y, z, yaw);
+    for (const [x, y, z, yaw] of express.lamps) lights.add(inValley(x, z) ? (lowPole(z - V_DZ) ? POLE_LIGHT : HIGH_LIGHT) : MAST_LIGHT, x, y, z, yaw);
     for (const { d, b } of marks) lights.add(b.lights, d.x, 0, d.z, d.yaw);
     below.addLights(lights); this.metro?.light(lights);
     boards.addLights(lights); this.extras?.addLights(lights, homes); for (const [x, z, yaw] of parking?.lamps ?? []) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    await rest(); const cityHeight = heightMap(device, this.height);
-    await rest(); const groundMap = filled(device, 'groundMap', HF_W, HF_H, pc.PIXELFORMAT_RGBA8, this.ground.map); spent(this.ground.map);
     await rest(); const screens = imageTexture(device, 'screens', screenPage ?? (await createImageBitmap(new ImageData(4, 4))), true); // (not packed: every colour channel holds a lettering of its own)
     const buf = (b: ArrayBuffer) => storage(device, new Uint8Array(b)), lampMap = await lights.bake(device), fronts = buildFronts(this.city.shops, rooms, sign?.glazing ?? null), stickers = storage(device, fronts.stickers), records = new Uint8Array((this.city.shops.length + this.city.lobbies.length) * SHOP_BYTES + SHOP_BYTES);
     await rest(); records.set(new Uint8Array(fronts.shops, 0, this.city.shops.length * SHOP_BYTES)); records.set(new Uint8Array(lobbyRecords(this.city.lobbies, rooms)), this.city.shops.length * SHOP_BYTES);
-    await step(0.76, 'Hanging the sky', 'lamps'); const bvh = await siteP.rays; await step(0.8, 'Hanging the sky', 'bvh'); const bvhNodes = await stored(device, bvh.nodes), bvhPrims = await stored(device, bvh.prims), walled = await stored(device, this.city.walls); spent(bvh.nodes, bvh.prims); await breathe(); const wb: WorldBuffers = { bvhNodes, bvhPrims, bldgs: buf(this.city.bldg), walls: walled, shops: buf(records.buffer), mats: buf(buildMatTable()), pbrA: tex.pbrA, pbrB: tex.pbrB, interiors: this.rooms.far, cityHeight, heights: this.height, groundMap, lampMap, screens };
+    await step(0.76, 'Hanging the sky', 'lamps'); const bvh = await siteP.rays; await step(0.8, 'Hanging the sky', 'bvh'); const bvhNodes = await stored(device, ...bvh.nodes), bvhPrims = await stored(device, ...bvh.prims), walled = await stored(device, this.city.walls); spent(...bvh.nodes, ...bvh.prims); await breathe(); const wb: WorldBuffers = { bvhNodes, bvhPrims, bldgs: buf(this.city.bldg), walls: walled, shops: buf(records.buffer), mats: buf(buildMatTable()), pbrA: tex.pbrA, pbrB: tex.pbrB, interiors: this.rooms.far, cityHeight, heights: maps.far, groundMap, lampMap, screens };
     const r = (this.renderer = await stageP); await rest(); r.climb(); await rest(); r.furnish(wb); await rest(); applyTexInfo(r.frame, tex.manifest);
     const lampData = new Float32Array(lights.data); r.setStaticLights(lampData, lights.count, await reachOf(lampData, lights.count, this.city.buildings, rest)); this.shine = new Shine(lampData, lights.count); boards.attach(device, r, screens, () => this.night > 0.02);
 
@@ -255,26 +258,25 @@ export class World {
     await rest(); this.rooms.attach(this.city.shops, this.city.lobbies, wb.shops);
     if (!LEAN) { const { x, z } = whereabouts(); late.hold(true); void here.then(() => this.rooms.ahead(x, z)).finally(() => late.hold(false)); } // what one sees first through the glass comes before the other large pictures
     const art = await sign?.art, signs = art ?? arrayTexture(device, 'signs', [new Uint8Array(16).fill(sign ? 0 : 255)], 2, true); if (sign && !art) sign.tiles = []; // (and nothing is painted on the glass)
-    const edges = await edgesP; await rest(); addGround(device, r, this.ground, wb, edges); await breathe(); const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, near: this.rooms.near });
-    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + this.ground.indices.length / 3; {
-      const g = this.ground;
-      spent(g.vertices, g.indices, g.segs, g.segCells, g.segIdx, g.marks);
+    const edges = await edgesP; for (const [k, p] of plots.entries()) { await rest(); addGround(device, r, p.ground, wb, edges[k]!, HALVES[k]!); } await breathe(); const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, near: this.rooms.near });
+    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + plots.reduce((n, p) => n + p.ground.indices.length / 3, 0); {
+      for (const { ground: g } of plots) spent(g.vertices, g.indices, g.segs, g.segCells, g.segIdx, g.marks);
       for (const c of this.city.chunks) spent(c.positions, c.indices);
-      this.uploaded(); site.city.chunks = []; site.ground = this.ground; bvh.nodes = bvh.prims = new ArrayBuffer(0);
+      this.uploaded(); for (const c of site.cities) c.chunks = []; bvh.nodes.length = bvh.prims.length = 0;
     } // (whoever else still knows them lets go as well)
     const doors = storage(device, DOOR_BYTES); walls.setParameter('doorsNow', doors as any); if (this.rooms.near.roomA) for (const k of ['visitA', 'visitB']) walls.setParameter(k, tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false }));
     await rest(); const { roof, trim, track } = await siteP.top; this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data);
     await rest(); const pictured = { leaves, signs, screens, near: this.rooms.near, panes }, obj = (this.objects = new Objects(device, r, wb, pictured)), guestsTo = (t: pc.Texture) => { walls.setParameter('guestTex', t); obj.halls.setParameter('guestTex', t); }; Occupants.nobody(device, obj.panes); if (this.rooms.near.roomA) guestsTo(tex2D(device, 'nobody', 1, 1, pc.PIXELFORMAT_RGBA16F, { filter: false })); this.visits = new Visits(device, r, wb, pictured, obj); this.collider = new Collider(this.ground.kindAt, this.heightAt); const knocked = (this.knocked = new Knocked(obj, this.collider)); this.metro?.attach(e.app, e.camera.camera!, r, wb, this.collider); await rest(); this.metro?.furnish(obj); await rest(); this.collider.buildings(this.city.buildings); await rest(); for (const r of this.ground.solids) this.collider.ring(r); // (ramps, building sites)
 
-    this.standing.push(...marks.map(({ b }) => b.seen)); // (as they were before they were cut: the stairs know them by their shape)
+    this.standing = plots.map((p) => p.seen); // (as they were before they were cut: the stairs know them by their shape)
     this.wintry = new Seasonal(obj, this.collider); let cn = -1; for (const { d, b } of marks) { await rest(); if (b.statues) this.visits.add(d.x, d.z, d.yaw, b.statues); const id = obj.addModel(`landmark.${d.id}`, [thinned.get(d) ?? b.geo, b.far], { lodDist: [420], shadow: 0 }); if (d.id === 'cn-tower') cn = id; obj.place(id, { x: d.x, y: 0, z: d.z, yaw: d.yaw }); for (const q of b.pieces ?? []) { const k = obj.addModel(q.id, q.lods, { lodDist: q.lodDist, maxDist: q.maxDist, shadow: 0 }), c = Math.cos(d.yaw), s = Math.sin(d.yaw); for (const [x, y, z, yaw] of q.at) { const at = { x: d.x + x * c + z * s, y, z: d.z - x * s + z * c, yaw: d.yaw + yaw }, slot = obj.place(k, at); if (q.winter) this.wintry.add(slot, at.x, y, at.z, at.yaw, q.bump); } } for (const s of b.solid) this.collider.ring(s, true); for (const [x, z, r] of b.loose ?? []) this.collider.circle(x, z, r, true); }
     const hung: number[] = []; if (sign) for (const t of sign.tiles) { await rest(); const id = t.lods[0]!.n ? obj.addModel('signs', t.lods, { lodDist: [45, 150], maxDist: 900, shadow: 130, cuts: !!sign.cuts }) : -1; hung.push(id); if (id >= 0) obj.place(id, { x: t.x, y: 0, z: t.z, yaw: 0 }); }
-    if (site.leds) obj.place(obj.addModel('screens', [site.leds], { shadow: 0 }), { x: 0, y: 0, z: 0, yaw: 0 });
+    for (const q of site.leds) obj.place(obj.addModel('screens', q.lods, { shadow: 0 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     for (const t of tops) { await rest(); obj.place(obj.addModel(`top.${t.id}`, t.lods, { lodDist: [380], shadow: 0 }), { x: t.x, y: t.away === undefined ? 0 : t.away - (landBase() ?? 76.6) - riseAt(t.x, t.z), z: t.z, yaw: 0 }); for (const s of t.solid) this.collider.ring(s); }
-    if (site.names) obj.place(obj.addModel('tower names', [site.names], { shadow: 0 }), { x: 0, y: 0, z: 0, yaw: 0 });
+    for (const q of site.names) obj.place(obj.addModel('tower names', q.lods, { shadow: 0 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     for (const q of express.parts) await rest(), obj.place(obj.addModel('expressway', q.lods, { shadow: 200 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head
-    for (const [x, z, r, top] of express.columns) if (VALLEY && !top && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
+    for (const [x, z, r, top] of express.columns) if (inValley(x, z) && !top && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
     for (const t of site.tiles) await rest(), obj.place(obj.addModel('underpass', t.lods, UNDERPASS_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); for (const r of below.rings) this.collider.ring(r); for (const [x, z, r] of below.columns) this.collider.circle(x, z, r);
     const propId = new Map<string, number>(), propModel = (id: string) => {
       let k = propId.get(id); if (k !== undefined) return k; const p = props[id as PropId];
@@ -287,7 +289,7 @@ export class World {
     /** Light enough for a car to knock it over? Posts only where the signs on them can come loose as well. */ const gives = (id: string): boolean => Knocked.knows(id) && (!!sign?.cuts || !['traffic_post', 'street_sign_pole', 'stop_pole'].includes(id));
     const put = (id: string, x: number, y: number, z: number, yaw: number, s = 1) => { const k = propModel(id); if (k < 0) return -1; const from = this.collider.mark(), q = obj.place(k, { x, y, z, yaw, sx: s, seed: rand(x, z), tint: rgb8(tone(id, x, z)) }); if (y < 2) { if (climbable(id)) this.collider.block(heights(id), x, y, z, yaw, s); else if (isBin(id)) { const [u, r] = BIN_SPAN[id]; for (const k of [-u, 0, u]) this.collider.circle(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, r); } else this.collider.circle(x, z, props[id as PropId]?.solid ?? 0); if (gives(id)) { const l = props[id as PropId]!.lods; knocked.learn(id, packed(l[Math.min(1, l.length - 1)]!)); knocked.add(id, k, q, climbable(id) ? 0 : props[id as PropId]!.solid, from, this.collider.mark()); } } return q; };
     const lamps = (wooden: boolean): Promise<void> => each(streets.lamps, ([x, z, yaw, kind], i) => { if (!!this.extras?.hasLamp(i) === wooden) put(lampKind[kind] ?? 'lamp_cobra', x, this.feet(x, z), z, yaw); }); await lamps(false);
-    if (!VALLEY) for (const [x, y, z, yaw] of express.lamps) put('lamp_cobra', x, y, z, yaw); for (const [x, z, yaw] of quay) put('park_lamp', x, CURB_H, z, yaw);
+    for (const [x, y, z, yaw] of express.lamps) if (!inValley(x, z)) put('lamp_cobra', x, y, z, yaw); for (const [x, z, yaw] of quay) put('park_lamp', x, CURB_H, z, yaw);
     await rest(); this.signalSlots = streets.signals.map(([x, z, yaw, node, edge, arm = 2]) => ({ slot: put(['signal_pole', 'signal_short', 'signal_mast'][arm] ?? 'signal_mast', x, this.feet(x, z), z, yaw), node, edge })).filter((q) => q.slot >= 0);
     await rest(); const cloth = new FlagList(); for (const { d, b } of marks) cloth.add(b.flags, d.x, 0, d.z, d.yaw); for (const p of flagpoles(streets)) { const y = p.y ?? this.feet(p.x, p.z); put('flagpole', p.x, y, p.z, p.yaw, p.size); if (p.flag) cloth.add([p.flag], p.x, y, p.z, 0); } for (const q of roof.items) if (q.id === 'helipad') cloth.add([sockOf(q.s ?? 1)], q.x, q.y, q.z, q.yaw); const banner = (await flagP)[0] ?? null; await rest(); this.flags = new Flags(device, r, cloth, pack, banner); await rest();
     const lit = streets.walkEdges.filter((e) => e.kind === 1 && (e.node ?? -1) >= 0 && e.edge !== undefined);
@@ -352,7 +354,7 @@ export class World {
   }
 
   /** Names and places of all landmarks. */ plans: readonly Plan[] = [];
-  /** The landmarks that were built here, for `openStairs`. */ private standing: Seen[] = [];
+  /** The landmarks that were built here, by parts of the map, for `openStairs`. */ private standing: Seen[][] = [];
   /** Lets the visitor onto the stairs and terraces of the landmarks. Until then, and if it fails, their outlines keep everybody out. */
   async openStairs(): Promise<void> { const now = this.standing; this.standing = []; this.collider.holds = await fetchFootholds(now); }
 
@@ -360,10 +362,10 @@ export class World {
   private calmer({ far, parked: p }: SimLike): void { if (far) far.share = 0.5; if (p) for (let i = 0; i < p.count; i++) if ((i * 0.6180339887) % 1 < 0.5) p.bar(p.x[i]!, p.z[i]!, 0.5); }
 
   /** Walls and ground are on the graphics chip, and nobody else reads their shapes. Phones let go of them at once. */
-  private uploaded(): void { this.city.chunks = []; Object.assign(this.ground, { vertices: new Float32Array(0), indices: new Uint32Array(0), segs: new ArrayBuffer(0), segCells: new Uint32Array(0), segIdx: new Uint32Array(0) }); }
+  private uploaded(): void { this.city.chunks = []; for (const { ground } of this.plots) Object.assign(ground, { tiles: [], vertices: new Float32Array(0), indices: new Uint32Array(0), segs: new ArrayBuffer(0), segCells: new Uint32Array(0), segIdx: new Uint32Array(0) }); }
   /** The arrays that everything was made of are on the graphics chip now, hundreds of megabytes of them. What stays: outlines for the collisions, and what is under a point. */
   private unload(): void {
-    const none = new ArrayBuffer(0), tall = this.height, low = new Uint16Array(tall.length); for (let i = 0; i < low.length; i++) low[i] = Math.max(0, Math.min(65535, (tall[i]! + DEEP) * 100 + 0.5)); this.low = low; this.height = this.city.height = new Float32Array(0); spent(tall); this.uploaded(); Object.assign(this.city, { walls: none, bldg: none }); Object.assign(this.ground, { marks: none, markCount: 0 });
+    const none = new ArrayBuffer(0); this.low = this.plots.map(({ height: tall }) => { const low = new Uint16Array(tall.length); for (let i = 0; i < low.length; i++) low[i] = Math.max(0, Math.min(65535, (tall[i]! + DEEP) * 100 + 0.5)); return low; }); spent(...this.plots.map((p) => p.height)); this.uploaded(); this.plots = []; Object.assign(this.city, { walls: none, bldg: none });
     for (const { v } of this.vehicleModels) v.lods = []; this.crowd?.unload();
     if (LEAN) for (const { definition: d } of this.renderer.device.shaders as unknown as { definition: { vshader?: string; fshader?: string } }[]) d.vshader = d.fshader = undefined; // compiled long ago
   }

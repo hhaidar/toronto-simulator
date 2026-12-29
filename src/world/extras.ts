@@ -57,7 +57,7 @@ async function loadMarket(pack: Promise<Packer>, late: Late): Promise<Market | n
 }
 
 /** What this needs from the world. */
-export interface ExtrasHost { objects: Objects; collider: { circle(x: number, z: number, r: number): void; block(shape: Relief, x: number, y: number, z: number, yaw: number, size?: number): void; mark(): [number, number]; stow(from: [number, number], to: [number, number], away: boolean): void }; /** What gives way to a car. */ knocked?: Knocked | null; streets: StreetsFile; ground: { kindAt(x: number, z: number): number }; city: { walls: ArrayBuffer }; feet(x: number, z: number): number; /** Its open stairwells. */ readonly metro?: { readonly pits: number[][] } | null }
+export interface ExtrasHost { objects: Objects; collider: { circle(x: number, z: number, r: number): void; block(shape: Relief, x: number, y: number, z: number, yaw: number, size?: number): void; mark(): [number, number]; stow(from: [number, number], to: [number, number], away: boolean): void }; /** What gives way to a car. */ knocked?: Knocked | null; streets: StreetsFile; ground: { kindAt(x: number, z: number): number }; city: { walls: ArrayBuffer }; feet(x: number, z: number): number; /** How high the houses stand there. */ heightAt(x: number, z: number): number; /** Its open stairwells. */ readonly metro?: { readonly pits: number[][] } | null }
 
 /** Fixed lights that fit into the renderer's list beside the 96 of moving cars. */
 const LIGHT_SLOTS = MAX_LIGHTS - 96;
@@ -148,9 +148,9 @@ export class Extras {
   }
   /** Dirt on what is really there, and paint along the railway. */
   private soil(made: Float32Array<ArrayBuffer>, w: ExtrasHost, wb: WorldBuffers, art: ArtFile | null): Marks {
-    const m = Marks.from(made.buffer), hard = new Set<number>([K.Road, K.Walk, K.Plaza, K.Lot, K.Kerb]), high = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : wb.heights[j * HF_W + i]!; };
+    const m = Marks.from(made.buffer), hard = new Set<number>([K.Road, K.Walk, K.Plaza, K.Lot, K.Kerb]);
     const wells = w.metro?.pits ?? [], open = (x: number, z: number, half: number): boolean => wells.some((q) => { for (let i = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; ; i += 2) { if (i >= q.length) return x > x0 - half && x < x1 + half && z > z0 - half && z < z1 + half; x0 = Math.min(x0, q[i]!); x1 = Math.max(x1, q[i]!); z0 = Math.min(z0, q[i + 1]!); z1 = Math.max(z1, q[i + 1]!); } }); // nothing lies in the air over the stairs of the subway
-    m.sift((x, z, ground, half) => !ground || (hard.has(w.ground.kindAt(x, z)) && !open(x, z, half))); if (art) this.file.papers.push(...(paintRailway(m, w.streets, art, high) as ExtrasFile['papers'])); return m;
+    m.sift((x, z, ground, half) => !ground || (hard.has(w.ground.kindAt(x, z)) && !open(x, z, half))); if (art) this.file.papers.push(...(paintRailway(m, w.streets, art, w.heightAt) as ExtrasFile['papers'])); return m;
   }
   private grime: Grime | null = null;
   /** Call every frame. */

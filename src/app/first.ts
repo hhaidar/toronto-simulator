@@ -3,15 +3,16 @@
  * or waits for the same one. In a finished build index.html asks for these files even before main.js has been read, which takes most of a second (tools/build.ts).
  */
 import { askAhead } from '../shared/ask.ts';
-import { at, packedOf } from '../shared/at.ts';
+import { at, halvesOf, packedOf } from '../shared/at.ts';
 import { fetchBundles, nearly } from '../shared/bundle.ts';
 import { hold } from '../shared/line.ts';
-import { DOWNTOWN, SHEET } from '../shared/sheets.ts';
+import { DOWNTOWN } from '../shared/sheets.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { LAND_PATH } from '../shared/rise.ts';
 import { ALL_YARDS } from '../world/yards.ts';
 
 /** How the workers of a computer are called, see app/jobs.ts. */ const COMPUTER = '?device=computer'; /** The painted walls of Kensington Market. */ const MARKET = DOWNTOWN ? ['/data/murals.json', '/data/market-art.json'] : [];
-/** Everything that grows wild in the Don Valley: needed only at the end, but large enough to be waited for if it is asked for last. */ const WILD = SHEET.id === 'valley' ? ['/data/woods.bin'] : [];
+/** Everything that grows wild in the Don Valley: needed only at the end, but large enough to be waited for if it is asked for last. */ const WILD = VALLEY ? ['/data/woods.bin'] : [];
 /** Asked for by the page itself, beside main.js. The list of the rooms is small, but the programs for the graphics chip cannot be compiled without it, and that takes longest of all. Nothing large may be here: it would share the line with main.js, and until that is here nothing begins. */
 export const EARLY = ['/textures/rooms/rooms.json'] as const;
 /** The first of `FIRST`, the plan of the streets and houses: phones ask for it as well as soon as main.js is here. */ export const PLAN = 2;
@@ -29,7 +30,8 @@ export const FIRST: readonly (readonly [path: string, more?: string])[] = [
  * come last, asked for by their worker while there is still a moment's worth of pictures to come.
  */
 export function fetchFirst(): void {
-  let missing = FIRST.length, soon!: () => void; const almost = new Promise<void>((ok) => { soon = ok; });
-  const get = (list: typeof FIRST): Promise<unknown> => Promise.allSettled(list.map(async ([p, more = '']) => { try { await askAhead((packedOf(p) ?? at(p)).split('#')[0] + more); } finally { if (--missing <= 4) soon(); } })), plan = get(FIRST.slice(0, SOONER)), map = plan.then(() => get(FIRST.slice(SOONER)));
+  const files = (list: typeof FIRST) => list.flatMap(([p, more = '']) => halvesOf(p).map(([q, folder]) => ({ url: (packedOf(q, folder) ?? at(q, folder)).split('#')[0] + more })));
+  let missing = files(FIRST).length, soon!: () => void; const almost = new Promise<void>((ok) => { soon = ok; });
+  const get = (list: typeof FIRST): Promise<unknown> => Promise.allSettled(files(list).map(async ({ url }) => { try { await askAhead(url); } finally { if (--missing <= 4) soon(); } })), plan = get(FIRST.slice(0, SOONER)), map = plan.then(() => get(FIRST.slice(SOONER)));
   fetchBundles(PICTURES, almost); hold(plan, map, nearly(PICTURES, 1.5e6));
 }

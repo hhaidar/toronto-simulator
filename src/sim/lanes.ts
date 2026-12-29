@@ -7,7 +7,7 @@
  */
 import type { RoadClass, RoadEdge, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { alongValley, inValley } from '../shared/valley.ts';
 import { followed, kink, paired } from './lowlanes.ts';
 import { Mask, NumList, along, boundsOf, clamp, csr, hypot, polyLength, project, relax, resample, smooth, within, wrap } from './util.ts';
 import { RouteIndex, type Route } from './tracks.ts';
@@ -117,7 +117,7 @@ export class Net {
     const sides = bikeSides(streets);
     this.layouts = edges.map((e, i) => layoutOf(e, sides[i]![0], sides[i]![1]));
     const bars = stopBars(streets), boxes = edges.map((e) => boundsOf(e.pts));
-    const high = edges.map((e) => !!e.elev && e.elev.some((v) => Math.abs(v) > (VALLEY ? 0.03 : 0.3))); // up in the air, or down in the cut below a street
+    const high = edges.map((e) => !!e.elev && e.elev.some((v) => Math.abs(v) > (alongValley(e.pts) ? 0.03 : 0.3))); // up in the air, or down in the cut below a street
     const up: [boolean, boolean][] = edges.map((e) => [!!e.elev && Math.abs(e.elev[0]!) > 0.6, !!e.elev && Math.abs(e.elev[e.elev.length - 1]!) > 0.6]); // ramps come down to earth at one end
 
     // --- crossings, located on the streets they really cross
@@ -224,7 +224,7 @@ export class Net {
     const legsOf = nodes.map(() => [] as Leg[]);
     for (const l of this.legs) if (l) legsOf[l.node]!.push(l);
     this.dropDoubles(els);
-    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); if (VALLEY && legsOf[ni]!.some((l) => edges[l.edge]!.elev)) { const only = paired(legsOf[ni]!.map((l) => ({ e: edges[l.edge]!, dx: l.dx, dz: l.dz, in: l.in, out: l.out }))); if (only) made[ni] = this.straightOn(els, made[ni]!, only); } if (VALLEY) for (const c of made[ni]!) { const a = edges[els[c.from]!.edge], b = edges[els[c.to]!.edge]; if (!a || !b || a === b || !(a.elev || b.elev)) continue; const p = followed(a, b, c.pts); if (p) c.pts = p; } };
+    const made = nodes.map(() => [] as Elem[]), link = (ni: number) => { const vale = inValley(nodes[ni]!.x, nodes[ni]!.z); made[ni] = []; this.connect(els, made[ni]!, ni, legsOf[ni]!, this.members[ni]!.some((m) => nodes[m]!.signal)); if (vale && legsOf[ni]!.some((l) => edges[l.edge]!.elev)) { const only = paired(legsOf[ni]!.map((l) => ({ e: edges[l.edge]!, dx: l.dx, dz: l.dz, in: l.in, out: l.out }))); if (only) made[ni] = this.straightOn(els, made[ni]!, only); } if (vale) for (const c of made[ni]!) { const a = edges[els[c.from]!.edge], b = edges[els[c.to]!.edge]; if (!a || !b || a === b || !(a.elev || b.elev)) continue; const p = followed(a, b, c.pts); if (p) c.pts = p; } };
     nodes.forEach((_, ni) => {
       if (!legsOf[ni]!.length) return;
       link(ni);
@@ -264,9 +264,9 @@ export class Net {
       this.node[i] = el.node; this.from[i] = el.from; this.to[i] = el.to; this.leg[i] = el.leg; this.len[i] = len; this.limit[i] = el.limit; this.ds[i] = len / (m - 1); this.p0[i] = X.length; this.pn[i] = m;
       const v = bendLimits(p, el.limit, el.flag & F.Bike ? 1.5 : 2.4, el.flag & F.Bike ? 1.1 : 2);
       // a connection lies on the road it comes from up to its end, then on the one it goes to; at both ends it meets its lanes
-      const lift = y0 && el.kind === CONN ? [el.from, el.to].map((q) => edges[els[q]!.edge]).filter((e) => !!e).map((e) => ({ e, L: polyLength(e.pts) })) : [];
-      const bed = (x: number, z: number, y: number): number => { let end = VALLEY && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; if (VALLEY) { let best = Infinity, by = end; for (const low of [true, false]) for (const { e, L } of lift) { if (!e.elev === low) continue; const c = project(e.pts, x, z), over = Math.max(0, c[0] - e.width / 2) + (c[1] > 0.01 && c[1] < L - 0.01 ? 0 : 0.5 + c[0]); if (over < best) { best = over; by = low ? heights(e, [x, z])[0]! : 0; } } return by; } for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
-      const ends = VALLEY && lift.length === 2 ? lift.map(({ e }, k) => (e.elev ? heights(e, [p[k ? m * 2 - 2 : 0]!, p[k ? m * 2 - 1 : 1]!])[0]! : 0)) : y0 ? [y0[0]!, y0[y0.length - 1]!] : []; // (in the valley a lane may end well before its road does)
+      const vale = inValley(p[0]!, p[1]!), lift = y0 && el.kind === CONN ? [el.from, el.to].map((q) => edges[els[q]!.edge]).filter((e) => !!e).map((e) => ({ e, L: polyLength(e.pts) })) : [];
+      const bed = (x: number, z: number, y: number): number => { let end = vale && lift.some((q) => !q.e.elev) ? 0 : y; const y1 = end; if (vale) { let best = Infinity, by = end; for (const low of [true, false]) for (const { e, L } of lift) { if (!e.elev === low) continue; const c = project(e.pts, x, z), over = Math.max(0, c[0] - e.width / 2) + (c[1] > 0.01 && c[1] < L - 0.01 ? 0 : 0.5 + c[0]); if (over < best) { best = over; by = low ? heights(e, [x, z])[0]! : 0; } } return by; } for (const { e, L } of lift) { const c = project(e.pts, x, z); if (c[0] > e.width / 2 + 1) continue; const h = e.elev ? heights(e, [x, z])[0]! : 0; if (c[1] > 0.01 && c[1] < L - 0.01) return h; if (end === y1) end = h; } return end; }; // (in the wedge between two pieces that meet at an angle: where they end)
+      const ends = vale && lift.length === 2 ? lift.map(({ e }, k) => (e.elev ? heights(e, [p[k ? m * 2 - 2 : 0]!, p[k ? m * 2 - 1 : 1]!])[0]! : 0)) : y0 ? [y0[0]!, y0[y0.length - 1]!] : []; // (in the valley a lane may end well before its road does)
       const off = lift.length ? [ends[0]! - bed(p[0]!, p[1]!, y0![0]!), ends[1]! - bed(p[m * 2 - 2]!, p[m * 2 - 1]!, y0![y0!.length - 1]!)] : [];
       // a lane is as high as its street right beside it: its own heights slipped when an end of it was cut off to make room
       const up = y0 && el.kind === LANE ? heights(edges[el.edge]!, p) : null;
@@ -405,7 +405,7 @@ export class Net {
       if (up[ei]![end]) { t = Math.max(t, 5); continue; }
       t = Math.max(t, Math.min((hf + he * Math.max(0, cos)) / Math.max(0.35, sin) + (at.length === 2 ? 0 : 1.2), 24));
     }
-    if (VALLEY && up[ei]![end]) t = Math.max(t, kink(e.pts, end));
+    if (up[ei]![end] && alongValley(e.pts)) t = Math.max(t, kink(e.pts, end));
     const m = mouth(e.pts, end);
     if (m > 1 && m < 40 && at.length > 2 && !up[ei]![end]) t = Math.max(m + 0.8, Math.min(t, m + 3));
     // crosswalks belong in front of the stop line; the painted bar, where there is one, settles it
@@ -424,7 +424,7 @@ export class Net {
    * own, between the kerb and the middle line towards the neighbour, at every vertex of `mid`. Null if there is no such trouble.
    */
   private squeeze(ei: number, mid: number[], boxes: [number, number, number, number][], drivable: (e: RoadEdge) => boolean): [number, number][] | null {
-    const E = this.streets.edges, e = E[ei]!; if (VALLEY && e.elev && e.cls === 'motorway' && e.fwd > 1) return null; // (its lanes stay where its lines are)
+    const E = this.streets.edges, e = E[ei]!; if (e.elev && e.cls === 'motorway' && e.fwd > 1 && alongValley(e.pts)) return null; // (its lanes stay where its lines are)
     const half = e.width / 2, near: number[] = [], n = mid.length / 2; let hit = 0;
     E.forEach((f, j) => { const a = boxes[ei]!, b = boxes[j]!, m = e.elev ? half + f.width / 2 : 9; if (j !== ei && drivable(f) && !!f.elev === !!e.elev && !(f.fwd && f.back) && b[0] < a[2] + m && b[2] > a[0] - m && b[1] < a[3] + m && b[3] > a[1] - m) near.push(j); });
     const out: [number, number][] = [];
@@ -689,8 +689,8 @@ export class Net {
 
     for (const A of legs) {
       if (!A.in.length && A.bikeIn < 0) continue;
-      const hx = -A.dx, hz = -A.dz;
-      const opts = legs.filter((B) => B !== A).map((B) => { const cr = hx * B.dz - hz * B.dx, dt = hx * B.dx + hz * B.dz; return { B, phi: Math.atan2(cr, dt), turn: TURN.Straight as number }; }).filter((o) => ((o.phi > (VALLEY && A.cls === CLASS_ID.motorway ? -2.1 : -2.6) && o.phi < (VALLEY && A.cls === CLASS_ID.motorway ? 2.1 : 2.25)) || plain) && (o.B.out.length || o.B.bikeOut >= 0));
+      const hx = -A.dx, hz = -A.dz, vast = A.cls === CLASS_ID.motorway && alongValley(this.streets.edges[A.edge]!.pts);
+      const opts = legs.filter((B) => B !== A).map((B) => { const cr = hx * B.dz - hz * B.dx, dt = hx * B.dx + hz * B.dz; return { B, phi: Math.atan2(cr, dt), turn: TURN.Straight as number }; }).filter((o) => ((o.phi > (vast ? -2.1 : -2.6) && o.phi < (vast ? 2.1 : 2.25)) || plain) && (o.B.out.length || o.B.bikeOut >= 0));
       if (!plain) {
         const st = opts.filter((o) => Math.abs(o.phi) < 0.66 && o.B.out.length).sort((a, b) => Math.abs(a.phi) - Math.abs(b.phi))[0];
         for (const o of opts) o.turn = Math.abs(o.phi) < 0.27 || o === st ? TURN.Straight : o.phi > 0 ? TURN.Right : TURN.Left;

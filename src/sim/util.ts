@@ -153,6 +153,11 @@ export class Mask {
       }
     }
   }
+  /** Turns it round between x0 and x1, z0 and z1, and empties it everywhere else. */
+  turn(x0: number, z0: number, x1: number, z1: number): void {
+    const c = this.cell, W = this.n / 32, line = new Uint32Array(W), a = Math.max(0, Math.round((x0 - this.x0) / c)), b = Math.min(this.n, Math.round((x1 - this.x0) / c)), from = Math.round((z0 - this.z0) / c), to = Math.round((z1 - this.z0) / c); for (let i = a; i < b; i++) line[i >>> 5]! |= 1 << (i & 31);
+    for (let j = 0, k = 0; j < this.h; j++) for (let w = 0; w < W; w++, k++) this.bits[k] = j >= from && j < to ? ~this.bits[k]! & line[w]! : 0;
+  }
   /** Grow by `cells` in both axes (square structuring element). */
   grow(cells: number): void {
     const n = this.n, h = this.h, W = n / 32, b = this.bits;

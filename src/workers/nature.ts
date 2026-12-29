@@ -31,7 +31,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   },
   /** Everything that needs no ground is done while the ground is still being laid; it comes with the second message. */
   async planting({ seed }: { seed: number }) {
-    const [streets, buildings, fences, homes] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), json<FencesFile>('/data/fences.json').catch(() => null), fetchHomes()]); for (const y of await fetchAllYards()) addYards(streets, y); const go = lookRound(streets, buildings, seed, fences, homes), { beds, land } = await ground; setLand(land); const value = go(beds);
+    const [streets, buildings, fences, homes] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<FencesFile>('/data/fences.json').catch(() => null), fetchHomes()]); for (const y of await fetchAllYards()) addYards(streets, y); const go = lookRound(streets, buildings, seed, fences, homes), { beds, land } = await ground; setLand(land); const value = go(beds);
     return { value, transfer: [value.plants, value.kinds.buffer, value.starts.buffer, value.lawns.edges.buffer, value.lawns.starts.buffer, value.lawns.items.buffer, value.lawns.mask.buffer, ...value.soil.flatMap((s) => [s.mesh.data, s.mesh.idx.buffer])] as Transferable[] };
   },
 };

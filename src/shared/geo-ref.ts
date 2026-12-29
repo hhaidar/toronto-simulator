@@ -9,7 +9,7 @@
  * The street grid of Toronto is rotated ~16.7 degrees anticlockwise from true north. The world is
  * rotated by the same amount so streets run along X/Z, which keeps bounding boxes tight for ray tracing.
  */
-import { SHEET, type Sheet } from './sheets.ts';
+import { EAST, SHEET, type Sheet, SHEETS } from './sheets.ts';
 
 export const GEO = {
   lat0: SHEET.lat0,
@@ -24,7 +24,7 @@ const BOUNDS = { minX: SHEET.minX, maxX: SHEET.maxX, minZ: SHEET.minZ - (SHEET.n
 /** The rectangle of city that is fully modelled. Everything outside is lake, islands or horizon dressing. Shaders get the same numbers from `#include "world"`. */
 export const WORLD = { ...BOUNDS, sizeX: BOUNDS.maxX - BOUNDS.minX, sizeZ: BOUNDS.maxZ - BOUNDS.minZ } as const;
 /** The streets, tracks and viaducts of the world go on for so long beyond its edge (streets.json); from there on the lines of ways.json take over. */
-export const WAYS_END = { west: WORLD.minX - 240, east: WORLD.maxX + 240 } as const;
+export const WAYS_END = { west: WORLD.minX - 240, east: (EAST ? SHEETS.city.maxX : WORLD.maxX) + 240 } as const;
 /** Square cells over the whole world, `rim` metres more in the west and north and `far` in the east and south: `w` columns, `h` rows from the corner (x0, z0). Whatever is looked up by place is laid out like this; streets need a rim, they go on to WAYS_END. */
 export interface WorldGrid { cell: number; x0: number; z0: number; w: number; h: number }
 export const worldGrid = (cell: number, rim = 0, far = rim): WorldGrid => ({ cell, x0: WORLD.minX - rim, z0: WORLD.minZ - rim, w: Math.ceil((WORLD.sizeX + rim + far) / cell), h: Math.ceil((WORLD.sizeZ + rim + far) / cell) });

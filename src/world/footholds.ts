@@ -5,6 +5,7 @@
  * All of it is worked out beforehand from the triangles of the landmarks: `bun tools/data/footholds.ts` writes public/data/footholds.bin and has to run again after a landmark has changed.
  * The file knows what it was made from. Around a landmark that is not the same any more the outlines stay in charge as well. Free of engine imports.
  */
+import { HALVES } from '../shared/halves.ts';
 import type { LandmarkBuild, LandmarkDef } from '../models/landmarks/types.ts';
 import { fetchFile } from '../shared/at.ts';
 import { builtOn, HILL_BOX } from '../shared/canoe-ground.ts';
@@ -44,19 +45,27 @@ export function seen(d: LandmarkDef, b: LandmarkBuild): Seen {
 interface Tile { square: Uint16Array; at: Uint16Array; span: Int16Array; flag: Uint8Array; /** Centimetres that everything in a square lies higher than in the file: on terraces, which depend on the land. */ up: Int16Array | null }
 const NONE = new Int16Array(0), keyOf = (x: number, z: number): number => x + z * 65536;
 
+/** One file, the landmarks it is about as they stand on this map, and what to add to its x and z to get there (whole tiles). */ export interface FootFile { file: ArrayBuffer; now: readonly Seen[]; dx?: number; dz?: number }
 /** The answers for somebody on foot, in metres. */
 export class Footholds {
   /** Where the bytes of a tile begin, or the tile itself as soon as somebody has come near it. */ private readonly tiles = new Map<number, Tile | number>(); private readonly bytes: Uint8Array;
   /** The tile that was asked for last. */ private key = NaN; private tile: Tile | undefined;
   /** What `spans` found: first, end, flags, and how many centimetres to add to its heights. */ private a = 0; private b = 0; private flag = 0; private up = 0;
 
-  constructor(file: ArrayBuffer, now: readonly Seen[]) {
+  constructor(...files: FootFile[]) {
+    const bytes = files.map((f) => this.read(f)); if (bytes.length === 1) this.bytes = bytes[0]!; else { this.bytes = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of bytes) { this.bytes.set(b, o); o += b.length; } }
+  }
+  /** How many bytes of tiles have been read. */ private read_ = 0;
+  /** Enters the tiles of a file, and returns the bytes that describe them. */
+  private read({ file, now, dx = 0, dz = 0 }: FootFile): Uint8Array {
+    const TILE = SIDE * SQUARE, tx = Math.round(dx / TILE), tz = Math.round(dz / TILE); if (Math.abs(tx * TILE - dx) + Math.abs(tz * TILE - dz) > 1e-6) throw new Error('a part of the map lies between two tiles');
     const [magic, size] = new Uint32Array(file, 0, 2) as unknown as [number, number]; if (magic !== MAGIC) throw new Error(`${FILE} is something else`);
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, size))) as Head, n = head.tiles, list = new Int16Array(file, 8 + size, n * 4); this.bytes = new Uint8Array(file, 8 + size + n * 8);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, size))) as Head, n = head.tiles, list = new Int16Array(file, 8 + size, n * 4), bytes = new Uint8Array(file, 8 + size + n * 8), from = this.read_; this.read_ += bytes.length;
     const marks = new Map(head.marks), same = new Set(now.filter((s) => Math.abs(s.mark - (marks.get(s.id) ?? Infinity)) < 0.01).map((s) => s.id)), changed = now.filter((s) => !same.has(s.id)), stale = head.sets.map((l) => l.some((k) => !same.has(head.marks[k]![0])));
-    for (let t = 0, o = 0; t < n; o += list[2 * n + t++]! & 0xffff) if (!stale[list[3 * n + t]!]) this.tiles.set(keyOf(list[t]!, list[n + t]!), o);
-    if (!changed.length) return; console.warn(`footholds: the outlines stay in charge around ${changed.map((s) => s.id).join(', ')}; run bun tools/data/footholds.ts`);
+    for (let t = 0, o = 0; t < n; o += list[2 * n + t++]! & 0xffff) if (!stale[list[3 * n + t]!]) this.tiles.set(keyOf(list[t]! + tx, list[n + t]! + tz), from + o);
+    if (!changed.length) return bytes; console.warn(`footholds: the outlines stay in charge around ${changed.map((s) => s.id).join(', ')}; run bun tools/data/footholds.ts`);
     for (const { rings } of changed) for (const r of rings) { const at = (k: number, f: (...v: number[]) => number) => Math.floor(f(...r.filter((_, i) => i % 2 === k)) / SQUARE) >> BITS; for (let z = at(1, Math.min); z <= at(1, Math.max); z++) for (let x = at(0, Math.min); x <= at(0, Math.max); x++) this.tiles.delete(keyOf(x, z)); }
+    return bytes;
   }
 
   /**
@@ -116,6 +125,7 @@ export class Footholds {
 }
 
 /** Fetches them, for some time after the city has opened. Null if that does not work: then the outlines stay in charge everywhere. */
-export async function fetchFootholds(now: readonly Seen[]): Promise<Footholds | null> {
-  try { const r = await fetchFile(FILE); if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`); return new Footholds(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), now); } catch (err) { console.warn('footholds: the outlines stay in charge everywhere:', err); return null; }
+/** `now`: the landmarks of each part of the map, see `HALVES`; every part has a file of its own. */
+export async function fetchFootholds(now: readonly (readonly Seen[])[]): Promise<Footholds | null> {
+  try { return new Footholds(...await Promise.all(HALVES.map(async ({ part, dx, dz }, k) => { const r = await fetchFile(FILE, part?.folder); if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`); return { file: await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), now: now[k] ?? [], dx, dz }; }))); } catch (err) { console.warn('footholds: the outlines stay in charge everywhere:', err); return null; }
 }

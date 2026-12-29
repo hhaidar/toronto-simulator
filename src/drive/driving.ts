@@ -12,7 +12,8 @@ import { CABINS, type Cabin, type CabinKind } from '../models/vehicles/kit/cabin
 import { VEHICLE_IDS } from '../models/vehicles/index.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { outside } from '../shared/core.ts';
+import { inValley } from '../shared/valley.ts';
 import type { Ridden } from '../ui/api.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import type { Own, Owned } from '../sim/own.ts';
@@ -176,7 +177,7 @@ export class Driving {
   /** Water, the railway in its cut, a ledge (in the Don Valley the ground itself lies deep), and the end of the world. */
   private offLimits(): boolean {
     const m = this.motion!, C = this.city.collider, s = Math.sin(m.yaw), c = Math.cos(m.yaw), x0 = m instanceof Car ? m.mx : m.x, z0 = m instanceof Car ? m.mz : m.z, D = this.discs, way = m.u < 0 ? -1 : 1;
-    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, r = D[i + 1]!; if (f * way < 0) continue; const x = x0 - s * f + c * r, z = z0 - c * f - s * r, up = C.sky?.up(x, z, m.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && (VALLEY ? C.level(x, z, m.y) < m.y - 1.4 : C.ground(x, z) < -1)) || x < WORLD.minX + 9 || x > WORLD.maxX - 9 || z < WORLD.minZ + 9 || z > WORLD.maxZ - 9) return true; } return false;
+    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, r = D[i + 1]!; if (f * way < 0) continue; const x = x0 - s * f + c * r, z = z0 - c * f - s * r, up = C.sky?.up(x, z, m.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && (inValley(x, z) ? C.level(x, z, m.y) < m.y - 1.4 : C.ground(x, z) < -1)) || outside(x, z) > -9) return true; } return false;
   }
   /** Walls, posts, trees, furniture and other vehicles. */
   private meet(h: number): void {

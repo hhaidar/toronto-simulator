@@ -1,4 +1,5 @@
 /** Parks, squares, gardens and beaches by name (tools/data/parks.ts): a few kilobytes, so that the map can write them down and the search can find them. */
+import { fetchLines } from '../shared/lines.ts';
 import { ask } from '../shared/ask.ts';
 import { at } from '../shared/at.ts';
 import type { Place } from './api.ts';
@@ -14,4 +15,4 @@ export function away(ring: readonly number[], x: number, z: number): number {
 /** Whether a well-known place is this very park: then one name on the map is enough for both. */
 export const isPark = (p: Park, q: Place): boolean => (p.name === q.name || p.name === `${q.name} Park`) && away(p.ring, q.pin?.[0] ?? q.x, q.pin?.[1] ?? q.z) < 60;
 /** Nobody has to wait for them, and without them there is still a map. */
-export const fetchParks = (): Promise<Park[]> => ask(at('/data/parks.json')).then((r) => (r.ok ? (r.json() as Promise<ParksFile>) : null)).then((f) => f?.parks ?? []).catch(() => []);
+export const fetchParks = (): Promise<Park[]> => fetchLines<ParksFile>('/data/parks.json').then((f) => f.parks).catch(() => []);

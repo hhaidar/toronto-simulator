@@ -3,7 +3,7 @@
  * obstacles on the pavement, and "goal fields" (distance to a destination from every node) that give everybody who
  * shares a destination the shortest way for the price of one search.
  */
-import { readThicket } from '../shared/thicket.ts';
+import { readThicket, type Thicket } from '../shared/thicket.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { worldGrid } from '../shared/geo-ref.ts';
 import { STATION } from './bays.ts';
@@ -79,7 +79,7 @@ export class Walk {
   /** Crossing → elements of the road network that pass over it: element and where. */ readonly overS: Int32Array; readonly overL: Int32Array; readonly over0: Float32Array; readonly over1: Float32Array; readonly overU: Float32Array;
 
   /** `solid` = outlines of buildings; without them people keep to the mapped width of the sidewalks. */
-  constructor(readonly s: StreetsFile, readonly net: Net, sig: Signals, solid: readonly number[][] = [], fronts?: Fronts, /** What grows or stands in the way, see shared/thicket.ts. */ thicket?: ArrayBuffer | null) {
+  constructor(readonly s: StreetsFile, readonly net: Net, sig: Signals, solid: readonly number[][] = [], fronts?: Fronts, /** What grows or stands in the way, see shared/thicket.ts. */ thicket?: Thicket) {
     const N = s.walkNodes, E = s.walkEdges, n = (this.nN = N.length), m = (this.nE = E.length), road = net.road;
     this.X = Float32Array.from(N, (q) => q.x); this.Z = Float32Array.from(N, (q) => q.z);
     this.A = Int32Array.from(E, (e) => e.a); this.B = Int32Array.from(E, (e) => e.b); this.kind = Uint8Array.from(E, (e) => e.kind);
@@ -90,7 +90,7 @@ export class Walk {
     const wet = (this.noGo = new Mask(0.5)); for (const p of s.lake) wet.fill(p); for (const p of s.pool) wet.fill(p);
     const pier = new Mask(0.5); for (const p of s.boardwalk) pier.fill(p); for (let i = 0; i < wet.bits.length; i++) wet.bits[i] = wet.bits[i]! & ~pier.bits[i]!;
     for (const outer of solid) wet.fill({ outer });
-    const thick = thicket ? new Mask(0.5) : null; if (thick && thicket) readThicket(thicket, (x, z) => thick.set(Math.floor((x - thick.x0) / 0.5), Math.floor((z - thick.z0) / 0.5)));
+    const thick = thicket?.length ? new Mask(0.5) : null; if (thick) for (const { cells, dx, dz } of thicket!) readThicket(cells, (x, z) => thick.set(Math.floor((x - thick.x0) / 0.5), Math.floor((z - thick.z0) / 0.5)), dx, dz);
     const lawn = new Mask(0.5); if (solid.length) for (const p of s.grass) lawn.fill(p);
     // nearest street of every sidewalk
     const grid = new Map<number, number[]>(), G = 24, gk = (x: number, z: number) => Math.floor(x / G) * 4096 + Math.floor(z / G);

@@ -4,13 +4,13 @@ import { rest } from '../shared/breathe.ts';
 import { letGo } from '../render/gpu.ts';
 import { DEVICE, LEAN } from '../shared/device.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
-import { SHEET } from '../shared/sheets.ts';
+import { EAST, SHEET } from '../shared/sheets.ts';
 import { footing, VALLEY } from '../shared/valley.ts';
 import type { PropLight } from '../models/props/types.ts';
 
 /** Fixed lights and those of cars that the renderer takes, and how often they may be listed in the cells of the street grid: what goes beyond stays dark without a word. */
 const WIDE = WORLD.sizeX > 3000, BOTH = WIDE && WORLD.sizeZ > 4000;
-export const MAX_LIGHTS = BOTH ? 32_000 : WIDE ? 16_000 : 12_000, MAX_LISTED = BOTH ? 650_000 : WIDE ? 400_000 : 300_000;
+export const MAX_LIGHTS = EAST ? 40_000 : BOTH ? 32_000 : WIDE ? 16_000 : 12_000, MAX_LISTED = EAST ? 900_000 : BOTH ? 650_000 : WIDE ? 400_000 : 300_000;
 /** The map of lamp light: metres per texel, columns, rows. */
 export const LAMPS = worldGrid((DEVICE === 'phone' ? 5 : 2.5) * (SHEET.texel ? 2 : 1));
 const lin = (c: number) => Math.pow(Math.max(0, c), 2.2);

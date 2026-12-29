@@ -1,4 +1,5 @@
 /** Heavy loading work beside the main thread. One worker runs one job and is then thrown away, see app/jobs.ts. */
+import { fetchLand } from '../shared/joined-land.ts';
 import '../shared/awake.ts';
 import { ask } from '../shared/ask.ts';
 import { materialTable } from '../core/materials.ts';
@@ -14,7 +15,7 @@ import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { addTables } from '../shared/patio-tables.ts';
 import type { PatiosFile } from '../shared/patios-types.ts';
 import { layFronts } from '../sim/fronts.ts';
-import { THICKET } from '../shared/thicket.ts';
+import { fetchThicket } from '../shared/thicket.ts';
 import { buffersIn, layPaths, layRoads, packSim, type PackedSim } from '../sim/prebuilt.ts';
 import { addRoadSigns } from '../world/roadsigns.ts';
 import type { RoadSignsFile } from '../world/roadsigns-types.ts';
@@ -53,7 +54,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   finest(id: ModelId) { const geo = packGeo(buildFinest(id)); return { value: { geo, mats: materialTable() }, transfer: buffersOf(geo) }; },
   /** Shop signs cut into tiles, with the signs of the streets between them. `clear` = ground taken over by landmarks. */
   async signs(clear: number[][]) {
-    const [b, s, road, land] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<SignsFile>('/data/signs.json'), fetchLines<RoadSignsFile>('/data/roadsigns.json').catch((err: unknown) => { console.warn('the streets have no signs:', err); return null; }), LAND_FINE ? fetchLines<LandFile>(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null) : null]); if (land) setLand(land); // (a sign hangs level where the street climbs)
+    const [b, s, road, land] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<SignsFile>('/data/signs.json'), fetchLines<RoadSignsFile>('/data/roadsigns.json').catch((err: unknown) => { console.warn('the streets have no signs:', err); return null; }), LAND_FINE ? fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null) : null]); if (land) setLand(land); // (a sign hangs level where the street climbs)
     scope.postMessage({ early: s.pages });
     const of = LEAN ? 6 : 1, loose = LEAN ? null : new Cutter<SignTile>(3), tiles: { x: number; z: number; lods: ReturnType<typeof packGeo>[] }[] = []; // (phones: a sixth of the city after the other)
     let cuts: CutList | null = null;
@@ -64,8 +65,8 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   async map({ port, seed }: { port: MessagePort; seed: number }) {
     const city = new Promise<{ at: Uint32Array; pts: Float64Array; heights: Float32Array }>((ok) => { port.onmessage = (e) => ok(e.data); });
     const shops = fetchLines<BuildingsFile>('/data/buildings.json').then(layFronts).catch(() => undefined); // without it nobody queues at the clubs
-    const tables = ask(at('/data/patios.json')).then(async (q) => (q.ok ? ((await q.json()) as PatiosFile) : null)).catch(() => null);
-    const thicket = ask(at(THICKET)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null);
+    const tables = fetchLines<PatiosFile>('/data/patios.json').catch(() => null);
+    const thicket = fetchThicket().catch(() => []);
     const streets = await fetchLines<StreetsFile>('/data/streets.json'), roads = layRoads(streets), shores = surveyShores(streets);
     const { at: from, pts, heights } = await city, solid = Array.from({ length: from.length - 1 }, (_, i) => Array.from(pts.subarray(from[i]!, from[i + 1]!)));
     const patios = await tables; if (patios) addTables(patios, streets.furniture);

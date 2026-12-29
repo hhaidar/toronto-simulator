@@ -4,11 +4,13 @@
  * list of cells of its own, so that the streets below pay nothing for it. `deckAt` in road.wgsl reads it.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { WORLD } from '../shared/geo-ref.ts';
+import { SHEET, SHEETS } from '../shared/sheets.ts';
 import { VALLEY } from '../shared/valley.ts';
 
-/** From west to east what was built anew: Dufferin to Strachan in 2024 and 2025, Jarvis to the Don in 2019 to 2021. Everything between is from the early sixties, patched ever since. */
-export const REBUILT: readonly (readonly [from: number, to: number])[] = [[-3860, -2575], [735, 9000]];
+/** From west to east what was built anew: Dufferin to Strachan in 2024 and 2025, Jarvis to Cherry Street in 2019 to 2021. Everything between is from the early sixties, patched ever since. */
+const REBUILT_THERE: readonly (readonly [from: number, to: number])[] = [[-3860, -2575], [735, 1960]];
+/** The same in the metres of this map; they were written down in those of downtown. */
+export const REBUILT = REBUILT_THERE.map(([a, b]): readonly [number, number] => (SHEET.id === 'valley' ? [a - SHEETS.toronto.parts[1]!.dx, b - SHEETS.toronto.parts[1]!.dx] : [a, b]));
 /** Materials that wgsl/piers.wgsl draws: bents, and the barrier between the directions. In the table of materials (mats.ts) they say so by PIER - their index. */
 const PIERS = ['road.bent', 'road.barrier'];
 export const PIER = -200;
@@ -16,9 +18,9 @@ export const pierIndex = (name: string): number => PIERS.indexOf(name);
 /** Metres from the road down to the underside of its girders, as in ramps.ts and tools/data/viaduct.ts. */
 const THICK = 1.7;
 /** Lowest height that the seven bits can tell, metres; steps of a quarter. */
-export const DEEPEST = VALLEY ? 52 : 8;
+const deepest = (valley: boolean): number => (valley ? 52 : 8); export const DEEPEST = deepest(VALLEY);
 /** Such steps to a metre. */
-const STEPS = VALLEY ? 2 : 4;
+const steps = (valley: boolean): number => (valley ? 2 : 4), STEPS = steps(VALLEY);
 
 export interface DeckLine { a: [number, number]; b: [number, number]; t0: number; half: number; info: number; len: number; /** from how far away it is still wanted */ reach: number }
 
@@ -42,7 +44,8 @@ function fewer(p: readonly number[], y: readonly number[]): { p: number[]; y: nu
   if (n > 1) { q.push(p[n * 2 - 2]!, p[n * 2 - 1]!); h.push(y[n - 1]!); } return { p: q, y: h };
 }
 /** The strip of land with the expressway on it, in cells of its own: finer than those of the streets, since every line in a cell is work for each pixel in it. */
-export const DECK_GRID = VALLEY ? { x: WORLD.minX, z: WORLD.minZ, cell: 16, w: WORLD.sizeX / 16, h: WORLD.sizeZ / 16 } : { x: -4208, z: 264, cell: 8, w: 708, h: 56 };
+const gridOf = (valley: boolean): { x: number; z: number; cell: number; w: number; h: number } => { const v = SHEETS.valley; return valley ? { x: v.minX, z: v.minZ, cell: 16, w: (v.maxX - v.minX) / 16, h: (v.maxZ - v.minZ) / 16 } : { x: -4208, z: 264, cell: 8, w: 708, h: 56 }; };
+export const DECK_GRID = gridOf(VALLEY);
 /** Does a square cell with its middle at (x, z) hold anything that asks for this line? The shader takes what lies beside it up to `reach`, and a little past its ends (deckAt). */
 function wanted(l: DeckLine, x: number, z: number, cell: number): boolean {
   const dx = l.b[0] - l.a[0], dz = l.b[1] - l.a[1], n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n, px = x - l.a[0], pz = z - l.a[1], half = (cell / 2) * (Math.abs(ux) + Math.abs(uz)) + 0.1, past = l.info & 1 ? 0 : 0.4 + 0.22 * l.reach, t = px * ux + pz * uz;
@@ -68,7 +71,7 @@ export function deckLines(s: StreetsFile): DeckLine[] {
     crossed.sort((a, b) => a - b); const ends: number[] = []; let last = 0, h = pcg(ei * 31 + 7);
     const wants = (): number => { h = pcg(h); return (VALLEY ? 4 : 1) * (55 + 110 * (h / 2 ** 32)); }; let want = wants();
     for (const t of crossed.length ? crossed : Array.from({ length: Math.floor(L / 90) }, (_, i) => (i + 1) * 90)) if (t - last > want && L - t > 25) { ends.push(t); last = t; want = wants(); }
-    ends.push(L); let k = 0; const ageOf = (x: number, z: number): number => { h = pcg(h); const r = h / 2 ** 32; h = pcg(h); const q = h / 2 ** 32; return VALLEY ? parkwayAge(z, r) : isRebuilt(x) ? 0.02 + 0.2 * r : q < 0.2 ? 0.12 + 0.2 * r : 0.5 + 0.48 * r; };
+    ends.push(L); let k = 0; const ageOf = (x: number, z: number): number => { h = pcg(h); const r = h / 2 ** 32; h = pcg(h); const q = h / 2 ** 32; return VALLEY && !(isRebuilt(x) && z > 4500) ? parkwayAge(z, r) : isRebuilt(x) ? 0.02 + 0.2 * r : q < 0.2 ? 0.12 + 0.2 * r : 0.5 + 0.48 * r; };
     let id = idOf(ageOf(p[0]!, p[1]!), ei * 64 + k);
     for (let i = 1; i < n; i++) {
       const cut = [at[i - 1]!, ...ends.filter((t) => t > at[i - 1]! + 0.05 && t < at[i]! - 0.05), at[i]!], steep = Math.abs(elev[i]! - elev[i - 1]!), all: number[] = []; for (let q = 1; q < cut.length; q++) { const m = Math.max(1, Math.ceil(((cut[q]! - cut[q - 1]!) / Math.max(0.01, at[i]! - at[i - 1]!)) * steep)); for (let r = 0; r < m; r++) all.push(cut[q - 1]! + ((cut[q]! - cut[q - 1]!) * r) / m); } all.push(at[i]!);
@@ -103,4 +106,4 @@ export function deckCells(lines: readonly DeckLine[]): number[][] {
   });
 }
 /** The rebuilt stretches for the shader: 1 where everything is as old as the road, less where it is new. */
-export const deckWgsl = (): string => `const DECK_LOW = ${DEEPEST.toFixed(1)}; const DECK_STEP = ${(1 / STEPS).toFixed(2)}; const DECK_JOINTS = ${!VALLEY}; const PARKWAY = ${VALLEY}; const DECK_AT = vec2f(${DECK_GRID.x.toFixed(1)}, ${DECK_GRID.z.toFixed(1)}); const DECK_CELL = ${DECK_GRID.cell.toFixed(1)}; const DECK_W = ${DECK_GRID.w}; const DECK_H = ${DECK_GRID.h};\n/** How long the salt has had its way with the expressway here, 0 to 1. */\nfn yearsAt(x: f32) -> f32 { var k = 1.0; ${REBUILT.map(([a, b]) => `k = min(k, 1.0 - 0.7 * smoothstep(${a.toFixed(1)}, ${(a + 1).toFixed(1)}, x) * smoothstep(${b.toFixed(1)}, ${(b - 1).toFixed(1)}, x));`).join(' ')} return k; }`;
+export const deckWgsl = (valley: boolean, g = gridOf(valley)): string => `const DECK_LOW = ${deepest(valley).toFixed(1)}; const DECK_STEP = ${(1 / steps(valley)).toFixed(2)}; const DECK_JOINTS = ${!valley}; const PARKWAY = ${valley}; const DECK_AT = vec2f(${g.x.toFixed(1)}, ${g.z.toFixed(1)}); const DECK_CELL = ${g.cell.toFixed(1)}; const DECK_W = ${g.w}; const DECK_H = ${g.h};\n/** How long the salt has had its way with the expressway here, 0 to 1. */\nfn yearsAt(x: f32) -> f32 { var k = 1.0; ${REBUILT.map(([a, b]) => `k = min(k, 1.0 - 0.7 * smoothstep(${a.toFixed(1)}, ${(a + 1).toFixed(1)}, x) * smoothstep(${b.toFixed(1)}, ${(b - 1).toFixed(1)}, x));`).join(' ')} return k; }`;

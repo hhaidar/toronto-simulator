@@ -22,7 +22,8 @@ import { Boats } from './boats.ts';
 import type { Wakes } from './wakes.ts';
 import { at } from '../../shared/at.ts';
 import { cuttingToLand } from '../../shared/rise.ts';
-import { DOWNTOWN, SHEET } from '../../shared/sheets.ts';
+import { PIECES } from '../../shared/core.ts';
+import { DOWNTOWN, EAST, SHEET } from '../../shared/sheets.ts';
 import type { Sea } from './waves.ts';
 import { Works } from './works.ts';
 import surfaceSrc from './surface.wgsl' with { type: 'text' };
@@ -31,8 +32,10 @@ import { LEAN } from '../../shared/device.ts';
 
 /** Just above the lawns of the street data, so that it does not matter whether they reach out here. */
 export const LAND_Y = 0.16;
-/** The street data is complete up to this far outside the square. */
-const RIM = 60, HOLE = [WORLD.minX - RIM, SHEET.minZ - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM];
+/** The street data is complete up to this far outside the square; downtown's own map has used that up in the north. */
+const RIM = 60, HOLE = [WORLD.minX - RIM, (SHEET.id === 'downtown' ? SHEET.minZ : WORLD.minZ) - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM];
+/** The edge in the north where one can walk right up to it: from x to x, at z. */
+const UPTO: readonly [number, number, number] | null = EAST ? [PIECES[0]!.minX - RIM, PIECES[0]!.maxX + RIM, PIECES[0]!.minZ - RIM] : SHEET.north ? [HOLE[0]!, HOLE[2]!, HOLE[1]!] : null;
 
 /** public/data/harbour.json; lengths in decimetres. */
 export interface HarbourFile {
@@ -99,7 +102,7 @@ function ground(file: HarbourFile): { v: Float32Array; idx: Uint32Array } {
     }
   }
   // where one can walk right up to it, the step from the streets up to this ground: it shows what lies behind
-  if (SHEET.north) { const b = v.length / 5, z = HOLE[1]!, n = Math.ceil((HOLE[2]! - HOLE[0]!) / 40); for (let i = 0; i <= n; i++) { const x = HOLE[0]! + ((HOLE[2]! - HOLE[0]!) * i) / n; v.push(x, -0.12, z, 0, 0, x, LAND_Y + 0.004, z, 0, 0); if (i) { const k = b + i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } } }
+  if (UPTO) { const b = v.length / 5, [x0, x1, z] = UPTO, n = Math.ceil((x1 - x0) / 40); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; v.push(x, -0.12, z, 0, 0, x, LAND_Y + 0.004, z, 0, 0); if (i) { const k = b + i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } } }
   return { v: new Float32Array(v), idx: new Uint32Array(idx) };
 }
 

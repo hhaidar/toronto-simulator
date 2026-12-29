@@ -4,10 +4,10 @@
  */
 import { page } from '../shared/behind.ts';
 import { LEAN } from '../shared/device.ts';
-import { SHEET, SHEETS, type Sheet } from '../shared/sheets.ts';
+import { EAST, SHEET, SHEETS, type Sheet } from '../shared/sheets.ts';
 
-/** Those that this page can lead to. The whole city holds downtown and the north; the two maps that phones get for it, and whoever asks for one of them, lead to each other. */
-export const AREAS: readonly Sheet[] = LEAN || SHEET.id === 'downtown' || SHEET.id === 'queenspark' ? [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] : [SHEETS.city, SHEETS.valley];
+/** Those that this page can lead to. The whole city holds all of them; its two halves are there for whoever asks for one of them; the two maps that phones get for it, and whoever asks for one of them, lead to each other. */
+export const AREAS: readonly Sheet[] = LEAN || SHEET.id === 'downtown' || SHEET.id === 'queenspark' ? [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] : EAST ? [SHEETS.toronto] : [SHEETS.city, SHEETS.valley];
 /** The one this page shows. */
 export const AREA = SHEET;
 /** What a page shows whose address names no map and no place. */ const PLAIN: string = LEAN ? SHEETS.downtown.id : SHEETS.city.id;

@@ -16,7 +16,10 @@ export interface Sheet {
   /** Raw data is cut to the area once: name of the cut, as in road.v3-west.json. */ crop: string;
   /** The well-known places there (src/app/places.ts), so that their names alone lead to it; tools/build.ts watches that none is missing. */ places?: readonly string[];
   /** The sheet whose metres it counts in, if not its own: a table of places written for that one is right here too. */ frame?: 'downtown';
+  /** The maps it is put together from, each baked by itself, and what to add to their x and z. What is modelled is what one of them models (core.ts). */ parts?: readonly Joined[];
 }
+/** One of the maps that a larger one is put together from. */
+export interface Joined { of: 'city' | 'valley'; /** Where its files are, cut at the seam. */ folder: string; dx: number; dz: number }
 
 export const SHEETS = {
   /** Jarvis to Dufferin Street, Dundas and College Street to the lake. */
@@ -27,6 +30,8 @@ export const SHEETS = {
   queenspark: { id: 'queenspark', name: "Queen's Park", lat0: 43.66876, lon0: -79.39413, bearing: -16.7, minX: -1280, maxX: 1280, minZ: -1600, maxZ: 1280, folder: 'queenspark/', crop: '-queenspark', places: ['rom', 'queenspark', 'campus', 'convocation', 'knox', 'medsci', 'gerstein', 'philosopher', 'robarts', 'harthouse', 'crescent', 'trinity', 'oldvic', 'lesliedan', 'varsity', 'yorkville'] },
   /** Downtown and the north in one piece, from the lake to the railway behind Dupont Street and from Jarvis to Dufferin Street, in the metres of downtown. What a computer shows; phones have no room for it and go on with the two maps above. Its data is joined out of downtown's and that of `north` (tools/sheets/join.ts). */
   city: { id: 'city', name: 'Toronto', frame: 'downtown', lat0: 43.647, lon0: -79.381, bearing: -16.7, minX: -3940, maxX: 1180, minZ: -3640, maxZ: 1160, north: 60, folder: 'city/', crop: '-city' },
+  /** All of it in one piece, in the metres of downtown: `city`, and east of Lower Sherbourne Street the valley of the Don. Its data is joined out of those two (tools/sheets/join-east.ts); each is still built by itself, side by side on several cores. */
+  toronto: { id: 'toronto', name: 'Toronto', frame: 'downtown', lat0: 43.647, lon0: -79.381, bearing: -16.7, minX: -3940, maxX: 6880, minZ: -9240, maxZ: 1160, folder: 'toronto/', crop: '-toronto', texel: [2.5, 4], parts: [{ of: 'city', folder: 'city/', dx: 0, dz: 0 }, { of: 'valley', folder: 'toronto/east/', dx: 4320, dz: -4320 }] },
   /** The northern half of `city`, from College Street up: only for baking, no page ever shows it. */
   north: { id: 'north', name: 'North of College Street', frame: 'downtown', lat0: 43.647, lon0: -79.381, bearing: -16.7, minX: -3940, maxX: 1180, minZ: -3640, maxZ: -1400, north: 60, folder: 'north/', crop: '-north' },
   /** Mimico and south Etobicoke along the lake. */
@@ -52,20 +57,33 @@ const named = query ? query.get('sheet') : (globalThis as { process?: { env: Rec
 /** What a page shows that is not asked for a certain map: everything where there is room for it, else the half with the place it is asked for. Workers and tools are told, or work on downtown. */
 const near: Sheet | undefined = page ? sheetWith(query!.get('place') ?? '') : undefined;
 export const HOME: Sheet = !page ? SHEETS.downtown : near && (LEAN || near.id === 'valley') ? near : LEAN ? SHEETS.downtown : SHEETS.city;
+/** In a worker that builds one part of a joined map: that map, and which part of it this is. The part is then a sheet like any other, in its own metres, but with the files that were cut at the seam. */
+const whole = query && !page ? query.get('of') : null;
+export const WHOLE: Sheet | null = whole ? SHEETS[whole as SheetId] : null, PART: Joined | null = WHOLE?.parts?.find((p) => p.of === named) ?? null;
+/** x of the seam between the city and the valley of the Don, in metres of downtown: west of it everything is as `city` has it, east of it as `valley` has it (tools/sheets/join-east.ts cuts the files there). */
+export const EAST_X = 1240;
+/** Around the foot of the ramp to Lake Shore Boulevard the valley begins earlier, because only its survey has that ramp right: from this x on, between these two z. */
+export const EARLY = { x: 1196, z0: 341.5, z1: 440 } as const;
+/** Does the ground at a place of the joined map belong to its second part? */
+export const behindSeam = (x: number, z: number): boolean => x > EAST_X || (x > EARLY.x && z > EARLY.z0 && z < EARLY.z1);
+/** A part of a joined map as a sheet by itself: the map it was, but up to the seam, and with the files that were cut there. */
+export const partSheet = (p: Joined): Sheet => ({ ...(SHEETS[p.of] as Sheet), ...(p.of === 'city' ? { maxX: EAST_X } : {}), folder: p.folder });
 /** The one that is loaded. */
-export const SHEET: Sheet = SHEETS[(named ?? '') as SheetId] ?? HOME;
+export const SHEET: Sheet = PART ? partSheet(PART) : SHEETS[(named ?? '') as SheetId] ?? HOME;
 /** Are the places of downtown on this map, in their own metres? */
-export const DOWNTOWN = SHEET.id === 'downtown' || SHEET.id === 'city';
+export const DOWNTOWN = SHEET.id === 'downtown' || SHEET.id === 'city' || SHEET.id === 'toronto';
 /** Are those of the northern map? They are written in the metres of "queenspark"; where that is not the map itself, northern.ts turns them into its own. */
-export const NORTHERN = SHEET.id === 'queenspark' || SHEET.id === 'city' || SHEET.id === 'north';
+export const NORTHERN = SHEET.id === 'queenspark' || SHEET.id === 'city' || SHEET.id === 'north' || SHEET.id === 'toronto';
+/** Is the valley of the Don a part of this map, in the metres of downtown? On its own sheet, where it is all there is, `VALLEY` in valley.ts says so. */
+export const EAST = SHEET.id === 'toronto';
 /** For tables written by hand in metres of downtown: on every other sheet they are empty, or they would change whatever happens to lie at the same x and z there. */
 export const downtown = <T>(table: readonly T[]): T[] => (DOWNTOWN ? (table as T[]) : []);
 /** The same for the tables of one other sheet. */
 export const onSheet = <T>(id: SheetId, table: readonly T[]): T[] => (SHEET.id === id ? (table as T[]) : []);
 /** Name of the pictures with all signs of this sheet, to which their number is added (tools/signs). */
 export const SIGN_PAGES = SHEET.id === 'downtown' ? 'signs' : `signs-${SHEET.id}`;
-/** The page with posters, tags and banners (tools/art): one for all sheets but that of the Don Valley, whose streets hang up others. */
-export const ART_PAGE = SHEET.id === 'valley' ? 'art-valley' : 'art';
+/** The page with posters, tags and banners (tools/art): one for all sheets but that of the Don Valley, whose streets hang up others, and the whole city, which has them all. */
+export const ART_PAGE = SHEET.id === 'valley' ? 'art-valley' : SHEET.id === 'toronto' ? 'art-toronto' : 'art';
 
 /**
  * The land in full detail and the railway at its real height (public/data/land.json, `bedAt` in rail.ts), or the smooth land of rise.json with the railway as it was. This is the one switch:
@@ -75,3 +93,5 @@ export const ART_PAGE = SHEET.id === 'valley' ? 'art-valley' : 'art';
 export const LAND_NOW: 'fine' | 'old' = 'fine';
 const land = typeof location === 'undefined' ? (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LAND : query!.get('land');
 export const LAND_FINE = DOWNTOWN && (land === 'fine' || land === 'old' ? land : LAND_NOW) === 'fine';
+/** Do the heights stand on the fine grid? Those of the valley do as well where it is a part of the whole city (joined-land.ts). */
+export const LAND_GRID = LAND_FINE || !!WHOLE;

@@ -6,6 +6,8 @@
  * by its name, source, switches and corners: if they agree with the place that really uses it, the scene finds it ready. A line that has fallen
  * behind does no harm: its program is compiled when the scene is complete, as if the line were not there, and `?debug` names it.
  */
+import { ofPart } from '../render/part-wgsl.ts';
+import { HALVES } from '../shared/halves.ts';
 import * as pc from 'playcanvas';
 import { everythingAhead, later } from '../render/ahead.ts';
 import '../render/chunks.ts';
@@ -69,7 +71,7 @@ const parts = (rooms: boolean): Part[] => {
   return [
     { name: 'CityFacade', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FRONTS: true, ROOMS: rooms } },
     { name: 'UberCut', src: uber, corners: thing, cull, defines: { CUTOUT: true }, on: both }, { name: 'Uber', src: uber, corners: thing, on: both }, { name: 'UberSome', src: uber, corners: thing, defines: { SOME: true }, on: [0, 2] }, { name: 'UberHall', src: uber, corners: thing, defines: { HALL: true, ROOMS: rooms } }, { name: 'UberCabin', src: uber, corners: thing, defines: { CABIN: true } }, { name: 'UberDoorway', src: uber, corners: thing, defines: { CABIN: true, DOORWAY: true } },
-    { name: 'WallPaint', src: print, corners: { aPos: xy }, cull }, { name: 'Grime', corners: { aPos: xy }, ...GRIME_DRAW }, { name: 'CityHorizon', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FAR: true } }, { name: 'Marks', src: marks, corners: { aPos: xy }, cull }, { name: 'Ground', src: ground, once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) } },
+    { name: 'WallPaint', src: print, corners: { aPos: xy }, cull }, { name: 'Grime', corners: { aPos: xy }, ...GRIME_DRAW }, { name: 'CityHorizon', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FAR: true } }, ...HALVES.flatMap((_, k): Part[] => [{ name: 'Marks', src: ofPart(marks, k), corners: { aPos: xy }, cull }, { name: 'Ground', src: ofPart(ground, k), once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) } }]),
     { name: 'TrimRelief', src: trim, corners: { aPos: xyz }, cull }, { name: 'TrimBalconies', src: trim, corners: { aPos: xyz }, cull },
     { name: 'Crowd', src: crowd, corners: { aPos: xyz, aNrm: normal, aUv: uv, aJoint: joints, aWeight: share(pc.SEMANTIC_ATTR11, 4, pc.TYPE_UINT8) }, cull, on: both }, { name: 'Land', src: land, once: true, corners: { aPos: xyz, aBank: uv }, cull }, { name: 'Homes', src: HOMES_WGSL, corners: { aCorner: xy }, cull }, { name: 'Ways', src: ways, once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) }, cull }, { name: 'Lake', src: lake, once: true, corners: { aPos: xyz }, late: !lakeSeen(whereabouts()) },
     { name: 'Flora', src: flora, corners: plant, cull, on: both }, { name: 'FloraSome', src: flora, corners: plant, cull, defines: { SOME: true } }, { name: 'Critters', src: critter, corners: { aPos: xyz, aNrm: normal, aUv: share(pc.SEMANTIC_TEXCOORD0, 2, pc.TYPE_UINT16), aJoint: joints }, cull, on: both }, { name: 'Turf', src: TURF_WGSL, corners: blade, cull }, { name: 'Turf far', src: TURF_WGSL, corners: blade, cull },

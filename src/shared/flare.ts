@@ -1,5 +1,6 @@
+import { EARLY, EAST } from './sheets.ts';
 import { WORLD } from './geo-ref.ts';
-import { VALLEY } from './valley.ts';
+import { V_BOX, VALLEY } from './valley.ts';
 
 /** Where a low road of the Don Valley goes on with fewer lanes, or gets more of them, the narrower of the two widens towards the other, as a lane does that comes to its end: on the parkway on its right-hand side. */
 export interface FlareRoad { a: number; b: number; width: number; cls: string; pts: ArrayLike<number>; name: string; fwd: number }
@@ -20,4 +21,4 @@ export function spread<R extends FlareRoad>(e: R, at: (node: number) => readonly
   return (s) => { const a = widened([f[0], 0], s, L), b = widened([0, f[1]], s, L); return !f[0] && !f[1] ? [0, 0] : [a * share[0]! + b * share[1]!, a * (1 - share[0]!) + b * (1 - share[1]!)]; };
 }
 /** The Gardiner Expressway has no shoulder downtown: metres that it is narrower on its right-hand side where the map of the valley goes on into that one. */
-export function slim(e: { name: string; cls: string; fwd: number }, x: number): number { if (!VALLEY || x > WORLD.minX + 240 || e.cls !== 'motorway' || e.fwd < 2 || e.name !== 'Gardiner Expressway') return 0; const t = Math.min(1, (WORLD.minX + 240 - x) / 140); return 2.3 * t * t * (3 - 2 * t); }
+export function slim(e: { name: string; cls: string; fwd: number }, x: number): number { if (!VALLEY || (EAST && x < EARLY.x) || x > V_BOX.minX + 240 || e.cls !== 'motorway' || e.fwd < 2 || e.name !== 'Gardiner Expressway') return 0; const t = Math.min(1, (V_BOX.minX + 240 - x) / 140); return 2.3 * t * t * (3 - 2 * t); }

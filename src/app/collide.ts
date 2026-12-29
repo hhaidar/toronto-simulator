@@ -5,7 +5,8 @@ import type { Footholds } from '../world/footholds.ts';
 import { K } from '../world/ground.ts';
 import { pushOut, topOf, type Block, type Carrier, type Relief, type Storey } from '../world/relief.ts';
 import { landAt } from '../shared/land.ts';
-import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
+import { kept, outside } from '../shared/core.ts';
+import { inValley, spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import type { Skyway } from './skyway.ts';
 
 const { cell: CELL, w: N, h: H } = worldGrid(8);
@@ -54,7 +55,7 @@ export class Collider {
       this.span(x0, z0, x1, z1, 0.8, (c) => put(this.segCell, c, id));
     }
   }
-  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (VALLEY && b.y0 < -1 && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
+  buildings(list: BuildingRec[]): void { for (const b of list) if (b.y0 < 2.1 && (b.y1 > 0.6 || (b.y0 < -1 && inValley(b.outer[0]!, b.outer[1]!) && b.tier !== 2 && b.style !== FacadeStyle.Blank))) this.ring(b.outer); }
   circle(x: number, z: number, r: number, mark = false): void {
     if (r <= 0) return;
     const id = this.circ.length / 3; this.circ.push(x, z, r); this.circMark.push(mark); this.span(x, z, x, z, r + 0.5, (c) => put(this.circCell, c, id));
@@ -77,7 +78,7 @@ export class Collider {
   private calm = false;
   /** Is there anything within r of that point that a car without a visitor cannot drive through or over? Other vehicles do not count. `y`: height of the road it is on. */
   bars(x: number, z: number, r: number, y = 0): boolean {
-    const up = (y > 0.25 || (VALLEY && y < -0.25)) && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
+    const up = (y > 0.25 || (y < -0.25 && inValley(x, z))) && (this.sky?.up(x, z, y) ?? false); if (!up) { if (y > 1.5) return true; const k = this.kindAt(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || this.heightAt(x, z) > 2.4 || this.pit(x, z) || this.ground(x, z) < -1) return true; }
     this.calm = true; const [a, b] = up ? this.move(x, z, 0, 0, r, y + 0.3, y) : this.move(x, z, 0, 0, r); this.calm = false; return Math.hypot(a - x, b - z) > 0.04;
   }
   mover(id: number): Carrier | undefined { return this.movers.find((m) => m.id === id) ?? this.storeys.reduce<Carrier | undefined>((a, s) => a ?? s.mover?.(id), undefined); }
@@ -152,7 +153,7 @@ export class Collider {
         if (!hit) break;
       }
       if (under) { x = nx; z = nz; continue; }
-      const lim = 6; nx = Math.max(WORLD.minX + lim, Math.min(WORLD.maxX - lim, nx)); nz = Math.max(WORLD.minZ + lim, Math.min(WORLD.maxZ - lim, nz));
+      if (outside(nx, nz) > -6) [nx, nz] = kept(nx, nz, 6);
       if (!up && this.wet(nx, nz) && !this.wet(x, z)) { if (!this.wet(nx, z)) nz = z; else if (!this.wet(x, nz)) nx = x; else break; }
       x = nx; z = nz;
     }

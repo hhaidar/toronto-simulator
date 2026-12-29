@@ -3,7 +3,7 @@
  * the layers, src/render/water draws them. Both read the numbers here, or a picture would lie beside the land it belongs to.
  */
 import { WAYS_END, WORLD } from './geo-ref.ts';
-import { DOWNTOWN, SHEET, type SheetId } from './sheets.ts';
+import { DOWNTOWN, EAST, SHEET, SHEETS, type SheetId } from './sheets.ts';
 
 /** A map: corner, metres per texel, texels. */
 export type Field = readonly [x0: number, z0: number, cell: number, w: number, h: number];
@@ -32,6 +32,11 @@ export const AROUNDS: Record<SheetId, Around> = {
   city: {
     wide: [-7200, -7200, 8, 1800, 1552], fine: [-2600, 1040, 2, 2300, 1360], plan: [-4480, -6080, 2.5, 3456, 3200], boxes: [-4600, -6200, 7, -7000, -7100, 4.5], far: [-6540, -7050, 6540, 2600], reach: 7600, bare: null,
     trees: [-5200, -5200, 5600, 4600], strand: 1000, own: [-7000, -1400, 7000, 9000], shore: [-3940, 520, 2.5, 2048, 256], lake: [-3400, 400, 12.5, 512, 288], skyline: [-3960, 560, 25, 207, 40], quays: 960,
+  },
+  /** Around the city and the valley of the Don together: as far out on every side as the one of them that lies there. */
+  toronto: {
+    wide: [-7200, -13920, 8, 2340, 2392], fine: [-2600, 380, 2, 3010, 1690], plan: [-4480, -10400, 2.5, 5056, 4928], boxes: [-4600, -10520, 5, -7000, -14600, 3], far: [-6540, -14220, 10860, 4480], reach: 12500, bare: null,
+    trees: [-5200, -10440, 8200, 4600], strand: 1000, own: [-7000, -1400, 7000, 9000], shore: [-3940, 0, 2.5, 4328, 704], lake: [-3400, 280, 15, 640, 320], skyline: [-3960, 560, 25, 207, 40], quays: 960,
   },
   /** Only its streets and houses are ever baked (sheets.ts); the land around them comes with `city`. */
   north: {
@@ -62,7 +67,7 @@ export const AROUNDS: Record<SheetId, Around> = {
 /** Of the sheet that is loaded. */
 export const AROUND = AROUNDS[SHEET.id as SheetId];
 /** Where the tracks and motorways of the square end and those around it take over. Downtown they leave in the west and in the east only. */
-export const WAYS_RIM: Frame = [WAYS_END.west, DOWNTOWN ? -Infinity : WORLD.minZ - 240, WAYS_END.east, DOWNTOWN ? Infinity : WORLD.maxZ + 240];
+export const WAYS_RIM: Frame = EAST ? [WAYS_END.west, -Infinity, SHEETS.city.maxX + 240, Infinity] : [WAYS_END.west, DOWNTOWN ? -Infinity : WORLD.minZ - 240, WAYS_END.east, DOWNTOWN ? Infinity : WORLD.maxZ + 240];
 
 /** Edges of a map. */
 export const edges = ([x0, z0, cell, w, h]: Field): Frame => [x0, z0, x0 + cell * w, z0 + cell * h];

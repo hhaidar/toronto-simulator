@@ -5,6 +5,7 @@
 import { defineMaterial, Emit } from '../core/materials.ts';
 import type { V3 } from '../core/geo.ts';
 import { PRINCE_EDWARD, VIADUCT_EDGES } from '../shared/spans.ts';
+import { V_DX, V_DZ } from '../shared/valley.ts';
 import { FENCES, fenceKind } from './fences-types.ts';
 import type { Site } from './spans.ts';
 
@@ -44,7 +45,7 @@ export function veil(s: Site, mid: number): void {
 export function veilRuns(): [number, number, number, number, number, number, number, number][] {
   const { from, to } = PRINCE_EDWARD, L = Math.hypot(to[0] - from[0], to[1] - from[1]), ux = (to[0] - from[0]) / L, uz = (to[1] - from[1]) / L, close = fenceKind('veil'), wide = fenceKind('veil-wide'), out: [number, number, number, number, number, number, number, number][] = [], P = 5;
   for (const [side, edge] of [[-1, VIADUCT_EDGES[0]], [1, VIADUCT_EDGES[1]]] as const) for (let k = 0; k < BAYS; k += P) {
-    const n = Math.min(P, BAYS - k), t0 = FIRST + k * BAY, t1 = t0 + n * BAY; for (const [kind, q, y] of [[close, OUT, 0.5], [wide, OUT + 0.1 - WIDE, 0.16]] as const) { const o = edge + side * q; out.push([kind, LOW + 0.05 - y, from[0] + ux * t0 - uz * o, y, from[1] + uz * t0 + ux * o, from[0] + ux * t1 - uz * o, y, from[1] + uz * t1 + ux * o]); }
+    const n = Math.min(P, BAYS - k), t0 = FIRST + k * BAY, t1 = t0 + n * BAY; for (const [kind, q, y] of [[close, OUT, 0.5], [wide, OUT + 0.1 - WIDE, 0.16]] as const) { const o = edge + side * q; out.push([kind, LOW + 0.05 - y, from[0] + ux * t0 - uz * o + V_DX, y, from[1] + uz * t0 + ux * o + V_DZ, from[0] + ux * t1 - uz * o + V_DX, y, from[1] + uz * t1 + ux * o + V_DZ]); }
   }
   if (FENCES[close]!.post !== BAY) throw new Error('the rods and the masts of the veil do not match'); return out;
 }

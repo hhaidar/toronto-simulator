@@ -12,7 +12,8 @@ import sharp from 'sharp';
 import { AROUND, edges, within } from '../../src/shared/around.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { toWorld } from '../../src/shared/geo-ref.ts';
-import { DOWNTOWN } from '../../src/shared/sheets.ts';
+import { DOWNTOWN, EAST } from '../../src/shared/sheets.ts';
+import { bakedJson } from '../lib/read.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import { baked, BAKED } from '../lib/where.ts';
 
@@ -21,6 +22,7 @@ const ROOT = join(import.meta.dir, '../..'), OUT = process.argv.includes('--out'
 const BOX = edges(AROUND.plan), MARGIN = 38;
 /** Out to here only large buildings, so that the towers of the skyline do not stand on an empty plain. */
 const FAR = AROUND.far;
+/** Towers of the skyline come no farther off than they do around downtown. */ const PLAIN = DOWNTOWN && !EAST;
 const t0 = performance.now(), log = (s: string) => console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(5)} s  ${s}`);
 const hash = (a: number, b: number, c = 0) => { let x = Math.imul(a ^ Math.imul(b, 0x9e3779b1) ^ Math.imul(c, 0x5bd1e995), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return x >>> 0; }, share = (a: number, b: number, c = 0) => hash(a, b, c) / 4294967296;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -90,7 +92,7 @@ function fill(rings: number[][], each: (k: number) => void): void {
   for (let j = Math.max(0, Math.floor(a - GZ)); j <= Math.min(GH - 1, Math.ceil(b - GZ)); j++) { const z = GZ + j + 0.5; cr.length = 0; for (const r of rings) for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if (r[i + 1]! > z !== r[k + 1]! > z) cr.push(r[i]! + ((z - r[i + 1]!) * (r[k]! - r[i]!)) / (r[k + 1]! - r[i + 1]!)); cr.sort((p, q) => p - q);
     for (let q = 0; q + 1 < cr.length; q += 2) for (let i = Math.max(0, Math.ceil(cr[q]! - GX - 0.5)); i <= Math.min(GW - 1, Math.floor(cr[q + 1]! - GX - 0.5)); i++) each(j * GW + i); }
 }
-const file = async <T>(n: string) => JSON.parse(await Bun.file(baked(n)).text()) as T;
+const file = bakedJson;
 {
   const [near, far, port] = await Promise.all([file<{ buildings: { outer: number[]; y0: number }[] }>('buildings.json'), file<{ blocks: { outer: number[] }[] }>('horizon.json'), file<{ buildings: number[][] }>('harbour.json')]), mark = (k: number) => { owner[k] = 1; };
   for (const b of near.buildings) if (b.y0 < 1) fill([b.outer], mark); for (const b of far.blocks) fill([b.outer], mark);
@@ -133,7 +135,7 @@ const slices = (r: Rect, n: number, alongV: boolean): Rect[] => Array.from({ len
 
 const tally: Record<string, number> = {}, count = (k: string) => { tally[k] = (tally[k] ?? 0) + 1; };
 for (const p of [parts, extra].flatMap((l) => l.sort((a, b) => b.h - a.h || b.area - a.area))) {
-  const out = beyond(p.x, p.z); const remote = !within(BOX, p.x, p.z); if (out < MARGIN || p.h < 1.8 || p.area < 9 || (remote && (p.area < 420 || p.h < 5) && p.h < 11) || (!DOWNTOWN && ((out > 4200 && p.h < 25) || p.h > 400 /* the CN Tower has a shape of its own, see src/render/water/works.ts */))) { count('left out'); continue; }
+  const out = beyond(p.x, p.z); const remote = !within(BOX, p.x, p.z); if (out < MARGIN || p.h < 1.8 || p.area < 9 || (remote && (p.area < 420 || p.h < 5) && p.h < 11) || (!PLAIN && ((out > 4200 && p.h < 25) || p.h > 400 /* the CN Tower has a shape of its own, see src/render/water/works.ts */))) { count('left out'); continue; }
   let cells = 0, taken = 0; fill([p.rings[0]!], (k) => { cells++; if (owner[k]) taken++; }); if (taken > cells * 0.55) { count('stands already'); continue; }
   const a = lie(p.rings), t = tagsAt(p.x, p.z), b = t?.building ?? '', road = street(p.x, p.z, 90), use = useAt(p.x, p.z), seed = hash(Math.round(p.x * 2), Math.round(p.z * 2)), rnd = (k: number) => share(seed, k);
   // a shop stands right at the pavement of a busy street
@@ -177,14 +179,15 @@ const total = boxes.reduce((n, l) => n + l.length, 0); log(`${boxes.length} buil
 /** Boxes come in squares of 256 m, so that neighbours in the city are neighbours in the file. */
 const CELL = 256, cell = (l: Box[]) => Math.floor(l[0]!.z / CELL) * 1000 + Math.floor(l[0]!.x / CELL); boxes.sort((a, b) => cell(a) - cell(b) || a[0]!.x - b[0]!.x);
 /** Steps of 20 cm in 16 bits reach 6.5 km. Around the other sheets there are towers farther off, up to 13 km: these come last, in steps of 40 cm, and the head says how many come before them. */
-const close = DOWNTOWN ? boxes : boxes.filter((l) => within(BOX, l[0]!.x, l[0]!.z)), dense = close.reduce((n, l) => n + l.length, 0); if (!DOWNTOWN) boxes.splice(0, boxes.length, ...close, ...boxes.filter((l) => !within(BOX, l[0]!.x, l[0]!.z)));
+const close = PLAIN ? boxes : boxes.filter((l) => within(BOX, l[0]!.x, l[0]!.z)), dense = close.reduce((n, l) => n + l.length, 0); if (!PLAIN) boxes.splice(0, boxes.length, ...close, ...boxes.filter((l) => !within(BOX, l[0]!.x, l[0]!.z)));
 const flat = boxes.flat(), planes: Uint8Array[] = [], bytes = (v: number[]) => { planes.push(Uint8Array.from(v, (q) => clamp(Math.round(q), 0, 255))); }, words = (v: number[]) => { const w = v.map((q) => Math.round(q) & 0xffff); planes.push(Uint8Array.from(w, (q) => q & 255), Uint8Array.from(w, (q) => q >> 8)); };
-words(flat.map((b, i) => b.x * (i < dense ? 5 : 2.5))); words(flat.map((b, i) => b.z * (i < dense ? 5 : 2.5))); words(flat.map((b) => b.hu * 10)); words(flat.map((b) => b.hv * 10)); bytes(flat.map((b) => (b.a / Math.PI) * 256 > 255.5 ? 0 : (b.a / Math.PI) * 256)); words(flat.map((b) => b.eaves * 10)); bytes(flat.map((b) => b.rise * 20)); bytes(flat.map((b) => b.roof | (b.front << 2) | (b.kind << 4) | (b.next ? 128 : 0)));
+/** The map of the whole city is wider than that: there places are counted from the corners in AROUND.boxes, and streets from the first of them, without a sign. */ const [CX, CZ, , DX, DZ] = EAST ? AROUND.boxes : [0, 0, 0, 0, 0];
+words(flat.map((b, i) => (i < dense ? (b.x - CX) * 5 : (b.x - DX) * 2.5))); words(flat.map((b, i) => (i < dense ? (b.z - CZ) * 5 : (b.z - DZ) * 2.5))); words(flat.map((b) => b.hu * 10)); words(flat.map((b) => b.hv * 10)); bytes(flat.map((b) => (b.a / Math.PI) * 256 > 255.5 ? 0 : (b.a / Math.PI) * 256)); words(flat.map((b) => b.eaves * 10)); bytes(flat.map((b) => b.rise * 20)); bytes(flat.map((b) => b.roof | (b.front << 2) | (b.kind << 4) | (b.next ? 128 : 0)));
 /** Streets that leave the part whose ground is modelled; points in quarter metres, each relative to the one before. */
 const RIM = 60, outside = (x: number, z: number) => beyond(x, z) > RIM, thin = (p: number[], tol: number): number[] => { const n = p.length / 2; if (n < 3) return p; const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const go = (a: number, b: number) => { let far = tol, at = -1; const dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = Math.hypot(dx, dz) || 1; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i * 2]! - p[a * 2]!) * dz - (p[i * 2 + 1]! - p[a * 2 + 1]!) * dx) / l; if (d > far) { far = d; at = i; } } if (at > 0) { keep[at] = 1; go(a, at); go(at, b); } }; go(0, n - 1); const o: number[] = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(p[i * 2]!, p[i * 2 + 1]!); return o; };
-const roads = lines.filter((l) => l.pts.some((v, i) => i % 2 === 0 && outside(v, l.pts[i + 1]!))).flatMap((l) => { const p = thin(l.pts, 0.5).map((v) => Math.round(v * 4)), o: { w: number; kind: number; p: number[] }[] = []; for (let i = 0; i < p.length - 2; i += 400) o.push({ w: l.w, kind: l.kind, p: p.slice(i, i + 402) }); return o; });
+const roads = lines.filter((l) => l.pts.some((v, i) => i % 2 === 0 && outside(v, l.pts[i + 1]!))).flatMap((l) => { const p = thin(l.pts, 0.5).map((v, i) => Math.round((v - (i & 1 ? CZ : CX)) * 4)), o: { w: number; kind: number; p: number[] }[] = []; for (let i = 0; i < p.length - 2; i += 400) o.push({ w: l.w, kind: l.kind, p: p.slice(i, i + 402) }); return o; });
 bytes(roads.map((r) => (Math.round(r.w * 2) << 2) | r.kind)); bytes(roads.map((r) => r.p.length / 2)); const steps = roads.flatMap((r) => r.p.map((v, i) => (i < 2 ? v : v - r.p[i - 2]!))); words(steps);
-if (steps.some((v) => Math.abs(v) > 32767)) throw new Error('a street lies too far away for 16 bits');
-const head = new Uint32Array([0x4e574f54, DOWNTOWN ? 1 : 2, flat.length, roads.length, steps.length, ...(DOWNTOWN ? [] : [dense])]), body = new Uint8Array(head.byteLength + planes.reduce((n, q) => n + q.length, 0)); body.set(new Uint8Array(head.buffer)); let o = head.byteLength; for (const q of planes) { body.set(q, o); o += q.length; }
+if (steps.some((v) => (EAST ? v < -32768 || v > 65535 : Math.abs(v) > 32767))) throw new Error('a street lies too far away for 16 bits');
+const head = new Uint32Array([0x4e574f54, PLAIN ? 1 : EAST ? 3 : 2, flat.length, roads.length, steps.length, ...(PLAIN ? [] : [dense])]), body = new Uint8Array(head.byteLength + planes.reduce((n, q) => n + q.length, 0)); body.set(new Uint8Array(head.buffer)); let o = head.byteLength; for (const q of planes) { body.set(q, o); o += q.length; }
 const packed = Bun.gzipSync(body, { level: 9 }); await Bun.write(`${OUT}/town.bin`, packed); log(`${roads.length} streets with ${steps.length / 2} points; ${(body.length / 1024).toFixed(0)} KB, packed ${(packed.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--dump')) await Bun.write(process.argv[process.argv.indexOf('--dump') + 1]!, JSON.stringify({ boxes: flat, roads }));

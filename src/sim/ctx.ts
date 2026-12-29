@@ -1,6 +1,8 @@
 /** Things every part of the simulation needs each frame: clock, weather, camera, what can be seen, event list. */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { PIECES } from '../shared/core.ts';
+import { EAST, EAST_X } from '../shared/sheets.ts';
+import { inValley, VALLEY } from '../shared/valley.ts';
 import { Season, type SeasonId, type EnvState } from '../shared/env.ts';
 import { weekdayOf } from '../shared/calendar.ts';
 import { rush, tide } from './demand.ts';
@@ -31,11 +33,13 @@ export class Ctx {
   constructor(s: StreetsFile, road: Mask, solid: readonly number[][] = []) {
     this.road = road; for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 });
     // Along the parkway there are no blocks, but slopes and woods that nobody has drawn an outline of: only buildings hide anything there.
-    if (VALLEY && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); this.clear = false; return; }
+    if (VALLEY && !EAST && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); this.clear = false; return; }
     // Streets, squares, parks and water are open to view; the inside of a block is assumed to be built up.
     const m = (this.open = new Mask(2));
-    for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p);
-    m.grow(3);
+    for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) if (!EAST || !inValley(p.outer[0]!, p.outer[1]!)) m.fill(p);
+    m.grow(3); if (!EAST) return;
+    // Where the map has both, everything is marked that nobody can look through.
+    const c = PIECES[0]!; m.turn(c.minX - 60, c.minZ - 60, EAST_X, c.maxZ + 60); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); this.clear = false;
   }
 
   begin(dt: number, cam: SimCamera, env: EnvState): void {

@@ -96,9 +96,9 @@ export function storage(device: pc.GraphicsDevice, data: ArrayBufferView | numbe
   if (typeof data !== 'number') upload(b, data);
   return b;
 }
-/** The same for a large one, in pieces: to hand over ten or twenty megabytes takes a few milliseconds, but more than a tenth of a second while the graphics chip has much else to do. */
-export async function stored(device: pc.GraphicsDevice, data: ArrayBuffer): Promise<pc.StorageBuffer> {
-  const b = storage(device, data.byteLength), all = new Uint8Array(data), PIECE = 2 ** 22; for (let o = 0; o < all.length; o += PIECE) { await rest(); upload(b, all.subarray(o, o + PIECE), o); } return b;
+/** The same for a large one, or for several in a row, in pieces: to hand over ten or twenty megabytes takes a few milliseconds, but more than a tenth of a second while the graphics chip has much else to do. */
+export async function stored(device: pc.GraphicsDevice, ...parts: ArrayBuffer[]): Promise<pc.StorageBuffer> {
+  const b = storage(device, parts.reduce((n, p) => n + p.byteLength, 0)), PIECE = 2 ** 22; let from = 0; for (const p of parts) { const all = new Uint8Array(p); for (let o = 0; o < all.length; o += PIECE) { await rest(); upload(b, all.subarray(o, o + PIECE), from + o); } from += all.length; } return b;
 }
 /** Write a typed array (or part of it, in elements) into a storage buffer. */
 export function upload(b: pc.StorageBuffer, data: ArrayBufferView, byteOffset = 0, elements?: number): void {

@@ -2,6 +2,7 @@
  * The patios of restaurants and bars, from public/data/patios.json: decks, rails and planters from May to October, tables set out while it is dry and
  * mild, stacked and covered otherwise, strings of bulbs in the evening. The guests and servers belong to the simulation (src/sim/posts.ts).
  */
+import { fetchLines } from '../shared/lines.ts';
 import { ask } from '../shared/ask.ts';
 import type * as pc from 'playcanvas';
 import { toModel } from '../models/props/kit.ts';
@@ -34,7 +35,7 @@ export class Patios {
   /** Null when the city has none. The models are built here, so their materials are in the table before it goes to the GPU. */
   static async load(): Promise<Patios | null> {
     try {
-      const r = await ask(at('/data/patios.json')); if (!r.ok) return null; const p = new Patios((await r.json()) as PatiosFile);
+      const p = new Patios(await fetchLines<PatiosFile>('/data/patios.json'));
       for (const id in PATIO_PROPS) p.models.set(id, toModel(`patio.${id}`, PATIO_PROPS[id]!)); for (const id in PATIO_PIECES) p.pieces.set(id, toModel(`patio.piece.${id}`, PATIO_PIECES[id]!));
       return p;
     } catch (err) { console.warn('the patios were left out:', err); return null; }

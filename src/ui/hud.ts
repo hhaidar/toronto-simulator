@@ -11,6 +11,7 @@
  * and is never held back: no event is ever stopped. When a focused control has used an arrow or Space, the event
  * still arrives, with `defaultPrevented` set, so the app can choose to ignore it.
  */
+import { outside } from '../shared/core.ts';
 import { framed } from '../shared/behind.ts';
 import { aside } from '../shared/breathe.ts';
 import { WORLD } from '../shared/geo-ref.ts';
@@ -249,7 +250,7 @@ class Interface implements Hud {
     }
     // nobody gets any further here: say why, once each time
     if (s.mode === 'walk' || s.mode === 'drive') {
-      const out = Math.min(s.x - WORLD.minX, WORLD.maxX - s.x, s.z - WORLD.minZ, WORLD.maxZ - s.z); if (out > 30) this.atEdge = false; else if (!this.atEdge && this.inside && s.y > -1 && out < (s.mode === 'drive' ? 13 : 6.6)) { this.atEdge = true; if (this.over === 'none') this.say('The map ends here', now, 3200); }
+      const out = -outside(s.x, s.z); if (out > 30) this.atEdge = false; else if (!this.atEdge && this.inside && s.y > -1 && out < (s.mode === 'drive' ? 13 : 6.6)) { this.atEdge = true; if (this.over === 'none') this.say('The map ends here', now, 3200); }
     }
     if (s.muted !== this.muted) { this.muted = s.muted; if (this.inside && this.over === 'none') this.say(s.muted ? 'Sound off' : 'Sound on', now, 1600); }
     if (s.photo !== this.photo) {

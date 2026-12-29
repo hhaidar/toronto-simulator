@@ -1,13 +1,13 @@
 /** What lies below the elevated roads and the railway: no tree may grow and nothing on a roof may stand up through them. */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { alongValley, VALLEY } from '../shared/valley.ts';
 
 /** The city is asked in squares of this size: one that no edge of a deck comes closer to than SPARE has a single answer for all of it. */ const CELL = 16; export const SPARE = VALLEY ? 7 : 4;
 const UNKNOWN = 0, NO = 1, YES = 2, EDGE = 3;
 
 /** In the valley the raised roads and the parkway are not in the list of decks, only their middle lines are known: each becomes a strip as wide as the road. */
-const strips = (s: StreetsFile): number[][] => !VALLEY ? [] : s.edges.filter((e) => e.elev && e.cls !== 'pedestrian').map((e) => {
+const strips = (s: StreetsFile): number[][] => !VALLEY ? [] : s.edges.filter((e) => e.elev && e.cls !== 'pedestrian' && alongValley(e.pts)).map((e) => {
   const n = e.pts.length / 2, w = e.width / 2 + 0.6, right: number[] = [], left: number[] = [];
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = e.pts[b * 2]! - e.pts[a * 2]!, dz = e.pts[b * 2 + 1]! - e.pts[a * 2 + 1]!, L = Math.hypot(dx, dz) || 1, x = e.pts[i * 2]!, z = e.pts[i * 2 + 1]!; right.push(x - (dz / L) * w, z + (dx / L) * w); left.unshift(x + (dz / L) * w, z - (dx / L) * w); }
   return [...right, ...left];

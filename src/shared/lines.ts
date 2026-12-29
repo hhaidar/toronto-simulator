@@ -6,9 +6,14 @@ import { ask } from './ask.ts';
 import { at, packedOf } from './at.ts';
 import { atOnce, inTurns } from './breathe.ts';
 import { openColumns } from './columns.ts';
+import { joiner } from './joined.ts';
+import { SHEET } from './sheets.ts';
 
-/** A file of the map: on the page in stretches, in a worker in one go. */
-export async function fetchLines<T>(path: string): Promise<T> {
-  const small = packedOf(path), r = await ask(small ?? at(path)); if (!r.ok || !r.body) throw new Error(`${path}: HTTP ${r.status}`); if (!small) return (await r.json()) as T;
+/** A file of the map: on the page in stretches, in a worker in one go. One of a map that is put together from others comes from all of them, unless a `folder` is named. */
+export async function fetchLines<T>(path: string, folder?: string): Promise<T> {
+  const join = folder === undefined ? joiner(path) : null; if (!join) return one<T>(path, folder); const [a, b] = await Promise.all(SHEET.parts!.map((p) => one<unknown>(path, p.folder))); return join(a, b) as T;
+}
+async function one<T>(path: string, folder?: string): Promise<T> {
+  const small = packedOf(path, folder), r = await ask(small ?? at(path, folder)); if (!r.ok || !r.body) throw new Error(`${path}: HTTP ${r.status}`); if (!small) return (await r.json()) as T;
   const work = openColumns<T>(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); return typeof document === 'undefined' ? atOnce(work) : inTurns(work);
 }

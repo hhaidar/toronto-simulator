@@ -15,6 +15,7 @@ import type { EnvState } from '../../src/shared/env.ts';
 import { layFronts } from '../../src/sim/fronts.ts';
 import { layPaths, layRoads, type Prebuilt } from '../../src/sim/prebuilt.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import type { Thicket } from '../../src/shared/thicket.ts';
 import { buildCity, HF_H, HF_TEXEL, HF_W } from '../../src/world/city.ts';
 import { buildGround } from '../../src/world/ground.ts';
 import { insideAny } from '../../src/world/rings.ts';
@@ -35,6 +36,6 @@ export async function ground(): Promise<Omit<Town, 'made'>> {
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; }; // as World.heightAt
   return { streets, buildings, solid, heightAt, base, stairs: metro.climbs, stations: Object.fromEntries(metro.file.stations.map((s) => [s.id, [s.x, s.z] as [number, number]])) };
 }
-const thicket = async (): Promise<ArrayBuffer | null> => { const f = Bun.file(`${DATA}thicket.bin`); return !process.argv.includes('--without') && (await f.exists()) ? f.arrayBuffer() : null; };
+const thicket = async (): Promise<Thicket> => { const f = Bun.file(`${DATA}thicket.bin`); return !process.argv.includes('--without') && (await f.exists()) ? [{ cells: await f.arrayBuffer(), dx: 0, dz: 0 }] : []; };
 export async function load(): Promise<Town> { const g = await ground(), patios = (await Bun.file(`${DATA}patios.json`).json()) as PatiosFile; addTables(patios, g.streets.furniture); return { ...g, made: layPaths(g.streets, layRoads(g.streets), 7, g.solid, layFronts(g.buildings), patios, await thicket()) }; }
 export const env = (hour: number, more: Partial<EnvState> = {}): EnvState => ({ hour, day: 180, night: hour < 5.5 || hour > 21 ? 1 : 0, rain: 0, snow: 0, snowCover: 0, wet: 0, storm: 0, fog: 0, temperature: 20, wind: 3, ...more }) as unknown as EnvState;

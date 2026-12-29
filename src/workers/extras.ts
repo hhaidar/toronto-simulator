@@ -1,4 +1,5 @@
 /** Builds, beside the main thread, what world/extras.ts puts in place: the wires over the streets with the models that go with them and the columns under overhangs, and in a second worker the gardens. */
+import { fetchLand } from '../shared/joined-land.ts';
 import '../shared/awake.ts';
 import type { Geo } from '../core/geo.ts';
 import { materialTable, type Mat } from '../core/materials.ts';
@@ -15,6 +16,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
 import { clearThings } from '../shared/own-ground.ts';
+import type { Tied } from '../shared/joined.ts';
 import { lampsKey, type ExtrasFile } from '../world/extras-types.ts';
 import { buffersOf, packGeo, type PackedGeo } from '../world/pack.ts';
 import { layGrime } from '../world/grime-places.ts';
@@ -41,8 +43,8 @@ function pack(names: Iterable<string>, tiles: Iterable<{ x: number; z: number; l
 }
 
 async function things(land: string): Promise<PackedThings> {
-  const [file, streets, high] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchLines<StreetsFile>('/data/streets.json'), LAND_FINE ? fetch(at(land)).then((r) => (r.ok ? (r.json() as Promise<LandFile>) : null)).catch(() => null) : null]); setLand(high); // (dirt and tubs on the terraces of a park, see shared/canoe-ground.ts)
-  if (file.lamps !== lampsKey(streets.lamps)) throw new Error('extras.json was made for other street lamps, run: bun tools/data/extras.ts');
+  const [file, streets, high] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchLines<StreetsFile>('/data/streets.json'), LAND_FINE ? fetchLand(land).catch(() => null) : null]); setLand(high); // (dirt and tubs on the terraces of a park, see shared/canoe-ground.ts)
+  if (file.lamps !== ((streets as Tied).lampKeys ?? lampsKey(streets.lamps))) throw new Error('extras.json was made for other street lamps, run: bun tools/data/extras.ts');
   clearThings(file);
   // every tub gets its filling of cut spruce
   file.winter.tub_winter = TUBS.map(([x, z]) => [x, TUB.soil, z, x * 7.3, 1]); file.winter.tub_winter_square = streets.furniture.filter((f) => f[0] === 'planter').map(([, x, z, yaw]) => [x, CURB_H + landAt(x, z) + 0.51, z, yaw + (Math.floor(Math.abs(x * 7 + z * 3)) % 4) * (Math.PI / 2), 1]);

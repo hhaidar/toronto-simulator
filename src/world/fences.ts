@@ -2,6 +2,7 @@
  * Fences: woven wire, railings, pipes and chains are drawn by one shader on one rectangle per straight run (fence.wgsl), board fences and walls are models.
  * Placed by tools/data/fences.ts. Optional: without public/data/fences.json the city looks as before.
  */
+import { fetchLines } from '../shared/lines.ts';
 import { ask } from '../shared/ask.ts';
 import * as pc from 'playcanvas';
 import { FENCE_HEIGHT, FENCE_SPECS, STAINS } from '../models/props/fences.ts';
@@ -38,7 +39,7 @@ export class Fences {
   private mat: pc.ShaderMaterial | null = null; private made: pc.MeshInstance[] = []; private shades: pc.MeshInstance[] = []; private models: number[] = [];
   /** For the effects layer. */ get air(): pc.MeshInstance[] { return this.made; }
   private constructor(readonly file: FencesFile) {}
-  static async load(): Promise<Fences | null> { try { const r = await ask(at('/data/fences.json')); return r.ok ? new Fences((await r.json()) as FencesFile) : null; } catch (err) { console.warn('fences were left out:', err); return null; } }
+  static async load(): Promise<Fences | null> { try { return new Fences(await fetchLines<FencesFile>('/data/fences.json')); } catch (err) { console.warn('fences were left out:', err); return null; } }
 
   /** Lines on the ground with their height: [x0, z0, x1, z1, height]. */
   private *lines(): Generator<[number, number, number, number, number]> { for (const q of this.file.runs) if (grounded(q)) yield [q[2]!, q[4]!, q[5]!, q[7]!, q[1]!]; for (const [, h, x0, z0, x1, z1] of this.file.solids as [number, number, number, number, number, number][]) yield [x0, z0, x1, z1, h]; }

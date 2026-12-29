@@ -1,13 +1,12 @@
 /** The modelled part of a sheet as polygons and cuts, for the tools (src/shared/core.ts says it for single places). On a sheet without a band all of this is the rectangle. */
-import { BAND, beyond } from '../../src/shared/core.ts';
-import { WORLD } from '../../src/shared/geo-ref.ts';
+import { BAND, beyond, PIECES } from '../../src/shared/core.ts';
 import { buffer, inter, rect, union, type Line, type Paths } from '../data/streets-geom.ts';
 
 const made = new Map<number, Paths>();
 /** The modelled part grown by m metres. */
 export function corePaths(m: number): Paths {
-  let p = made.get(m); if (p) return p; const box = rect(WORLD.minX - m, WORLD.minZ - m, WORLD.maxX + m, WORLD.maxZ + m);
-  p = BAND ? inter(box, union(...BAND.map((b) => buffer([[...b.line]], b.half + m, 'round')))) : box; made.set(m, p); return p;
+  let p = made.get(m); if (p) return p; const all = PIECES.map((q) => { const box = rect(q.minX - m, q.minZ - m, q.maxX + m, q.maxZ + m); return q.band ? inter(box, union(...q.band.map((b) => buffer([[...b.line]], b.half + m, 'round')))) : box; });
+  p = all.length > 1 ? union(...all) : all[0]!; made.set(m, p); return p;
 }
 
 export interface Piece { pts: Line; cutA: boolean; cutB: boolean }

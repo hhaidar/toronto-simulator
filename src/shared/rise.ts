@@ -13,10 +13,10 @@ import { setValley, VALLEY, valleyNow, type ValleyFile } from './valley.ts';
 import type { Geo } from '../core/geo.ts';
 import { LAND } from './land-box.ts';
 import { cutRungs, frontBody, layLevel, type LevelFront, levelNear, levelled, levelSlope, type LevelBody, spliced, standsLevel } from './level.ts';
-import { LAND_FINE } from './sheets.ts';
+import { LAND_FINE, LAND_GRID } from './sheets.ts';
 
 /** Metres between two heights: of land.json when the new land is on, else of rise.json. */
-export const LAND_CELL = LAND_FINE ? 20 : 160;
+export const LAND_CELL = LAND_GRID ? 20 : 160;
 /** Which of the two is read. */
 export const LAND_PATH = LAND_FINE ? '/data/land.json' : '/data/rise.json';
 /** The same for phones, in fewer and larger pieces. */
@@ -29,7 +29,7 @@ export const landHeights = new Float32Array(Math.ceil((LAND_COLS * LAND_ROWS) / 
 export const landPlanes = new Float32Array((LAND_COLS - 1) * (LAND_ROWS - 1) * 8);
 
 /** public/data/rise.json, made by tools/data/rise.ts. `cm`: centimetres above the shore. */
-export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number>; /** The valley of the Don, on its own sheet. */ valley?: ValleyFile }
+export interface RiseFile { cell: number; cols: number; rows: number; base: number; cm: ArrayLike<number>; /** The valley of the Don, where the map has it. */ valley?: ValleyFile; /** As in land.json, when it was put together from one (joined-land.ts). */ level?: LevelBody[]; fronts?: LevelFront[] }
 /**
  * public/data/land.json, made by tools/data/land.ts. Squares of `block` cells, row by row, are cut in four wherever the land inside is not flat, again and again: `split` holds a bit for
  * each square of more than one cell (1 = cut), four to a letter. `step`: heights in centimetres of the corners of what is left, row by row, each as the difference to the one before.
@@ -56,19 +56,23 @@ export function setLand(file: RiseFile | LandFile | null): void {
   landHeights.fill(0); landPlanes.fill(0); layLevel([], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1); steepest = 0; base = null; if (VALLEY) setValley((file && 'valley' in file && file.valley) || null); if (!file) return;
   if (file.cell !== LAND_CELL || file.cols !== LAND_COLS || file.rows !== LAND_ROWS) { console.warn('the heights of the land belong to another map: it stays flat'); return; }
   base = file.base; if ('split' in file) landHeights.set(joinSquares(file)); else for (let i = 0; i < file.cm.length; i++) landHeights[i] = file.cm[i]! / 100;
-  const named = layLevel('split' in file ? [...(file.level ?? []), ...(file.fronts ?? []).map(frontBody)] : [], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1);
-  for (let j = 0, o = 0; j < LAND_ROWS - 1; j++) for (let i = 0; i < LAND_COLS - 1; i++, o += 8) { const k = j * LAND_COLS + i, a = landHeights[k]!, e = landHeights[k + 1]!, s = landHeights[k + LAND_COLS]!, d = landHeights[k + LAND_COLS + 1]!; landPlanes.set([a, d - s, s - a, named[o >> 3]!, a, e - a, d - e, named[o >> 3]!], o); }
-  findBends(); findWide(); seenX = NaN; steepest = 0; for (let j = 0; j < LAND_ROWS - 1; j++) for (let i = 0; i < LAND_COLS - 1; i++) { const [a, b, c, d] = [0, 1, LAND_COLS, LAND_COLS + 1].map((o) => landHeights[j * LAND_COLS + i + o]!) as [number, number, number, number]; steepest = Math.max(steepest, Math.hypot(b - a, d - b) / LAND_CELL, Math.hypot(d - c, c - a) / LAND_CELL); }
+  const named = layLevel([...(file.level ?? []), ...(file.fronts ?? []).map(frontBody)], LAND_CELL, LAND_COLS - 1, LAND_ROWS - 1);
+  const P = landPlanes; let most = 0;
+  for (let j = 0, o = 0; j < LAND_ROWS - 1; j++) for (let i = 0; i < LAND_COLS - 1; i++, o += 8) {
+    const k = j * LAND_COLS + i, a = landHeights[k]!, e = landHeights[k + 1]!, s = landHeights[k + LAND_COLS]!, d = landHeights[k + LAND_COLS + 1]!, x = d - s, z = s - a, u = e - a, v = d - e; P[o] = P[o + 4] = a; P[o + 1] = x; P[o + 2] = z; P[o + 5] = u; P[o + 6] = v; P[o + 3] = P[o + 7] = named[o >> 3]!;
+    const m = Math.max(u * u + v * v, x * x + z * z); if (m > most) most = m;
+  }
+  findBends(); findWide(); seenX = NaN; steepest = Math.sqrt(most) / LAND_CELL;
 }
 /** The land as it lies now, for another thread. */
-export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: Array.from(landHeights.subarray(0, LAND_COLS * LAND_ROWS), (h) => h * 100), ...(VALLEY ? { valley: valleyNow() ?? undefined } : {}) });
+export const landNow = (): RiseFile => ({ cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base: base ?? 0, cm: landHeights.slice(0, LAND_COLS * LAND_ROWS).map((h) => h * 100), ...(VALLEY ? { valley: valleyNow() ?? undefined } : {}) });
 let steepest = 0, base: number | null = null;
 /** Metres above the sea of height 0 of the land, or null as long as there is none. */
 export const landBase = (): number | null => base;
 /** The steepest slope anywhere, metres per metre: two places that lie d metres apart differ by no more than d times this. */
 export const landSlope = (): number => steepest;
 /** Lowest, highest and steepest of squares of 80 m, for `slopeFrom`. */
-const WIDE = 4, WC = Math.ceil((LAND_COLS - 1) / WIDE), WR = Math.ceil((LAND_ROWS - 1) / WIDE), wide = LAND_FINE ? new Float32Array(WC * WR * 3) : null;
+const WIDE = 4, WC = Math.ceil((LAND_COLS - 1) / WIDE), WR = Math.ceil((LAND_ROWS - 1) / WIDE), wide = LAND_GRID ? new Float32Array(WC * WR * 3) : null;
 function findWide(): void {
   if (!wide) return; for (let q = 0, o = 0; q < WR; q++) for (let p = 0; p < WC; p++, o += 3) {
     let lo = Infinity, hi = -Infinity, st = 0; for (let j = q * WIDE; j <= Math.min((q + 1) * WIDE, LAND_ROWS - 1); j++) for (let i = p * WIDE; i <= Math.min((p + 1) * WIDE, LAND_COLS - 1); i++) { const h = landHeights[j * LAND_COLS + i]!; lo = Math.min(lo, h); hi = Math.max(hi, h); if (i < (p + 1) * WIDE && j < (q + 1) * WIDE && i < LAND_COLS - 1 && j < LAND_ROWS - 1) { const c = (j * (LAND_COLS - 1) + i) * 8; st = Math.max(st, Math.hypot(landPlanes[c + 1]!, landPlanes[c + 2]!), Math.hypot(landPlanes[c + 5]!, landPlanes[c + 6]!)); } }
@@ -104,10 +108,10 @@ const span = (f: number, lo: number, hi: number): [number, number] => { const k0
  * How much the land bends along each piece of each line, of the fine grid: metres that it is off one cell behind the line if it went on as before. Most lines lie in the middle of flat squares.
  * One list per family, row by row like the heights, with a cell more before the first: beyond the grid the heights of its edge go on, so its edge is a bend too.
  */
-const BW = LAND_COLS + 1, bends = LAND_FINE ? [0, 1, 2].map(() => new Float32Array(BW * (LAND_ROWS + 1))) : null;
+const BW = LAND_COLS + 1, bends = LAND_GRID ? [0, 1, 2].map(() => new Float32Array(BW * (LAND_ROWS + 1))) : null;
 function findBends(): void {
-  if (!bends) return; const H = (i: number, j: number): number => landHeights[Math.min(Math.max(j, 0), LAND_ROWS - 1) * LAND_COLS + Math.min(Math.max(i, 0), LAND_COLS - 1)]!;
-  for (let j = -1, o = 0; j < LAND_ROWS; j++) for (let i = -1; i < LAND_COLS; i++, o++) { const a = H(i, j), d = H(i + 1, j + 1), e = H(i + 1, j), s = H(i, j + 1); bends[0]![o] = Math.abs(a + s - H(i - 1, j) - d); bends[1]![o] = Math.abs(a + e - H(i, j - 1) - d); bends[2]![o] = Math.abs(a + d - e - s); }
+  if (!bends) return; const h = landHeights, [A, B, C] = bends as [Float32Array, Float32Array, Float32Array], row = (j: number): number => Math.min(Math.max(j, 0), LAND_ROWS - 1) * LAND_COLS, last = LAND_COLS - 1;
+  for (let j = -1, o = 0; j < LAND_ROWS; j++) for (let i = -1, up = row(j - 1), at = row(j), on = row(j + 1); i < LAND_COLS; i++, o++) { const p = i < 0 ? 0 : i > last ? last : i, q = i + 1 > last ? last : i + 1, a = h[at + p]!, d = h[on + q]!, e = h[at + q]!, s = h[on + p]!; A[o] = Math.abs(a + s - h[at + (i < 1 ? 0 : p === i ? i - 1 : last)]! - d); B[o] = Math.abs(a + e - h[up + p]! - d); C[o] = Math.abs(a + d - e - s); }
 }
 /** How far off the land a triangle may lie, metres, or a function that says so for its three corners: Infinity leaves it whole, for what has a height of its own in the world. */
 export type Slack = number | ((a: number, b: number, c: number) => number);

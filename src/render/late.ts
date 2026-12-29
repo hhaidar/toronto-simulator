@@ -36,7 +36,7 @@ interface Group { batches: Batch[]; lod: number }
 interface Large { of: Batch; layer: number; url: string; x: number; y: number; /** Number among the squares of its texture, and how far away the next sign is that needs it. */ k: number; far: number; placed: boolean; /** Nobody needs it yet. */ asleep?: boolean }
 
 /** Two short sums over the names of the files, which carry a mark of their content. */
-const markOf = (paths: readonly string[]): string => { let a = 5381, b = 0; for (const c of paths.map(at).join()) { a = (a * 33 + c.charCodeAt(0)) >>> 0; b = (b * 131 + c.charCodeAt(0)) >>> 0; } return a.toString(36) + b.toString(36); };
+const markOf = (paths: readonly string[]): string => { let a = 5381, b = 0; for (const c of paths.map((p) => at(p)).join()) { a = (a * 33 + c.charCodeAt(0)) >>> 0; b = (b * 131 + c.charCodeAt(0)) >>> 0; } return a.toString(36) + b.toString(36); };
 const known = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string>; } catch { return {}; /* private window */ } };
 /** What a texture is called on the shelf. */ export const shelfName = (name: string, paths: readonly string[]): string => `${name} ${markOf(paths)}`;
 /** Where the visitor is or will begin. */ const here = { x: 0, y: 0, z: 0 };

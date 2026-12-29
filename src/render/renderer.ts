@@ -131,6 +131,7 @@ export class Renderer {
   private gPass!: pc.RenderPassForward; private fxPass!: pc.RenderPassForward;
   private tone!: pc.RenderPassShaderQuad;
   private shadowTex: pc.Texture[] = []; private shadowCams: pc.Entity[] = [];
+  /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: pc.Texture[] | null = null;
   private shadowH: [pc.Texture, pc.Texture, pc.Texture];
   private sweep = { active: false, step: 0, cur: 0, front: 0, dir: [0, 0, 0] as number[], done: [9, 9, 9] as number[] };
   private prevCam = [0, 0, 0];

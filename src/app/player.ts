@@ -1,4 +1,5 @@
 /** First-person walker with weight: acceleration, stride-synced head motion, jumping, plus a free-flying drone mode. */
+import { kept, outside } from '../shared/core.ts';
 import type * as pc from 'playcanvas';
 import type { HoldKey, MoveMode } from '../ui/api.ts';
 import { WORLD } from '../shared/geo-ref.ts';
@@ -85,7 +86,7 @@ export class Player {
   setMode(m: MoveMode): void {
     if (m === this.mode) return; this.on = this.up = null; this.mx = this.mz = 0;
     if (m === 'fly') { this.vy = 3.5; this.eye = EYE; }
-    if (m === 'walk') { [this.x, this.z] = this.col.free(Math.max(WORLD.minX + 8, Math.min(WORLD.maxX - 8, this.x)), Math.max(WORLD.minZ + 8, Math.min(WORLD.maxZ - 8, this.z))); this.feet = Math.max(this.col.ground(this.x, this.z), this.y - EYE); this.air = true; this.vy = 0; }
+    if (m === 'walk') { [this.x, this.z] = this.col.free(...kept(this.x, this.z, 8)); this.feet = Math.max(this.col.ground(this.x, this.z), this.y - EYE); this.air = true; this.vy = 0; }
     this.mode = m;
   }
 
@@ -167,7 +168,7 @@ export class Player {
   /** After the vehicles have moved: whoever stands on one, or is climbing it, goes along and turns with it. True if so. */
   carry(dt: number): boolean {
     const o = this.up && this.up.b.id >= 0 ? this.up.b : this.on; if (!o || this.mode !== 'walk') return false; const m = this.col.mover(o.id), edge = 7;
-    if (!m || (m.y > -2 && (m.x < WORLD.minX + edge || m.x > WORLD.maxX - edge || m.z < WORLD.minZ + edge || m.z > WORLD.maxZ - edge))) { this.on = this.up = null; this.air = true; this.inside = false; this.vx = this.vz = this.vy = this.mx = this.mz = 0; return false; }
+    if (!m || (m.y > -2 && outside(m.x, m.z) > -edge)) { this.on = this.up = null; this.air = true; this.inside = false; this.vx = this.vz = this.vy = this.mx = this.mz = 0; return false; }
     if (this.up) this.hauled(); else { const x = m.x + m.c * o.x + m.s * o.z, z = m.z - m.s * o.x + m.c * o.z; if (dt > 0) { this.mx = (x - this.x) / dt; this.mz = (z - this.z) / dt; } this.x = x; this.z = z; if (this.inside) this.mx = this.mz = 0; else this.feet = m.y + o.y; }
     let a = (m.yaw ?? 0) - this.faced; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI; this.yaw += a; this.sYaw += a; this.faced = m.yaw ?? 0; this.y = this.feet; return true;
   }

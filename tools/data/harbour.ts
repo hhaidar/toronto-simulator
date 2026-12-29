@@ -11,10 +11,11 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { Clipper, ClipType, FillRule } from 'clipper2-ts';
 import { AROUND, edges, within } from '../../src/shared/around.ts';
-import { BAND, beyond } from '../../src/shared/core.ts';
+import { BAND, beyond, PIECES } from '../../src/shared/core.ts';
 import { toWorld, WORLD } from '../../src/shared/geo-ref.ts';
 import { corePaths } from '../lib/core.ts';
-import { DOWNTOWN, downtown } from '../../src/shared/sheets.ts';
+import { DOWNTOWN, downtown, EAST, EAST_X } from '../../src/shared/sheets.ts';
+import { bakedJson } from '../lib/read.ts';
 import { VALLEY } from '../../src/shared/valley.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { readOsm, type Area, type Tags } from './harbour-osm.ts';
@@ -24,12 +25,12 @@ const ROOT = join(import.meta.dir, '../..'), OUT = process.argv.includes('--out'
 const C = { Water: 0, Grass: 1, Wood: 2, Meadow: 3, Sand: 4, Paved: 5, Road: 6, Homes: 7, Town: 8, Works: 9, Rail: 10, Path: 11, Marsh: 12, Lawn: 13, Roof: 14, Tarmac: 15 } as const;
 const { wide: WIDE, fine: FINE } = AROUND, FINE_BOX = edges(FINE), PBF = `${ROOT}/data/raw/osm/Toronto.osm.pbf`;
 /** The square, and the strip around it for which the street data is still complete. */
-const RIM = 60, HOLE = [WORLD.minX - RIM, WORLD.minZ - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM] as const;
+const RIM = 60, SQUARE = EAST ? PIECES[0]! : WORLD, HOLE = [SQUARE.minX - RIM, SQUARE.minZ - RIM, SQUARE.maxX + RIM, SQUARE.maxZ + RIM] as const;
 const t0 = performance.now(), log = (s: string) => console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(5)} s  ${s}`);
 
 const KEYS = ['landuse', 'natural', 'leisure', 'aeroway', 'highway', 'railway', 'building', 'man_made', 'amenity', 'power', 'waterway'];
 const osm = readOsm(PBF, [WIDE[0], WIDE[1], WIDE[0] + WIDE[2] * WIDE[3], WIDE[1] + WIDE[2] * WIDE[4]], (t, k) => (k === 'n' ? t.natural === 'tree' || t.highway === 'street_lamp' || !!t['seamark:type'] || t.aeroway === 'gate' || t.aeroway === 'parking_position' : KEYS.some((q) => q in t)));
-const streets = JSON.parse(await Bun.file(baked('streets.json')).text()) as StreetsFile, horizon = JSON.parse(await Bun.file(baked('horizon.json')).text()) as { blocks: { outer: number[] }[] };
+const streets = await bakedJson<StreetsFile>('streets.json'), horizon = JSON.parse(await Bun.file(baked('horizon.json')).text()) as { blocks: { outer: number[] }[] };
 log(`${osm.ways.length} ways, ${osm.areas.length} areas, ${osm.points.length} points`);
 
 // ---- outlines of the land ------------------------------------------------------------------------------------------
@@ -73,13 +74,17 @@ function byMap(): Dry {
   const thin = (r: number[], closed: boolean): number[] => { if (closed) return simplify(r, near(r[0]!, r[1]!) ? 1.2 : 12, true); const out: number[] = []; let run: number[] = [], was = near(r[0]!, r[1]!); for (let i = 0; i < r.length; i += 2) { const now = near(r[i]!, r[i + 1]!); run.push(r[i]!, r[i + 1]!); if (now === was && i < r.length - 2) continue; out.push(...simplify(run, was ? 1.2 : 12, false).slice(out.length ? 2 : 0)); run = [r[i]!, r[i + 1]!]; was = now; } return out; };
   const [shore, ...rest] = readOsm(PBF, [-1e6, -1e6, 1e6, 1e6], (t, k) => k === 'r' && t.natural === 'water' && t.name === 'Lake Ontario').areas[0]!.rings.sort((a, b) => b.length - a.length) as [number[], ...number[][]];
   const own = AROUND.own ? [rect(...AROUND.own)] : [], all = clip(ClipType.Union, clip(ClipType.Difference, [north(thin(eastward(shore), false)), ...rest.map((r) => thin(r, true)).filter((r) => r.length > 5)], own), own.length ? clip(ClipType.Difference, own, [lake.outer, ...(lake.holes ?? [])]) : [], FillRule.NonZero);
-  // The mouth of the Don, its new valley and the channels of the port are no part of the lake on the map: without this they would be painted onto the land, with a dam between them and the water of the sheet.
-  if (VALLEY) { const wet = [...osm.areas, ...osm.ways.filter((w) => w.closed).map((w): Area => ({ tags: w.tags, rings: [w.pts] }))].filter((q) => q.tags.natural === 'water' && /^(river|canal|harbour|basin)?$/.test(q.tags.water ?? '') && q.rings.some((r) => r.some((v, i) => !(i & 1) && within(FINE_BOX, v, r[i + 1]!)))); for (const q of wet) { const cut = q.rings; if (cut.reduce((t, r) => t + areaOf(r), 0) ** 2 > 400 ** 2) all.splice(0, all.length, ...clip(ClipType.Difference, all, cut, FillRule.NonZero)); } log(`${wet.length} waters beside the lake`); }
-  // the ground is drawn as rings without holes, and the square may lie in the middle of it: so it comes in two halves
-  const land = [rect(-FAR, -FAR, 0, FAR), rect(0, -FAR, FAR, FAR)].flatMap((half) => unholed(clip(ClipType.Difference, clip(ClipType.Intersection, all, [half]), hole()))).filter((r) => areaOf(r) > 60);
-  return { main: all, isles: all.filter((r) => areaOf(r) > 0 && areaOf(r) < 3e7), land };
+  if (VALLEY) channels(all); return { main: all, isles: all.filter((r) => areaOf(r) > 0 && areaOf(r) < 3e7), land: halved(all) };
 }
-const { main, isles, land } = DOWNTOWN ? bySurvey() : byMap();
+/** The mouth of the Don, its new valley and the channels of the port are no part of the lake on the map: without this they would be painted onto the land, with a dam between them and the water of the sheet. */
+function channels(all: number[][], from = -Infinity): void {
+  const wet = [...osm.areas, ...osm.ways.filter((w) => w.closed).map((w): Area => ({ tags: w.tags, rings: [w.pts] }))].filter((q) => q.tags.natural === 'water' && /^(river|canal|harbour|basin)?$/.test(q.tags.water ?? '') && box(q.rings[0]!)[2] > from && q.rings.some((r) => r.some((v, i) => !(i & 1) && within(FINE_BOX, v, r[i + 1]!)))); for (const q of wet) { const cut = q.rings; if (cut.reduce((t, r) => t + areaOf(r), 0) ** 2 > 400 ** 2) all.splice(0, all.length, ...clip(ClipType.Difference, all, cut, FillRule.NonZero)); } log(`${wet.length} waters beside the lake`);
+}
+/** The ground is drawn as rings without holes, and the square may lie in the middle of it: so it comes in two halves. */
+function halved(all: number[][]): number[][] { return [rect(-FAR, -FAR, 0, FAR), rect(0, -FAR, FAR, FAR)].flatMap((half) => unholed(clip(ClipType.Difference, clip(ClipType.Intersection, all, [half]), hole()))).filter((r) => areaOf(r) > 60); }
+/** Around the city and the valley together: the shore of the survey, as the streets of the city have it, and beyond their eastern end the mouth of the Don and the channels of the port from the map. */
+function byBoth(): Dry { const { main, isles } = bySurvey(), all = [...main]; channels(all, EAST_X); return { main: all, isles, land: [...halved(all), ...isles.filter((h) => { const b = box(h); return !(b[0] > HOLE[0] && b[2] < HOLE[2] && b[3] < HOLE[3]) && Math.abs(areaOf(h)) > 60; })] }; }
+const { main, isles, land } = EAST ? byBoth() : DOWNTOWN ? bySurvey() : byMap();
 log(`${land.length} pieces of land, largest ${land.map((r) => Math.abs(areaOf(r)) / 1e6).sort((a, b) => b - a).slice(0, 4).map((v) => v.toFixed(2))} km²`);
 
 // ---- land cover ----------------------------------------------------------------------------------------------------
@@ -154,7 +159,7 @@ maps.forEach((m, k) => { for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; 
 const file = png(PW, PH, pic); await Bun.write(`${OUT}/harbour.png`, file); log(`picture ${PW} × ${PH}, ${(file.length / 1024).toFixed(0)} KB`);
 
 // ---- things that stand on the land ---------------------------------------------------------------------------------
-const mid = (r: number[]) => { const b = box(r); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as const; }, inHole = (x: number, z: number) => x > HOLE[0] && x < HOLE[2] && z > HOLE[1] && z < HOLE[3] && beyond(x, z) < RIM;
+const mid = (r: number[]) => { const b = box(r); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as const; }, inHole = (x: number, z: number) => (EAST || (x > HOLE[0] && x < HOLE[2] && z > HOLE[1] && z < HOLE[3])) && beyond(x, z) < RIM;
 const inRing = (r: number[], x: number, z: number) => { let c = false; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if (r[i + 1]! > z !== r[k + 1]! > z && x < ((r[k]! - r[i]!) * (z - r[i + 1]!)) / (r[k + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
 const dm = (v: number) => Math.round(v * 10);
 /** Keeps the corners that matter; tolerance in metres. */
@@ -178,8 +183,8 @@ for (const { r, t } of downtown(roofs)) { // (the other sheets have no harbour: 
   let q = simplify(r, a < 400 ? 0.5 : 1, true); if (q.length < 6) continue; if (areaOf(q) > 0) { const e: number[] = []; for (let i = q.length - 2; i >= 0; i -= 2) e.push(q[i]!, q[i + 1]!); q = e; }
   buildings.push([kind, dm(h), dm(q[0]!), dm(q[1]!), ...q.slice(2).map((v, i) => dm(v) - dm(q[i & 1]!))]);
 }
-const flat = (list: { x: number; z: number }[]) => list.sort((p, q) => p.z - q.z || p.x - q.x).flatMap((p) => [dm(p.x), dm(p.z)]), near = (p: { x: number; z: number }) => (DOWNTOWN ? p.z > 200 && p.x > -5400 && p.x < 5800 : within(AROUND.trees, p.x, p.z)) && !inHole(p.x, p.z);
-const trees = flat(osm.points.filter((p) => p.tags.natural === 'tree' && near(p))), lamps = flat(osm.points.filter((p) => p.tags.highway === 'street_lamp' && near(p) && (DOWNTOWN || within(FINE_BOX, p.x, p.z))));
+const flat = (list: { x: number; z: number }[]) => list.sort((p, q) => p.z - q.z || p.x - q.x).flatMap((p) => [dm(p.x), dm(p.z)]), near = (p: { x: number; z: number }) => (DOWNTOWN && !EAST ? p.z > 200 && p.x > -5400 && p.x < 5800 : within(AROUND.trees, p.x, p.z)) && !inHole(p.x, p.z);
+const trees = flat(osm.points.filter((p) => p.tags.natural === 'tree' && near(p))), lamps = flat(osm.points.filter((p) => p.tags.highway === 'street_lamp' && near(p) && (EAST ? p.z > 200 : DOWNTOWN || within(FINE_BOX, p.x, p.z))));
 /** Width, then points. */
 const piers = osm.ways.filter((w) => w.tags.man_made === 'pier' && !w.closed && near({ x: w.pts[0]!, z: w.pts[1]! })).map((w) => [dm(Number(w.tags.width) || 2.2), ...simplify(w.pts, 0.4, false).map(dm)]), decks = osm.ways.filter((w) => w.tags.man_made === 'pier' && w.closed && near({ x: w.pts[0]!, z: w.pts[1]! })).map((w) => simplify(w.pts, 0.4, true).map(dm)).filter((r) => r.length > 5);
 const runways = downtown(osm.ways).filter((w) => w.tags.aeroway === 'runway' && !w.closed && w.tags.disused !== 'yes' && w.tags.abandoned !== 'yes').map((w) => ({ name: w.tags.ref ?? '', width: Number(w.tags.width) || 45, pts: simplify(w.pts, 1, false).map(dm) }));
@@ -191,8 +196,8 @@ const lanes = osm.ways.filter((w) => w.tags.highway && WIDTH[w.tags.highway] && 
   const wd = Math.min(Number(w.tags.width) || WIDTH[w.tags.highway!]!, 14), sf = w.tags.surface ?? '', k = /wood|boardwalk/.test(sf) ? 2 : /gravel|sand|ground|dirt|unpaved|earth|grass|woodchips/.test(sf) || w.tags.highway === 'track' || (w.tags.highway === 'path' && !sf) ? 3 : wd < 4.2 ? 1 : 0, q = simplify(w.pts, 0.25, false).map(dm); return [k, dm(wd), q[0]!, q[1]!, ...q.slice(2).map((v, i) => v - q[i]!)]; });
 const buoys = at2((t) => /^buoy/.test(t['seamark:type'] ?? '')).flatMap(([x, z, t]) => [x, z, /lateral/.test(t['seamark:type']!) ? 1 : 0]), moorings = at2((t) => t['seamark:type'] === 'mooring').flatMap(([x, z]) => [x, z]);
 /** What the bank looks like at each corner: 0 cut edge without a bank, 1 wall, 2 piled rock, 3 beach, 4 a slope down to the floor of the Don Valley, where it goes on beyond the modelled band. */
-const slope = (x: number, z: number): boolean => !!BAND && Math.abs(beyond(x, z) - RIM) < 2;
-const cut = (r: number[], i: number) => { const x = r[i]!, z = r[i + 1]!; return (DOWNTOWN ? Math.abs(x) > 6999 || z < LB[1] - 900 : Math.abs(x) < 0.02 || Math.max(HOLE[0] - x, x - HOLE[2], HOLE[1] - z, z - HOLE[3]) > 4500) || Math.abs(x - HOLE[0]) < 0.6 || Math.abs(x - HOLE[2]) < 0.6 || Math.abs(z - HOLE[1]) < 0.6 || Math.abs(z - HOLE[3]) < 0.6; };
+const slope = (x: number, z: number): boolean => !!BAND && Math.abs(beyond(x, z) - RIM) < 2 && (!EAST || x > EAST_X + 1);
+const cut = (r: number[], i: number) => { const x = r[i]!, z = r[i + 1]!; return (EAST && (Math.abs(x) < 0.02 || Math.abs(beyond(x, z) - RIM) < 0.6)) || (DOWNTOWN ? Math.abs(x) > 6999 || z < LB[1] - 900 : Math.abs(x) < 0.02 || Math.max(HOLE[0] - x, x - HOLE[2], HOLE[1] - z, z - HOLE[3]) > 4500) || Math.abs(x - HOLE[0]) < 0.6 || Math.abs(x - HOLE[2]) < 0.6 || Math.abs(z - HOLE[1]) < 0.6 || Math.abs(z - HOLE[3]) < 0.6; };
 const outlines = land.map((r0) => { const huge = Math.abs(areaOf(r0)) > 5e7, r = huge ? r0 : simplify(r0, 0.35, true), ccw = areaOf(r) < 0 ? r : (() => { const e: number[] = []; for (let i = r.length - 2; i >= 0; i -= 2) e.push(r[i]!, r[i + 1]!); return e; })();
   const bank: number[] = []; for (let i = 0; i < ccw.length; i += 2) { const x = ccw[i]!, z = ccw[i + 1]!; if (slope(x, z)) { bank.push(4); continue; } if (cut(ccw, i)) { bank.push(0); continue; } let sand = 0, hard = 0; for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, c = coverAt(x + Math.cos(a) * 9, z + Math.sin(a) * 9); if (c === C.Sand) sand++; if (c === C.Paved || c === C.Road || c === C.Works || c === C.Town || c === C.Roof) hard++; } bank.push(sand > 1 ? 3 : hard > 2 || (DOWNTOWN && x > -2520 && x < -1080 && z < 1420 && z > 1080) ? 1 : 2); }
   return { p: ccw.map(dm), bank: bank.join('') }; });

@@ -2,7 +2,7 @@
 import { WORLD } from '../shared/geo-ref.ts';
 import { VIADUCT_X, banked } from '../shared/rail.ts';
 import { cutToLand, landStops } from '../shared/rise.ts';
-import { LAND_FINE } from '../shared/sheets.ts';
+import { LAND_GRID } from '../shared/sheets.ts';
 import { type GroundData, K } from './ground.ts';
 import { rounder } from './slivers.ts';
 
@@ -42,5 +42,5 @@ const PAVED = new Set<number>([K.Walk, K.Plaza, K.Lot]);
 export function layGround<G extends Laying>(g: G): G & { tiles: Tile[] } {
   const v = g.vertices, whole = new Uint8Array(v.length / 6); for (let i = 0; i < g.firm.length; i += 2) whole.fill(1, g.firm[i]!, g.firm[i + 1]!);
   /** The bed runs on over the viaduct, which stands on the land. */ const placed = (a: number, b: number, c: number): boolean => !!whole[a] && !!whole[b] && !!whole[c] && (!ALONE.has(v[a * 6 + 5]!) || (v[a * 6]! + v[b * 6]! + v[c * 6]! < VIADUCT_X * 3 && !banked(v[a * 6]!, v[a * 6 + 2]!)));
-  const cut = cutToLand(v, 6, LAND_FINE ? rounder(v, 6, g.indices) : g.indices, (a, b, c) => (placed(a, b, c) ? Infinity : ALONE.has(v[a * 6 + 5]!) ? 0.005 : PAVED.has(v[a * 6 + 5]!) ? 0.0013 : 0.002)), sorted = inTiles(cut.v, cut.idx), paint = bentPaint(g.marks, g.markCount); return { ...g, firm: [], vertices: cut.v, indices: sorted.idx, tiles: sorted.tiles, marks: paint.data, markCount: paint.count };
+  const cut = cutToLand(v, 6, LAND_GRID ? rounder(v, 6, g.indices) : g.indices, (a, b, c) => (placed(a, b, c) ? Infinity : ALONE.has(v[a * 6 + 5]!) ? 0.005 : PAVED.has(v[a * 6 + 5]!) ? 0.0013 : 0.002)), sorted = inTiles(cut.v, cut.idx), paint = bentPaint(g.marks, g.markCount); return { ...g, firm: [], vertices: cut.v, indices: sorted.idx, tiles: sorted.tiles, marks: paint.data, markCount: paint.count };
 }

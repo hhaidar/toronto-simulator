@@ -6,7 +6,8 @@ import type { Texture } from 'playcanvas';
 import type { Packer } from '../render/bc.ts';
 import { spent } from '../render/gpu.ts';
 import { late as lateOnes, seenFrom, type Late } from '../render/late.ts';
-import { at } from '../shared/at.ts';
+import { at, partAt } from '../shared/at.ts';
+import { type Half, HALVES } from '../shared/halves.ts';
 import { unpacked } from '../shared/bundle.ts';
 import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
@@ -14,6 +15,7 @@ import { hire, inTurn } from '../shared/room.ts';
 import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
 import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
+import { joinRays, joinSites, joinTops, type Site } from '../world/joined-site.ts';
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
 import { adopt, type PackedGeo } from '../world/pack.ts';
 import { stow } from '../world/shelf.ts';
@@ -23,18 +25,20 @@ import { landNow } from '../shared/rise.ts';
 import { surfaceNames } from '../world/metro-surfaces.ts';
 import { PEOPLE, peopleOf, picturesOf, readManifest, type PeopleAssets, type PersonParts } from '../world/people-assets.ts';
 
+/** A worker for the whole map, or for one part of it. */
+const workerOf = (path: string, h: Half | null): string => (h?.part ? partAt(path, h.part) : at(path));
 /** The largest jobs take turns on tablets too. */
 const HEAVY = ['trees', 'vehicles', 'signs', 'people', 'edges', 'bvh'];
 /** `early` hears what a job tells before it is done. */
-function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early?: (e: never) => void): Promise<T> {
-  const work = () => start<T>(job, arg, transfer, early);
+function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early?: (e: never) => void, /** the part of the map in whose metres it works */ half: Half | null = null): Promise<T> {
+  const work = () => start<T>(job, arg, transfer, early, half);
   // The map waits for outlines via a port. Sending those must never depend on another queued job.
   if (job === 'map') return inTurn(work);
   return HEAVY.includes(job) ? inTurn(work, true) : work();
 }
-function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void): Promise<T> {
+function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void, half: Half | null = null): Promise<T> {
   return new Promise((ok, fail) => {
-    const w = hire(withDevice(at('/workers/build.js')), { type: 'module' }), end = () => w.terminate();
+    const w = hire(withDevice(workerOf('/workers/build.js', half)), { type: 'module' }), end = () => w.terminate();
     w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); };
     w.onerror = (e) => { end(); fail(new Error(`${job} worker: ${e.message}`)); }; w.postMessage({ job, arg, page: document.baseURI }, transfer);
     if (job === 'people') void lineFree('pictures').then(() => w.postMessage({ go: true })); // it gets ready, but its files are the largest and wait for their turn
@@ -57,29 +61,38 @@ export function adoptTrees(r: { trees: PackedTree[]; mats: readonly Mat[] }): Pa
 /** A station of the subway, dug in the background. */
 export const dig = (station: MetroStation): Promise<DugStation> => run<DugStation>('metro', { station, names: surfaceNames(), land: landNow() }).catch((err: unknown) => { console.warn(`${station.name} is dug on the main thread:`, err); return digStation(station, surfaceNames()); });
 
-/** So many workers build the landmarks beside the one with the city. */ const SHARES = LEAN ? 0 : 2;
 type FromSite = { /** Where no signs of the map may hang: landmarks bring their own. */ rings?: number[][]; site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
+/** What light can hit, as it goes to the chip: piece after piece. */ export type Rays = ReturnType<typeof joinRays>;
 /**
- * The city as it stands, built in the background. `all`: with the stairs of the stations that are not finished. `site` and `rays`, what light can hit, define their materials; `rays` comes first (on phones
- * after `site`), `top` a little later. Should a worker fail, the page runs the same file itself.
+ * The city as it stands, built in the background: each part of the map by workers of its own, all of them at the same time. `all`: with the stairs of the stations that are not finished. `site` and `rays`,
+ * what light can hit, define their materials; `rings` comes first, `top` last.
  */
-export function prepareSite(all: boolean): { site: Promise<PackedSite & { ids: Uint16Array }>; rays: Promise<Bvh>; top: Promise<PackedTop>; rings: Promise<number[][]> } {
+export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<Rays>; top: Promise<PackedTop>; rings: Promise<number[][]> } {
+  const parts = HALVES.map((h) => raise(h, all)), site = Promise.all(parts.map((p) => p.site)).then(joinSites); site.catch(() => {});
+  const rays = Promise.all([site, ...parts.map((p) => p.rays)] as const).then(([s, ...t]) => joinRays(t as Bvh[], s.from)), top = Promise.all([site, ...parts.map((p) => p.top)] as const).then(([s, ...t]) => joinTops(t as PackedTop[], s.from)); for (const p of [rays, top]) p.catch(() => {});
+  return { site, rays, top, rings: Promise.all(parts.map((p) => p.rings)).then((r) => r.flat()) };
+}
+/** One part of it. `rays` comes first (on phones after `site`), `top` a little later. Should a worker fail, the page runs the same file itself, or, for a part of a larger map, has another worker do all of it. */
+function raise(half: Half, all: boolean): { site: Promise<PackedSite & { ids: Uint16Array }>; rays: Promise<Bvh>; top: Promise<PackedTop>; rings: Promise<number[][]> } {
+  const SHARES = LEAN ? 0 : half.valley ? 1 : 2; // (the valley has few landmarks)
   const wait = <T>() => { let ok!: (v: T) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }; // (whoever waits for it hears it)
-  const site = wait<PackedSite>(), rings = wait<number[][]>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), laid = wait<LaidGround | null>(), file = at('/workers/site.js'), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
+  const site = wait<PackedSite>(), rings = wait<number[][]>(), top = wait<PackedTop>(), rays = wait<PackedRays>(), shares = wait<PackedShare[]>(), laid = wait<LaidGround | null>(), file = workerOf('/workers/site.js', half), hired: Worker[] = [], had: PackedShare[] = []; let alone = false;
   const hear = (m: FromSite): void => { if (m.rings) rings.ok(m.rings); else if (m.rays) rays.ok(m.rays); else if (m.site) { site.ok(m.site); if (alone || !SHARES) { shares.ok([]); laid.ok(null); } } else if (m.top) top.ok(m.top); else if (m.share && had.push(m.share) === SHARES) shares.ok(had); else if (m.laid) laid.ok(m.laid); };
-  const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [rings, site, top, rays, shares, laid]) q.no(err); }); };
+  const fail = (e: Error): void => { if (alone) return; alone = true; for (const w of hired) w.terminate(); if (half.part) { console.warn('built once more, by a single worker:', e); again(); return; } console.warn('the city is built on the main thread:', e); void (import(file) as Promise<{ build(all: boolean, tell: typeof hear, lean: boolean): Promise<void> }>).then((m) => m.build(all, hear, LEAN)).catch((err: Error) => { for (const q of [rings, site, top, rays, shares, laid]) q.no(err); }); };
+  /** This part of the map by itself is another sheet than that of the page, which therefore cannot build it. */
+  const again = (): void => { const w = hire(withDevice(file), { type: 'module' }), no = (err: Error): void => { w.terminate(); for (const q of [rings, site, top, rays, shares, laid]) q.no(err); }; w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (data.error) return no(new Error(data.error)); hear(data); if (data.top) w.terminate(); }; w.onerror = (err) => no(new Error(`site worker: ${err.message}`)); w.postMessage({ page: document.baseURI, all, lean: LEAN, shares: [] } satisfies Order); };
   const start = (order: Order, transfer: Transferable[]): void => { const w = hire(withDevice(file), { type: 'module' }); hired.push(w); w.onmessage = ({ data }: MessageEvent<FromSite & { error?: string }>) => { if (alone) return; if (data.error) { fail(new Error(data.error)); return; } hear(data); if (data.top || data.laid || (data.share && !data.share.lays)) w.terminate(); }; w.onerror = (e) => fail(new Error(`site worker: ${e.message}`)); w.postMessage(order, transfer); };
   const page = document.baseURI, ways = Array.from({ length: SHARES }, () => new MessageChannel()); start({ page, all, lean: LEAN, shares: ways.map((c) => c.port1) }, ways.map((c) => c.port1)); ways.forEach(({ port2 }, k) => start({ page, k, of: SHARES, port: port2 }, [port2]));
-  const lods = (l: { lods: PackedGeo[] }[]) => l.flatMap((q) => q.lods), name = (marks: PackedLandmark[], more: (PackedGeo | null)[], mats: readonly Mat[]): Uint16Array => { const ids = adopt([...marks.flatMap((m) => [m.geo, m.far, ...lods(m.pieces)]), ...more].filter((g) => !!g), mats); for (const m of marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!; return ids; };
+  const lods = (l: { lods: PackedGeo[] }[]) => l.flatMap((q) => q.lods), name = (marks: PackedLandmark[], more: PackedGeo[], mats: readonly Mat[]): Uint16Array => { const ids = adopt([...marks.flatMap((m) => [m.geo, m.far, ...lods(m.pieces)]), ...more], mats); for (const m of marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!; return ids; };
   const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {});
   return { rings: rings.p, top: top.p, rays: sorted, site: Promise.all([site.p, shares.p, laid.p]).then(([s, others, ground]) => {
     if (ground) Object.assign(s.ground, ground);
-    const ids = name(s.marks, [...lods(s.tops), ...lods(s.express.parts), ...lods(s.tiles), s.leds, s.names], s.mats); for (const o of others) name(o.marks.map((m) => m[1]), [], o.mats);
+    const ids = name(s.marks, [...lods(s.tops), ...lods(s.express.parts), ...lods(s.tiles), ...lods(s.leds), ...lods(s.names)], s.mats); for (const o of others) name(o.marks.map((m) => m[1]), [], o.mats);
     if (others.length) s.marks = others.flatMap((o) => o.marks).sort((a, b) => a[0] - b[0]).map((m) => m[1]); [...s.failed, ...others.flatMap((o) => o.failed)].forEach((f) => console.warn('left out:', f)); return Object.assign(s, { ids }); }) };
 }
 
-/** How far every spot is from a kerb and from a wall, worked out in the background. */
-export const measureEdges = (kerbs: EdgeRings, walls: EdgeRings): Promise<Uint16Array> => run<Uint16Array>('edges', [kerbs, walls]).catch((err: unknown) => { console.warn('distances to kerbs are worked out on the main thread:', err); return edgeMap(kerbs, walls); });
+/** How far every spot of a part of the map is from a kerb and from a wall, worked out in the background. */
+export const measureEdges = (kerbs: EdgeRings, walls: EdgeRings, half: Half): Promise<Uint16Array> => run<Uint16Array>('edges', [kerbs, walls], [], undefined, half).catch((err: unknown) => { if (half.part) throw err; console.warn('distances to kerbs are worked out on the main thread:', err); return edgeMap(kerbs, walls); });
 
 /** The city sorted for ray tracing, in the background. `ids`: what the materials are called here. */
 function sortPrims(prims: Float32Array<ArrayBuffer>, ids: Uint16Array): Promise<Bvh> {

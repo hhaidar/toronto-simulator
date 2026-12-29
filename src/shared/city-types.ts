@@ -99,6 +99,7 @@ export interface BuildingsFile {
   attribution: string;
   buildings: BuildingRec[];
   shops: ShopRec[];
+  /** On a map that is put together from two (joined.ts): how many of each belong to the first of them. */ seam?: { buildings: number; shops: number };
 }
 
 export type RoadClass = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'residential' | 'service' | 'pedestrian';

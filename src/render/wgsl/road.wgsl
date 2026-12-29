@@ -9,11 +9,12 @@ const K_ROAD: u32 = 0u; const K_WALK: u32 = 1u; const K_PLAZA: u32 = 2u; const K
 const K_KERB: u32 = 6u; const K_DECK: u32 = 7u; const K_BALLAST: u32 = 8u; const K_POOL: u32 = 9u; const K_QUAY: u32 = 10u; const K_OUTER: u32 = 11u; const K_SIDE: u32 = 12u; const K_TRACK: u32 = 13u; const K_RETAIN: u32 = 14u; const K_SAND: u32 = 15u;
 const K_FLANK: u32 = 16u; const K_GIRT: u32 = 17u; const K_INNER: u32 = 18u; const K_COPING: u32 = 19u; const K_UNDER: u32 = 20u;
 #include "world"
+#include "part"
 #include "concrete"
 var edges: texture_2d<f32>;
 var edgesSampler: sampler;
 /** Metres to the nearest kerb (x: positive on the pavement, negative on the road, -2 = further in) and to the nearest wall (y). 10 = far. */
-fn edgeAt(p: vec2f) -> vec2f { return textureSampleLevel(edges, edgesSampler, worldUV(p), 0.0).xy; }
+fn edgeAt(p: vec2f) -> vec2f { return textureSampleLevel(edges, edgesSampler, (p - PART_AT - PART_MIN) / PART_SIZE, 0.0).xy; }
 
 // ---- relief ---------------------------------------------------------------------------------------------------------
 // Surface normals here are in a space with x = east and y = NORTH (-Z), as photographed normal maps have it. lean() brings a slope
@@ -51,9 +52,10 @@ fn tiltOf(id: u32, k: f32) -> vec2f { return (vec2f(hash1(id, 31u), hash1(id, 32
 /** s, t = metres from the middle and along; rail = metres from the nearest rail of all tracks (negative between the two rails); other = how far into the crossing road (1 = its kerb, at most 1.3). */
 struct RoadAt { s: f32, half_: f32, t: f32, end: f32, info: u32, seg: u32, inter: f32, tramS: f32, tramT: f32, rail: f32, dir: vec2f, other: f32 }
 
-fn roadAt(p: vec2f) -> RoadAt {
+fn roadAt(place: vec2f) -> RoadAt {
+  let p = place - PART_AT;
   var r = RoadAt(0.0, 1e3, 0.0, 1e3, 0u, 0xffffffffu, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3);
-  let at = worldCell(p); if (at < 0) { return r; }
+  let at = partCell(p); if (at < 0) { return r; }
   let cell = segCells[at]; var best = 1.3; var second = 1.3;
   for (var i = 0u; i < cell.y; i++) {
     let si = segIdx[cell.x + i]; let g = segs[si]; let ab = g.b - g.a; let L = max(length(ab), 1e-3); let d = ab / L; let ap = p - g.a; let t = dot(ap, d); let s = dot(ap, vec2f(-d.y, d.x));
@@ -70,8 +72,9 @@ fn roadAt(p: vec2f) -> RoadAt {
 struct Deck { r: RoadAt, j: f32, bent: u32, old: f32 }
 var<private> gDeck: Deck;
 /** `y` = height of the road, which tells roads apart that run above each other. The lists are made in src/world/viaduct-lines.ts. Beyond the strip they cover there are none; there the road goes on as x does. */
-fn deckAt(p: vec2f, y: f32) -> Deck {
-  var D = Deck(RoadAt(p.y, 1e3, p.x, 60.0, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3), 1e3, 0u, yearsAt(p.x));
+fn deckAt(place: vec2f, y: f32) -> Deck {
+  let p = place - PART_AT;
+  var D = Deck(RoadAt(p.y, 1e3, p.x, 60.0, 0u, 0u, 0.0, 1e3, 0.0, 1e3, vec2f(1.0, 0.0), 1.3), 1e3, 0u, yearsAt(place.x));
   let at = vec2i(floor((p - DECK_AT) / DECK_CELL)); if (at.x < 0 || at.y < 0 || at.x >= DECK_W || at.y >= DECK_H) { return D; }
   let cell = segCells[arrayLength(&segCells) - u32(DECK_W * DECK_H) + u32(at.y * DECK_W + at.x)]; var best = 5.0;
   for (var i = 0u; i < cell.y; i++) {
@@ -532,7 +535,7 @@ fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
   let dry = select(0.22, 0.75, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0)); let mown = 0.93 + 0.14 * smoothstep(-0.25, 0.25, sin(p.x * 3.4 + 0.3 * vnoise(p * 0.2))); let clover = smoothstep(0.55, 0.75, fbm2(p * 0.9 + 31.0));
   let patchy = fbm2(p * 0.11); var c = mix(vec3f(0.066, 0.122, 0.024), vec3f(0.165, 0.142, 0.056), sat(dry * (0.35 + 1.1 * patchy))) * mown; c = mix(c, vec3f(0.040, 0.102, 0.022), clover * 0.55); c *= 0.62 + 0.72 * fbm2(p * 0.7);
   // (the lawns of the university and of Queen's Park are looked after, the one of King's College Circle most of all)
-  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN));
+  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN && !valleyHere(p)));
   if (TENDED.z > 0.0) { bare *= smoothstep(0.95, 1.1, length((p - TENDED.xy) / max(TENDED.zw, vec2f(1.0)))); } return vec4f(c, bare);
 }
 /** The slopes and the floor of the Don Valley are nobody's lawn: rough grass that yellows in the sun, below the trees old leaves, earth and what grows in the shade. e.y < 0: that far under the trees. */

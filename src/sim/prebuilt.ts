@@ -2,6 +2,7 @@
  * The slow part of the simulation: lanes, footpaths, places to stay. A worker (src/workers/build.ts) lays them out while the
  * main thread raises the city. All of it is plain numbers, so it is handed over without being copied.
  */
+import type { Thicket } from '../shared/thicket.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import type { PatiosFile } from '../shared/patios-types.ts';
 import { layBays, type Bays } from './bays.ts';
@@ -24,7 +25,7 @@ export function layRoads(streets: StreetsFile): Roads {
   const trams = tramRoutes(streets); return { road, trams, rails: railRoutes({ ...streets, rail: throughRails(streets) }), net: new Net(streets, road, trams) };
 }
 /** What also needs to know where walls stand. */
-export function layPaths(streets: StreetsFile, roads: Roads, seed: number, solid: readonly number[][], fronts?: Fronts, patios?: PatiosFile | null, thicket?: ArrayBuffer | null): Prebuilt {
+export function layPaths(streets: StreetsFile, roads: Roads, seed: number, solid: readonly number[][], fronts?: Fronts, patios?: PatiosFile | null, thicket?: Thicket): Prebuilt {
   const walk = new Walk(streets, roads.net, new Signals(streets, roads.net, seed), patios ? [...solid, ...patios.solid] : solid, fronts, thicket); return { ...roads, walk, posts: new Posts(walk, seed, fronts, patios), doors: fronts?.doors ?? null, bays: fronts ? layBays(streets, roads.net, walk, fronts.doors, patios?.decks) : null };
 }
 

@@ -6,6 +6,7 @@
  * Every step everything that touches is solved together: tyres, vehicles, walls. So nothing creeps, trembles or sinks into something else. While nobody pushes anything there is only a
  * look round once a frame.
  */
+import { outside } from '../shared/core.ts';
 import type { Collider } from '../app/collide.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
@@ -217,7 +218,7 @@ export class Shove {
   private go(l: Slide, h: number): void { const b = l.b, x = b.x, z = b.z, yaw = b.yaw; b.x += b.vx * h; b.z += b.vz * h; this.turnTo(b, yaw + b.w * h); if (b.vx || b.vz || b.w) { const n = this.barred(l); if (n > l.wet) { b.x = x; b.z = z; this.turnTo(b, yaw); b.vx = b.vz = b.w = 0; } else l.wet = n; } }
   /** How much of it is over water, the railway in its cut, or the end of the world. */
   private barred(l: Slide): number {
-    const b = l.b, C = this.city.collider, D = l.discs; let n = 0; for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, up = C.sky?.up(x, z, b.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && C.ground(x, z) < -1) || x < WORLD.minX + 9 || x > WORLD.maxX - 9 || z < WORLD.minZ + 9 || z > WORLD.maxZ - 9) n++; } return n;
+    const b = l.b, C = this.city.collider, D = l.discs; let n = 0; for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, up = C.sky?.up(x, z, b.y), k = up ? K.Road : C.surface(x, z); if (k === K.Quay || k === K.Outer || k === K.Ballast || k === K.Retain || (!up && C.ground(x, z) < -1) || outside(x, z) > -9) n++; } return n;
   }
   /** Two that are inside each other: whoever ran into the other one goes back, unless there is a wall behind. */
   private part(p: Pair): void {

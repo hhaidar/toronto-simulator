@@ -11,7 +11,7 @@ import type { PlantMesh } from '../models/plants/kit.ts';
 import { STUFF } from '../models/plants/kit.ts';
 import { AVENUE, BEDS, BENTWAY_BEDS, BENTWAY_SHRUBS, depthIn, KERBED, planterAt, SHRUBS, soilAt, TAKEN } from '../models/landmarks/beds.ts';
 import { ROW1, ROW2, ROW3, ROW4 } from '../shared/bentway-ground.ts';
-import { DOWNTOWN, downtown, NORTHERN, SHEET } from '../shared/sheets.ts';
+import { DOWNTOWN, downtown, EAST, NORTHERN, SHEET } from '../shared/sheets.ts';
 import { POT, POTS } from '../models/landmarks/square-seats.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
@@ -158,7 +158,7 @@ export function lookRound(s: StreetsFile, b: BuildingsFile, seed: number, fences
   // hedges of the map, clipped, in pieces of a metre
   for (const [x0, z0, x1, z1] of (fences?.hedges ?? []) as [number, number, number, number][]) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L)), ux = (x1 - x0) / (L || 1), uz = (z1 - z0) / (L || 1), h = hash2(Math.round(x0 / 40), Math.round(z0 / 40)), kind = h < 0.5 ? 'yew' : 'privet'; for (let i = 0; i < n; i++) { const d = ((i + 0.5) * L) / n, x = x0 + ux * d, z = z0 + uz * d; if (paths.at(x, z) || solid.at(x, z)) continue; g.put(kind, x, z, Math.atan2(-uz, ux) + (R.next() < 0.5 ? Math.PI : 0), Math.max(0.6, L / n) * 1.02, (0.9 + 0.25 * h) * R.range(0.985, 1.015)); g.block(x, z, 0.45); } }
   const stick: Stick = (kind, x, y, z, yaw, size, turn) => g.put(kind, x, z, yaw, size, 1, (((Math.max(1, Math.min(255, Math.round((turn / Math.PI) * 127) + 128)) << 24) >>> 0) + 0xffffff) >>> 0, G + y);
-  climb(b, solid, R, stick); greenWalls(new Rand(9157), stick); drape(DRAPES, stick); climbLandmarks([...northern(UOFT_IVY, ivyMoved), ...(SHEET.id === 'city' ? OWN_IVY : [])], stick);
+  climb(b, solid, R, stick); greenWalls(new Rand(9157), stick); drape(DRAPES, stick); climbLandmarks([...northern(UOFT_IVY, ivyMoved), ...(SHEET.id === 'city' || EAST ? OWN_IVY : [])], stick);
   // tubs on the squares, baskets under the old lamps: neighbours carry the same colours
   for (const [id, x, z, yaw] of s.furniture) if (id === 'planter') { const block = Math.floor(hash2(Math.round(x / 75), Math.round(z / 75)) * 64), c = Math.cos(yaw), n = Math.sin(yaw), at = (kind: string, u: number, v: number, turn: number, size: number, tint: number, y = 0.5): void => g.put(kind, x + c * u + n * v, z - n * u + c * v, yaw + turn, size, R.range(0.93, 1.07), tint, G + y), one = PAINT.summer[block % 6]!, two = PAINT.summer[(block * 5 + 2) % 6]!, vine = PAINT.vine[(block >> 2) % 4]!;
     at('urn', 0, 0, R.next() * 6.283, R.range(0.88, 1.05), PAINT.canna[(block >> 1) % 4]!); for (let k = 0; k < 4; k++) { const a = k * 1.5708; at('annual', Math.sin(a + 0.785) * 0.42, Math.cos(a + 0.785) * 0.42, R.next() * 6.283, R.range(0.72, 0.84), k & 1 ? one : two); at('trail', -Math.sin(a) * 0.58, -Math.cos(a) * 0.58, a, 1, vine, 0.56); } }
