@@ -30,7 +30,7 @@ export interface CarDef {
   /** z → edge extents [inboard, down], and how much these two are smoothed. */ edgeIn: V2[]; edgeDown: V2[]; edgeSoft?: number;
   fan: ShellDef['fan'];
   /** Rounding at cowl, header. */ cowl?: number; header?: number;
-  /** Optional extra relief. */ relief?: { side?(z: number, y: number): number; top?(x: number, z: number): number; front?(x: number, y: number): number; rear?(x: number, y: number): number };
+  /** Optional extra relief. */ relief?: { side?(z: number, y: number): number; top?(x: number, z: number): number; /** On the roof, where `top` is for hood and deck. */ roof?(x: number, z: number): number; front?(x: number, y: number): number; rear?(x: number, y: number): number };
 }
 
 export interface CarShell { shell: Shell; def: CarDef; creaseY(z: number): number; beltY(z: number): number; screenY(x: number, z: number): number; archY: number; /** Height of the lower character line. */ swageY?(z: number): number }
@@ -95,6 +95,7 @@ export function carShell(c: CarDef): CarShell {
     const r = over ? ramp(over[0], over[1], z) : 0; // how much of a rear window this is
     let cab = smin(screenY(x, z), roof.at(z + (r && r * c.back!.bow * x * x)) - c.roofCrown * (1 - r) * x * x, kHead);
     if (bk) cab = smin(cab, bk(z + c.back!.bow * x * x), kBack);
+    if (rel.roof) cab += rel.roof(x, z);
     return smax(low, cab, kCowl);
   };
   const bow = (b: V2, x: number) => x * x * (b[0] + b[1] * x * x);

@@ -26,6 +26,12 @@ export const VAN: CarDef = {
   fan: { x: 0.5, zf: -2.4, zr: 2.52, rf: 0.5, rr: 0.5 }, header: 0.15,
 };
 
+/** What is pressed into the sheet metal of the flanks (z, y from, z, y to) and stands up on the roof (x), and how wide the slopes at their edges are: those catch the light. Only near, where the edges have lines of their own in the mesh, and one halfway down, where it is steepest: without that the light would not see the slope. */
+const PANELS = [[-0.43, 1.38, 0.65, 2.1], [0.87, 1.38, 2.58, 2.1]] as const, RIBS = [0.14, 0.4, 0.65], SLOPE = 0.045, RIB = [0.024, 0.046, -0.5, 2.66] as const;
+const PRESSED: CarDef = { ...VAN, relief: {
+  side(z, y) { let d = 0; for (const [z0, y0, z1, y1] of PANELS) { const a = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + 0.1, b = Math.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + 0.1, out = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b)) - 0.1; d -= 0.02 * ramp(0, -SLOPE, out); } return d; },
+  roof(x, z) { let h = 0; for (const c of RIBS) h += 0.014 * ramp(RIB[1], RIB[0], Math.abs(Math.abs(x) - c)); return h * ramp(RIB[2], RIB[2] + 0.12, z) * ramp(RIB[3], RIB[3] - 0.12, z); },
+} };
 export function vanNose(b: Body, p: Patch, side: Side, bumper: number = VM.trim): void {
   const near = b.lod === 0, far = b.lod === 2, s = b.s, F = (l: V2[]) => b.front(l), E = -0.08, cy = (u: number) => b.crestU(u);
   // unpainted bumper, wide grille above it, tall lamps sweeping back
@@ -84,13 +90,16 @@ export const VAN_LOOK: Look = {
     // rubbing strip and sill
     if (b.lod < 2) for (const [z0, z1] of [[-1.46, -0.61], [-0.57, 1.2], [2.22, 2.42]] as const) p.region({ poly: S([[z0, 0.6], [z1, 0.6], [z1, 0.7], [z0, 0.7]]), mat: VM.trim, inset: near ? -0.01 : 0, wall: VM.trim });
     if (!near) return;
-    // pressed panels, sliding door with its rail on the kerb side
-    for (const [z0, z1] of side > 0 ? [[-0.44, 0.64], [0.9, 2.56]] : [[-0.44, 0.7], [0.9, 2.56]]) p.region({ poly: S(rounded([[z0!, 1.36], [z1!, 1.36], [z1!, 2.1], [z0!, 2.1]], 0.07, 0.05)), mat: b.paint, inset: 0.012, wall: b.paint });
+    // edges of the pressed panels, sliding door with its rail on the kerb side
+    for (const [z0, y0, z1, y1] of PANELS) for (const d of [0, SLOPE / 2, SLOPE]) { const l = rounded([[z0 + d, y0 + d], [z1 - d, y0 + d], [z1 - d, y1 - d], [z0 + d, y1 - d]], 0.1 - d, 0.05); p.line(S([...l, l[0]!])); }
     if (side > 0) {
       shut(p, S([[-0.53, 0.4], [-0.53, 2.22], [-0.47, 2.27], [0.68, 2.27], [0.74, 2.22], [0.74, 0.46], [0.68, 0.4], [-0.53, 0.4]]), 0.008);
       p.region({ poly: S([[0.75, 1.19], [2.5, 1.19], [2.5, 1.215], [0.75, 1.215]]), mat: VM.gap, inset: 0.012, wall: VM.gap });
     } else { flap(b, p, -0.36, 0.98, 0.19, 0.19, b.paint); shut(p, S([[0.8, 0.42], [0.8, 2.3]]), 0.006); }
   },
+};
+const NEAR: Look = { ...VAN_LOOK, def: PRESSED,
+  over(b, p) { const [a, w, z0, z1] = RIB, Z = [z0, z0 + 0.12, 0.1, 0.6, 1.1, 1.6, 2.1, z1 - 0.12, z1]; for (const c of RIBS) { for (const o of [-w, -(a + w) / 2, -a, a, (a + w) / 2, w]) p.line(Z.map((z) => [c + o, z])); for (const z of [z0, z0 + 0.12, z1 - 0.12, z1]) p.line([-w, -a, a, w].map((o) => [c + o, z])); } },
 };
 const lod1 = (b: Body) => b.lod === 1;
 
@@ -146,7 +155,7 @@ export const VAN_TRIM: Trimmings = {
   plateF: 0.56, plateR: 0.84, sink: -0.004, wipers: { z0: -1.94, bow: 0.22, x: [[-0.74, 0.25], [-0.02, 0.75]], blade: [0.7, 0.6] },
 };
 export function van(lod: number): Geo {
-  const g = new Geo(), b = buildBody(VAN_LOOK, lod, g), skin = g.idx.length;
+  const g = new Geo(), b = buildBody(lod ? VAN_LOOK : NEAR, lod, g), skin = g.idx.length;
   wheels(b, g, VAN_WHEEL);
   trimmings(b, g, { ...VAN_TRIM, sink: 1, handles: { z: [-0.74, -0.38], up: 0.05, mat: VM.trim } });
   doors(b, g); // (before the cabin doors, which are missing from afar: every level counts its moving parts in the same order)
