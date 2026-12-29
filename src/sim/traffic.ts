@@ -561,7 +561,7 @@ export class Traffic {
     let hold = n.kind[E] === CONN || n.len[E]! < 60 ? this.beyond(v, V) : INF;
     const p = n.xhS[E] === n.xhS[E + 1] ? INF : this.people(v, E, s);
     if (p < INF) { hold = Math.min(hold, base + Math.max(p, s)); if (p - s < 12) this.ring(v); }
-    if (this.shuts && !this.warn[v]) hold = Math.min(hold, this.short(v, V));
+    if (this.shuts && !this.warn[v]) hold = Math.min(hold, this.short(v, V)); if (this.grid?.zones.size) hold = Math.min(hold, base + this.grid.clear(v, E, s, this.gapTo[v]!));
     if (n.kind[E] === CONN) {
       if (!this.commit[v]) {
         const rank = this.rankOf(v, E);
@@ -674,7 +674,7 @@ export class Traffic {
     for (let a = this.enAhead[this.vNew[v]!]!; a >= 0; a = this.enAhead[a]!) { const w = this.enV[a]!; if (w === v || (v === this.urgent && this.passes(v, w))) continue; const d = this.odo[w]! - this.enBase[a]! - this.len[w]! - s; this.closer(v === this.urgent && this.give[w] ? this.pullOut(v, d) : d, w); const q = this.enAhead[a]!; if (!this.enGhost[a] && (q < 0 || !this.enGhost[q])) break; }
     // a lane change in progress: mind the old lane as well
     const g = this.ghost[v]!;
-    if (g >= 0 && this.wait[v]! < (this.grid ? 90 : 6) /* (in gridlock everybody stands that long, and the old lane gets on as well) */) { const a = this.enAhead[g]!; if (a >= 0 && this.enV[a] !== v) { const w = this.enV[a]!, d = this.odo[w]! - this.enBase[a]! - this.len[w]! - (this.odo[v]! - this.enBase[g]!); if (this.latA[v] !== 0 && Math.abs(this.latA[v]!) - Math.abs(this.lateral(v, this.odo[v]! + Math.max(0, d)) - this.bias[v]!) < (this.wid[v]! + this.wid[w]!) / 2 + 0.35) this.closer(d, w); } }
+    if (g >= 0 && this.wait[v]! < (this.grid && v !== this.urgent ? 90 : 6) /* (in gridlock everybody stands that long, and the old lane gets on as well) */) { const a = this.enAhead[g]!; if (a >= 0 && this.enV[a] !== v) { const w = this.enV[a]!, d = this.odo[w]! - this.enBase[a]! - this.len[w]! - (this.odo[v]! - this.enBase[g]!); if (this.latA[v] !== 0 && Math.abs(this.latA[v]!) - Math.abs(this.lateral(v, this.odo[v]! + Math.max(0, d)) - this.bias[v]!) < (this.wid[v]! + this.wid[w]!) / 2 + 0.35) this.closer(d, w); } }
     const sl = this.sideLead[v]!;
     if (sl >= 0 && this.alive[sl]) {
       const on = this.el[sl]!, N = this.route[v * RT]!;
@@ -862,6 +862,8 @@ export class Traffic {
     const c = this.ctx; if (this.tram[v]! >= 0) { if (c.clock > this.hooted) this.hoot(v); return; } if (this.sore[v]! > 0 && c.clock - this.hurt[v]! < 3.5) { this.sore[v] = Math.max(this.sore[v]!, 8); return; }
     this.sore[v] = 11 + 15 * (1 - this.care[v]!); this.hurt[v] = c.clock; this.rage[v] = 0; if (this.type[v] === VT.Cyclist) { c.ring(this.x[v]!, this.z[v]!, 0); return; } this.honks[v] = 2 + ((this.id[v]! >>> 3) % 3); this.horn[v] = c.clock + 0.12 + 0.3 * this.care[v]!;
   }
+  /** Who has gone out into the distant traffic and come back has another number. The one of that make and paint which is closest to a place, by its number, if there is one within r; or 0. */
+  alike(type: number, tint: number, x: number, z: number, r: number): number { let id = 0; for (let v = 0; v < this.hi; v++) { if (!this.alive[v] || !this.came[v] || this.type[v] !== type || this.tint[v] !== tint) continue; const d = hypot(this.x[v]! - x, this.z[v]! - z); if (d < r) { r = d; id = this.id[v]!; } } return id; }
   /** How traffic goes within `r` metres of a place, streetcars and bikes left out: km/h on average, the share of those that stand, and how many there are. */
   going(x: number, z: number, r: number): { kmh: number; still: number; cars: number } {
     let sum = 0, still = 0, cars = 0; for (let v = 0; v < this.hi; v++) { if (!this.alive[v] || this.tram[v]! >= 0 || this.type[v] === VT.Cyclist || Math.hypot(this.fx[v]! - x, this.fz[v]! - z) > r) continue; cars++; sum += this.vel[v]!; if (this.vel[v]! < 0.3) still++; }

@@ -1,12 +1,14 @@
 /**
  * What the screen under the tilde key does (src/app/backstage.ts), without a page. Vehicles: from many places on the pavement, looking anywhere, in ordinary traffic and in gridlock, does one of each kind come into sight, beside the card,
  * clear of everything solid, of people and of all others, and does nobody drive into it afterwards? Events: is there a place for each of them from where one sees it, does it begin there, and does the next one begin when one is called for in the middle of another?
- * And does nobody stand in the way of what one has come to see, and how long does one wait for it, at one hour of the day or at several?
- *   bun tools/sim/backstage.ts [place,place = kingwest,dundas] [--times 60] [--only on|off] [--list]   or   --events [strong,star,premier,mayor,chair] [--hours 10,14,18]   (exit code 1 if something is wrong)
+ * And does nobody stand in the way of what one has come to see, and how long does one wait for it, at one hour of the day or at several? The way back: is whoever sat in a car in that very car again, and is there no second one of it?
+ *   bun tools/sim/backstage.ts [place,place = kingwest,dundas] [--times 60] [--only on|off] [--list]   or   --events [strong,star,premier,mayor,chair] [--hours 10,14,18]   or   --back   (exit code 1 if something is wrong)
  */
 import '../lib/flat-canvas.ts';
 import { Backstage } from '../../src/app/backstage.ts';
 import { Collider } from '../../src/app/collide.ts';
+import { Driving } from '../../src/drive/driving.ts';
+import { CARS } from '../../src/drive/specs.ts';
 import { Director } from '../../src/app/director.ts';
 import { K } from '../../src/world/ground.ts';
 import { ENCOUNTER_PLACES } from '../../src/shared/encounter-places.ts';
@@ -16,7 +18,8 @@ import { Encounters } from '../../src/world/encounters.ts';
 import { Knocked } from '../../src/world/knocked.ts';
 import { packGeo } from '../../src/world/pack.ts';
 import { peopleOf, readManifest, readParts } from '../../src/world/people-assets.ts';
-import { DIMS } from '../../src/sim/types.ts';
+import { looksOf } from '../../src/sim/own.ts';
+import { DIMS, VT } from '../../src/sim/types.ts';
 import { Rand } from '../../src/sim/util.ts';
 import { AREAS, env, load } from './town.ts';
 
@@ -42,7 +45,25 @@ const rings = new Map<number, number[]>(), cellOf = (x: number, z: number): numb
 const inside = (r: number[], x: number, z: number): boolean => { let on = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) on = !on; return on; };
 const near = (sim: any, o: any, by: number): string[] => { const v = sim.vehicles, me: Box = o, out: string[] = []; for (let i = 0; i < v.count; i++) { if (v.id[i] === o.id || Math.abs(v.x[i] - o.x) > 16 || Math.abs(v.z[i] - o.z) > 16 || Math.abs(v.y[i] - o.y) > 2) continue; const d = deep(me, boxOf(v, i)); if (d > by) out.push(`type ${v.type[i]}, ${d.toFixed(2)} m deep, ${v.speed[i].toFixed(1)} m/s`); } return out; };
 
-if (!has('--events')) for (const place of places) for (const on of only ? [only === 'on'] : [false, true]) {
+/** Into a car, somewhere else for a while, and back; time goes on as in Simulation.frame. */
+if (has('--back')) for (const [what, on, pace, stops, stay] of [['traffic', false, 1, [[150, 40]], 3], ['traffic', true, 1, [[60, 0]], 30], ['traffic', false, 0, [[150, 40], [150, -60]], 4], ['parked', false, 1, [[450, 20]], 3], ['asked for', false, 1, [[200, 0]], 3]] as const) {
+  let n = 0, two = 0, other = 0, none = 0, off = 0, into = 0; for (const place of what === 'parked' ? ['kingwest'] : ['kingwest', 'dundas', 'spadina']) {
+    const [X, Z] = AREAS[place]!, sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }) as any, e = env(17), t = sim.traffic, a = app(sim, { x: X, z: Z, yaw: 0 }), man = a.player, cam = { x: X, y: 1.7, z: Z, yaw: 0.6 }, hands = { right: 0, ahead: 0, hand: true, horn: false, out: false, view: false, soft: false }; let now = 1, stir = 0; sim.stairs(S.stairs); sim.gridlock(on);
+    Object.assign(man, { frozen: false, aboard: -1, wheel: () => ({ ...hands }), ride() {}, board(yaw: number) { man.mode = 'drive'; man.yaw = yaw; } }); const D = (a.drive = new Driving({ collider: C, docked: [], interior: null, sim, cut: () => {} } as any, man)), arrive = a.arrive; a.arrive = (q: any) => { man.mode = 'walk'; arrive(q); }; a.go = (q: any) => { D.eject(); a.arrive(q); }; let lx = X, lz = Z;
+    const frame = (): void => { const live = now ? 1 / 60 : stir ? (stir--, 1 / 60) : 0; if (now) stir = 0; D.update(1 / 60, e); const o = D.own; if (o) { man.x = o.x; man.z = o.z; } if (Math.hypot(man.x - lx, man.z - lz) > 90) stir = 20; lx = cam.x = a.state.x = man.x; lz = cam.z = a.state.z = man.z; sim.setPlayer(o ? 1e6 : man.x, o ? 1e6 : man.z); sim.update(live || 1e-6, cam, e); }, pass = (s: number): void => { for (let f = 0; f < s * 60; f++) frame(); }; pass(8);
+    for (let k = 0; k < 4; k++) {
+      now = 1; D.eject(); for (let i = sim.own.list.length - 1; i >= 0; i--) sim.own.drop(i); const P = sim.parked, slot = Math.floor((P.count * (k + 0.5)) / 4), row = what === 'parked'; /* (few park in the middle of downtown at this hour) */ a.arrive({ x: row ? P.x[slot] : X + (k % 2) * 30, z: row ? P.z[slot] : Z + (k >> 1) * 30, yaw: 0 }); pass(4); let id = 0, best = 90; const take = (x: number, z: number, i: number): void => { const d = Math.hypot(x - man.x, z - man.z); if (d < best) { best = d; id = i; } };
+      if (what === 'traffic') for (let v = 0; v < t.hi; v++) { if (t.alive[v] && CARS[t.type[v]] && t.type[v] !== VT.Taxi && t.vel[v] < 0.1 && sim.takeover.can(t.id[v])) take(t.x[v], t.z[v], t.id[v]); } else if (what === 'parked') for (let q = 0; q < P.n; q++) { const i = P.shown[q]; if (CARS[P.type[i]]) take(P.x[i], P.z[i], (0x80000000 | i) >>> 0); } else { a.stage.ride(a.stage.rides[0].id, 'any', false, 0); const o = sim.own.list.at(-1); if (o) id = o.id; }
+      const o = !id ? null : what === 'traffic' ? sim.relieve(id) : what === 'parked' ? sim.own.take(id & 0x7fffffff) : sim.relieve(id); if (!o) continue; man.x = o.x; man.z = o.z; D.board(o); pass(1); const { type, tint } = o, at = [o.x, o.z] as const, where = `${place} ${what}, type ${type}`; now = pace; n++;
+      for (const [x, z] of stops) { a.stage.note(); a.go({ x: at[0] + x, z: at[1] + z, yaw: 0 }); pass(stay); } for (let q = 0; q < stops.length; q++) { a.stage.back(); if (q < stops.length - 1) pass(1); }
+      const mine = D.own as any; for (let f = 0; f < 3; f++) frame(); const V = sim.vehicles; if (!mine) { none++; wrong(`${where}: back without a car`); continue; } if (mine.type !== type || mine.tint !== tint) { other++; wrong(`${where}: in another car`); } if (Math.hypot(mine.x - at[0], mine.z - at[1]) > 20) { off++; wrong(`${where}: ${Math.hypot(mine.x - at[0], mine.z - at[1]).toFixed(0)} m away from there`); }
+      for (let i = 0; i < V.count; i++) if (V.id[i] !== mine.id && ((V.type[i] === type && V.tint[i] === tint && Math.hypot(V.x[i] - mine.x, V.z[i] - mine.z) < 120) || looksOf(V.id[i]) === looksOf(mine.id))) { two++; wrong(`${where}: another one of it ${Math.hypot(V.x[i] - mine.x, V.z[i] - mine.z).toFixed(1)} m away`); } const l = near(sim, mine, 0.1); if (l.length) { into++; wrong(`${where}: put into somebody (${l.join('; ')})`); }
+    }
+  }
+  console.log(`${what}${on ? ', gridlock' : ''}${pace ? '' : ', the city stands still'}, ${stops.map((q) => Math.hypot(q[0], q[1]).toFixed(0)).join(' and ')} m away for ${stay} s: ${n} times back; without a car ${none}, in another one ${other}, somewhere else ${off}, two of it ${two}, in somebody ${into}`); if (n < 4) wrong(`${what}: only ${n} times`);
+}
+
+if (!has('--events') && !has('--back')) for (const place of places) for (const on of only ? [only === 'on'] : [false, true]) {
   const [X, Z] = AREAS[place]!, r = new Rand(11 + X), sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }) as any, e = env(17), cam = { x: X, y: 1.7, z: Z, yaw: 0 }; sim.stairs(S.stairs); sim.gridlock(on); for (let f = 0; f < 60; f++) sim.update(DT, cam, e);
   const none = new Map<string, number>(), asked = new Map<string, number>(); let came = 0, far = 0, most = 0, lane = 0, took = 0, slow = 0, aside = 0;
   for (let k = 0; k < times; k++) {
@@ -60,7 +81,7 @@ if (!has('--events')) for (const place of places) for (const on of only ? [only 
   }
   const list = [...none].map(([k, n]) => `${k} ${n} of ${asked.get(k)}`).join(', '); console.log(`${place.padEnd(11)} ${on ? 'gridlock' : 'as usual'}: ${came} of ${times} came, ${(far / Math.max(1, came)).toFixed(0)} m away on average and ${most.toFixed(0)} m at most, ${lane} on the road, ${aside} times they were turned to it, ${(took / times).toFixed(1)} ms each, ${slow.toFixed(0)} at most${list ? `; no room for: ${list}` : ''}`); if (came < times * 0.93) wrong('too often there is no room');
 }
-else {
+else if (has('--events')) {
   // one after the other at every place they have, each called for in the middle of the last one, as somebody does who presses one button after the other
   const which = arg('--events', 'strong,star,premier,mayor,chair').split(','), dir = new URL('../../public/assets/encounters/', import.meta.url).href, from = { dir: '', at: (p: string) => dir + p.replace('people.json', 'strong.json') }, m = await readManifest(from), assets = peopleOf(m, await readParts(m, from), from), rows = new Float32Array(assets.bones * 12);
   const body = { own: { assets, person: assets.people[0] }, destroy() {}, draw() {}, place: () => rows } as any, crowd = { twin: () => null, dress() {}, gestures: { ask: () => true }, assets: { people: [] } } as any, floats = new Float32Array(64), shelf: any = { floats, uints: new Uint32Array(floats.buffer), poke() {}, stray() {}, hides: () => false, setDynamic() {} };

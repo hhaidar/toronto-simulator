@@ -63,7 +63,7 @@ export class Far {
   /** Is there room in the records for a change of lane that takes its time? (Elements have to fit into fourteen bits; on a larger map people change lanes at once.) */ readonly sways: boolean;
   /** The lane that somebody is still on the way over from, and since when. */ private readonly over: Int32Array; private readonly overT: Float64Array;
   /** Who was handed over last; per detailed vehicle the lane of ours, + 1, at the end of which it was. */ private handed = -1; private readonly gate: Int32Array;
-  /** Those who have just gone over to the detailed simulation, if the city stands still or in gridlock: see CitySim.untangle. */ readonly arrived: number[] = []; private halt = false;
+  /** Those who have just gone over to the detailed simulation, if the city stands still or in gridlock: see CitySim.untangle, which empties the list once per picture. */ readonly arrived: number[] = []; private halt = false;
   /** Told about buses that change over. */ onBus: ((by: number) => void) | null = null;
 
   /** Gridlock: share of a full street that those further away get, because there is not room for everybody. */ private fit = 1; private packedNear = 0; private packedFar = 0;
@@ -202,6 +202,11 @@ export class Far {
   // ------------------------------------------------------------------------------------------------ streetcars
 
   /** One more on piece k of line q, front bumper s metres along it. */
+  /** Those out here have no numbers: of that make and paint the one that is closest to a place goes, if there is one within r. Somebody else has it now (app/backstage.ts). */
+  withdraw(type: number, tint: number, x: number, z: number, r: number): void {
+    const n = this.net; let hit = -1; for (let i = 0; i < this.hi; i++) { const l = this.lane[i]!; if (l < 0 || this.type[i] !== type || this.tint[i] !== tint || hypot(n.cx[l]! - x, n.cz[l]! - z) > n.cr[l]! + r) continue; const p = n.p0[l]! + clamp(Math.round(this.s[i]! / n.ds[l]!), 0, n.pn[l]! - 1), d = hypot(n.X[p]! - x, n.Z[p]! - z); if (d < r) { r = d; hit = i; } }
+    if (hit >= 0) this.remove(hit);
+  }
   /** Takes away the cars where a streetcar is about to stand, front at s. */ private vacate(e: number, s: number, room: number): void { for (let i = this.rear[e]!, up = -1; i >= 0; i = up) { up = this.ahead[i]!; if (this.line[i]! < 0 && this.s[i]! > s - TRAM_LEN - room && this.s[i]! - this.len[i]! < s + room) this.remove(i); } }
   addTram(q: number, k: number, s: number, v: number): void {
     const l = this.net.lines[q]!, e = l.el[k]!; this.vacate(e, s, 0.5); const i = this.add(e, s, v, TRAM, 0, k > 0 ? l.el[k - 1]! : -1, l.el[k + 1] ?? -1); if (i < 0) return; this.line[i] = q; this.piece[i] = k; this.rails.push(i); this.berth(i, s + 3);
@@ -367,7 +372,7 @@ export class Far {
   call(l: number): void { for (const m of this.side(l)) if (this.owner[m] === 1) this.toNear(m); }
   /** Where the city stands still nobody moves, comes or goes, but whoever goes on in it must not get to streets that are still ours: they change hands as quickly as ever. */
   update(dt: number): void {
-    const halt = (this.halt = dt > 0 && still(dt)), beat = halt ? 0 : BEAT; if (!this.ctx.quiet) this.arrived.length = 0; this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * looking(dt)) / BEAT)); this.strays(); this.runTrams(halt);
+    const halt = (this.halt = dt > 0 && still(dt)), beat = halt ? 0 : BEAT; this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * looking(dt)) / BEAT)); this.strays(); this.runTrams(halt);
     for (let q = 0; q < many; q++) {
       const l = this.lanes[this.cursor]!; if (++this.cursor >= N) { this.cursor = 0; const old = this.close; this.close = this.nextClose; this.nextClose = old; old.length = 0; this.closeLack = 1 - this.closeHas / Math.max(1, this.closeWant); this.closeWant = this.closeHas = 0; this.all = this.sum; this.sum = 0; this.fits(); const near = tr.count - tr.trams - this.bikes, room = this.budget - this.bikes * 0.6; this.reach = clamp(this.reach + (near > room ? -9 : near < room * 0.88 ? 4 : 0), NEAR, FAR); }
       this.pull(l); this.settle(l, false); if (this.owner[l] !== 1) { this.nextClose.push(l); this.closeWant += this.most(l); this.closeHas += tr.elN[l]!; this.stuck[l] = this.standing(l) ? this.stuck[l]! + beat : Math.max(0, this.stuck[l]! - 4 * beat); tr.need[l] = clamp((this.want(l) + 0.6) / (tr.elN[l]! + 0.6), 0.3, 3); continue; }

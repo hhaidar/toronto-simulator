@@ -7,10 +7,10 @@ import { ENCOUNTER_PLACES, type EncounterPlace } from '../shared/encounter-place
 import { deriveEnv, Season } from '../shared/env.ts';
 import { PURRARI_SHARE } from '../shared/paint.ts';
 import { SHEET } from '../shared/sheets.ts';
-import type { Paint, Ride, Said, Show, StageApi } from '../ui/api.ts';
+import type { Paint, Ridden, Ride, Said, Show, StageApi } from '../ui/api.ts';
 import type { Ground } from '../sim/berths.ts';
 import { ikea } from '../sim/darwin.ts';
-import type { Own } from '../sim/own.ts';
+import { isOwn, looksOf, type Own } from '../sim/own.ts';
 import { DIMS, VT } from '../sim/types.ts';
 import { BIKES, CARS } from '../drive/specs.ts';
 import { NewsChopper } from '../world/chopper.ts';
@@ -64,13 +64,13 @@ const SCENES: readonly Scene[] = [
 /** Hours between the change of the clock and the time at which nobody would come any more, or not yet. */ const SOON = 0.25, LATE = 0.75;
 /** So far around somebody one counts how traffic goes, m. */ const NEAR = 300;
 /** So many places are tried before it is said that nothing comes of it. */ const TRIES = 3;
-/** Metres: whoever is put at a wheel farther away than this is somewhere else, and may want to go back. */ const ELSEWHERE = 90;
+/** Metres: whoever is put at a wheel farther away than this is somewhere else, and may want to go back. */ const ELSEWHERE = 90; /** From so far away one would know a car again. */ const KNOWN = 150;
 const NOWHERE = (r: Ride): string => `No room for ${one(called(r))} here. Try a wider street.`;
 /** Of half the picture's width: so far from its edge, and from the card, both ends of a vehicle are when one sees it. And how far above or below the middle it may be, in radians. */ const EDGE = 0.03, TILT = 0.36;
 /** Light from a street lamp on the face of whoever sits in a bin: where there is less nobody would see it. And how dark it is when it comes, from 0 to 1. */ const BRIGHT = 0.08, DUSK = 0.6;
 /** Seconds that the helicopter has been on its way already when it shows nowhere: somebody waits for it. */ const AHEAD = 45;
 
-/** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean; /** On the tour: where it began. */ before: Simulation['before']; /** The number of the vehicle somebody sat in, or 0, and whether it came from here. */ car: number; ours: boolean }
+/** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean; /** On the tour: where it began. */ before: Simulation['before']; /** The number of the vehicle somebody sat in that stays the same whoever has it (looksOf in sim/own.ts), or 0, and whether it came from here. */ car: number; ours: boolean }
 interface Look { x: number; z: number; yaw: number; pitch: number }
 
 export class Backstage implements StageApi {
@@ -148,16 +148,21 @@ export class Backstage implements StageApi {
   // --- the way back
   begin(): void { this.trail.length = 0; }
   /** Called before every jump to another place. */
-  note(sky = false): void { const s = this.sim; if (!this.ready) return; const tour = s.player.mode === 'tour', o = s.drive.own; this.trail.push({ name: tour ? 'the tour' : s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky, before: tour ? s.before : null, car: o?.id ?? 0, ours: !!o && this.mine.has(o.id) }); if (this.trail.length > 20) this.trail.shift(); }
+  note(sky = false): void { const s = this.sim; if (!this.ready) return; const tour = s.player.mode === 'tour', o = s.drive.own; this.trail.push({ name: tour ? 'the tour' : s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky, before: tour ? s.before : null, car: o ? looksOf(o.id) : 0, ours: !!o && this.mine.has(o.id) }); if (this.trail.length > 20) this.trail.shift(); }
   get way(): string { return this.trail.at(-1)?.name ?? ''; }
   back(): Said {
     const q = this.trail.pop(), s = this.sim, v = q?.visit; if (!q || !v?.spot) return no('You have not been anywhere else yet.'); const d = s.director, { car, ...spot } = v.spot;
     if (q.sky) { d.setSeason(v.season); d.setWeather(v.weather, true); if (v.auto) d.setWeather('auto'); Object.assign(d.env, { day: v.day, date: v.date, mood: v.mood, draw: v.draw }); d.setHour(v.hour); s.world.encounters?.stop(); }
     if (v.mode === 'tour') { s.setMode('tour'); s.before = q.before; s.moved(); return yes('Back on the tour'); }
-    // the car they had then comes along from wherever it is now: there are no two of it; whoever still sits in it, right there, stays put
-    const D = s.drive, l = s.world.sim!.own.list, near = (o: Own): boolean => !o.loose && Math.hypot(o.x - spot.x, o.z - spot.z) < 6, same = l.find((o) => o.id === q.car), done = yes(`Back at ${q.name}`); if (same && near(same) && same === D.own) { s.moved(); return done; } if (same && !near(same)) this.scrap(same);
-    const own = car && l.find((o) => !o.driven && (o.id === q.car || (o.type === car.type && o.tint === car.tint)) && near(o)); s.go({ ...spot, ...(own ? {} : { car }) }); if (own) D.board(own);
-    const now = D.own?.id ?? 0; if (now && now !== q.car) { if (q.ours) this.mine.add(now); for (const t of this.trail) if (t.car === q.car) t.car = now; } return done;
+    // the vehicle they had then comes along from wherever it is now: there are no two of it. Whoever still sits in it, right there, stays put
+    const D = s.drive, near = (o: Own): boolean => !o.loose && Math.hypot(o.x - spot.x, o.z - spot.z) < 6, done = yes(`Back at ${q.name}`); if (D.own && near(D.own) && looksOf(D.own.id) === q.car) { s.moved(); return done; } s.go(spot); if (!car) return done;
+    const it = this.fetch(q.car, car, spot), at = { x: spot.x, y: s.world.collider.level(spot.x, spot.z, s.player.feet), z: spot.z, yaw: spot.yaw }, o = it && near(it) ? it : s.world.sim!.berths.put({ type: car.type, ...at, me: null, here: at, but: it?.id, it, like: q.car }, this.ground, car.tint);
+    if (o) { const now = looksOf(o.id); if (now !== q.car) for (const t of this.trail) if (t.car === q.car) t.car = now; if (q.ours) this.mine.add(o.id); D.seat = car.seat; D.board(o); } else if (it) it.mine = it.driven = false; /* (no room for it: it stays where it is) */ return done;
+  }
+  /** The vehicle with that number, whoever has it by now: it was left standing, its own driver is at the wheel again or back in traffic, or it is parked where it was before. Null: it is no more. */
+  private fetch(id: number, { type, tint }: Ridden, { x, z }: { x: number; z: number }): Own | null {
+    const sim = this.sim.world.sim!, o = sim.own.list.find((o) => looksOf(o.id) === id); if (o) return sim.relieve(o.id); if (id >= 0x80000000) return sim.own.take(id & 0x7fffffff); if (isOwn(id)) return null;
+    const it = sim.relieve(id) ?? sim.relieve(sim.traffic.alike(type, tint, x, z, KNOWN)); if (!it) sim.far?.withdraw(type, tint, x, z, KNOWN); /* (it may be one of those far away by now) */ return it;
   }
   link(): string {
     const s = this.sim, u = new URL(location.pathname, location.origin), q = u.searchParams, r = (n: number, d: number): string => String(+n.toFixed(d)), d = s.director; if (SHEET.id !== 'downtown') q.set('sheet', SHEET.id); if (!this.ready) return u.href;

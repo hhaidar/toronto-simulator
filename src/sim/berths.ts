@@ -5,7 +5,7 @@
  */
 import type { Flow } from './flow.ts';
 import { F, LANE } from './lanes.ts';
-import { between, type Own, type Owned } from './own.ts';
+import { between, formerly, type Own, type Owned } from './own.ts';
 import type { Traffic } from './traffic.ts';
 import { DIMS, VFLAG, VT, type PedState, type VehicleState } from './types.ts';
 import { hypot } from './util.ts';
@@ -22,6 +22,7 @@ export interface Wanted {
   type: number; /** Near here, at about that height. */ x: number; y: number; z: number; /** The way it points where no lane says so. */ yaw: number;
   /** Who looks, and which way: it comes where they see it, and leaves them so many metres. */ me: { x: number; z: number; yaw: number; gap: number } | null;
   /** Exactly here, if there is room: it takes the place of another one, */ here?: { x: number; y: number; z: number; yaw: number } | null; /** which is this one, and does not count. */ but?: number;
+  /** Not a new one but this one, from wherever it is; */ it?: Own | null; /** or a new one that looks like the one with this number did (own.ts). */ like?: number;
 }
 interface Berth { x: number; y: number; z: number; yaw: number; pitch: number; cost: number; /** on no lane */ off?: true }
 
@@ -40,7 +41,7 @@ export class Berths {
   put(w: Wanted, g: Ground, tint: number, back: (() => void) | null = null): Own | null {
     const b = this.find(w, g); if (!b) return null; const t = this.tr;
     for (const id of this.out) { const v = this.slot(id); if (v < 0) continue; if (t.moor[v]) t.unmoor(v); this.flow.remove(v); }
-    const o = this.own.add(w.type, b.x, b.y, b.z, b.yaw, tint, back); o.pitch = b.pitch; o.driven = o.mine = false; o.flags = VFLAG.Empty; o.left = -LONGER; return o;
+    const o = w.it ?? this.own.add(w.type, b.x, b.y, b.z, b.yaw, tint, back, -1, w.like); if (w.it) { o.x = b.x; o.y = b.y; o.z = b.z; o.yaw = b.yaw; o.vx = o.vz = o.speed = o.steer = o.roll = o.rock = o.spin = 0; o.loose = false; } o.pitch = b.pitch; o.driven = o.mine = false; o.flags = VFLAG.Empty; o.left = -LONGER; return o;
   }
 
   /** The nearest street that somebody can drive on, however far away: a place in one of its lanes. No expressway, and not where the world ends. */
@@ -90,12 +91,12 @@ export class Berths {
 
   /** Is there nobody and nothing? With `swap` those of the traffic may stand there who can go: they are in `out` then. */
   private clear(w: Wanted, b: Berth, g: Ground, swap: boolean): boolean {
-    const d = DIMS[w.type]!, hl = d.length / 2, hw = d.width / 2, s = Math.sin(b.yaw), c = Math.cos(b.yaw), v = this.cars, p = this.folk, M = w.me; this.out.length = 0;
+    const d = DIMS[w.type]!, hl = d.length / 2, hw = d.width / 2, s = Math.sin(b.yaw), c = Math.cos(b.yaw), v = this.cars, p = this.folk, M = w.me, was = w.but ? formerly(w.but) : 0; /* (in the picture it may still have the number it had in traffic or where it was parked) */ this.out.length = 0;
     if (M && between(b.x, b.z, b.yaw, hl, hw, M.x, M.z, b.yaw, 0, 0) < M.gap) return false;
     const apart = (o: { x: number; z: number; yaw: number; type: number; speed: number }): number => { const e = DIMS[o.type]!, V = Math.abs(o.speed), on = V > 0.4 ? V * 0.6 + (V * V) / 7 : 0, way = o.speed < 0 ? -1 : 1; return between(b.x, b.z, b.yaw, hl, hw, o.x - Math.sin(o.yaw) * (on / 2) * way, o.z - Math.cos(o.yaw) * (on / 2) * way, o.yaw, (e.length + on) / 2, e.width / 2); };
     for (const o of this.own.list) if (o.id !== w.but && Math.abs(o.y - b.y) < 2.5 && Math.abs(o.x - b.x) < 60 && apart(o) < AIR) return false;
     for (let i = 0; i < v.count; i++) {
-      if (v.id[i] === w.but || Math.abs(v.x[i]! - b.x) > 60 || Math.abs(v.z[i]! - b.z) > 60 || Math.abs(v.y[i]! - b.y) > 2.5 || apart({ x: v.x[i]!, z: v.z[i]!, yaw: v.yaw[i]!, type: v.type[i]!, speed: v.speed[i]! }) >= AIR) continue;
+      if (v.id[i] === w.but || v.id[i] === was || Math.abs(v.x[i]! - b.x) > 60 || Math.abs(v.z[i]! - b.z) > 60 || Math.abs(v.y[i]! - b.y) > 2.5 || apart({ x: v.x[i]!, z: v.z[i]!, yaw: v.yaw[i]!, type: v.type[i]!, speed: v.speed[i]! }) >= AIR) continue;
       if (!swap || Math.abs(v.speed[i]!) > SLOW || !this.goes(v.id[i]!) || this.out.length >= FEW) return false; this.out.push(v.id[i]!);
     }
     for (let i = 0; i < p.count; i++) { const dx = p.x[i]! - b.x, dz = p.z[i]! - b.z; if (Math.abs(-s * dx - c * dz) < hl + FOLK && Math.abs(c * dx - s * dz) < hw + FOLK && Math.abs(p.y[i]! - b.y) < 2) return false; }
