@@ -1,5 +1,5 @@
 /**
- * For phones: the shapes of large models lie in blobs, outside the memory of the page, and only those levels are on the graphics chip that
+ * The shapes of large models lie in blobs, outside the memory of the page, and only those levels are on the graphics chip that
  * somebody could see from close to where the visitor is. `Objects.stock` brings others while the visitor moves on.
  */
 import { LEAN } from '../shared/device.ts';

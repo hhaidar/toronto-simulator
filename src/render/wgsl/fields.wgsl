@@ -10,7 +10,6 @@ fn main() {
 #ifdef SWEEP
 // Shadow height field: above this height a point sees the key light. Built by pointer doubling along the light direction.
 #include "sweptmap"
-var outTex: texture_storage_2d<r32float, write>;
 uniform step_: vec4f; // uv offset, height drop, unused
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3u) {

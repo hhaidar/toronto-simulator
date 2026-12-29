@@ -1,5 +1,5 @@
 /** What the planter and the baking tools need to know about the old colleges. No models here. */
-import { SHEET } from '../../shared/sheets.ts';
+import { north, northern, northRing } from '../../shared/northern.ts';
 
 /** Boston ivy on their walls; src/world/ivy.ts sets the leaves, so that they turn red in October and fall. A stretch u0..u1 of the wall a→b (outside on the right-hand side), covered up to a line of [u, height]; windows [middle, width, foot, top] stay free. */
 export interface Drape { a: [number, number]; b: [number, number]; u0: number; u1: number; top: [number, number][]; panes: [number, number, number, number][] }
@@ -16,6 +16,6 @@ const HART: Drape[] = [
 ];
 /** The garden wall of Massey College towards Hoskin Avenue. */
 const MASSEY: Drape[] = [{ a: [-407.2, 383.4], b: [-368.2, 382.6], u0: 0.2, u1: 38.8, top: [[0, 2.2], [2.2, 2.9], [4.6, 1.5], [6.2, 2.6], [8.4, 0.9], [10.4, 2.4], [12, 3], [15.6, 2.7], [17.8, 3], [20.6, 1.4], [22.2, 0.7], [24.6, 2.9], [27.4, 2.2], [29.2, 2.9], [31.6, 1.1], [33.4, 2.5], [35.8, 1.7], [38.8, 2.9]], panes: [] }];
-export const DRAPES: readonly Drape[] = SHEET.id === 'queenspark' ? [...HART, ...MASSEY] : [];
+export const DRAPES: readonly Drape[] = northern([...HART, ...MASSEY], (d) => ({ ...d, a: north(...d.a), b: north(...d.b) }));
 /** The ground of Varsity Stadium: field and track are laid by the landmark, so no yard, no cars and no plants. */
-export const STADIUM: number[][] = SHEET.id === 'queenspark' ? [[-347.4, 45, -347.4, 188, -330, 197, -288, 197.2, -262.7, 183, -246, 183, -246, 29, -254.4, 30, -262.4, 21.9, -267.9, 15.2, -317, 14.8, -326, 24, -336, 33.8, -342.4, 44]] : [];
+export const STADIUM: number[][] = northern([[-347.4, 45, -347.4, 188, -330, 197, -288, 197.2, -262.7, 183, -246, 183, -246, 29, -254.4, 30, -262.4, 21.9, -267.9, 15.2, -317, 14.8, -326, 24, -336, 33.8, -342.4, 44]], northRing);

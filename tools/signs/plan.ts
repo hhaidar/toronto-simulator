@@ -1,5 +1,6 @@
 /** Decides what hangs on every shopfront: context (street, district, house number), design by trade and building, spacing. */
-import { DOWNTOWN, downtown, SHEET, type SheetId } from '../../src/shared/sheets.ts';
+import { north, northern } from '../../src/shared/northern.ts';
+import { DOWNTOWN, downtown, NORTHERN, SHEET, type SheetId } from '../../src/shared/sheets.ts';
 import type { BuildingsFile, ShopKind, StreetsFile } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
@@ -48,13 +49,15 @@ export function streetFinder(streets: StreetsFile | null): Locate {
     return { name, along: axis === 'x' ? x : z, axis };
   };
 }
+/** The north of the whole city has the rules of the northern map. */
+const NORTH_Z = -1460, AREA: SheetId = NORTHERN ? 'queenspark' : (SHEET.id as SheetId);
 /** Shopping strips of the other sheets, by street: small old houses with a shop in each, as a rule. */
 const STRIPS: Partial<Record<SheetId, RegExp>> = {
   midtown: /^(Yonge|Eglinton|Mount Pleasant|Bayview|Avenue Road|Spadina)\b/, mimico: /^(Lake Shore Boulevard|Royal York|The Queensway|Islington|Mimico)\b/,
-  queenspark: /^(Yonge|Bloor|Yorkville|Cumberland|Spadina|Harbord|College|Baldwin|Church|Dupont)\b/,
+  queenspark: /^(Yonge|Bloor|Yorkville|Cumberland|Spadina|Harbord|College|Baldwin|Church|Dupont|Dundas|Bathurst|Ossington|Christie|Dufferin|Dovercourt)\b/,
 };
 export function districtAt(x: number, z: number, street = ''): string {
-  if (!DOWNTOWN) return /^Yonge/.test(street) ? 'yonge' : STRIPS[SHEET.id as SheetId]?.test(street) ? 'queenwest' : 'downtown';
+  if (!DOWNTOWN || z < NORTH_Z) return /^Yonge/.test(street) ? 'yonge' : STRIPS[AREA]?.test(street) ? 'queenwest' : 'downtown';
   if ((x > -1215 && x < -1045 && z < -800) || (Math.abs(z + 1027) < 45 && x < -780) || (x > -1130 && x < -960 && z < -960 && z > -1060)) return 'chinatown';
   if (x < -1180 && z < -1055) return 'kensington';
   if (Math.abs(z + 539) < 48 && x < -330) return 'queenwest';
@@ -70,11 +73,11 @@ export function districtAt(x: number, z: number, street = ''): string {
 
 const BIG = /^(King|Queen|Dundas|Bay|Richmond|Adelaide|Wellington|Front|Church|Spadina|University|Jarvis|College|Gerrard|John|Augusta|Baldwin|Elm|Bremner|Queens Quay|Victoria|Peter|York|Simcoe|McCaul|Beverley|Sherbourne|Parliament|Mutual|The Esplanade|Market|Wood|Carlton)\b/;
 /** Corners people come to see: signs here get close-up detail even in the single-mesh build. */
-const SPOTS: [number, number, number][] = SHEET.id === 'midtown' ? [[0, 0, 110]] : SHEET.id === 'queenspark' ? [[622, -15, 110], [614, 1050, 80]] : downtown([[330, -950, 95], [-1130, -1025, 85], [-1215, -1120, 80], [-1130, -540, 60], [-688, -540, 70], [-688, -165, 75], [70, 140, 60], [640, -60, 80]]);
+const SPOTS: [number, number, number][] = SHEET.id === 'midtown' ? [[0, 0, 110]] : [...northern<[number, number, number]>([[622, -15, 110], [614, 1050, 80]], ([x, z, r]) => [...north(x, z), r]), ...downtown<[number, number, number]>([[330, -950, 95], [-1130, -1025, 85], [-1215, -1120, 80], [-1130, -540, 60], [-688, -540, 70], [-688, -165, 75], [70, 140, 60], [640, -60, 80]])];
 /** 4 = famous corners, 3 = main shopping strips, 2 = big streets, 1 = side streets, 0 = lanes and backs. */
 export function rankAt(district: string, street: string, x: number, z: number): number {
   if (!street) return 0;
-  if (!DOWNTOWN) return SPOTS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) ? 4 : STRIPS[SHEET.id as SheetId]?.test(street) ? 3 : /\b(Avenue|Road|Boulevard|Drive)\b/.test(street) ? 2 : 1;
+  if (!DOWNTOWN || z < NORTH_Z) return SPOTS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) ? 4 : STRIPS[AREA]?.test(street) ? 3 : /\b(Avenue|Road|Boulevard|Drive)\b/.test(street) ? 2 : 1;
   if (SPOTS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return 4;
   if (district === 'chinatown' || district === 'kensington' || district === 'queenwest' || district === 'village') return 3;
   if (/^Yonge/.test(street) && z < 120) return 3;

@@ -2,11 +2,12 @@
  * Buildings that the sources still show but that have been taken down. The building bake leaves their record out, the street bake their outline, and an
  * open-air car park may take the ground: `lot` is its asphalt, `rows` are lines of stalls along x between x0 and x1, from z0 to z1, noses towards `yaw`.
  */
+import { north, northern } from '../../src/shared/northern.ts';
 import type { BuildingsFile, MarkingRec } from '../../src/shared/city-types.ts';
-import { downtown, onSheet } from '../../src/shared/sheets.ts';
+import { downtown } from '../../src/shared/sheets.ts';
 
 export interface Gone { /** the map's number */ osm?: string; /** or a point inside a model of the City's that the map does not know */ at?: [number, number]; /** its box may be larger than that of a container */ long?: true; why: string; lot?: number[]; rows?: { x0: number; x1: number; z0: number; z1: number; n: number; yaw: number }[] }
-export const GONE: Gone[] = [...onSheet<Gone>('queenspark', [{ at: [-333.9, -779.6], long: true, why: 'a narrow shed of 3 m across both lanes of Davenport Road; only the City\'s scan has it' }]), ...downtown<Gone>([
+export const GONE: Gone[] = [...northern<Gone>([{ at: [-333.9, -779.6], long: true, why: 'a narrow shed of 3 m across both lanes of Davenport Road; only the City\'s scan has it' }], (g) => ({ ...g, at: north(...g.at!) })), ...downtown<Gone>([
   { osm: 'w341024684', why: 'tent of the temporary North Market at 125 The Esplanade, 2015 to 2025; before it the city ran a car park of about forty places here', lot: [805.46, 117.04, 763.51, 117.56, 763.83, 143.51, 805.78, 142.99],
     rows: [{ x0: 768.4, x1: 805.2, z0: 117.8, z1: 123.1, n: 14, yaw: 0 }, { x0: 768.4, x1: 805.2, z0: 129.1, z1: 134.4, n: 14, yaw: Math.PI }, { x0: 768.4, x1: 805.2, z0: 134.4, z1: 139.7, n: 14, yaw: 0 }] },
   { at: [155.5, -541.3], why: 'container of the subway works in the middle of Queen Street, west of Yonge; caught by the City\'s scan' },

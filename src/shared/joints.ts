@@ -13,6 +13,9 @@ export const JOINTS: readonly Joint[] = [
   { from: 'queenspark', to: 'downtown', on: 'On to downtown' },
   { from: 'downtown', to: 'valley', on: 'On to the Don Valley', up: [-4320, 4320] },
   { from: 'valley', to: 'downtown', on: 'On to downtown', up: [4320, -4320] },
+  // the same way over for computers, which show downtown and the north in one piece (AREAS leaves out what a page does not lead to)
+  { from: 'city', to: 'valley', on: 'On to the Don Valley', up: [-4320, 4320] },
+  { from: 'valley', to: 'city', on: 'On to downtown', up: [4320, -4320] },
 ];
 /** So far from the edge, metres, the way on is offered. */ const BAND = 40;
 /** So far inside the other map one has to arrive. */ const IN = 12;

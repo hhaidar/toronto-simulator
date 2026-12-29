@@ -10,7 +10,7 @@ import { landBase, landNow } from '../shared/rise.ts';
 import { LAND_FINE } from '../shared/sheets.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import type { Wildlife } from '../sim/wildlife.ts';
-import type { PackedBeast } from '../workers/nature.ts';
+import type { Ground, PackedBeast } from '../workers/nature.ts';
 import { COATS } from '../models/animals/count.ts';
 import { Critters, type Hand } from '../world/critters.ts';
 import { Flora, type PlantModel } from '../world/flora.ts';
@@ -22,9 +22,9 @@ import { Trunks } from '../world/trunks.ts';
 import { Turf } from '../world/turf.ts';
 import { loadImages } from './jobs.ts';
 
-const job = <T>(name: string, arg?: unknown): Promise<T> => inTurn(() => new Promise<T>((ok, fail) => {
+const job = <T>(name: string, arg?: unknown, /** what it needs besides, but not at once */ later?: Promise<Ground>): Promise<T> => inTurn(() => new Promise<T>((ok, fail) => {
   const w = hire(at('/workers/nature.js'), { type: 'module' }), end = () => w.terminate();
-  w.onmessage = (e: MessageEvent<{ value: T; error?: string }>) => { end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); }; w.onerror = (e) => { end(); fail(new Error(`${name} worker: ${e.message}`)); }; w.postMessage({ job: name, arg, page: document.baseURI });
+  w.onmessage = (e: MessageEvent<{ value: T; error?: string }>) => { end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); }; w.onerror = (e) => { end(); fail(new Error(`${name} worker: ${e.message}`)); }; w.postMessage({ job: name, arg, page: document.baseURI }); void later?.then((ground) => w.postMessage({ ground }));
 }));
 /** The city is still a city if one of these fails. */
 const spare = async <T>(what: string, p: Promise<T>): Promise<T | null> => { try { return await p; } catch (err) { console.warn(`${what} were left out:`, err); return null; } };
@@ -35,19 +35,22 @@ interface Lake { surfaceAt(x: number, z: number): number }
 interface People { grip(who: number, socket: string, out: [number, number, number]): boolean; readonly giving: readonly { slot: number; share: number }[] }
 const wildOf = (sim: object | null): Wildlife | null => (sim as { wild?: Wildlife } | null)?.wild ?? null;
 
+/** Begins before there is any ground, on computers; phones and tablets have no memory for that. */
+export function lookRound(seed: number): { planted: Promise<Planted>; laid: (g: Ground) => void } { let laid!: (g: Ground) => void; const p = new Promise<Ground>((ok) => { laid = ok; }), planted = job<Planted>('planting', { seed }, p); planted.catch(() => {}); return { planted, laid }; }
+
 export class Nature {
   critters: Critters | null = null; flora: Flora | null = null; turf: Turf | null = null; flutter: Flutter | null = null;
   /** Where squirrels climb; World fills it while it places the trees. */ readonly trunks: Trunks;
   /** For birds, set by World: height of the roofs, canopies and bridges, and street lamps with something else in their place. */ sky: ((x: number, z: number) => number) | null = null; otherLamp: ((i: number) => boolean) | null = null;
   private readonly parts: NatureParts; private r!: Renderer; private people: People | null = null;
   /** Starts loading in the background: models from workers, coats as pictures, and where everything is planted. */
-  constructor(ground: GroundData, seed: number, trees: number) {
+  constructor(ground: GroundData, seed: number, trees: number, ahead: ReturnType<typeof lookRound> | null = null) {
     this.trunks = new Trunks(trees); this.parts = {
       beasts: spare('animals', Promise.all([job<PackedBeast[]>('animals'), loadImages(Array.from({ length: COATS }, (_, i) => `/textures/nature/coat_${String(i).padStart(2, '0')}.webp`))]).then(([models, coats]) => { if (coats.some((c) => !c)) throw new Error('a coat is missing, run: bun tools/nature/coats.ts'); return { models, coats: coats as ImageBitmap[] }; })),
       // The planting worker rebuilds the whole map for flower beds and individual blades of grass.
       // Phones keep the lawn surfaces, the street trees and the walls of the planters (see build).
       plants: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<PlantModel[]>('plants')),
-      planted: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', job<Planted>('planting', { beds: bedsOf(ground), seed, land: LAND_FINE && landBase() !== null ? landNow() : null })),
+      planted: DEVICE === 'phone' ? Promise.resolve(null) : spare('plants', (() => { const a = ahead ?? lookRound(seed); a.laid({ beds: bedsOf(ground), land: LAND_FINE && landBase() !== null ? landNow() : null }); return a.planted; })()),
     };
   }
   /** Before the first picture: adds everything to the layers. */

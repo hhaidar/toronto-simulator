@@ -1,4 +1,7 @@
 /** Where the rare figures of world/encounters.ts turn up. Metres, x to the east, z to the south; `yaw` 0 looks north, a quarter turn more looks west. */
+import { north } from './northern.ts';
+import { DOWNTOWN, NORTHERN, SHEET } from './sheets.ts';
+
 /** x, z, and metres above the pavement. */ export type Tread = readonly [x: number, z: number, high: number];
 export interface EncounterPlace {
   act: 'strong' | 'star' | 'premier' | 'mayor' | 'chair'; /** sheet of the map (shared/sheets.ts), if it is not downtown */ sheet?: string; /** where the one stands whom all this is about, and which way they look */ x: number; z: number; yaw: number;
@@ -59,5 +62,10 @@ export const ENCOUNTER_PLACES: readonly EncounterPlace[] = [
   // the chair, on the pavement below the southern tower of Maple Leaf Square, at the corner of York Street and Lake Shore Boulevard (new places go to the end: whose day it is hangs on the number in this list, see `today` in encounters.ts)
   { act: 'chair', x: -147, z: 536.8, yaw: 0, from: 9, till: 23.5 },
 ];
+/** Those of the map that is loaded, in its own metres and in the order of the list above. */
+export const ENCOUNTERS_HERE: readonly EncounterPlace[] = ENCOUNTER_PLACES.flatMap((p) => {
+  if ((p.sheet ?? 'downtown') === SHEET.id || (DOWNTOWN && !p.sheet)) return [p]; if (!NORTHERN || p.sheet !== 'queenspark') return []; const { sheet: _, ...q } = p, [x, z] = north(p.x, p.z), step = ([a, b, high]: Tread): Tread => [...north(a, b), high];
+  return [{ ...q, x, z, ...(p.door && { door: north(...p.door) }), ...(p.car && { car: [...north(p.car[0], p.car[1]), p.car[2]] as const }), ...(p.steps && { steps: { out: p.steps.out.map(step), down: p.steps.down.map(step) } }), ...(p.drive && { drive: p.drive.map(([a, b]) => north(a, b)) }) }];
+});
 /** Frames of the clip `press` in which the arms are straight again: whoever claps along claps then (tools/encounters/moves.ts checks it). */
 export const PRESS_TOPS: readonly number[] = [31, 67, 101, 149];

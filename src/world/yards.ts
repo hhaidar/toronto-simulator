@@ -5,8 +5,8 @@
 import { ask } from '../shared/ask.ts';
 import { at } from '../shared/at.ts';
 import type { Poly, StreetsFile, Yards } from '../shared/city-types.ts';
-import { CURB_H, WORLD } from '../shared/geo-ref.ts';
-import { VALLEY } from '../shared/valley.ts';
+import { CURB_H } from '../shared/geo-ref.ts';
+import { SHEET, type Sheet } from '../shared/sheets.ts';
 
 export const YARD_MARK = 0x44524159, /** corners per metre */ YARD_UNIT = 20, /** numbers of the things in the file: only ever add to the end */ YARD_THINGS = ['planter', 'bench', 'picnic_table', 'play_tower', 'play_swings', 'ball_hoop'];
 export const yardFile = (square: number): string => `/data/yards${square ? `-${square}` : ''}.bin`;
@@ -29,9 +29,9 @@ export function addYards(s: StreetsFile, y: Yards | undefined): void {
   if (!y) return; const was = s.yards; if (was) { was.grass.push(...y.grass); was.lot.push(...y.lot); was.paved.push(...y.paved); was.sand.push(...y.sand); was.gravel.push(...y.gravel); was.things.push(...y.things); was.stalls.push(...y.stalls); was.lines.push(...y.lines); was.trees.push(...y.trees); } else s.yards = y;
   s.trees.push(...y.trees); s.furniture.push(...y.things); (s.stalls ??= []).push(...y.stalls); for (const p of y.lines) s.markings.push({ t: 0, p, w: 0.1, y: CURB_H + 0.003 });
 }
-/** How many files the ground between the houses of this sheet has, one for each square from east to west. None in the Don Valley: there tools/valley/lawns.ts puts it into streets.json. */
-const SQUARES = VALLEY ? 0 : Math.max(1, Math.round((WORLD.maxX - WORLD.minX) / (WORLD.maxZ - WORLD.minZ)));
-export const ALL_YARDS: readonly string[] = Array.from({ length: SQUARES }, (_, k) => yardFile(k));
+/** How many files the ground between the houses of this sheet has, one for each square from east to west; the whole city has those of its two halves, downtown's first. None in the Don Valley: there tools/valley/lawns.ts puts it into streets.json. */
+export const yardsOf = (s: Sheet): string[] => Array.from({ length: s.id === 'valley' ? 0 : s.id === 'city' ? 4 : Math.max(1, Math.round((s.maxX - s.minX) / (s.maxZ - s.minZ))) }, (_, k) => yardFile(k));
+export const ALL_YARDS: readonly string[] = yardsOf(SHEET);
 /** All of them. */
 export const fetchAllYards = (): Promise<(Yards | undefined)[]> => Promise.all(ALL_YARDS.map((_, k) => fetchYards(k)));
 /** Nothing if there is no such file: then everything stays pavement. */

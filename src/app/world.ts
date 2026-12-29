@@ -11,6 +11,7 @@ import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { Season, type EnvState } from '../shared/env.ts';
 import { BIN_LOOKS, BIN_SPAN, binTone, isBin } from '../shared/bin-looks.ts';
 import type { PropId } from '../shared/prop-ids.ts';
+import { heightMap } from '../render/floatmap.ts';
 import { filled, registerChunk, spent, storage, stored, tex2D } from '../render/gpu.ts';
 import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
@@ -117,7 +118,7 @@ import type { Stair } from '../sim/visits.ts';
 import type { Den } from '../sim/den.ts';
 import type { Works } from '../sim/works.ts';
 import { helmetModels } from '../models/props/helmet.ts';
-import { Nature } from './nature.ts';
+import { lookRound, Nature } from './nature.ts';
 import { chooseTree } from '../models/trees/choose.ts';
 import { FarTrees, TREE_REACH, type Grown, type Standing, TREE_SHADE } from '../world/fartrees.ts';
 import { readying } from '../world/streets-ready.ts';
@@ -152,6 +153,7 @@ import { Shelf } from '../world/shelf.ts';
 import { deepRooms } from '../render/floatmap.ts';
 
 export type Progress = (fraction: number, label: string) => void;
+/** The height field reaches down so far, metres. */ const DEEP = 20;
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 const json = async <T>(url: string): Promise<T> => { const r = await ask(at(url)); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return (await r.json()) as T; };
 /** Signs, cones and barrels that can lie about at the same time, each a model of its own for as long. */ const LOOSE_SIGNS = 24;
@@ -179,7 +181,8 @@ export class World {
     const w = new World(); heavyThings(w); await w.build(e, data, progress); return w;
   }
 
-  heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : this.height[j * HF_W + i]!; };
+  heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); if (i < 0 || j < 0 || i >= HF_W || j >= HF_H) return 0; const k = j * HF_W + i; return this.low ? this.low[k]! / 100 - DEEP : this.height[k]!; };
+  /** The same heights in centimetres over DEEP, half as large: they take the place of `height` when all is built. */ private low: Uint16Array | null = null;
 
   /** What takes longest is to compile the programs, so they are asked for right away, while the files are on their way. */
   private async overture({ app, device, camera }: Engine, list: Promise<unknown>): Promise<Renderer> {
@@ -199,7 +202,7 @@ export class World {
       await step(0.08, 'Raising landmarks');
       await Promise.all([siteP.site, siteP.top, packP]);
     }
-    const map = surveyMap(mod.SEED);
+    const map = surveyMap(mod.SEED), plantP = LEAN ? null : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
     const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
@@ -216,7 +219,7 @@ export class World {
 
     await step(0.32, 'Raising the towers', 'site');
     this.height = site.height; this.ground = { ...site.ground, kindAt: finder(site.ground.kinds) };
-    this.nature = new Nature(this.ground, mod.SEED, streets.trees.length);
+    this.nature = new Nature(this.ground, mod.SEED, streets.trees.length, plantP);
     this.nature.sky = this.heightAt; this.nature.otherLamp = (i) => !!this.extras?.hasLamp(i); // for whoever flies
     { const { lobbies, ...walls } = site.city, own = sameCity(buildings, walls.roll, marks.flatMap((m) => m.b.buildings ?? [])); this.city = { ...walls, ...own, height: this.height, lobbies: lobbies.map((l, i) => ({ ...l, b: own.buildings[walls.roll.lobbies[i]!]! })) }; }
     const panes = this.city.shops.length + this.city.lobbies.length; this.city.lobbies.push(...paneLobbies()); const homes = await homesP;
@@ -239,8 +242,8 @@ export class World {
     for (const { d, b } of marks) lights.add(b.lights, d.x, 0, d.z, d.yaw);
     below.addLights(lights); this.metro?.light(lights);
     boards.addLights(lights); this.extras?.addLights(lights, homes); for (const [x, z, yaw] of parking?.lamps ?? []) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    await rest(); const cityHeight = filled(device, 'cityHeight', HF_W, HF_H, pc.PIXELFORMAT_R32F, this.height);
-    await rest(); const groundMap = filled(device, 'groundMap', HF_W, HF_H, pc.PIXELFORMAT_RGBA8, this.ground.map);
+    await rest(); const cityHeight = heightMap(device, this.height);
+    await rest(); const groundMap = filled(device, 'groundMap', HF_W, HF_H, pc.PIXELFORMAT_RGBA8, this.ground.map); spent(this.ground.map);
     await rest(); const screens = imageTexture(device, 'screens', screenPage ?? (await createImageBitmap(new ImageData(4, 4))), true); // (not packed: every colour channel holds a lettering of its own)
     const buf = (b: ArrayBuffer) => storage(device, new Uint8Array(b)), lampMap = await lights.bake(device), fronts = buildFronts(this.city.shops, rooms, sign?.glazing ?? null), stickers = storage(device, fronts.stickers), records = new Uint8Array((this.city.shops.length + this.city.lobbies.length) * SHOP_BYTES + SHOP_BYTES);
     await rest(); records.set(new Uint8Array(fronts.shops, 0, this.city.shops.length * SHOP_BYTES)); records.set(new Uint8Array(lobbyRecords(this.city.lobbies, rooms)), this.city.shops.length * SHOP_BYTES);
@@ -253,7 +256,7 @@ export class World {
     if (!LEAN) { const { x, z } = whereabouts(); late.hold(true); void here.then(() => this.rooms.ahead(x, z)).finally(() => late.hold(false)); } // what one sees first through the glass comes before the other large pictures
     const art = await sign?.art, signs = art ?? arrayTexture(device, 'signs', [new Uint8Array(16).fill(sign ? 0 : 255)], 2, true); if (sign && !art) sign.tiles = []; // (and nothing is painted on the glass)
     const edges = await edgesP; await rest(); addGround(device, r, this.ground, wb, edges); await breathe(); const { walls } = await addCity(device, r, this.city, wb, { stickers, signs, near: this.rooms.near });
-    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + this.ground.indices.length / 3; if (LEAN) {
+    this.staticTriangles = this.city.chunks.reduce((n, c) => n + c.indices.length / 3, 0) + this.ground.indices.length / 3; {
       const g = this.ground;
       spent(g.vertices, g.indices, g.segs, g.segCells, g.segIdx, g.marks);
       for (const c of this.city.chunks) spent(c.positions, c.indices);
@@ -342,6 +345,8 @@ export class World {
     await rest(); this.fences?.attach(device, r, lampMap); await rest(); this.clear.attach(device, r, { lampMap, groundMap }, ...this.roofBars.glazed(marks, site.kinds), this.city.buildings); r.onTargets = (q) => { this.fx.setDepth(q.depth); if (q.blur) this.fx.setBlur(q.blur); this.clear.setDepth(q.depth); this.extras?.setDepth(q.depth); this.farTraffic?.setDepth(q.depth); this.fences?.setDepth(q.depth); this.guests?.resize(q.depth.width, q.depth.height); this.occupants?.resize(q.depth.width, q.depth.height); }; r.fxLayer.addMeshInstances([...this.clear.air, ...(this.extras?.air ?? []), ...(this.fences?.air ?? []), ...this.fx.meshInstances]); r.fxPrePasses.push(...this.fx.passes); const vents = [...this.ground.vents, ...roof.vents, ...(this.extras?.vents ?? [])]; this.fx.setVents(vents); this.trucks!.onSteam = (p) => this.fx.setVents([...vents, ...p]);
     await rest(); try { this.lake = new mod.Lake(device, r, streets, laid?.lake, landP); await this.lake.land.ready; } catch (err) { console.warn('the lake was left out:', err); }
     await rest(); await this.nature.build(pack, r, this.sim); if (this.nature.critters) this.nature.critters.shine = this.shine; this.chopper = new NewsChopper(device, r, () => new Heights(this.buildings.buildings));
+    // A function that was made here and lives on, such as r.onTargets, keeps every name of this one alive, and with them a second city: so these are emptied
+    for (const { b } of marks) Object.assign(b, { geo: null, far: null, pieces: [], panes: undefined, shelf: undefined }); marks.length = 0; for (const t of [...tops, ...express.parts, ...site.tiles, ...(sign?.tiles ?? [])]) t.lods = []; for (const tr of trees) tr.wood = tr.leaves = []; for (const k of Object.keys(site)) delete (site as unknown as Record<string, unknown>)[k]; wb.heights = new Float32Array(0);
     this.setSeason(Season.Summer); this.unload(); if (LEAN) for (const id in props) props[id as PropId]!.lods = [];
     pack.rest(); await step(0.93, 'Switching on the lights', 'objects'); if (LEAN) sweep();
   }
@@ -358,7 +363,7 @@ export class World {
   private uploaded(): void { this.city.chunks = []; Object.assign(this.ground, { vertices: new Float32Array(0), indices: new Uint32Array(0), segs: new ArrayBuffer(0), segCells: new Uint32Array(0), segIdx: new Uint32Array(0) }); }
   /** The arrays that everything was made of are on the graphics chip now, hundreds of megabytes of them. What stays: outlines for the collisions, and what is under a point. */
   private unload(): void {
-    const none = new ArrayBuffer(0); this.uploaded(); Object.assign(this.city, { walls: none, bldg: none }); Object.assign(this.ground, { marks: none, markCount: 0 });
+    const none = new ArrayBuffer(0), tall = this.height, low = new Uint16Array(tall.length); for (let i = 0; i < low.length; i++) low[i] = Math.max(0, Math.min(65535, (tall[i]! + DEEP) * 100 + 0.5)); this.low = low; this.height = this.city.height = new Float32Array(0); spent(tall); this.uploaded(); Object.assign(this.city, { walls: none, bldg: none }); Object.assign(this.ground, { marks: none, markCount: 0 });
     for (const { v } of this.vehicleModels) v.lods = []; this.crowd?.unload();
     if (LEAN) for (const { definition: d } of this.renderer.device.shaders as unknown as { definition: { vshader?: string; fshader?: string } }[]) d.vshader = d.fshader = undefined; // compiled long ago
   }

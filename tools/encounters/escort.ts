@@ -4,8 +4,7 @@
  * First of all, for every place: is there still a bay at the kerb for the car (sim/bays.ts)? A tree bed, a stop or a hydrant that is new beside it takes it away, and the scene would never
  * begin, without a word. Then the place needs another line in shared/encounter-places.ts, see places.ts. TOWN=1, 2 … in front of the command: the same places with other people about.
  */
-import { ENCOUNTER_PLACES } from '../../src/shared/encounter-places.ts';
-import { SHEET } from '../../src/shared/sheets.ts';
+import { ENCOUNTERS_HERE } from '../../src/shared/encounter-places.ts';
 import { CitySim } from '../../src/sim/index.ts';
 import { DIMS, SEATED, VFLAG, VT } from '../../src/sim/types.ts';
 import { SHAKE } from '../../src/world/asks.ts';
@@ -14,10 +13,10 @@ import { env, load } from '../sim/town.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const S = await load(), DT = 1 / 30, acts = process.argv[2] ? [process.argv[2]] : ['premier', 'star'], only = process.argv[3], /** TOWN=1, 2 …: the same places with other people about */ TOWN = Number(process.env.TOWN ?? 0) * 100; let bad = 0; const wrong = (s: string): void => { bad++; console.log(`  WRONG ${s}`); }, rest = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-{ const sim = new CitySim(S.streets, { seed: 3, maxVehicles: 20, maxPeds: 20, solid: S.solid, made: S.made }) as any, K = sim.kerb, B = K.bays, P = K.tr.P; for (const act of ['premier', 'star']) for (const [k, p] of ENCOUNTER_PLACES.filter((q) => q.act === act && (q.sheet ?? 'downtown') === SHEET.id).entries()) {
+{ const sim = new CitySim(S.streets, { seed: 3, maxVehicles: 20, maxPeds: 20, solid: S.solid, made: S.made }) as any, K = sim.kerb, B = K.bays, P = K.tr.P; for (const act of ['premier', 'star']) for (const [k, p] of ENCOUNTERS_HERE.filter((q) => q.act === act).entries()) {
   let near = 1e9; for (let b = 0; b < B.n; b++) if (!B.taxis[b]) { K.tr.sample(B.el[b], B.s[b] - DIMS[VT.Suv]!.length / 2); const off = K.off(b, VT.Suv); near = Math.min(near, Math.hypot(P[0] - P[4] * off - p.car![0], P[2] + P[3] * off - p.car![1])); }
   if (near > 1.6) wrong(`${act} ${k} at ${p.x}, ${p.z}: no bay at the kerb for the car, the nearest is ${near.toFixed(1)} m away`); } console.log(`${B.n} bays at the kerb`); }
-for (const act of acts) for (const [k, p] of ENCOUNTER_PLACES.filter((q) => q.act === act && (q.sheet ?? 'downtown') === SHEET.id).entries()) {
+for (const act of acts) for (const [k, p] of ENCOUNTERS_HERE.filter((q) => q.act === act).entries()) {
   if (only && +only !== k) continue; const sim = new CitySim(S.streets, { seed: 3 + k + TOWN, maxVehicles: 420, maxPeds: 520, solid: S.solid, made: S.made }) as any, cam = { x: p.x + Math.sin(p.yaw) * 7, y: 1.7, z: p.z + Math.cos(p.yaw) * 7, yaw: p.yaw }, e = env(Math.max(p.from + 0.5, Math.min(p.till - 1, act === 'star' ? 19 : 11.5)));
   const asked: number[] = [], crowd = { twin: () => null, dress: () => {}, gestures: { ask: (_: number, kind: number) => { asked[kind] = (asked[kind] ?? 0) + 1; } }, assets: { people: [] } } as any, E = new Encounters(crowd, async () => null as any, 7) as any, F = sim.folk; E.today = () => false; for (let f = 0; f < 200; f++) sim.update(DT, cam, e);
   let ok: boolean | null = null; void E.begin(act, k, 2).then((v: boolean) => (ok = v)); for (let f = 0; f < 30 * 60 && ok === null; f++) { sim.update(DT, cam, e); E.step(sim, e, DT, cam); if (f % 5 === 0) await rest(); } const a = E.act; if (!ok || !a) { wrong(`${act} ${k}: did not begin`); continue; }

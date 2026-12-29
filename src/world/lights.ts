@@ -9,8 +9,8 @@ import { footing, VALLEY } from '../shared/valley.ts';
 import type { PropLight } from '../models/props/types.ts';
 
 /** Fixed lights and those of cars that the renderer takes, and how often they may be listed in the cells of the street grid: what goes beyond stays dark without a word. */
-const WIDE = WORLD.sizeX > 3000;
-export const MAX_LIGHTS = WIDE ? 16_000 : 12_000, MAX_LISTED = WIDE ? 400_000 : 300_000;
+const WIDE = WORLD.sizeX > 3000, BOTH = WIDE && WORLD.sizeZ > 4000;
+export const MAX_LIGHTS = BOTH ? 32_000 : WIDE ? 16_000 : 12_000, MAX_LISTED = BOTH ? 650_000 : WIDE ? 400_000 : 300_000;
 /** The map of lamp light: metres per texel, columns, rows. */
 export const LAMPS = worldGrid((DEVICE === 'phone' ? 5 : 2.5) * (SHEET.texel ? 2 : 1));
 const lin = (c: number) => Math.pow(Math.max(0, c), 2.2);
@@ -46,6 +46,6 @@ export class LightList {
     }
     const h = new Uint16Array(N * H * 4), one = toHalf(1);
     for (let i = 0; i < N * H; i++) { if (!(i & 4095)) await rest(); h[i * 4] = toHalf(acc[i * 3]!); h[i * 4 + 1] = toHalf(acc[i * 3 + 1]!); h[i * 4 + 2] = toHalf(acc[i * 3 + 2]!); h[i * 4 + 3] = VALLEY ? toHalf(footing(WORLD.minX + ((i % N) + 0.5) * T, WORLD.minZ + (Math.floor(i / N) + 0.5) * T)) : one; }
-    const map = new pc.Texture(device, { name: 'lampMap', width: N, height: H, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [h] } as any); return LEAN ? letGo(map) : map;
+    const map = new pc.Texture(device, { name: 'lampMap', width: N, height: H, format: pc.PIXELFORMAT_RGBA16F, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [h] } as any); return letGo(map);
   }
 }

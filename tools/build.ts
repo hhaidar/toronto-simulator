@@ -11,18 +11,19 @@ import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { BEYOND, PLACES } from '../src/app/places.ts';
 import { SHEETS, sheetWith } from '../src/shared/sheets.ts';
-import { marked } from '../src/shared/at.ts';
+import { dataPath, marked } from '../src/shared/at.ts';
 import { atOnce } from '../src/shared/breathe.ts';
 import { belongs, BUNDLES, nameOf, tie } from '../src/shared/bundle.ts';
 import { openColumns, packColumns } from '../src/shared/columns.ts';
 import { EARLY, FIRST, PLAN, SOONER } from '../src/app/first.ts';
+import { yardFile, yardsOf } from '../src/world/yards.ts';
 import { bundle } from './lib/bundle.ts';
 import { densePeople } from './lib/person.ts';
 import { ROOMS, roomsOf, smallCopy, SQUARES, squaresOf, TWICE } from './lib/small.ts';
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'dist'), PUB = join(ROOT, 'public');
 /** Inputs of `bun run textures:pack` and of the sign atlas; the app never asks for them. */
-const SKIP = ['textures/pbr', 'fonts'].map((p) => join(PUB, p));
+const SKIP = ['textures/pbr', 'fonts', /* half of a map, which only tools/sheets/join.ts reads */ 'data/north'].map((p) => join(PUB, p));
 /** The page or the home screen of a phone asks for these by name. */
 const PLAIN = ['manifest.webmanifest', 'assets/icon.png'];
 const t = performance.now(), mark = (d: Uint8Array | string): string => new Bun.CryptoHasher('sha256').update(d).digest('hex').slice(0, 8), files: Record<string, string> = {};
@@ -54,7 +55,9 @@ for (const f of readdirSync(join(ROOT, 'src/workers')).filter((f) => f.endsWith(
 const main = await code('main.js', 'src/main.ts');
 
 // the page: the finished script instead of the one that is made on every load, and what it will ask for first
-const found = (path: string): string | null => { const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), ahead = [FIRST.slice(0, PLAN), FIRST.slice(PLAN, SOONER), FIRST.slice(SOONER)].map((l) => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null));
+const found = (path: string): string | null => { const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: typeof FIRST): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
+  /** The same files of the whole city, which is what a computer shows. */ whole = (l: typeof FIRST): typeof FIRST => l.flatMap(([p, ...more]) => (p === yardFile(0) ? yardsOf(SHEETS.city) : p.startsWith('/data/yards') ? [] : [p]).map((q) => [dataPath(q, SHEETS.city), ...more] as const)),
+  ahead = [names(FIRST.slice(0, PLAN)), ...[FIRST.slice(0, PLAN), FIRST.slice(PLAN, SOONER), FIRST.slice(SOONER)].map((l) => names(whole(l)))];
 /**
  * main.js itself can get lost or hang, and then nothing of ours is there to ask again (src/shared/ask.ts does that for every other file). So after twenty seconds, or at once when the browser gives up, the page fetches it
  * by itself, over another connection, and begins anew as soon as it lies in the browser's cache: three times at most, then it says so.
@@ -64,9 +67,9 @@ function lost(){if(here)return;halt?.abort();let n=9;try{n=+(sessionStorage.getI
 if(n>3){const d=document.querySelector('#first div'),p=document.createElement('p');p.style.font='500 1em/1.4 system-ui';p.textContent='The city is not arriving. Please check the connection and load the page again.';d?.append(p);clearTimeout(timer);return}
 halt=new AbortController();wait(8);fetch('./${main}',{cache:'reload',credentials:n%2?'omit':'same-origin',signal:halt.signal}).then(async(r)=>{if(!r.ok)throw 0;for(const b=r.body.getReader();!(await b.read()).done;)wait(8);if(!here)location.reload()}).catch((e)=>{if(e?.name!=='AbortError')wait(2)})}
 wait(20);`;
-/** As soon as main.js is here, and while it is being read: the line would be idle. Phones only ask for the plan; and only for the sheet that is baked into the names. */
+/** As soon as main.js is here, and while it is being read: the line would be idle. Phones only ask for the plan, that of downtown; and nobody who names a map. */
 const beyond = BEYOND.map((p) => p.id).join('|'), lost = [...PLACES, ...BEYOND].filter((p) => (p.sheet ?? SHEETS.downtown.id) !== (sheetWith(p.id) ?? SHEETS.downtown).id); if (lost.length) { console.error(`src/shared/sheets.ts does not name ${lost.map((p) => p.id).join(', ')} among the places of their sheet`); process.exit(1); }
-const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[plan,small,map]=${JSON.stringify(ahead)};if(!/[?&](sheet=|place=(${beyond})(&|$))/.test(q)){const get=(l)=>Promise.all(l.map((f)=>fetch(f).then((r)=>r.blob()).catch(()=>{})));if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q))get(plan);else get([...plan,...small]).then(()=>get(map))}}</script>`;
+const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[half,plan,small,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l)=>Promise.all(l.map((f)=>fetch(f).then((r)=>r.blob()).catch(()=>{})));if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q)){if(!/[?&]place=(${beyond})(&|$)/.test(q))get(half)}else get([...plan,...small]).then(()=>get(map))}}</script>`;
 const early = soon.map((f) => `<link rel="preload" as="fetch" crossorigin href="./${f}">`), page = readFileSync(join(ROOT, 'index.html'), 'utf8'), start = /const q = location\.search;\s*import\('\.\/main\.js' \+ q\);/;
 if (!start.test(page)) { console.error('index.html does not start main.js the way tools/build.ts expects'); process.exit(1); }
 await Bun.write(join(OUT, 'index.html'), page.replace(start, `import('./${main}').then(come,lost);`).replace('</head>', `${next}\n<link rel="modulepreload" href="./${main}" onload="ahead()">\n${early.join('\n')}\n</head>`));

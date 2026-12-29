@@ -4,7 +4,7 @@
  * `bun tools/data/tram-lines.ts` lists what became of each and fails if one is missing.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { SHEET } from '../shared/sheets.ts';
+import { NORTHERN, SHEET } from '../shared/sheets.ts';
 import { boundsOf, hypot, polyLength, within, wrap } from './util.ts';
 
 /** N = -Z, E = +X. */
@@ -40,7 +40,13 @@ const NORTH: readonly Service[] = [
   { no: '510', legs: [['Spadina Avenue', 'N'], ['Spadina Crescent', 'N']], to: 'Spadina Stn', share: 1 },
   { no: '510', legs: [['Spadina Avenue', 'S'], ['Spadina Crescent', 'S'], ['Spadina Avenue', 'S']], to: 'Union Stn', share: 1 },
 ];
-export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : DOWNTOWN;
+/** Where downtown and the north are one map the 510 goes on round Spadina Crescent, and College Street is no longer outside. */
+const WHOLE: readonly Service[] = [
+  ...DOWNTOWN.filter((s) => s.no !== '510').map(({ outside: _, ...s }) => s),
+  { no: '510', legs: [['Queens Quay', 'W'], ['Spadina Avenue', 'N'], ['Spadina Crescent', 'N']], to: 'Spadina Stn', share: 1 },
+  { no: '510', legs: [['Spadina Avenue', 'S'], ['Spadina Crescent', 'S'], ['Spadina Avenue', 'S'], ['Queens Quay', 'E']], to: 'Union Stn', share: 1 },
+];
+export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : NORTHERN ? WHOLE : DOWNTOWN;
 /** Is this edge a part of the street? 'Lower Spadina Avenue' and 'King Street East' are. */
 export const isStreet = (name: string | undefined, street: string): boolean => !!name && (name.startsWith(street) || name.startsWith(`Lower ${street}`));
 

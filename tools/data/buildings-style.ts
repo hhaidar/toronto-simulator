@@ -2,7 +2,8 @@
  * Turns "a block of this height at this corner, tagged like this" into a facade: style, colours, module sizes, use.
  * Order of authority: hand-written table of known buildings → OSM tags → what that district is made of.
  */
-import { SHEET } from '../../src/shared/sheets.ts';
+import { fromNorth } from '../../src/shared/northern.ts';
+import { DOWNTOWN, NORTHERN } from '../../src/shared/sheets.ts';
 import type { FacadeStyleId, RGB } from '../../src/shared/city-types.ts';
 import { FacadeStyle as F } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
@@ -28,7 +29,7 @@ function zoneNorth(x: number, z: number): Zone {
   if (Math.abs(z - 5) < 75 && x > -330 && x < 960) return 'civic'; if (Math.abs(x - 390) < 90 && z > 0) return 'civic'; return z < -70 || x < 0 ? 'grange' : 'garden';
 }
 export function zoneOf(x: number, z: number): Zone {
-  if (SHEET.id === 'queenspark') return zoneNorth(x, z);
+  if (NORTHERN && (!DOWNTOWN || z < -1460)) return zoneNorth(...fromNorth(x, z));
   if (z > 270) {
     if (x > 400) return 'eastbay';
     if (z > 655) return 'harbour';

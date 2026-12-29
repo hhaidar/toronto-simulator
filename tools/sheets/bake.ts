@@ -1,17 +1,18 @@
 /**
- * bun tools/sheets/bake.ts queenspark [step]     all data of one sheet of the map, in the order in which one step needs what another has made; from that step on, if one is given. Some seven minutes.
+ * bun tools/sheets/bake.ts queenspark | north | city [step]     all data of one sheet of the map, in the order in which one step needs what another has made; from that step on, if one is given. Some seven minutes, a quarter of an hour for the northern half.
+ * The one map of computers, `city`, is joined out of downtown and `north`, so `north` comes first; then only what looks at the whole of it is worked out anew.
  * Needs the crops of the raw data for that sheet (data/raw, tools/lib/where.ts). Writes to public/data/<sheet>/ and public/textures/signs-<sheet>*.webp and stops at the first step that fails.
  */
 import { join } from 'node:path';
 import { SHEETS } from '../../src/shared/sheets.ts';
 
-const ROOT = join(import.meta.dir, '../..'), [sheet = '', from] = process.argv.slice(2), STEPS = ['buildings', 'streets', 'rise', 'ramp-clear', 'viaduct', 'lane-room', 'bikeshare', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'tram-room', 'supports', 'roadsigns', 'parking', 'patios', 'yards', 'extras --first', 'fences', 'extras', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket'];
+const ROOT = join(import.meta.dir, '../..'), [sheet = '', from] = process.argv.slice(2), STEPS = sheet === 'city' ? ['tools/sheets/join.ts', 'tools/sheets/passages.ts', 'tools/sheets/join-land.ts', 'fences', 'lost-walls', 'footholds', 'thicket', 'ways', 'harbour', 'parks', 'town'] : ['buildings', 'streets', 'rise', 'ramp-clear', 'viaduct', 'lane-room', 'bikeshare', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'tram-room', 'supports', 'roadsigns', 'parking', 'patios', 'yards', 'extras --first', 'fences', 'extras', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket'];
 /** The Don Valley has ground of its own (tools/valley), and no rails, patios of streetcars or gardens seen from above yet. `bun tools/valley/fetch.ts` has to have run once. */
 if (sheet === 'valley') STEPS.splice(0, STEPS.length, 'buildings', 'valley/lie', 'valley/skyline', 'streets', 'lane-room', 'valley/guard', 'valley/cover', 'valley/aside', 'valley/boards', 'valley/woods', 'valley/settle', 'valley/trim', 'valley/plan', 'valley/clear', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'extras --first', 'fences', 'extras', 'valley/clear --late', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket');
 if (!(sheet in SHEETS) || sheet === 'downtown') { console.error(`which sheet? ${Object.keys(SHEETS).filter((s) => s !== 'downtown').join(', ')}`); process.exit(1); }
 const first = from ? STEPS.indexOf(from) : 0; if (first < 0) { console.error(`steps: ${STEPS.join(', ')}`); process.exit(1); }
 for (const step of STEPS.slice(first)) {
-  const [name, ...more] = step.split(' '), t = performance.now(), r = Bun.spawnSync(['bun', name === 'signs' ? 'tools/signs/build.ts' : name === 'bare' ? 'tools/sheets/bare.ts' : name!.startsWith('valley/') ? `tools/${name}.ts` : `tools/data/${name}.ts`, ...more], { cwd: ROOT, env: { ...process.env, SHEET: sheet }, stderr: 'pipe' }), said = `${r.stdout.toString()}\n${r.stderr.toString()}`.trim().split('\n');
+  const [name, ...more] = step.split(' '), t = performance.now(), r = Bun.spawnSync(['bun', name === 'signs' ? 'tools/signs/build.ts' : name === 'bare' ? 'tools/sheets/bare.ts' : name!.startsWith('valley/') ? `tools/${name}.ts` : name!.includes('/') ? name! : `tools/data/${name}.ts`, ...more], { cwd: ROOT, env: { ...process.env, SHEET: sheet }, stderr: 'pipe' }), said = `${r.stdout.toString()}\n${r.stderr.toString()}`.trim().split('\n');
   console.log(`${step}: ${((performance.now() - t) / 1000).toFixed(0)} s | ${said.filter((l) => !l.startsWith('Bun v')).at(-1)?.slice(0, 200) ?? ''}`); if (r.exitCode) { console.error(said.slice(-20).join('\n')); process.exit(1); }
 }
 const ok = Bun.spawnSync(['bun', 'tools/sheets/check.ts', '--data'], { cwd: ROOT, stdout: 'inherit', stderr: 'inherit' }).exitCode; process.exit(ok ?? 1);

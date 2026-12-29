@@ -7,8 +7,7 @@ import { worldGrid } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { truckRoom } from '../shared/food-trucks.ts';
 import { BOARD, TRUCK_SEAT, VAN_SEAT } from '../shared/cab.ts';
-import { ENCOUNTER_PLACES } from '../shared/encounter-places.ts';
-import { SHEET } from '../shared/sheets.ts';
+import { ENCOUNTERS_HERE } from '../shared/encounter-places.ts';
 import type { Doors } from './doors.ts';
 import { F, LANE, type Net } from './lanes.ts';
 import { DIMS, VT } from './types.ts';
@@ -156,7 +155,7 @@ export function layBays(s: StreetsFile, net: Net, walk: Walk, doors: Doors, deck
     if (list.length) { list.sort((a, b) => a[0] - b[0]); bays.push({ q, k, kerb, long: V.length, wide: V.width, list: list.slice(0, 6).map((e) => e[1]), score: list.slice(0, 6).reduce((n, [d]) => n + 1 - (0.6 * d) / CARRY, 0) + (V.length > 7 ? 0.5 : 0) }); }
   }
   // the cars of the rare encounters stand at certain places (shared/encounter-places.ts): their bays first, or a change of the map far away moves the whole row along by some metres, and nobody comes there any more
-  const cars = ENCOUNTER_PLACES.flatMap((p) => (p.car && (p.sheet ?? 'downtown') === SHEET.id ? [p.car] : [])); for (const b of bays) { const m = Math.max(0, Math.round(b.k - DIMS[VT.Suv]!.length / 2)), off = b.kerb - KERB - DIMS[VT.Suv]!.width / 2, x = b.q.x[m]! + b.q.rx[m]! * off, z = b.q.z[m]! + b.q.rz[m]! * off; if (cars.some(([X, Z]) => hypot(x - X, z - Z) < 1.6)) b.score += 100; }
+  const cars = ENCOUNTERS_HERE.flatMap((p) => (p.car ? [p.car] : [])); for (const b of bays) { const m = Math.max(0, Math.round(b.k - DIMS[VT.Suv]!.length / 2)), off = b.kerb - KERB - DIMS[VT.Suv]!.width / 2, x = b.q.x[m]! + b.q.rx[m]! * off, z = b.q.z[m]! + b.q.rz[m]! * off; if (cars.some(([X, Z]) => hypot(x - X, z - Z) < 1.6)) b.score += 100; }
   bays.sort((a, b) => b.score - a.score || a.q.el - b.q.el || a.k - b.k);
   for (const c of bays) if (free(c.q, c.k - Math.max(EVERY / 2, c.long + 12), c.k + EVERY / 2)) add(c.q, c.k, c.kerb, c.wide, c.long, 0, c.list);
   const c = csr(out.doors); return { n: out.el.length, taxis: Uint8Array.from(out.taxis), el: Int32Array.from(out.el), s: Float32Array.from(out.s), kerb: Float32Array.from(out.kerb), long: Float32Array.from(out.long), hug: Float32Array.from({ length: out.el.length * PLACES }, (_, i) => out.hug[i] ?? -1), doorS: c.start, doorL: c.list, keep: Float32Array.from(out.keep) };

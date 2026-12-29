@@ -2,7 +2,8 @@
  * What people are out for, by the hour, the day of the week and the kind of street; how many are out is in demand.ts. It decides on their clothes (world/wardrobe.ts), on what they carry
  * (world/kit.ts) and on who goes together (peds.ts). Until five in the morning it is still the night of the day before.
  */
-import { DOWNTOWN, downtown, onSheet } from '../shared/sheets.ts';
+import { north, northern } from '../shared/northern.ts';
+import { DOWNTOWN, downtown } from '../shared/sheets.ts';
 import { WHO } from './types.ts';
 import { smooth } from './util.ts';
 
@@ -39,7 +40,7 @@ export function shares(hour: number, weekday: number, pull: number, late: number
   let sum = 0; for (const v of S) sum += v; if (sum > 1) for (let k = 0; k < S.length; k++) S[k] = S[k]! / sum; return S;
 }
 /** Where people of about twenty are, x, z and radius in metres, and what share of those with time on their hands they are: Yonge-Dundas Square, the campuses on Gould Street and on McCaul Street, the south end of that on College Street, Kensington Market. North of downtown: the campus from College to Bloor Street, and the colleges beside the park. */
-const YOUNG: readonly (readonly [number, number, number, number])[] = [...downtown([[330, -960, 140, 0.45], [470, -1115, 190, 0.6], [-573, -900, 150, 0.5], [-700, -1360, 420, 0.45], [-1277, -1170, 200, 0.42]] as const), ...onSheet('queenspark', [[-430, 860, 420, 0.65], [-430, 330, 420, 0.6], [180, 430, 230, 0.5], [-760, 60, 260, 0.4]] as const)];
+const YOUNG: readonly (readonly [number, number, number, number])[] = [...downtown([[330, -960, 140, 0.45], [470, -1115, 190, 0.6], [-573, -900, 150, 0.5], [-700, -1360, 420, 0.45], [-1277, -1170, 200, 0.42]] as const), ...northern<readonly [number, number, number, number]>([[-430, 860, 420, 0.65], [-430, 330, 420, 0.6], [180, 430, 230, 0.5], [-760, 60, 260, 0.4]], ([x, z, r, v]) => [...north(x, z), r, v])];
 /** The share of the young there: on Queen Street West as well, and a few everywhere; from the late morning until late at night. */
 export function youth(x: number, z: number, hour: number, pull = -1): number {
   if (pull === 8) return hour < 5 ? 0.6 : 0.62 + 0.24 * bump(hour, 7.6, 8.8, 18, 21);

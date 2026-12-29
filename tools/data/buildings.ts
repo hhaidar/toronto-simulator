@@ -8,7 +8,7 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuildingsFile } from '../../src/shared/city-types.ts';
-import { SEAM_X, worldGrid } from '../../src/shared/geo-ref.ts';
+import { SEAM_X, WORLD, worldGrid } from '../../src/shared/geo-ref.ts';
 import { landAt } from '../../src/shared/land.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { pointSeg, centroid } from './buildings-geom.ts';
@@ -34,7 +34,7 @@ import { baked } from '../lib/where.ts';
 const OUT = baked('buildings.json');
 const HORIZON = baked('horizon.json');
 /** Walls the renderer can afford, minus a few for the towers drawn by hand. */
-const WALLS = 44800;
+const WALLS = 44800, /** Two squares side by side. */ WIDE = WORLD.sizeX > 4000;
 const ATTRIBUTION = 'Building shapes: contains information licensed under the Open Government Licence – Toronto (City of Toronto, 3D Massing 2025 and 2026). Names and uses: © OpenStreetMap contributors, Open Database License (ODbL). Businesses: contains information licensed under the Open Government Licence – Toronto (food and personal service inspections, business licences, address points), © OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0). Shops marked real:false stand empty in the simulation only.';
 
 /** Detail matters most within a street's width of where people walk. */
@@ -68,8 +68,8 @@ export async function bake(log: (s: string) => void = console.log): Promise<{ fi
   blocks = flush(crop(blocks, 40), log);
   step(`repaired: ${blocks.length} blocks, ${countEdges(blocks)} walls`);
   // each square has a budget of its own, or the houses of the west would coarsen downtown; what belongs to one property stays together
-  const seen = exposure(streets), side = new Map<number, boolean>(); if (DOWNTOWN) for (const b of blocks) if (!side.has(b.prop)) side.set(b.prop, centroid(b.shape.outer)[0] < SEAM_X);
-  blocks = flush((DOWNTOWN ? [false, true].map((w) => blocks.filter((b) => side.get(b.prop) === w)) : [blocks]).flatMap((l) => slimCity(l, WALLS - 60, seen, log)), log);
+  const seen = exposure(streets), side = new Map<number, boolean>(); if (WIDE) for (const b of blocks) if (!side.has(b.prop)) side.set(b.prop, centroid(b.shape.outer)[0] < SEAM_X);
+  blocks = flush((WIDE ? [false, true].map((w) => blocks.filter((b) => side.get(b.prop) === w)) : [blocks]).flatMap((l) => slimCity(l, WALLS - 60, seen, log)), log);
   step(`budget: ${blocks.length} blocks, ${countEdges(blocks)} walls`);
   joinTowers(blocks, idx, log); blocks = correct(blocks, idx, log);
   const { buildings, keys, upper, upperKeys } = dress(blocks, idx, streets, log); dropGone({ version: 1, attribution: '', buildings, shops: [] }, log, keys);
