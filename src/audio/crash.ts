@@ -32,20 +32,20 @@ export class Crash {
     const lows = 1 + 0.25 * inside, dull = 1 - 0.62 * inside, play = (name: Layer, gain: number, rate: number, dark: number, after = 0): void => { const o = { rate: rate * (0.94 + 0.12 * r()), dark: dark * (name === 'shatter' ? 1 - 0.35 * inside : dull) + (inside ? 500 : 0), after, late: 0.4 }; if (there) d.shotAt(name, head, x, z, NEAR, gain, 0.3, { ...o, out: 'events' }, 0, 0.6); else d.shot(name, { ...o, gain, out: 'steps', echo: 0.16 * (1 - inside) }); };
     const small = (kind: Din | Bits, hard: number, after = 0): void => { if (there) this.clatter.hitAt(kind, hard, head, x, z, 0, after); else this.clatter.hit(kind, hard, after, inside); };
     const crash = m.crash ?? 0, folds = Math.max(m.crunch ?? 0, crash > 0.2 ? crash * 0.9 : 0), hit = crash > 0 || folds > 0;
-    if (crash) { play('slam', (0.6 + 1 * crash) * lows, 0.5 * heavy, 1500 + 1500 * crash); if (crash > 0.35) play('slam', 0.8 * crash * lows, 0.33 * heavy, 420, 0.004); }
+    if (crash) { play('slam', (0.1 + 1.5 * crash ** 1.5) * lows, 0.5 * heavy, 1500 + 1500 * crash); if (crash > 0.35) play('slam', 0.8 * crash * lows, 0.33 * heavy, 420, 0.004); }
     else if (m.bump) { play('slam', 0.12 + 0.6 * m.bump, 0.6 * heavy, 700 + 900 * m.bump); if (m.bump > 0.4) play('crunch', 0.16 * m.bump, 1.15, 2600, 0.008); }
     else if (m.crunch) play('slam', 0.35 * m.crunch * lows, 0.55 * heavy, 900);
     if (folds) {
-      if (folds > 0.6) play('wreck', 0.3 + 1.05 * folds, 0.95 * heavy ** 0.4, 9000, 0.005 + 0.01 * r()); play('crunch', (0.24 + 0.72 * folds) * (folds > 0.6 ? 0.7 : 1), (1.12 - 0.2 * folds) * heavy ** 0.5, 3000 + 8000 * folds, 0.006 + 0.012 * r()); if (folds > 0.45) play('crunch', 0.42 * folds, 0.86 * heavy ** 0.5, 5000, 0.09 + 0.07 * r());
+      if (folds > 0.6) play('wreck', 0.3 + 1.05 * folds, 0.95 * heavy ** 0.4, 9000, 0.005 + 0.01 * r()); play('crunch', (0.05 + 0.91 * folds ** 1.3) * (folds > 0.6 ? 0.7 : 1), (1.12 - 0.2 * folds) * heavy ** 0.5, 3000 + 8000 * folds, 0.006 + 0.012 * r()); if (folds > 0.45) play('crunch', 0.42 * folds, 0.86 * heavy ** 0.5, 5000, 0.09 + 0.07 * r());
       if (folds > 0.3) small('bits', 0.25 + 0.5 * folds, 0.32 + 0.35 * r());
     }
-    const plastic = Math.max(m.plastic ?? 0, crash > 0.3 ? 0.55 * crash : 0); if (plastic) play('splinter', 0.3 + 0.8 * plastic, 1.05 - 0.15 * plastic, 4000 + 9000 * plastic, hit ? 0.016 + 0.035 * r() : 0);
+    const plastic = Math.max(m.plastic ?? 0, crash > 0.3 ? 0.55 * crash : 0); if (plastic) play('splinter', 0.12 + 0.98 * plastic, 1.05 - 0.15 * plastic, 4000 + 9000 * plastic, hit ? 0.016 + 0.035 * r() : 0);
     if (m.crack) small('crack', m.crack, hit ? 0.02 + 0.03 * r() : 0);
-    if (m.lamp) { play('shatter', 0.2 + 0.36 * m.lamp, 1.42, 14000, hit ? 0.01 : 0); play('splinter', 0.18 + 0.34 * m.lamp, 1.3, 14000, hit ? 0.014 : 0.004); small('crumbs', 0.3 * m.lamp, 0.1); }
-    if (m.glass) { const after = hit ? 0.03 + 0.03 * r() : 0; play('shatter', 0.42 + 0.95 * m.glass, 1.02, 15000, after); small('crumbs', 0.4 + 0.6 * m.glass, after + 0.07); if (m.glass > 0.5) small('crumbs', 0.4 * m.glass, after + 0.4 + 0.3 * r()); }
-    if (m.burst) { play('tyreBurst', 0.55 + 0.45 * m.burst, heavy ** 0.6, 12000); play('slam', 0.4 * lows, 0.45, 600, 0.004); }
+    if (m.lamp) { play('shatter', 0.1 + 0.46 * m.lamp, 1.42, 14000, hit ? 0.01 : 0); play('splinter', 0.08 + 0.44 * m.lamp, 1.3, 14000, hit ? 0.014 : 0.004); small('crumbs', 0.3 * m.lamp, 0.1); }
+    if (m.glass) { const after = hit ? 0.03 + 0.03 * r() : 0; play('shatter', 0.2 + 1.17 * m.glass, 1.02, 15000, after); small('crumbs', 0.4 + 0.6 * m.glass, after + 0.07); if (m.glass > 0.5) small('crumbs', 0.4 * m.glass, after + 0.4 + 0.3 * r()); }
+    if (m.burst) { play('tyreBurst', 0.35 + 0.65 * m.burst, heavy ** 0.6, 12000); play('slam', 0.4 * lows, 0.45, 600, 0.004); }
     for (const [kind, hard] of Object.entries(m) as [Sort, number][]) if (DINS.has(kind)) small(kind as Din, hard);
-    const fall = (metal: boolean, hard: number, k: number): void => { const after = hit ? 0.16 + 0.22 * k + 0.2 * r() : 0; small(metal ? 'clank' : 'hollow', 0.3 + 0.7 * hard, after); play(metal ? 'crunch' : 'splinter', 0.08 + 0.2 * hard, metal ? 1.35 : 1.15, 6000, after + 0.004); }; if (m.metalpart) fall(true, m.metalpart, 0); if (m.plasticpart) fall(false, m.plasticpart, 0); parts.slice(0, 3).forEach((p, k) => fall(p.kind === 'metalpart', p.hard, k));
+    const fall = (metal: boolean, hard: number, k: number): void => { const after = hit ? 0.16 + 0.22 * k + 0.2 * r() : 0; small(metal ? 'clank' : 'hollow', 0.1 + 0.9 * hard, after); play(metal ? 'crunch' : 'splinter', 0.02 + 0.26 * hard, metal ? 1.35 : 1.15, 6000, after + 0.004); }; if (m.metalpart) fall(true, m.metalpart, 0); if (m.plasticpart) fall(false, m.plasticpart, 0); parts.slice(0, 3).forEach((p, k) => fall(p.kind === 'metalpart', p.hard, k));
   }
 }
 

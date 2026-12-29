@@ -75,7 +75,7 @@ export const TAKES = {
   trainbell: { file: 'trainbell.ogg', cuts: [[0.06,1.9],[2.02,1.9]], channels: 1 },
   trainRoll: { file: 'trainRoll.ogg', loop: 18, channels: 1, rate: 24000 },
   horn: { file: 'horn.ogg', cuts: [[0.06,0.562],[0.682,0.562],[1.304,0.562],[1.926,0.562],[2.548,0.562],[3.17,0.312],[3.542,0.562],[4.164,0.562]], channels: 1, rate: 32000 },
-  driveFour: { file: 'driveFour.ogg', loop: 3.49146, channels: 1, rate: 32000 },
+  driveFour: { file: 'driveFour.ogg', loop: 3.49144, channels: 1, rate: 32000 },
   pullFour: { file: 'pullFour.ogg', loop: 3.47621, channels: 1, rate: 32000 },
   driveEight: { file: 'driveEight.ogg', loop: 3.55615, channels: 1, rate: 32000 },
   pullEight: { file: 'pullEight.ogg', loop: 3.45637, channels: 1, rate: 32000 },

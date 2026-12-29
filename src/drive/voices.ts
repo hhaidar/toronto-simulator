@@ -36,13 +36,13 @@ const FOUR = even(4, () => 0), SIX = even(6, () => 0), /** Sides take turns. */ 
 
 const COMPACT: Fired = {
   kind: 'petrol', fires: FOUR, idle: 720, red: 6700, uneven: 0.16, edge: 1, boost: 0, whistle: [0, 0], dump: 0, runner: [0.3, 0.42], pipe: 2.3, tail: 0.5, apart: 0, joint: 1, muffle: 330, past: [0.05, 0.12],
-  intake: [118, 285, 0.5], clack: 0.12, tick: 0.3, whirr: 0.3, crackle: 0, out: [0.75, 0.5], cabin: [0.36, 0.5, 420, 74], start: 0.55, heavy: 1, gears: 0.12,
+  intake: [172, 405, 0.42], clack: 0.12, tick: 0.3, whirr: 0.3, crackle: 0, out: [0.75, 0.5], cabin: [0.75, 0.25, 500, 74], start: 0.55, heavy: 1, gears: 0.12,
 };
-const SEDAN: Fired = { ...COMPACT, uneven: 0.12, boost: 0.7, whistle: [0.05, 6900], dump: 0.06, pipe: 2.7, muffle: 280, past: [0.04, 0.09], out: [0.7, 0.42], cabin: [0.32, 0.36, 360, 68] };
-const SUV: Fired = { ...SEDAN, red: 6400, boost: 0.9, whistle: [0.07, 6300], dump: 0.08, pipe: 2.8, tail: 0.6, muffle: 260, out: [0.74, 0.45], cabin: [0.32, 0.34, 330, 62] };
+const SEDAN: Fired = { ...COMPACT, uneven: 0.12, boost: 0.7, whistle: [0.05, 6900], dump: 0.06, pipe: 2.7, muffle: 290, past: [0.04, 0.1], intake: [165, 390, 0.4], out: [0.7, 0.42], cabin: [0.6, 0.3, 480, 68] };
+const SUV: Fired = { ...SEDAN, red: 6400, boost: 0.9, whistle: [0.07, 6300], dump: 0.08, pipe: 2.8, tail: 0.6, muffle: 270, intake: [150, 350, 0.42], out: [0.74, 0.45], cabin: [0.6, 0.3, 440, 62] };
 const EIGHT: Fired = {
   kind: 'petrol', fires: CROSS, idle: 600, red: 6000, uneven: 0.2, edge: 1.1, boost: 0, whistle: [0, 0], dump: 0, runner: [0.42, 0.66], pipe: 3, tail: 0.9, apart: 0.9, joint: 0.75, muffle: 300, past: [0.07, 0.2],
-  intake: [92, 215, 0.6], clack: 0.12, tick: 0.28, whirr: 0.25, crackle: 0, out: [0.95, 0.4], cabin: [0.46, 0.4, 330, 58], start: 0.6, heavy: 1.3, gears: 0.18,
+  intake: [92, 215, 0.6], clack: 0.12, tick: 0.28, whirr: 0.25, crackle: 0, out: [0.95, 0.4], cabin: [0.6, 0.36, 380, 58], start: 0.6, heavy: 1.3, gears: 0.18,
 };
 const DIESEL: Fired = {
   kind: 'diesel', fires: SIX, idle: 640, red: 2750, uneven: 0.26, edge: 0.7, boost: 1.6, whistle: [0.3, 4700], dump: 0, runner: [0.3, 0.55], pipe: 2.6, tail: 1.1, apart: 0, joint: 1, muffle: 420, past: [0.12, 0.2],
@@ -54,13 +54,13 @@ const VOLT: Wound = { kind: 'electric', orders: [[8.4, 0.75], [25, 1], [24, 0.35
 export const VOICES: Partial<Record<number, Voicing>> = {
   [VT.Sedan]: SEDAN, [VT.Hatch]: COMPACT, [VT.Suv]: SUV,
   // the muffler has rusted through in one place, and the hood keeps nothing back any more
-  [VT.TallHatch]: { ...COMPACT, idle: 760, red: 6300, uneven: 0.34, edge: 1.35, pipe: 2.1, muffle: 520, past: [0.16, 0.3], intake: [135, 320, 0.7], tick: 0.6, whirr: 0.55, out: [1, 0.75], cabin: [0.5, 0.85, 560, 82], start: 0.8, gears: 0.35 },
-  [VT.Taxi]: { ...COMPACT, idle: 690, uneven: 0.27, pipe: 2.8, muffle: 360, past: [0.08, 0.15], tick: 0.5, whirr: 0.5, out: [0.85, 0.6], cabin: [0.42, 0.55, 430, 66], start: 0.65, gears: 0.25 },
-  [VT.Van]: { ...COMPACT, fires: VEE, red: 6300, idle: 660, uneven: 0.18, runner: [0.35, 0.5], pipe: 3.2, tail: 1.2, apart: 0.35, muffle: 340, past: [0.07, 0.16], intake: [100, 240, 0.6], out: [0.85, 0.5], cabin: [0.42, 0.7, 520, 46], heavy: 1.2, gears: 0.3 },
-  [VT.Police]: { ...SUV, fires: VEE, idle: 650, red: 6500, uneven: 0.15, boost: 0.9, whistle: [0.1, 7600], dump: 0.14, runner: [0.25, 0.35], pipe: 2.7, apart: 0.25, joint: 0.8, muffle: 380, past: [0.07, 0.22], intake: [112, 260, 0.65], out: [0.95, 0.5], cabin: [0.42, 0.45, 400, 62], gears: 0.15 },
+  [VT.TallHatch]: { ...COMPACT, idle: 760, red: 6300, uneven: 0.34, edge: 1.35, pipe: 2.1, muffle: 520, past: [0.16, 0.3], intake: [185, 430, 0.55], tick: 0.6, whirr: 0.55, out: [1, 0.75], cabin: [1, 0.36, 660, 82], start: 0.8, gears: 0.35 },
+  [VT.Taxi]: { ...COMPACT, idle: 690, uneven: 0.27, pipe: 2.8, muffle: 360, past: [0.08, 0.15], tick: 0.5, whirr: 0.5, intake: [160, 380, 0.45], out: [0.85, 0.6], cabin: [0.8, 0.27, 500, 66], start: 0.65, gears: 0.25 },
+  [VT.Van]: { ...COMPACT, fires: VEE, red: 6300, idle: 660, uneven: 0.18, runner: [0.35, 0.5], pipe: 3.2, tail: 1.2, apart: 0.35, muffle: 340, past: [0.07, 0.16], intake: [100, 240, 0.6], out: [0.85, 0.5], cabin: [0.82, 0.3, 620, 46], heavy: 1.2, gears: 0.3 },
+  [VT.Police]: { ...SUV, fires: VEE, idle: 650, red: 6500, uneven: 0.15, boost: 0.9, whistle: [0.1, 7600], dump: 0.14, runner: [0.25, 0.35], pipe: 2.7, apart: 0.25, joint: 0.8, muffle: 380, past: [0.07, 0.22], intake: [112, 260, 0.65], out: [0.95, 0.5], cabin: [0.58, 0.4, 460, 62], gears: 0.15 },
   [VT.Pickup]: EIGHT,
   // the same kind of engine, and a large sum spent on not hearing it
-  [VT.Chauffeur]: { ...EIGHT, idle: 560, uneven: 0.13, edge: 0.7, apart: 0.5, joint: 0.9, muffle: 220, past: [0.03, 0.09], tick: 0.18, out: [0.72, 0.3], cabin: [0.26, 0.2, 240, 52], gears: 0.08 },
+  [VT.Chauffeur]: { ...EIGHT, idle: 560, uneven: 0.13, edge: 0.7, apart: 0.5, joint: 0.9, muffle: 220, past: [0.03, 0.09], tick: 0.18, out: [0.72, 0.3], cabin: [0.36, 0.18, 280, 52], gears: 0.08 },
   [VT.Supercar]: { ...EIGHT, fires: TEN, idle: 950, red: 8600, uneven: 0.15, edge: 2, runner: [0.5, 0.56], pipe: 1.1, tail: 0.35, apart: 0.12, joint: 0.45, muffle: 900, past: [0.3, 0.85], intake: [190, 460, 1.3], clack: 0.14, tick: 0.5, whirr: 0.55, crackle: 0.75, out: [1.05, 0.8], cabin: [0.62, 0.95, 1250, 96], start: 0.5, heavy: 1.2, gears: 0.4 },
   [VT.SuperGt]: { ...EIGHT, idle: 750, red: 7100, uneven: 0.2, edge: 1.5, boost: 1.2, whistle: [0.12, 7900], dump: 0.4, runner: [0.2, 0.34], pipe: 1.9, tail: 0.5, apart: 0.7, joint: 0.35, muffle: 620, past: [0.2, 0.6], intake: [130, 300, 0.8], clack: 0.14, tick: 0.35, whirr: 0.35, crackle: 1, out: [1.1, 0.55], cabin: [0.72, 0.6, 700, 78], start: 0.5, gears: 0.22 },
   [VT.BoxTruck]: DIESEL,
