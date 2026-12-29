@@ -1,11 +1,14 @@
 /**
  * Block compressed textures made on the graphics chip. Pictures travel as small webp files; what stays in memory is a quarter of the
  * plain size and faster to sample. Computers have BC7 for that, phones ASTC; whoever has neither keeps plain textures.
+ * Four numbers that have nothing to do with each other, like the slopes, the roughness and the shade of a surface, do not lie on one line, and BC7 would bend the slopes by four degrees on average, on gravel by eleven.
+ * As two pairs in BC5 it is less than one, at half the plain size (`pairs`): layer n has the first two, layer n + half of them the others. Shaders read them with surfaceMap().
  */
 import { ask } from '../shared/ask.ts';
 import * as pc from 'playcanvas';
 import { at, smallOf } from '../shared/at.ts';
 import { from, shelve, type Shelved } from './chip.ts';
+import { registerChunk } from './gpu.ts';
 import { DEVICE } from '../shared/device.ts';
 import { rest } from '../shared/breathe.ts';
 import { unpacked } from '../shared/bundle.ts';
@@ -13,34 +16,44 @@ import { lineFree } from '../shared/line.ts';
 import bcSrc from './wgsl/bc.wgsl' with { type: 'text' };
 
 /** What makes a picture out of a picture, in the order of wgsl/bc.wgsl: all of it is one program. */ const PICTURES = ['compose', 'shrink', 'halve', 'enlarge', 'both'] as const;
-type Entry = 'picture' | 'bc7' | 'astc' | 'nearest' | 'pool';
-const USES: Record<Entry, number[]> = { picture: [0, 1, 3], bc7: [0, 1, 2], astc: [0, 1, 2], nearest: [0, 1, 4], pool: [0, 4] };
+type Entry = 'picture' | 'bc7' | 'bc5' | 'astc' | 'nearest' | 'pool';
+const USES: Record<Entry, number[]> = { picture: [0, 1, 3], bc7: [0, 1, 2], bc5: [0, 1, 2], astc: [0, 1, 2], nearest: [0, 1, 4], pool: [0, 4] };
 /** x, y, width, height in the source picture, pixels. */
 export type Region = readonly [number, number, number, number];
 /** Jobs that are handed over at once, at most. */ const JOBS = 256; /** Pixels that go over to the chip in one piece, about. */ const STRIP = 1 << 20;
 /** Pictures for the layers of one texture. `data` = no colours but numbers; `small` ones do not wait for a place; `blank`: colour of those that are missing, as bytes; `over` = these are small copies: the texture is that many levels larger, and what is above them is only an enlargement. */
 export interface Sheets { wrap?: boolean; aniso?: number; small?: boolean; blank?: readonly number[]; data?: boolean; over?: number }
+const PAIR = 'bc5-rg-unorm';
+/** All four numbers of a surface. */
+const surfaceMap = (pairs: boolean): string => `fn surfaceMap(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f { ${pairs ? 'return vec4f(textureSampleGrad(pbrB, pbrASampler, uv, layer, dx, dy).rg, textureSampleGrad(pbrB, pbrASampler, uv, layer + textureNumLayers(pbrB) / 2u, dx, dy).rg);' : 'return textureSampleGrad(pbrB, pbrASampler, uv, layer, dx, dy);'} }`;
+registerChunk('surfacemap', surfaceMap(false));
 export const levelsOf = (w: number, h: number): number => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 export class Packer {
-  readonly gpu: GPUDevice; readonly compressed: boolean; private readonly blocksAs: 'bc7' | 'astc' | null;
+  readonly gpu: GPUDevice; readonly compressed: boolean; /** Numbers are kept in pairs. */ readonly pairs: boolean; private readonly blocksAs: 'bc7' | 'astc' | null;
   private readonly pipes = new Map<Entry, GPUComputePipeline>(); private readonly work = new Map<string, GPUTexture>();
   private blocks: GPUBuffer | undefined; private enc: GPUCommandEncoder | undefined;
   /** What the jobs in `enc` want to know, 256 bytes each: one buffer for all of them, written when they are handed over. (Each used to have a small one of its own, mapped while it was made. That throws a RangeError as soon as the chip is gone, or when Chrome has no shared memory left.) */
   private readonly words = new ArrayBuffer(JOBS * 256); private asks: GPUBuffer | undefined; private asked = 0;
-  constructor(readonly device: pc.GraphicsDevice) { this.gpu = (device as unknown as { wgpu: GPUDevice }).wgpu; const has = device as unknown as { extCompressedTextureS3TC: unknown; extCompressedTextureASTC: unknown }; this.blocksAs = has.extCompressedTextureS3TC ? 'bc7' : has.extCompressedTextureASTC ? 'astc' : null; this.compressed = !!this.blocksAs; void this.gpu.lost.then(() => { this.gone = true; }); }
+  constructor(readonly device: pc.GraphicsDevice) { this.gpu = (device as unknown as { wgpu: GPUDevice }).wgpu; const has = device as unknown as { extCompressedTextureS3TC: unknown; extCompressedTextureASTC: unknown }; this.blocksAs = has.extCompressedTextureS3TC ? 'bc7' : has.extCompressedTextureASTC ? 'astc' : null; this.compressed = !!this.blocksAs; this.pairs = this.blocksAs === 'bc7'; registerChunk('surfacemap', surfaceMap(this.pairs)); void this.gpu.lost.then(() => { this.gone = true; }); }
   /** The browser has taken the chip away. The engine's textures are empty then, copying into one throws, mapping a new buffer too, and main.ts loads the page anew: whoever still brings pictures stops for good. */ private gone = false;
   private stopped(): Promise<never> { return new Promise(() => {}); }
 
   /** An empty array texture. colour = sRGB with alpha, data = four smooth numbers, plain = four bytes as they are, byte = one. */
   array(name: string, w: number, h: number, layers: number, levels: number, kind: 'colour' | 'data' | 'plain' | 'byte', o: { wrap?: boolean; aniso?: number } = {}): pc.Texture {
+    if (kind === 'data' && this.pairs) return this.paired({ texture: this.gpu.createTexture({ label: name, size: [w, h, layers * 2], format: PAIR, mipLevelCount: levels, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC }), placed: new Set() }, name, o);
     const format = kind === 'byte' ? pc.PIXELFORMAT_R8 : kind === 'plain' || kind === 'data' ? pc.PIXELFORMAT_RGBA8 : this.blocksAs ? { bc7: pc.PIXELFORMAT_BC7_SRGBA, astc: pc.PIXELFORMAT_ASTC_4x4_SRGB }[this.blocksAs] : pc.PIXELFORMAT_SRGBA8, smooth = kind === 'colour' || kind === 'data', edge = o.wrap ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE;
     return new pc.Texture(this.device, { name, width: w, height: h, arrayLength: layers, format, numLevels: levels, mipmaps: levels > 1, minFilter: smooth ? pc.FILTER_LINEAR_MIPMAP_LINEAR : pc.FILTER_NEAREST, magFilter: smooth ? pc.FILTER_LINEAR : pc.FILTER_NEAREST, addressU: edge, addressV: edge, anisotropy: o.aniso ?? 1 } as any);
+  }
+  /** The engine does not know this format. It takes the texture for one in BC7, whose blocks are as large, and gets views that show what it really is. */
+  private paired(s: Shelved, name: string, o: { wrap?: boolean; aniso?: number }): pc.Texture {
+    const { texture: t } = s, edge = o.wrap ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE; if (!Object.hasOwn(t, 'createView')) { const view = t.createView.bind(t); Object.defineProperty(t, 'createView', { value: (d?: GPUTextureViewDescriptor) => view({ ...d, format: PAIR }), enumerable: false, configurable: true, writable: true }); }
+    return from(s, () => new pc.Texture(this.device, { name, width: t.width, height: t.height, arrayLength: t.depthOrArrayLayers, format: pc.PIXELFORMAT_BC7, numLevels: t.mipLevelCount, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: edge, addressV: edge, anisotropy: o.aniso ?? 1 } as any));
   }
   /** From now on every city of this page may use it. `placed`: see chip.ts. */
   share(key: string, t: pc.Texture, placed: Iterable<string> = []): void { shelve(key, this.raw(t), placed); }
   /** One from the shelf. It is as large as whoever put it there has made it. */
-  shared(s: Shelved, name: string, kind: 'colour' | 'data' | 'plain' | 'byte', o: { wrap?: boolean; aniso?: number } = {}): pc.Texture { const { width, height, depthOrArrayLayers, mipLevelCount } = s.texture; return from(s, () => this.array(name, width, height, depthOrArrayLayers, mipLevelCount, kind, o)); }
+  shared(s: Shelved, name: string, kind: 'colour' | 'data' | 'plain' | 'byte', o: { wrap?: boolean; aniso?: number } = {}): pc.Texture { const { width, height, depthOrArrayLayers, mipLevelCount } = s.texture; if (s.texture.format === PAIR) return this.paired(s, name, o); return from(s, () => this.array(name, width, height, depthOrArrayLayers, mipLevelCount, kind, o)); }
   /** Colour pictures of one size, each with all its smaller levels. Closes them. */
   pictures(name: string, images: readonly ImageBitmap[], o: { wrap?: boolean; aniso?: number } = {}): pc.Texture {
     const w = images[0]!.width, h = images[0]!.height, t = this.array(name, w, h, images.length, levelsOf(w, h), 'colour', o);
@@ -112,9 +125,10 @@ export class Packer {
     const w = img.width, h = img.height, src = this.sheet(img), half = this.bench(w / 2, h / 2, 1); this.run(this.isData(dst) ? 'halve' : 'shrink', { src: [0, 0, w / 2, h / 2] }, { src: src.createView(), dst: half.createView({ baseMipLevel: 0, mipLevelCount: 1 }) }, w / 2, h / 2);
     this.level(src, 0, dst, layer, 0, x, y, w, h); this.level(half, 0, dst, layer, 1, x / 2, y / 2, w / 2, h / 2); this.flush(src); img.close();
   }
-  private isData(t: pc.Texture): boolean { return t.format === pc.PIXELFORMAT_RGBA8; }
+  private isData(t: pc.Texture): boolean { return t.format === pc.PIXELFORMAT_RGBA8 || t.format === pc.PIXELFORMAT_BC7; }
   /** Level `from` of a picture → part of a level of one layer, in blocks if the texture has them. */
   private level(t: GPUTexture, from: number, dst: pc.Texture, layer: number, l: number, x = 0, y = 0, w = Math.max(1, dst.width >> l), h = Math.max(1, dst.height >> l)): void {
+    if (dst.format === pc.PIXELFORMAT_BC7) { const v = t.createView({ baseMipLevel: from, mipLevelCount: 1 }), half = this.raw(dst).depthOrArrayLayers / 2; for (const pair of [0, 1]) this.blocksOf(v, w, h, dst, layer + pair * half, l, x, y, pair); return; }
     if (this.compressed && !this.isData(dst)) this.blocksOf(t.createView({ baseMipLevel: from, mipLevelCount: 1 }), w, h, dst, layer, l, x, y); else this.encoder().copyTextureToTexture({ texture: t, mipLevel: from }, { texture: this.raw(dst), mipLevel: l, origin: [x, y, layer] }, [w, h]);
   }
   /** A sheet of one colour. */
@@ -138,7 +152,7 @@ export class Packer {
   /** Compiles everything beforehand, without holding up the picture. */
   async ready(): Promise<this> {
     const module = this.gpu.createShaderModule({ label: 'bc', code: bcSrc });
-    await Promise.all((Object.keys(USES) as Entry[]).filter((e) => (e !== 'bc7' && e !== 'astc') || e === this.blocksAs).map(async (e) => { this.pipes.set(e, await this.gpu.createComputePipelineAsync({ label: `bc ${e}`, layout: 'auto', compute: { module, entryPoint: e } })); })); return this;
+    await Promise.all((Object.keys(USES) as Entry[]).filter((e) => e === 'bc5' ? this.pairs : (e !== 'bc7' && e !== 'astc') || e === this.blocksAs).map(async (e) => { this.pipes.set(e, await this.gpu.createComputePipelineAsync({ label: `bc ${e}`, layout: 'auto', compute: { module, entryPoint: e } })); })); return this;
   }
   private encoder(): GPUCommandEncoder { return (this.enc ??= this.gpu.createCommandEncoder({ label: 'bc' })); }
   private run(what: Entry | (typeof PICTURES)[number], job: { src: readonly number[]; dst?: readonly number[]; share?: readonly number[] }, r: { src?: GPUTextureView; dst?: GPUTextureView }, w: number, h: number): void {
@@ -169,8 +183,8 @@ export class Packer {
     for (let l = 0; l < dst.numLevels; l++) { const [a, b] = size(l); if (l !== over) this.run(l < over ? 'enlarge' : 'shrink', { src: [0, 0, a, b] }, { src: view(l < over ? over : l - 1), dst: view(l) }, a, b); }
     for (let l = 0; l < dst.numLevels; l++) this.level(t, l, dst, layer, l);
   }
-  private blocksOf(src: GPUTextureView, w: number, h: number, dst: pc.Texture, layer: number, level: number, x = 0, y = 0): void {
-    const nx = Math.ceil(w / 4), row = Math.ceil(nx / 16) * 16; this.store(row * Math.ceil(h / 4) * 16); this.run(this.blocksAs!, { src: [0, 0, w, h], dst: [row, 0, 0, 0] }, { src }, nx, Math.ceil(h / 4)); this.put(dst, layer, level, w, h, row * 16, 16, 0, x, y);
+  private blocksOf(src: GPUTextureView, w: number, h: number, dst: pc.Texture, layer: number, level: number, x = 0, y = 0, pair = -1): void {
+    const nx = Math.ceil(w / 4), row = Math.ceil(nx / 16) * 16; this.store(row * Math.ceil(h / 4) * 16); this.run(pair < 0 ? this.blocksAs! : 'bc5', { src: [0, 0, w, h], dst: [row, 0, Math.max(0, pair), 0] }, { src }, nx, Math.ceil(h / 4)); this.put(dst, layer, level, w, h, row * 16, 16, 0, x, y);
   }
   /** Depth of picture `a` and of the half-size picture at `b` → layer of a plain array: two bytes each. */
   depths(src: GPUTexture, a: Region, b: readonly [number, number], dst: pc.Texture, layer: number): void {

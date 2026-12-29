@@ -96,6 +96,32 @@ fn lineOf(block: vec2u) -> Line {
   blocks[job.dst.y + id.y * job.dst.x + id.x] = vec4u(w0, w1, w2, hi);
 }
 
+/** One channel of a BC5 block: its two ends, the larger one first, and which of the eight steps between them every pixel takes. */
+struct Scale { a: f32, b: f32, lo: u32, hi: u32, err: f32 }
+fn scaled(v: ptr<function, array<f32, 16>>, x: f32, y: f32) -> Scale {
+  let a = round(clamp(max(x, y), 0.0, 255.0)); let b = round(clamp(min(x, y), 0.0, 255.0)); var s = Scale(a, b, 0u, 0u, 0.0); if (a == b) { for (var i = 0u; i < 16u; i++) { let d = (*v)[i] - a; s.err += d * d; } return s; } // (all steps 0: the first end)
+  for (var i = 0u; i < 16u; i++) { let k = clamp(round((a - (*v)[i]) / (a - b) * 7.0), 0.0, 7.0); let d = mix(a, b, k / 7.0) - (*v)[i]; s.err += d * d; if (i < 8u) { s.lo |= u32(k) << (i * 3u); } else { s.hi |= u32(k) << ((i - 8u) * 3u); } }
+  return s;
+}
+fn scale(c: u32) -> vec2u {
+  var v: array<f32, 16>; var top = 0.0; var low = 255.0; for (var i = 0u; i < 16u; i++) { v[i] = px[i][c]; top = max(top, v[i]); low = min(low, v[i]); }
+  var best = scaled(&v, top, low);
+  for (var r = 0; r < 2; r++) { // the ends that fit these steps best
+    var aa = 0.0; var bb = 0.0; var ab = 0.0; var xa = 0.0; var xb = 0.0; if (best.err < 0.5) { break; }
+    for (var i = 0u; i < 16u; i++) { let w = f32((select(best.hi >> ((i & 7u) * 3u), best.lo >> (i * 3u), i < 8u)) & 7u) / 7.0; let u = 1.0 - w; aa += u * u; bb += w * w; ab += u * w; xa += v[i] * u; xb += v[i] * w; }
+    let det = aa * bb - ab * ab; if (abs(det) < 1e-4) { break; } let n = scaled(&v, (xa * bb - xb * ab) / det, (xb * aa - xa * ab) / det); if (n.err >= best.err) { break; } best = n;
+  }
+  var bits = array<u32, 2>(0u, 0u); // in the block the ends are 0 and 1, and the steps between them 2 to 7
+  for (var i = 0u; i < 16u; i++) { let k = (select(best.hi >> ((i & 7u) * 3u), best.lo >> (i * 3u), i < 8u)) & 7u; let code = select(select(k + 1u, 1u, k == 7u), 0u, k == 0u); let at = 16u + i * 3u; bits[at >> 5u] |= code << (at & 31u); if ((at & 31u) > 29u) { bits[1] |= code >> (32u - (at & 31u)); } }
+  return vec2u(bits[0] | u32(best.a) | (u32(best.b) << 8u), bits[1]);
+}
+/** BC5: two channels that have nothing to do with each other, red and green of the picture or (job.dst.z = 1) blue and alpha. */
+@compute @workgroup_size(8, 8) fn bc5(@builtin(global_invocation_id) id: vec3u) {
+  let nb = (job.src.zw + 3u) / 4u; if (any(id.xy >= nb)) { return; } let top = job.src.xy + job.src.zw - 1u;
+  for (var i = 0u; i < 16u; i++) { px[i] = textureLoad(srcTex, min(job.src.xy + id.xy * 4u + vec2u(i & 3u, i >> 2u), top), 0) * 255.0; }
+  blocks[job.dst.y + id.y * job.dst.x + id.x] = vec4u(scale(job.dst.z * 2u), scale(job.dst.z * 2u + 1u));
+}
+
 /** ASTC, what phones have instead: blocks of the same size, one line with ends of eight bits. Where everything is solid eight steps on it, else four. */
 const W3: array<u32, 8> = array<u32, 8>(0u, 9u, 18u, 27u, 37u, 46u, 55u, 64u);
 const W2: array<u32, 8> = array<u32, 8>(0u, 21u, 43u, 64u, 64u, 64u, 64u, 64u);

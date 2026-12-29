@@ -17,6 +17,7 @@ var<storage, read> shops: array<Shop>;
 var pbrA: texture_2d_array<f32>;
 var pbrASampler: sampler;
 var pbrB: texture_2d_array<f32>;
+#include "surfacemap"
 #endif
 #include "rooms"
 #include "front"
@@ -43,7 +44,7 @@ fn pbr(layer: u32, m: vec2f, dx: vec2f, dy: vec2f, size: f32) -> Pbr {
 #else
   let s = 1.0 / select(frame.texInfo[layer].w, size, size > 0.0);
   let a = textureSampleGrad(pbrA, pbrASampler, m * s, layer, dx * s, dy * s);
-  let b = textureSampleGrad(pbrB, pbrASampler, m * s, layer, dx * s, dy * s);
+  let b = surfaceMap(layer, m * s, dx * s, dy * s);
   return Pbr(a.rgb / max(frame.texInfo[layer].rgb, vec3f(0.004)), a.a, b.xy * 2.0 - 1.0, b.z, b.w);
 #endif
 }

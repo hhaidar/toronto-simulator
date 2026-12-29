@@ -33,6 +33,7 @@ var<storage, read> mSurf: array<vec4f>;
 var pbrA: texture_2d_array<f32>;
 var pbrASampler: sampler;
 var pbrB: texture_2d_array<f32>;
+#include "surfacemap"
 varying vW: vec3f;
 varying vP: vec3f;
 varying vN: vec3f;
@@ -94,7 +95,7 @@ fn lamp(k: u32, uv: vec2f, f: vec2f, L: ptr<function, Look>) {
 /** Concrete, plaster, ballast: from the photographs of the city, with stains that run down. */
 fn poured(k: u32, uv: vec2f, dx: vec2f, dy: vec2f, f: vec2f, L: ptr<function, Look>) {
   let T = mSurf[k + 2u]; let A = mSurf[k + 3u]; let B = mSurf[k + 4u]; let J = mSurf[k + 5u]; let layer = u32(T.y); let s = 1.0 / select(frame.texInfo[layer].w, T.z, T.z > 0.0);
-  let a = textureSampleGrad(pbrA, pbrASampler, uv * s, layer, dx * s, dy * s); let b = textureSampleGrad(pbrB, pbrASampler, uv * s, layer, dx * s, dy * s);
+  let a = textureSampleGrad(pbrA, pbrASampler, uv * s, layer, dx * s, dy * s); let b = surfaceMap(layer, uv * s, dx * s, dy * s);
   (*L).c *= mix(vec3f(1.0), a.rgb / max(frame.texInfo[layer].rgb, vec3f(0.004)), B.x); (*L).g += (b.xy * 2.0 - 1.0) * B.y; (*L).rough = clamp((*L).rough + (b.z - 0.7) * 0.6, 0.05, 1.0); (*L).ao *= mix(1.0, b.w, B.x);
   let run = fbm2(vec2f(uv.x * 2.3, uv.y * 0.22)); let spot = fbm2(uv * 0.7 + 11.0); (*L).c *= 1.0 - B.z * (0.75 * smoothstep(0.45, 0.8, run) + 0.5 * smoothstep(0.5, 0.8, spot));
   if (A.z > 0.0) { let jx = stripe(uv.x, A.z, f.x, A.x); let jy = select(stripe(uv.y, A.z, f.y, A.y), 0.0, A.y <= 0.0); let j = jx + jy - jx * jy; (*L).c = mix((*L).c, J.rgb, j); (*L).ao *= 1.0 - 0.4 * j; }
