@@ -4,8 +4,8 @@ import type { Voicing } from '../../src/drive/voices.ts';
 
 interface Works { process(i: Float32Array[][], o: Float32Array[][], p: Record<string, Float32Array>): boolean }
 /** An engine that knows nothing but its own text, as in the audio thread. */
-export function build(voice: Voicing, rate: number, o: Partial<Birth> = {}): Works {
-  let K: (new (o: { processorOptions: Birth }) => Works) | null = null; new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', text())(rate, (_: string, c: typeof K) => { K = c; }, class { readonly port = {}; });
+export function build(voice: Voicing, rate: number, { code = text(), ...o }: Partial<Birth> & { code?: string } = {}): Works {
+  let K: (new (o: { processorOptions: Birth }) => Works) | null = null; new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(rate, (_: string, c: typeof K) => { K = c; }, class { readonly port = {}; });
   return new (K! as new (o: { processorOptions: Birth }) => Works)({ processorOptions: { voice, seed: 3, swap: 0.3, cold: false, ...o } });
 }
 /** Lets it run; `dials` says how, second by second. */

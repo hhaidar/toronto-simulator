@@ -73,7 +73,7 @@ function processor(): void {
       const target = gas; this.feet += (target - this.feet) * near(dt, target > this.feet ? 0.035 : 0.022); let rev = this.rev, load = this.feet, fuel = 1; this.ripple = 0.012 + 0.03 * Math.min(1, (idle / Math.max(100, rev)) ** 2) * v.heavy ** 0.3;
       if (this.mode === CRANK) { rev += (235 / v.heavy ** 0.35 - rev) * near(dt, 0.07); fuel = 0; this.ripple = 0.38; if (this.t > v.start || (gas > 0.1 && this.t > 0.3)) { this.mode = CATCH; this.t = 0; } }
       else if (this.mode === CATCH) { const top = Math.max(want, Math.min(v.red * 0.7, idle * (v.kind === 'diesel' ? 1.35 : 1.75))), up = this.t < 0.2; rev += ((up ? top : want) - rev) * near(dt, up || want > rev ? 0.06 * v.heavy ** 0.4 : 0.26); load = up ? 0.55 : Math.max(load, 0.1); if (this.t > 1.5) this.mode = RUN; }
-      else if (this.mode === STOP) { fuel = 0; load = 0; rev -= dt * (rev * 1.3 + 520 / v.heavy ** 0.5); this.ripple = Math.min(0.55, (0.16 * idle) / Math.max(60, rev)); if (rev < 25) { rev = 0; if (this.t > 0.5 && this.gain < 1e-4) this.mode = DEAD; else { this.gain *= 0.93; if (this.gain < 2e-4) this.mode = DEAD; } } }
+      else if (this.mode === STOP) { fuel = 0; load = 0; rev -= dt * (rev * 2.2 + 700 / v.heavy ** 0.5); this.ripple = Math.min(0.55, (0.16 * idle) / Math.max(60, rev)); if (rev < 25) { rev = 0; if (this.t > 0.5 && this.gain < 1e-4) this.mode = DEAD; else { this.gain *= 0.93; if (this.gain < 2e-4) this.mode = DEAD; } } }
       else {
         // the revs wait while the clutches change over, rise a little because nothing holds them, then drop into the next gear; downwards the throttle opens for a moment to help them up
         if (shift && !this.hold && !this.held) { this.held = shift; this.hold = this.b.swap * (shift > 0 ? 0.5 : 0.15); this.was = rev; } else if (!shift && this.hold <= 0) { if (this.held > 0 && v.crackle) this.bang = 0.5 + 0.5 * this.feet; this.held = 0; this.hold = 0; }
@@ -202,7 +202,7 @@ export class Engine {
   /** Off, and gone once it has run down. */
   stop(): void { const n = this.node; this.waits = -1; this.type = -1; if (!n) return; this.knobs!.run.to(0, this.desk.now); this.gone.push({ node: n, at: this.desk.now + 2.5 }); this.node = this.knobs = null; }
   update(w: AtWheel, inside: number): void {
-    const d = this.desk, c = d.ctx, v = VOICES[w.type]; this.tidy(); if (!this.asked) { this.asked = true; if (this.able === null) void hire(c).then((ok) => (this.able = ok)); } if (!v || !this.able) return;
+    const d = this.desk, c = d.ctx, v = VOICES[w.type]; this.tidy(); if (!this.asked) { this.asked = true; if (this.able === null) void hire(c).then((ok) => (this.able = ok)); } if (!v || !this.able || !Number.isFinite(w.rpm + w.load + w.kmh)) return;
     if (w.type !== this.type) { this.stop(); this.type = w.type; this.waits = d.now - this.cold < 1.5 ? 1.1 : 0; if (offline(c) && this.waits) this.waits = 0.01; } // (somebody who only got a new view of a car that runs hears it run)
     const gas = w.shifting ? w.gas : w.load, kmh = w.kmh, burns = v.kind !== 'electric', load = burns ? gas : w.gas > 0.03 ? gas : kmh > 1.5 ? -(0.28 + 0.72 * Math.min(1, 1.6 * w.brake)) : 0, scale = burns && Math.abs(v.red / w.red - 1) > 0.08 ? v.red / w.red : 1, rpm = burns ? Math.max(v.idle * 0.97, w.rpm * scale) : w.rpm;
     const gear = w.gear === 'R' ? -1 : +w.gear || 0; if (w.shifting) { if (!this.way) this.way = gear >= this.gear ? 1 : -1; } else this.way = 0; this.gear = gear; const gain = w.level * (LOUD[w.type] ?? 1) * (1 + (BESIDE[w.type] ?? 0) * inside);
