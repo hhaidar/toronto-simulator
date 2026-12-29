@@ -101,7 +101,7 @@ export const PICKUP_LOOK: Look = {
     if (near) p.region({ poly: [[w + 0.004, 1.29], [1.1, 1.29], [1.1, 2.8], [w + 0.004, 2.8]], mat: VM.trim, inset: -0.006, wall: VM.trim });
   },
 };
-export const PICKUP_WHEEL: WheelStyle = { r: 0.4, w: 0.27, rim: 0.252, kind: 'five' };
+export const PICKUP_WHEEL: WheelStyle = { r: 0.4, w: 0.27, rim: 0.252, kind: 'five', own: true };
 
 export function pickup(lod: number): Geo {
   const g = new Geo(), b = buildBody(PICKUP_LOOK, lod, g);

@@ -123,7 +123,7 @@ export const SUV_LOOK: Look = {
   },
   over(b, p) { if (!b.lod) brim(b, p, true, false, 0.72, [0.05]); },
 };
-export const SUV_WHEEL: WheelStyle = { r: 0.355, w: 0.235, rim: 0.243, kind: 'twin' };
+export const SUV_WHEEL: WheelStyle = { r: 0.355, w: 0.235, rim: 0.243, kind: 'twin', own: true };
 
 /** Rails along the roof from z0 to z1: a bar that keeps its distance from the roof all the way, and at each end a short foot that bends down onto it. */
 export function rails(b: Body, g: Geo, z0: number, z1: number, x: number, mat: number, w = 0.03): void {

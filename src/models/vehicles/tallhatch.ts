@@ -112,7 +112,7 @@ const look = (clad: boolean): Look => ({
   },
   over(b, p) { if (!b.lod) brim(b, p, true, false, 0.66, [0.05]); },
 });
-const PLAIN = look(false), CLADDED = look(true), WHEEL: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'five' }, CAPS: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'steel', cap: true };
+const PLAIN = look(false), CLADDED = look(true), WHEEL: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'five', own: true }, CAPS: WheelStyle = { r: 0.318, w: 0.205, rim: 0.215, kind: 'steel', cap: true };
 
 export function tallhatch(lod: number, clad = false): Geo {
   const g = new Geo(), b = buildBody(clad ? CLADDED : PLAIN, lod, g); wheels(b, g, clad ? CAPS : WHEEL);

@@ -49,7 +49,7 @@ function nose(b: Body, p: Patch, side: Side): void {
   if (b.lod < 2) {
     // slim upper grille between the lamps, wide mouth with bars below the edge of the bumper
     grille(b, p, near ? [[0, 0.64], [0.4, 0.64], [0.47, 0.668], [0.49, 0.72], [0.3, 0.726], [0, 0.728]] : [[0, 0.64], [0.46, 0.645], [0.49, 0.72], [0, 0.728]],
-      [{ y: 0.67, h: 0.014, x: 0.455, mat: VM.gloss, in: 0.012 }, { y: 0.71, h: 0.014, x: 0.486, rise: -0.003, mat: VM.chrome, in: 0.001 }], { depth: 0.04, wall: VM.gloss });
+      [{ y: 0.67, h: 0.014, x: 0.455, mat: VM.gloss, in: 0.012 }, { y: 0.71, h: 0.014, x: 0.486, rise: -0.003, mat: VM.bright, in: 0.001 }], { depth: 0.04, wall: VM.gloss });
     grille(b, p, near ? [[0, 0.272], [0.36, 0.273], [0.56, 0.28], [0.62, 0.3], [0.61, 0.4], [0.55, 0.5], [0.5, 0.536], [0.3, 0.544], [0, 0.546]] : [[0, 0.274], [0.6, 0.29], [0.54, 0.525], [0, 0.546]],
       [[0.335, 0.604], [0.4, 0.592], [0.465, 0.56]].map(([y, x]) => ({ y: y!, h: 0.018, x: x!, rise: 0.004, mat: VM.trim, in: 0.02 })), { depth: 0.06 });
   } else p.region({ poly: F([[-0.1, 0.28], [0.6, 0.29], [0.54, 0.54], [-0.1, 0.55]]), mat: VM.gap });
@@ -97,7 +97,7 @@ function tail(b: Body, p: Patch, side: Side): void {
 
 export const SEDAN_LOOK: Look = {
   def: SEDAN, low: { chin: 0.175, tail: 0.215 }, paint: { body: VM.paint },
-  window: { frame: 0.05, rear: [[1.45, 0], [1.405, 0.36], [1.1, 1]], pillars: [[0.13, 0.085, 0.1], [1.0, 0.026, -0.3]], trim: VM.chrome },
+  window: { frame: 0.05, rear: [[1.45, 0], [1.405, 0.36], [1.1, 1]], pillars: [[0.13, 0.085, 0.1], [1.0, 0.026, -0.3]], trim: VM.bright },
   doors: [
     [[-0.865, 0.95], [-0.895, 0.86], [-0.905, 0.72], [-0.895, 0.55], [-0.86, 0.4], [-0.8, 0.262], [-0.6, 0.257], [-0.3, 0.255], [0, 0.254], [0.4, 0.254], [0.76, 0.257], [0.88, 0.285], [0.92, 0.36], [0.945, 0.5], [1.0, 0.64], [1.09, 0.76], [1.19, 0.86], [1.235, 0.95], [1.24, 1.015]],
     [[0.135, 0.98], [0.142, 0.86], [0.145, 0.7], [0.142, 0.5], [0.135, 0.257]],
@@ -110,7 +110,7 @@ export const SEDAN_LOOK: Look = {
   belt(b, p, side) { nose(b, p, side); tail(b, p, side); if (side < 0 && !b.lod) flap(b, p, 1.6, 0.925, 0.14, 0.13, b.paint); },
   over(b, p) { if (!b.lod) brim(b, p, true, true, 0.7, FINE.on ? [0.022, 0.06] : [0.03]); if (!b.lod) brim(b, p, true, false, 0.7, FINE.on ? [0.035, 0.1] : [0.06]); if (!b.lod) for (const o of [-0.045, 0.045]) p.line([-2.24, -2.0, -1.75, -1.5, -1.28].map((z) => [hoodLine(z) + o, z])); },
 };
-export const SEDAN_WHEEL: WheelStyle = { r: 0.335, w: 0.22, rim: 0.234, kind: 'multi' };
+export const SEDAN_WHEEL: WheelStyle = { r: 0.335, w: 0.22, rim: 0.234, kind: 'multi', own: true };
 
 /** The saloon in any livery; `body` is the shell colour used for fittings. */
 export function saloon(lod: number, look: Look = SEDAN_LOOK, wheel = SEDAN_WHEEL, reg = 'CLTV 417'): { g: Geo; b: Body; /** Indices of the bare body. */ skin: number } {
@@ -140,7 +140,7 @@ const REAR = (b: Body): Omit<Door, 'side'> => { const top = (z: number, down = 0
   hinge: REAR_DOOR.hinge, swing: REAR_DOOR.swing, from: 0.5, deep: [0.04, 0.085, 1.0], rest: [0.62, 0.42, 0.72],
 }; };
 export function taxi(lod: number): Geo {
-  const { g, b, skin } = saloon(lod, TAXI_LOOK, { ...SEDAN_WHEEL, kind: 'steel' }, 'CLTX 903'), z = 0.02, y = b.s.over(0, z).p[1];
+  const { g, b, skin } = saloon(lod, TAXI_LOOK, { ...SEDAN_WHEEL, kind: 'steel', own: false }, 'CLTX 903'), z = 0.02, y = b.s.over(0, z).p[1];
   if (!lod) flankNumber(g, b, -1.018, 0.735, 0.08, 3, INK.own, ON.taxi); // every cab has its own
   if (lod === 2) { g.use(VM.roofSign).box(0, y + 0.07, z, 0.4, 0.15, 0.13, 'y'); return g; }
   const door = { ...REAR(b), ...(lod ? {} : { panel: [0.6, 0.86] as const }) }; hang(g, [{ ...door, side: 1 }, { ...door, side: -1 }], skin);

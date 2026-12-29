@@ -18,8 +18,12 @@ const ROWS: Record<string, [front: number, rear: number, tail: number, habit: nu
   tallhatch: [-1.31, 1.29, 2.175, OLD], tallhatch_clad: [-1.31, 1.29, 2.175, OLD],
 };
 const ORDER = Object.keys(ROWS);
+/** Glass roofs: where the pane begins and ends (z), half its width, and how many of a hundred cars of this kind have one. */
+const ROOFS: Record<string, [front: number, rear: number, half: number, share: number]> = {
+  sedan: [-0.14, 0.78, 0.4, 34], hatch: [-0.1, 0.62, 0.4, 18], suv: [-0.2, 1.12, 0.41, 42], electric: [-0.17, 0.92, 0.45, 88], crossover: [-0.2, 1.2, 0.47, 90], fastback: [-0.06, 1.02, 0.46, 62], supergt: [0, 0.62, 0.38, 25],
+};
 /** Row 0 is for everything that does not say what it belongs to: lamps, trim, wheels. */
-export const wearWgsl = (): string => { const all = [[-1.47, 1.34, 99, PRIVATE], ...ORDER.map((k) => ROWS[k]!)]; return `const WEAR = array<vec4f, ${all.length}>(${all.map((r) => `vec4f(${r.map((v) => v.toFixed(2)).join(', ')})`).join(', ')});\nconst WEAR_TRAM = vec2u(${ORDER.indexOf('streetcar_front') + 1}u, ${ORDER.indexOf('streetcar_rear') + 1}u);`; };
+export const wearWgsl = (): string => { const all = [[-1.47, 1.34, 99, PRIVATE], ...ORDER.map((k) => ROWS[k]!)]; return `const WEAR = array<vec4f, ${all.length}>(${all.map((r) => `vec4f(${r.map((v) => v.toFixed(2)).join(', ')})`).join(', ')});\nconst ROOF = array<vec4f, ${all.length}>(vec4f(0.0), ${ORDER.map((k) => `vec4f(${(ROOFS[k] ?? [0, 0, 0, 0]).map((v, i) => (i === 3 ? v / 100 : v).toFixed(2)).join(', ')})`).join(', ')});\nconst WEAR_TRAM = vec2u(${ORDER.indexOf('streetcar_front') + 1}u, ${ORDER.indexOf('streetcar_rear') + 1}u);`; };
 
 /** Writes the place on the body into the uv of all paint. */
 export function placed(g: Geo, id: string): Geo {

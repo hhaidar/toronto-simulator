@@ -103,7 +103,7 @@ export const HATCH_LOOK: Look = {
   belt(b, p, side) { nose(b, p, side); tail(b, p, side); if (side > 0 && !b.lod) flap(b, p, 1.56, 0.92, 0.14, 0.13, b.paint); },
   over(b, p) { if (b.lod) return; brim(b, p, true, false, 0.66, [0.05]); for (const o of [-0.045, 0.045]) p.line([-1.95, -1.7, -1.45, -1.2].map((z) => [hoodLine(z) + o, z])); },
 };
-export const HATCH_WHEEL: WheelStyle = { r: 0.322, w: 0.21, rim: 0.222, kind: 'five' };
+export const HATCH_WHEEL: WheelStyle = { r: 0.322, w: 0.21, rim: 0.222, kind: 'five', own: true };
 
 export function hatch(lod: number): Geo {
   const g = new Geo(), b = buildBody(HATCH_LOOK, lod, g);

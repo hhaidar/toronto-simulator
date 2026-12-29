@@ -33,7 +33,7 @@ export function buildMatTable(): ArrayBuffer {
     const o = k * 12, e = m.emissive ?? [0, 0, 0], g = m.emissive ? (m.emit ?? 1) : 0;
     f.set([lin(m.color[0]), lin(m.color[1]), lin(m.color[2]), m.rough, lin(e[0]) * g, lin(e[1]) * g, lin(e[2]) * g, m.metal ?? 0], o);
     i[o + 8] = m.tex ? TEX_LAYERS.indexOf(m.tex) : -1; f[o + 9] = m.texSize ?? 0;
-    u[o + 10] = (m.tint ? 1 : 0) | (m.glass ? 2 : 0) | (m.coat ? 4 : 0) | (m.translucent ? 8 : 0) | (m.noSnow ? 16 : 0) | (isIndoors(m) ? 32 : 0) | (isHallway(m) ? 64 : 0) | (isCarved(m) ? 128 : 0) | ((m.channel ?? 0) << 8) | ((m.atlas ? ATLAS[m.atlas] : 0) << 12) | (m.optic ? 0x4000 : 0);
+    u[o + 10] = (m.tint ? 1 : 0) | (m.glass ? 2 : 0) | (m.coat ? 4 : 0) | (m.translucent ? 8 : 0) | (m.noSnow ? 16 : 0) | (isIndoors(m) ? 32 : 0) | (isHallway(m) ? 64 : 0) | (isCarved(m) ? 128 : 0) | ((m.channel ?? 0) << 8) | ((m.atlas ? ATLAS[m.atlas] : 0) << 12) | (m.optic ? 0x4000 : 0) | (m.choice === 'rim' ? 0x8000 : m.choice ? 0x10000 : 0);
     f[o + 11] = isHall(m) ? -1 - hallIndex(m.name) : stoneIndex(m.name) >= 0 ? STONE - stoneIndex(m.name) : pierIndex(m.name) >= 0 ? PIER - pierIndex(m.name) : m.body ? -1 : m.plate ? -2 : (m.wind ?? 0);
   });
   return b;
