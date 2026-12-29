@@ -21,6 +21,10 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
 varying vW: vec3f;
 varying vD: vec2f;
 varying @interpolate(flat, either) vK: f32;
+#ifdef SHEET
+var groundKinds: texture_2d<u32>;
+fn kindOf(p: vec2f) -> u32 { let size = vec2i(textureDimensions(groundKinds)); return textureLoad(groundKinds, clamp(vec2i(floor(worldUV(p) * vec2f(size))), vec2i(0), size - 1), 0).r; }
+#endif
 /**
  * Walls of the railway: bays between flat piers, a coping, the marks of the boards, streaks that run down from the top, squares of grey paint over old tags.
  * d.y >= 0: metres below the top, the foot is at street level. d.y < 0: a wall inside the cut, metres above its foot, whose top is the parapet beside the street; down there nobody paints it over.
@@ -49,7 +53,13 @@ fn underShed(k: u32, w: vec3f) -> f32 {
 }
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  let w = input.vW; let dx = dpdx(w) * finer(); let dy = dpdy(w) * finer(); let gn = normalize(cross(dy, dx)); let k = u32(input.vK + 0.5);
+  let w = input.vW; let dx = dpdx(w) * finer(); let dy = dpdy(w) * finer(); let gn = normalize(cross(dy, dx));
+#ifdef SHEET
+  // From afar: what lies here says the map, at one place within the pixel, another one in every frame, and where a part of the city has its seam the other one goes on. Water of the lake and beds of tracks are drawn by others
+  let away = noise2(vec2u(input.position.xy), frame.count.x, 77u) - 0.5; let k = kindOf(w.xz + (dx.xz * away.x + dy.xz * away.y) * 1.3); if (k == K_BALLAST || k == K_QUAY || k == K_OUTER || valleyHere(w.xz) != seamAt(w.xz)) { discard; }
+#else
+  let k = u32(input.vK + 0.5);
+#endif
   let ux = dpdx(input.vD) * finer(); let uy = dpdy(input.vD) * finer(); let vel = velocityOf(w, w); let fp = length(abs(dx) + abs(dy)) * 0.7;
   var N = gn; if (dot(N, frame.camPos.xyz - w) < 0.0) { N = -N; }
   var s: Surf;

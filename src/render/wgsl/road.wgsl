@@ -11,10 +11,6 @@ const K_FLANK: u32 = 16u; const K_GIRT: u32 = 17u; const K_INNER: u32 = 18u; con
 #include "world"
 #include "part"
 #include "concrete"
-var edges: texture_2d<f32>;
-var edgesSampler: sampler;
-/** Metres to the nearest kerb (x: positive on the pavement, negative on the road, -2 = further in) and to the nearest wall (y). 10 = far. */
-fn edgeAt(p: vec2f) -> vec2f { return textureSampleLevel(edges, edgesSampler, (p - PART_AT - PART_MIN) / PART_SIZE, 0.0).xy; }
 
 // ---- relief ---------------------------------------------------------------------------------------------------------
 // Surface normals here are in a space with x = east and y = NORTH (-Z), as photographed normal maps have it. lean() brings a slope

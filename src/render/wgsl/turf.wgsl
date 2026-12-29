@@ -7,8 +7,6 @@
 var<storage, read> turfTiles: array<vec4f>;
 var field: texture_2d<f32>;
 var fieldSampler: sampler;
-var edges: texture_2d<f32>;
-var edgesSampler: sampler;
 uniform first: f32;
 uniform reach: vec4f;
 attribute aPos: vec3f;

@@ -1,0 +1,27 @@
+/**
+ * The city as tools/build.ts has raised it once for everybody (tools/ready.ts): one folder for each part of a map that is put together, everything in the metres of that part. `base.bin` is what there is to know of
+ * all of it, and how its landmarks look from afar; near shapes lie in files of their own, and the ground in squares, so that a visitor gets what is around him and no more. While developing there is none of this,
+ * and workers build the city anew every time (workers/site.ts).
+ */
+import type { Mat } from '../core/materials.ts';
+import { FILES } from '../shared/files.ts';
+import { HALVES, type Half } from '../shared/halves.ts';
+import type { PackedSite, PackedTop } from '../workers/site.ts';
+
+/** Marks of these folders in the list of files. */ export const folderOf = (h: Half): string => `ready/${h.part?.of ?? 'whole'}`;
+/** Is there a city that only has to be fetched? */
+export const READY = HALVES.every((h) => h.part && !!FILES[folderOf(h)]);
+/** Address of a file of it, next to the page. */
+export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${FILES[folderOf(h)]}/${name}`;
+
+/** What stands at the head of base.bin. */
+export interface Head {
+  /** The materials with the numbers that they have in these files. */ mats: Mat[]; /** Number of the boards' one, and of those through which light passes from behind (world/model-prims.ts). */ screen: number; open: number[];
+  /** Squares of the ground, row after row: is there anything? */ cols: number; rows: number; squares: number[];
+}
+/** What is known of the city without its houses. Shapes that lie in files of their own have no corners here. */
+export interface Facts {
+  rings: number[][]; /** houses of the map that make room for landmarks */ gone: number[]; site: Omit<PackedSite, 'height' | 'city' | 'ground' | 'over' | 'edges' | 'mats'>;
+  ground: Pick<PackedSite['ground'], 'vents' | 'solids'>; /** see Spy in workers/site.ts */ under: number[]; track: PackedTop['track'];
+}
+/** One number for the heights before there are houses, a centimetre each. */ export const RISE = 100;
