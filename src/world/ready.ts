@@ -8,6 +8,7 @@ import { FILES } from '../shared/files.ts';
 import { HALVES, type Half } from '../shared/halves.ts';
 import type { PackedSite, PackedTop } from '../workers/site.ts';
 
+/** Letters of a mark. */ const MARK = 8;
 /** Marks of these folders in the list of files. */ export const folderOf = (h: Half): string => `ready/${h.part?.of ?? 'whole'}`;
 /** Is there a city that only has to be fetched? */
 export const READY = HALVES.every((h) => h.part && !!FILES[folderOf(h)]);
@@ -19,6 +20,11 @@ export const WAYS: string | null = READY && FILES['ready/ways'] ? `f/ready/ways/
 
 /** Folder of the signs, which the build hangs up for the whole map at once (world/ready-signs.ts); null while developing. */
 export const SIGNS: string | null = READY && FILES['ready/signs'] ? `f/ready/signs/${FILES['ready/signs']}/` : null;
+
+/** What grows, which the build plants for the whole map at once (world/plant-squares.ts): the folder, and behind its mark, a bit for each, which squares there are. */
+const planted = READY ? FILES['ready/plants'] : undefined;
+/** Has the build done the gardener's work? */ export const PLANTED = !!planted;
+export const hasPlants = (k: number): boolean => ((parseInt(planted![MARK + (k >> 2)] ?? '0', 16) >> (k & 3)) & 1) === 1, plantFile = (k: number): string => `f/ready/plants/${planted!.slice(0, MARK)}/${k}.bin`;
 
 /** What stands at the head of base.bin. */
 export interface Head {

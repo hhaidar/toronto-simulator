@@ -2,9 +2,10 @@
 import type { PackedGeo } from '../world/pack.ts';
 import { Desk } from '../shared/desk.ts';
 import { HALVES } from '../shared/halves.ts';
-import { type Head, readyPath, SIGNS } from '../world/ready.ts';
+import { type Head, plantFile, readyPath, SIGNS } from '../world/ready.ts';
 import { isFine } from '../world/ready-shapes.ts';
 import { Coming, type Shelf } from '../world/shelf.ts';
+import type { PlantSquare } from '../world/plant-squares.ts';
 import type { Far, Square, Told, Wish } from '../workers/open.ts';
 
 const HANDS = 2;
@@ -16,6 +17,8 @@ export class Opener {
   private url(half: number, name: string): string { return new URL(half === OF_SIGNS ? SIGNS + name : readyPath(HALVES[half]!, name), document.baseURI).href; }
   square(half: number, i: number): Promise<Square> { const { dx, dz } = HALVES[half]!, url = this.url(half, `ground/${i}.bin`); return this.desk.ask({ url, half, what: 'square', dx, dz } satisfies Wish); }
   far(half: number): Promise<Far> { const { dx, dz } = HALVES[half]!, url = this.url(half, 'far.bin'); return this.desk.ask({ url, half, what: 'far', dx, dz } satisfies Wish); }
+  /** What grows in a square; `x`, `z`: its corner. */
+  plants(k: number, x: number, z: number): Promise<PlantSquare> { return this.desk.ask({ url: new URL(plantFile(k), document.baseURI).href, what: 'plants', x, z } satisfies Wish); }
   /** The `k`th shape in a file. Always the same worker for one file, which keeps it open for a while. */
   shape(half: number, name: string, k: number): Promise<PackedGeo> { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; const url = this.url(half, name); return this.desk.ask({ url, half, what: 'shape', k } satisfies Wish, h); }
   /** A shape that is known but not here: `Objects.stock` fetches it when somebody comes near. */

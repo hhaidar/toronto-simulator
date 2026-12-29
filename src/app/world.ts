@@ -19,7 +19,7 @@ import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
 import type { Cards } from '../render/cards.ts';
 import { passed } from '../shared/steps.ts';
-import { SIGNS } from '../world/ready.ts';
+import { PLANTED, SIGNS } from '../world/ready.ts';
 import { waterSeen } from '../render/water/index.ts';
 import { Packer } from '../render/bc.ts';
 import { Renderer, type WorldBuffers } from '../render/renderer.ts';
@@ -126,7 +126,7 @@ import type { Stair } from '../sim/visits.ts';
 import type { Den } from '../sim/den.ts';
 import type { Works } from '../sim/works.ts';
 import { helmetModels } from '../models/props/helmet.ts';
-import { lookRound, Nature } from './nature.ts';
+import { lookRound, Nature, readyPlants } from './nature.ts';
 import { chooseTree } from '../models/trees/choose.ts';
 import { FarTrees, TREE_REACH, type Grown, type Standing, TREE_SHADE } from '../world/fartrees.ts';
 import { readying } from '../world/streets-ready.ts';
@@ -212,7 +212,7 @@ export class World {
       await step(0.08, 'Raising landmarks');
       await Promise.all([siteP.site, siteP.top, packP]);
     }
-    const map = surveyMap(mod.SEED, data.then((d) => d.streets)), plantP = LEAN ? null : lookRound(mod.SEED);
+    const map = surveyMap(mod.SEED, data.then((d) => d.streets)), plantP = LEAN ? null : PLANTED ? readyPlants(siteP.ready!.opener) : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
     const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP, siteP.ready?.opener ?? null), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
@@ -355,7 +355,7 @@ export class World {
     await rest(); await mod.noiseAhead(); this.fx = new mod.WeatherFx({ device, frame: r.frame.buffer, cityHeight, lampMap, depth: tex2D(device, 'noDepth', 4, 4, pc.PIXELFORMAT_DEPTH, { filter: false }), blur: tex2D(device, 'noBlur', 4, 4, pc.PIXELFORMAT_RGBA16F) });
     await rest(); this.fences?.attach(device, r, lampMap); await rest(); this.clear.attach(device, r, { lampMap, groundKinds }, ...this.roofBars.glazed(marks, site.kinds), this.city.buildings); r.onTargets = (q) => { this.fx.setDepth(q.depth); if (q.blur) this.fx.setBlur(q.blur); this.clear.setDepth(q.depth); this.extras?.setDepth(q.depth); this.farTraffic?.setDepth(q.depth); this.fences?.setDepth(q.depth); this.guests?.resize(q.depth.width, q.depth.height); this.occupants?.resize(q.depth.width, q.depth.height); }; r.fxLayer.addMeshInstances([...this.clear.air, ...(this.extras?.air ?? []), ...(this.fences?.air ?? []), ...this.fx.meshInstances]); r.fxPrePasses.push(...this.fx.passes); const vents = [...this.ground.vents, ...roof.vents, ...(this.extras?.vents ?? [])]; this.fx.setVents(vents); this.trucks!.onSteam = (p) => this.fx.setVents([...vents, ...p]);
     await rest(); try { this.lake = new mod.Lake(device, r, streets, laid?.lake, landP); await this.lake.land.ready; } catch (err) { console.warn('the lake was left out:', err); }
- passed('lake');    await rest(); await this.nature.build(pack, r, this.sim); passed('nature'); if (this.nature.critters) this.nature.critters.shine = this.shine; this.chopper = new NewsChopper(device, r, () => new Heights(this.buildings.buildings));
+ passed('lake');    await rest(); await this.nature.build(pack, r, this.sim, whereabouts()); passed('nature'); if (this.nature.critters) this.nature.critters.shine = this.shine; this.chopper = new NewsChopper(device, r, () => new Heights(this.buildings.buildings));
     // A function that was made here and lives on, such as r.onTargets, keeps every name of this one alive, and with them a second city: so these are emptied
     for (const { b } of marks) Object.assign(b, { geo: null, far: null, pieces: [], panes: undefined, shelf: undefined }); marks.length = 0; for (const t of [...tops, ...express.parts, ...site.tiles, ...(sign?.tiles ?? [])]) t.lods = []; for (const tr of trees) tr.wood = tr.leaves = []; for (const k of Object.keys(site)) delete (site as unknown as Record<string, unknown>)[k]; wb.heights = new Float32Array(0);
     await laidOut; this.setSeason(Season.Summer); this.unload(); if (LEAN) for (const id in props) props[id as PropId]!.lods = [];

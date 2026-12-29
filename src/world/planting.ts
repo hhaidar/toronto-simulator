@@ -4,16 +4,13 @@
  * Worked out once from the map, always with the same result. Runs in a worker.
  */
 import { north, northern } from '../shared/northern.ts';
-import earcut from 'earcut';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { Mask, Rand, boundsOf, hash2 } from '../sim/util.ts';
-import type { PlantMesh } from '../models/plants/kit.ts';
-import { STUFF } from '../models/plants/kit.ts';
 import { AVENUE, BEDS, BENTWAY_BEDS, BENTWAY_SHRUBS, depthIn, KERBED, planterAt, SHRUBS, soilAt, TAKEN } from '../models/landmarks/beds.ts';
 import { ROW1, ROW2, ROW3, ROW4 } from '../shared/bentway-ground.ts';
 import { DOWNTOWN, downtown, EAST, NORTHERN, SHEET } from '../shared/sheets.ts';
 import { POT, POTS } from '../models/landmarks/square-seats.ts';
-import { WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { WORLD } from '../shared/geo-ref.ts';
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { grounded, type FencesFile } from './fences-types.ts';
 import { DRAPES } from '../models/landmarks/campus-plan.ts';
@@ -29,14 +26,12 @@ import { pintGarden } from '../shared/the-pint.ts';
 import { conventionGarden } from '../shared/convention.ts';
 import { meridianGarden } from '../shared/meridian.ts';
 import { landBase, riseAt } from '../shared/rise.ts';
+import type { Bed } from './soil.ts';
 
-export const { cell: CELL, w: COLS, h: ROWS, x0: CX, z0: CZ } = worldGrid(24, 12);
 /** A bed around a street tree, as src/world/ground.ts draws it: middle, half sizes along x and z, and the number that decides what lies in it. */
 export interface TreeBed { x: number; z: number; hx: number; hz: number; seed: number }
-/** Where lawns end, for blades that stand up (src/world/turf.ts): edges with the grass on their left, listed by blocks of 8 m, and a bit for every half metre. */
-export interface Lawns { edges: Float32Array; starts: Uint32Array; items: Uint32Array; /** blocks in a row, rows, corner */ n: number; m: number; x0: number; z0: number; /** every half metre that is mown */ mask: Mask }
-export interface Planted { /** 32 bytes each: x, y, z, yaw, size, height by width, seed, flower colour with its turn in the plane of a wall in the highest byte (0 = none, 128 = upright); sorted by cell */ plants: ArrayBuffer; kinds: Uint8Array; starts: Uint32Array; soil: { x: number; z: number; r: number; plant: number; mesh: PlantMesh; /** walled planters: seen from afar, and they cast shadows */ tall: boolean }[]; count: Record<string, number>; lawns: Lawns }
-
+/** What the gardener has done: seven numbers a plant (x, y, z, yaw, size, height by width, seed), the colours of its flowers, its kind; the beds; the edges of all lawns with the grass on their left, and every half metre that is mown. */
+export interface Planted { f: ArrayLike<number>; tint: ArrayLike<number>; kinds: ArrayLike<number>; soil: Bed[]; lines: ArrayLike<number>; mown: Mask | null }
 /** Height above the pavement at which two flower baskets hang on a street lamp, 0 = none there. Signs on lamps keep clear of them. */
 export const basketAt = (x: number, z: number, kind: number): number => (hash2(Math.round(x / 150), Math.round(z / 110)) < (kind === 1 ? 0.7 : 0.16) ? (kind === 1 ? 3.02 : 3.9) : 0);
 
@@ -183,52 +178,7 @@ export function lookRound(s: StreetsFile, b: BuildingsFile, seed: number, fences
   // below the Gardiner, round its pillars
   if (DOWNTOWN) { for (const p of [...ROW1, ...ROW2, ...ROW3, ...ROW4]) g.block(p[0], p[1], 0.95); for (const q of BENTWAY_BEDS) { const depth = depthIn(q); for (const f of q.soil) g.fill(f.flatMap((p) => [p[0], p[2]]), q.recipe, depth, 3, q.full, f[0]![1]); } for (const [kind, x, y, z, yaw, size] of BENTWAY_SHRUBS) g.put(kind, x, z, yaw, size, 1, 0xffffff, y); }
 
-  // sorted by cell and kind
-  const n = g.kinds.length, cell = new Uint32Array(n), order = new Uint32Array(n), starts = new Uint32Array(COLS * ROWS + 1), count: Record<string, number> = {}; for (let i = 0; i < n; i++) { const c = Math.max(0, Math.min(COLS - 1, Math.floor((g.f[i * 7]! - CX) / CELL))) + COLS * Math.max(0, Math.min(ROWS - 1, Math.floor((g.f[i * 7 + 2]! - CZ) / CELL))); cell[i] = c; starts[c + 1]!++; const id = PLANTS[g.kinds[i]!]!.id; count[id] = (count[id] ?? 0) + 1; } for (let c = 0; c < COLS * ROWS; c++) starts[c + 1]! += starts[c]!;
-  { const N = PLANTS.length, at = new Uint32Array(COLS * ROWS * N + 1); for (let i = 0; i < n; i++) at[cell[i]! * N + g.kinds[i]! + 1]!++; for (let c = 1; c < at.length; c++) at[c]! += at[c - 1]!; for (let i = 0; i < n; i++) order[at[cell[i]! * N + g.kinds[i]!]!++] = i; } const soil = sheets(g.soil), total = n + soil.length, plants = new ArrayBuffer(total * 32), F = new Float32Array(plants), U = new Uint32Array(plants), kinds = new Uint8Array(n); for (let i = 0; i < n; i++) { const q = order[i]!; for (let k = 0; k < 7; k++) F[i * 8 + k] = g.f[q * 7 + k]!; U[i * 8 + 7] = g.tint[q]!; kinds[i] = g.kinds[q]!; }
-  soil.forEach((q, i) => { F.set([q.x, 0, q.z, 0, 1, 1, 1], (n + i) * 8); q.plant = n + i; }); mown.without(dug); return { plants, kinds, starts, soil, count, lawns: { ...blocks(front ? front.trim(lines, holes) : lines), mask: mown.tight() } };
+  return { f: g.f, tint: g.tint, kinds: g.kinds, soil: g.soil, lines: front ? front.trim(lines, holes) : lines, mown: (mown.without(dug), mown) };
   };
 }
 
-/** Sorts edges into blocks of 8 m, each with all that come within 80 cm of it. */
-function blocks(lines: number[]): Omit<Lawns, 'mask'> {
-  const B = 8, x0 = Math.floor(WORLD.minX / B - 5) * B, z0 = Math.floor(WORLD.minZ / B - 5) * B, n = Math.ceil((WORLD.maxX + 84 - x0) / B), m = Math.ceil((WORLD.maxZ + 84 - z0) / B), at: number[] = [], who: number[] = [], edges = Float32Array.from(lines), clamp = (v: number, most: number) => Math.max(0, Math.min(most - 1, v)); for (let e = 0; e < lines.length / 4; e++) {
-    const ax = lines[e * 4]!, az = lines[e * 4 + 1]!, dx = lines[e * 4 + 2]! - ax, dz = lines[e * 4 + 3]! - az, l = dx * dx + dz * dz; if (l < 1e-6) continue; const i0 = clamp(Math.floor((Math.min(ax, ax + dx) - 0.8 - x0) / B), n), i1 = clamp(Math.floor((Math.max(ax, ax + dx) + 0.8 - x0) / B), n), j0 = clamp(Math.floor((Math.min(az, az + dz) - 0.8 - z0) / B), m), j1 = clamp(Math.floor((Math.max(az, az + dz) + 0.8 - z0) / B), m);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * B - ax, z = z0 + (j + 0.5) * B - az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / l)); if (Math.hypot(x - dx * t, z - dz * t) < 6.5) { at.push(j * n + i); who.push(e); } }
-  }
-  const starts = new Uint32Array(n * m + 1), items = new Uint32Array(at.length); for (const c of at) starts[c + 1]!++; for (let c = 0; c < n * m; c++) starts[c + 1]! += starts[c]!; const next = starts.slice(); at.forEach((c, k) => { items[next[c]!++] = who[k]!; }); return { edges, starts, items, n, m, x0, z0 };
-}
-
-/** What src/world/flora.ts draws. */
-export type Beds = Pick<Planted, 'plants' | 'kinds' | 'starts' | 'soil'>;
-/**
- * The planters in the middle of University Avenue without anything in them, for whoever has no plants (phones save the memory). Their walls are solid in any case
- * (models/landmarks/university-avenue.ts), and nobody should run into something that is not drawn. Takes no time, so it needs no worker.
- */
-export function emptyPlanters(): Beds {
-  const soil = sheets(AVENUE.map(({ ring, high }) => ({ ring, stone: high }))), plants = new ArrayBuffer(soil.length * 32), F = new Float32Array(plants); soil.forEach((q, i) => { F.set([q.x, 0, q.z, 0, 1, 1, 1], i * 8); q.plant = i; });
-  return { plants, kinds: new Uint8Array(0), starts: new Uint32Array(COLS * ROWS + 1), soil };
-}
-
-/** Beds as raised sheets of earth with a sloping rim, gathered in tiles of 200 m. */
-function sheets(beds: { ring: number[]; stone?: number }[]): Planted['soil'] {
-  const T = 200, by = new Map<string, { ring: number[]; stone?: number }[]>(); let S: number[] = []; for (const b of beds) { const k = `${Math.floor(b.ring[0]! / T)},${Math.floor(b.ring[1]! / T)},${(b.stone ?? 0) > KERBED ? 1 : 0}`, l = by.get(k); if (l) l.push(b); else by.set(k, [b]); } const out: Planted['soil'] = [];
-  const flush = (ox: number, oz: number, P: number[], N: number[], I: number[], tall: boolean): void => { const n = P.length / 3; if (!n) return; const data = new ArrayBuffer(n * 24), f = new Float32Array(data), i8 = new Int8Array(data), u8 = new Uint8Array(data); let r = 0; for (let i = 0; i < n; i++) { f.set([P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!], i * 6); r = Math.max(r, Math.hypot(P[i * 3]!, P[i * 3 + 2]!)); const o = i * 24; for (let e = 0; e < 3; e++) i8[o + 12 + e] = Math.round(N[i * 3 + e]! * 127); u8.set([128, 128, 128, S[i]!, 0, 0, 235, 0], o + 16); } out.push({ x: ox, z: oz, r, plant: 0, tall, mesh: { data, n, idx: Uint16Array.from(I), tris: I.length / 3 } }); };
-  for (const [k, l] of by) {
-    const [i, j, high] = k.split(',').map(Number), tall = high === 1, ox = (i! + 0.5) * T, oz = (j! + 0.5) * T; let P: number[] = [], N: number[] = [], I: number[] = [];
-    for (const { ring, stone } of l) {
-      const n = ring.length / 2, sg = area(ring) > 0 ? 1 : -1, base = P.length / 3, inner: number[] = []; if (base + n * 28 > 60000) { flush(ox, oz, P, N, I, tall); P = []; N = []; I = []; S = []; }
-      if (stone) kerb(ring, sg, ox, oz, P, N, I, S, stone); const lift = tall ? stone! - 0.09 : stone ? 0.1 : 0.05, edge = tall ? 0.36 : stone ? 0.2 : 0.1, foot = stone ? lift : 0.004, out = tall ? 0.25 : stone ? 0.12 : -0.012;
-      const at = P.length / 3; for (let e = 0; e < n; e++) { const p = (e + n - 1) % n, q = (e + 1) % n, x = ring[e * 2]!, z = ring[e * 2 + 1]!, a = Math.atan2(z - ring[p * 2 + 1]!, x - ring[p * 2]!), b = Math.atan2(ring[q * 2 + 1]! - z, ring[q * 2]! - x), nx = -(Math.sin(a) + Math.sin(b)) * sg, nz = (Math.cos(a) + Math.cos(b)) * sg, m = Math.hypot(nx, nz) || 1, k2 = Math.min(2.2, 2 / Math.max(0.6, m)), w = edge * k2, X = x + (nx / m) * w, Z = z + (nz / m) * w; P.push(x - ox + (nx / m) * out, G + foot, z - oz + (nz / m) * out, X - ox, G + lift, Z - oz); S.push(STUFF.Soil, STUFF.Soil); N.push((-nx / m) * 0.5, 0.86, (-nz / m) * 0.5, 0, 1, 0); inner.push(X, Z); }
-      for (let e = 0; e < n; e++) { const q = (e + 1) % n; I.push(at + e * 2, at + q * 2, at + e * 2 + 1, at + e * 2 + 1, at + q * 2, at + q * 2 + 1); } for (const t of earcut(inner)) I.push(at + t * 2 + 1);
-    } flush(ox, oz, P, N, I, tall); S = [];
-  } return out;
-}
-
-/** The stone rim of a raised bed: outer face, a rounded edge, the top, and a step down to the earth. A wall has a coping that stands out a little. */
-function kerb(ring: readonly number[], sg: number, ox: number, oz: number, P: number[], N: number[], I: number[], S: number[], H: number): void {
-  const n = ring.length / 2, prof: [number, number, number, number][] = H > KERBED ? [[0.03, 0, -1, 0], [0.03, H - 0.09, -1, 0], [0.03, H - 0.09, 0, -1], [0, H - 0.09, 0, -1], [0, H - 0.09, -1, 0], [0, H - 0.014, -1, 0], [0.014, H, 0, 1], [0.276, H, 0, 1], [0.29, H - 0.014, 1, 0], [0.29, H - 0.16, 1, 0]] : [[0, 0, -1, 0], [0, 0.13, -1, 0], [0.012, 0.146, -0.7, 0.7], [0.03, 0.15, 0, 1], [0.13, 0.15, 0, 1], [0.142, 0.14, 0.7, 0.7], [0.145, 0.08, 1, 0]]; // inwards, up, and the normal in that plane
-  for (let e = 0; e < n; e++) { const q = (e + 1) % n, h = (e + n - 1) % n, k = (q + 1) % n, x = ring[e * 2]!, z = ring[e * 2 + 1]!, X = ring[q * 2]!, Z = ring[q * 2 + 1]!, l = Math.hypot(X - x, Z - z) || 1, nx = (-(Z - z) / l) * sg, nz = ((X - x) / l) * sg, mitre = (i: number, j: number): [number, number] => { const a = [-(ring[j * 2 + 1]! - ring[i * 2 + 1]!) * sg, (ring[j * 2]! - ring[i * 2]!) * sg], b = Math.hypot(a[0]!, a[1]!) || 1, ux = a[0]! / b + nx, uz = a[1]! / b + nz, m = Math.hypot(ux, uz) || 1, s = Math.min(2, 1 / Math.max(0.4, (ux / m) * nx + (uz / m) * nz)); return [(ux / m) * s, (uz / m) * s]; }, m0 = mitre(h, e), m1 = mitre(q, k), at = P.length / 3;
-    for (const [o, y, a, b] of prof) { P.push(x - ox + m0[0] * o, G + y, z - oz + m0[1] * o, X - ox + m1[0] * o, G + y, Z - oz + m1[1] * o); N.push(nx * a, b, nz * a, nx * a, b, nz * a); S.push(STUFF.Stone, STUFF.Stone); } for (let i = 0; i + 1 < prof.length; i++) { const v = at + i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); }
-  }
-}

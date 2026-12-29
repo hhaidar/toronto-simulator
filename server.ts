@@ -12,7 +12,7 @@ import { readyParts } from './tools/lib/ready.ts';
 const ROOT = import.meta.dir;
 const prod = process.argv.includes('--prod');
 const port = Number(process.env.PORT ?? 3000);
-const ready = process.env.READY && !prod ? await readyParts() : [], files = Object.fromEntries(ready.map((p) => [p.name, p.mark]));
+const ready = process.env.READY && !prod ? await readyParts() : [], files = Object.fromEntries(ready.map((p) => [p.name, p.mark + p.has]));
 /** Only this computer. WebGPU needs https anywhere else, so opening the port to the network would not help anybody. */
 const hostname = process.env.HOST ?? '127.0.0.1';
 const TYPES: Record<string, string> = { '.json': 'application/json', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.wgsl': 'text/plain', '.ogg': 'audio/ogg' };

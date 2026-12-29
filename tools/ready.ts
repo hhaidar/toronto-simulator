@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { asPage } from './lib/as-page.ts';
 
 /** For tools/ready-ways.ts and ready-signs.ts, in the metres of this part: what nobody walks through. It is not published. */
-export interface Outlines { houses: number[][]; marks: number[][]; tops: number[][]; ground: number[][]; below: number[][]; /** where nothing of the map hangs, because landmarks bring their own */ rings: number[][] }
+export interface Outlines { houses: number[][]; marks: number[][]; tops: number[][]; ground: number[][]; below: number[][]; /** where nothing of the map hangs, because landmarks bring their own */ rings: number[][]; /** the beds around street trees, five numbers each as in `TreeBed` */ trees: number[][] }
 
 const [part, folder] = process.argv.slice(2); if (!part || !folder) throw new Error('which part, and where to?');
 await asPage(`#sheet=${part}&of=toronto`);
@@ -52,8 +52,8 @@ if (process.env.SIZES) for (const [k, v] of [...Object.entries(facts.site), ...O
 const top0: Head = { mats: mats as Head['mats'], screen: mats.findIndex((m) => m.name === 'screen.led'), open: [...LOOKOUT, SHUT], cols, rows, squares }, distant = new Set(site.marks.map((m) => m.far)), parts: [string, Uint8Array][] = [['facts', packFacts(facts, fine, (p) => distant.has(p))], ['lines', packLines(own)], ['beds', packLaid({ ...none, marks: beds })], ['heights', layers(spy.heights!, HF_W, RISE)], ['kinds', bands(own.kinds, HF_W)]];
 if (process.env.SIZES) for (const [k, b] of parts) console.log(k.padEnd(10), (gzipSync(b, { level: 9 }).length / 1e3).toFixed(0).padStart(6), 'KB');
 { // houses that nobody walks under, and whatever else reaches the ground, as in src/app/world.ts
-  const { sameCity } = await import('../src/world/city.ts'), { fetchLines } = await import('../src/shared/lines.ts'), { standLevel } = await import('../src/shared/level.ts'), file = await fetchLines<import('../src/shared/city-types.ts').BuildingsFile>('/data/buildings.json'); standLevel(file.buildings);
-  const { buildings } = sameCity(file, site.city.roll, site.marks.flatMap((m) => m.buildings ?? [])), o: Outlines = { houses: buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), marks: site.marks.flatMap((m) => m.solid), tops: site.tops.flatMap((t) => t.solid), ground: own.solids, below: (site.below as { rings: number[][] }).rings, rings }; await Bun.write(join(folder, 'outlines.json'), JSON.stringify(o));
+  const { bedsOf } = await import('../src/world/tree-beds.ts'), { sameCity } = await import('../src/world/city.ts'), { fetchLines } = await import('../src/shared/lines.ts'), { standLevel } = await import('../src/shared/level.ts'), file = await fetchLines<import('../src/shared/city-types.ts').BuildingsFile>('/data/buildings.json'); standLevel(file.buildings);
+  const { buildings } = sameCity(file, site.city.roll, site.marks.flatMap((m) => m.buildings ?? [])), o: Outlines = { houses: buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), marks: site.marks.flatMap((m) => m.solid), tops: site.tops.flatMap((t) => t.solid), ground: own.solids, below: (site.below as { rings: number[][] }).rings, rings, trees: bedsOf(own).map((t) => [t.x, t.z, t.hx, t.hz, t.seed]) }; await Bun.write(join(folder, 'outlines.json'), JSON.stringify(o));
 }
 await write('base.bin', new Crate().note(top0).add(...parts.map(([, b]) => b)).bytes);
 console.log(`${part}: ${squares.filter(Boolean).length} squares, ${site.marks.length} landmarks, ${Object.entries(sizes).map(([k, v]) => `${k} ${(v / 1e6).toFixed(2)}`).join(', ')} MB`); process.exit(0);
