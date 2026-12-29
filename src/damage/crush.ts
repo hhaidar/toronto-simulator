@@ -84,11 +84,13 @@ export function cut(m: Mesh, f: (x: number, y: number, z: number) => number, whe
   const P = m.pos; split(m, (a, b) => { if (m.part[a]) return 0; const x = P[a * 3]!, y = P[a * 3 + 1]!, z = P[a * 3 + 2]!, X = P[b * 3]!, Y = P[b * 3 + 1]!, Z = P[b * 3 + 2]!, u = f(x, y, z), v = f(X, Y, Z); if (u * v >= 0 || Math.abs(u) < 5e-4 || Math.abs(v) < 5e-4 || !where((x + X) / 2, (y + Y) / 2, (z + Z) / 2)) return 0; return u / (u - v); });
 }
 /** Cuts what lies in the way of the blows into pieces no longer than `size`. */
-export function refineNear(m: Mesh, l: readonly Blow[], H: Hull, size: number): void {
-  const P = m.pos; for (let k = 0; k < 6; k++) if (!split(m, (a, b) => {
-    if (m.part[a]) return 0; const x = P[a * 3]!, y = P[a * 3 + 1]!, z = P[a * 3 + 2]!, X = P[b * 3]!, Y = P[b * 3 + 1]!, Z = P[b * 3 + 2]!, d = Math.hypot(X - x, Y - y, Z - z); if (d <= size) return 0;
-    return near(l, H, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d / 2) ? 0.5 : 0;
-  })) break;
+export function refineNear(m: Mesh, l: readonly Blow[], H: Hull, size: number, /** triangles: once there are so many, longer edges have to do */ most: number): void {
+  const P = m.pos; for (const by of [3.4, 2.4, 1.7, 1.25, 1]) for (let k = 0; k < 6; k++) {
+    if (m.of.length > most) return; const long = size * by; if (!split(m, (a, b) => {
+      if (m.part[a]) return 0; const x = P[a * 3]!, y = P[a * 3 + 1]!, z = P[a * 3 + 2]!, X = P[b * 3]!, Y = P[b * 3 + 1]!, Z = P[b * 3 + 2]!, d = Math.hypot(X - x, Y - y, Z - z); if (d <= long) return 0;
+      return near(l, H, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d / 2) ? 0.5 : 0;
+    })) break;
+  }
 }
 /** Moves all corners for which `free` holds through `f`; normals follow the surface. */
 export function bend(m: Mesh, f: (x: number, y: number, z: number, out: V) => V, free: (v: number) => boolean): void {

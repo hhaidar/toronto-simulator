@@ -36,7 +36,7 @@ export interface Crash {
   /** kJ that it has to swallow; m/s at which they met; middle and half height of what has hit it. */ e: number; v: number; y: number; h: number;
 }
 interface Case { like: number; type: number; tint: number; base: number; /** Its place among the broken ones, or -1 while there is no shape yet. */ at: number; wreck: Wreck; queue: Hit[]; busy: boolean; fine: boolean; got: Dented | null; hurt: Hurt; seen: number; steam: number; /** Metres shorter in front and at the back. */ short: [number, number] | null }
-interface Bit { slot: number; model: number; body: Body; metal: boolean }
+interface Bit { slot: number; model: number; body: Body; metal: boolean; /** Seconds that it has to be off the ground before it is heard again. */ hush: number }
 /** What a broken vehicle does to whoever drives it, see `Car.harm`. */
 export interface Harm { /** What is missing of the engine's power. */ weak: number; /** Radians to the left that the wheels turn by themselves. */ pull: number; /** Grip of the front and the rear axle, 1 = whole. */ front: number; rear: number; /** What it takes to roll on flat tyres. */ roll: number; /** Lean on flat tyres to the right, radians. */ lean: number }
 
@@ -72,10 +72,12 @@ export class Damage {
   private where(like: number): readonly [x: number, y: number, z: number, yaw: number, vx: number, vz: number] | null {
     for (const o of this.own!.list) if (looksOf(o.id) === like) return [o.x, o.y, o.z, o.yaw, o.vx, o.vz]; const v = this.vehicles!; for (let i = 0; i < v.count; i++) if (v.id[i] === like) return [v.x[i]!, v.y[i]!, v.z[i]!, v.yaw[i]!, -Math.sin(v.yaw[i]!) * v.speed[i]!, -Math.cos(v.yaw[i]!) * v.speed[i]!]; return null;
   }
+  /** Asks for its new shape: the ordinary one first, which takes a moment nobody notices, and for whoever drives it the finest one right after. */
   private pump(c: Case, again = false): void {
-    if (c.busy || (!c.queue.length && !again)) return; c.busy = true; const hits = c.queue.splice(0), fine = !LEAN && this.mine !== null && looksOf(this.mine.id) === c.like, id = this.models[c.base]!.v.id;
-    this.shop.ask({ id, fine, wreck: c.wreck, hits }).then((r) => { c.busy = false; if (this.cases.get(c.like) !== c) return; this.shape(c, r, fine); this.pump(c); }).catch((err: unknown) => { c.busy = false; console.warn('a vehicle stays whole:', err); });
+    if (c.busy || (!c.queue.length && !again)) return; c.busy = true; const hits = c.queue.splice(0), fine = !hits.length && this.finely(c), id = this.models[c.base]!.v.id;
+    this.shop.ask({ id, fine, wreck: c.wreck, hits }).then((r) => { c.busy = false; if (this.cases.get(c.like) !== c) return; this.shape(c, r, fine); this.pump(c, !fine && c.at >= 0 && this.finely(c)); }).catch((err: unknown) => { c.busy = false; console.warn('a vehicle stays whole:', err); });
   }
+  private finely(c: Case): boolean { return !LEAN && this.mine !== null && looksOf(this.mine.id) === c.like; }
   /** The worker has answered. */
   private shape(c: Case, r: Dented, fine: boolean): void {
     c.wreck = r.wreck; if (!r.lods.length) { if (c.at < 0) this.cases.delete(c.like); return; } if (c.at < 0 && !this.seat(c)) { this.cases.delete(c.like); return; }
@@ -110,7 +112,7 @@ export class Damage {
   private fly(q: Dented['pieces'][number], [x, z]: [number, number], y: number, yaw: number, vx: number, vz: number, from: [number, number], s: number, c: number, tint: number): void {
     const what = LOOSE[q.part]; if (!what || !this.knocked) return; const [kg, metal] = what; let k = this.loose.indexOf(null); if (k < 0) return; const slot = this.bitSlots + k, f = this.obj.floats, u = this.obj.uints, o = slot * 16, model = this.bits[k]!, l = Math.hypot(...from) || 1, ox = (c * from[0] + s * from[1]) / l, oz = (-s * from[0] + c * from[1]) / l, v = Math.hypot(vx, vz), small = q.part.startsWith('mirror'), lid = q.part === 'hood' || q.part === 'trunk', up = small ? 1 : lid ? 2.4 : 0.9, away = (small ? 1.6 : lid ? 0.5 : 1.1) + 0.07 * v;
     this.obj.recast(model, [q.geo], { maxDist: 140, shadow: 40 }); f[o] = f[o + 4] = x; f[o + 1] = f[o + 5] = y; f[o + 2] = f[o + 6] = z; f[o + 3] = f[o + 7] = yaw; f[o + 8] = f[o + 9] = 1; f[o + 10] = f[o + 15] = 0; u[o + 11] = 0; u[o + 12] = tint; u[o + 13] = 0; f[o + 14] = 0.5; this.obj.setDynamic(model, slot, 1);
-    const r = (): number => Math.random() - 0.5, spin = lid ? (q.part === 'hood' ? 3.2 : -3.2) : 0, body = this.knocked.fling(q.geo, slot, kg, metal, [vx * 0.75 + ox * away + r() * 0.5, up + 0.8 * Math.random(), vz * 0.75 + oz * away + r() * 0.5], [c * spin + r() * 3, r() * 3, -s * spin + r() * 3], () => { this.loose[k] = null; f[o + 1] = -100; this.obj.setDynamic(model, slot, 0); this.obj.recast(model, []); }); this.loose[k] = { slot, model, body, metal };
+    const r = (): number => Math.random() - 0.5, spin = lid ? (q.part === 'hood' ? 3.2 : -3.2) : 0, body = this.knocked.fling(q.geo, slot, kg, metal, [vx * 0.75 + ox * away + r() * 0.5, up + 0.8 * Math.random(), vz * 0.75 + oz * away + r() * 0.5], [c * spin + r() * 3, r() * 3, -s * spin + r() * 3], () => { this.loose[k] = null; f[o + 1] = -100; this.obj.setDynamic(model, slot, 0); this.obj.recast(model, []); }); this.loose[k] = { slot, model, body, metal, hush: 0 };
   }
   /** Its paint as an instance has it. */
   private colour(c: Case): number { return this.fleet.palettes[c.base]![Math.min(63, Math.floor(c.tint * 64))]!; }
@@ -130,10 +132,10 @@ export class Damage {
   /** Every frame, before the fleet is written. */
   update(dt: number, cam: { x: number; z: number }): void {
     this.at.x = cam.x; this.at.z = cam.z; if (!this.isOn || !this.own) return; const own = this.own.list, mine = own.find((o) => o.mine && o.driven && o.type !== VT.Cyclist) ?? null; this.debris.update(dt);
-    if (mine && mine !== this.mine) { this.mine = mine; const c = this.cases.get(looksOf(mine.id)); if (c && c.at >= 0 && !c.fine && !LEAN) this.pump(c, true); else this.prepare(mine.type, mine.id, mine.tint, !LEAN); } else if (!mine && this.mine && !own.includes(this.mine)) this.mine = null;
+    if (mine && mine !== this.mine) { this.mine = mine; const c = this.cases.get(looksOf(mine.id)); if (c && c.at >= 0 && !c.fine && !LEAN) this.pump(c, true); else { this.prepare(mine.type, mine.id, mine.tint, false); if (!LEAN) this.prepare(mine.type, mine.id, mine.tint, true); } } else if (!mine && this.mine && !own.includes(this.mine)) this.mine = null;
     for (const o of own) o.short = this.cases.size ? this.cases.get(looksOf(o.id))?.short ?? null : null;
     // what has come off is heard when it meets the road
-    for (const q of this.loose) if (q && q.body.struck > 0) { const v = q.body.struck; q.body.struck = 0; if (v > 0.9 && q.body.t < 6 && this.knocks.length < 8) this.knocks.push({ kind: q.metal ? 'metalpart' : 'plasticpart', hard: clamp(v / 6, 0.08, 1) * (q.body.kg < 3 ? 0.5 : 1), x: q.body.x, z: q.body.z }); }
+    for (const q of this.loose) if (q) { const v = q.body.struck, quiet = q.hush > 0; q.body.struck = 0; if (v > 0) q.hush = 0.14; else q.hush -= dt; if (v > 0.9 && !quiet && this.knocks.length < 8) this.knocks.push({ kind: q.metal ? 'metalpart' : 'plasticpart', hard: clamp(v / 6, 0.08, 1) * (q.body.kg < 3 ? 0.5 : 1), x: q.body.x, z: q.body.z }); }
     if ((this.wait -= dt) > 0) return; this.wait = 0.25; const v = this.vehicles!; if (this.cases.size) { for (const c of this.cases.values()) c.seen += 0.25; for (let i = 0; i < v.count; i++) { const c = this.cases.get(looksOf(v.id[i]!)); if (c) c.seen = 0; } for (const c of [...this.cases.values()]) if (c.seen > FORGET && !c.busy) this.close(c); }
     if (this.mine?.driven && !this.warming) for (let i = 0; i < v.count; i++) if (CARS[v.type[i]!] && v.type[i] !== VT.Cyclist && Math.abs(v.x[i]! - cam.x) < NEAR && Math.abs(v.z[i]! - cam.z) < NEAR && this.prepare(v.type[i]!, v.id[i]!, v.tint[i]!, false)) break;
   }

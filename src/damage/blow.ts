@@ -21,12 +21,13 @@ export const whole = (): Wreck => ({ blows: [], parts: {}, star: 0.3 });
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
 /**
  * How far a body gives way. Force per metre of width grows with the depth, A + B·C; the energy is the area below it, with what is only bent for a moment, A²/2B, on top. Values of an ordinary car
- * in front, in kN and metres; its sides are softer, trucks and buses stiffer.
+ * in front, in kN and metres, a little softer than what crash tests find, because in a game nobody drives at 60 miles an hour into a wall; its sides are softer, trucks and buses stiffer.
  */
-const A = 52, B = 345;
+const A = 42, B = 265;
 export const STIFF: Partial<Record<number, number>> = { [VT.Pickup]: 1.35, [VT.Van]: 1.4, [VT.BoxTruck]: 2.4, [VT.Bus]: 2.8, [VT.Ambulance]: 1.9, [VT.FireEngine]: 3.6, [VT.Police]: 1.2, [VT.Chauffeur]: 1.3, [VT.Suv]: 1.1 };
+/** Metres that a beam behind the skin carries a blow to the sides, so that a thin post meets more than itself. */ const BEAM = 0.35;
 /** `energy` in kJ over `width` metres. */
-export function depth(energy: number, width: number, stiff = 1): number { const a = A * stiff, b = B * stiff, e = energy / Math.max(0.25, width) - (a * a) / (2 * b); return e <= 0 ? 0 : (-a + Math.sqrt(a * a + 2 * b * e)) / b; }
+export function depth(energy: number, width: number, stiff = 1): number { const a = A * stiff, b = B * stiff, e = energy / (width + BEAM * Math.max(0, 1 - width)) - (a * a) / (2 * b); return e <= 0 ? 0 : (-a + Math.sqrt(a * a + 2 * b * e)) / b; }
 
 /** A new blow on top of the others: close to an old one it makes that one deeper and wider. Depths do not add up, the energy that made them does. */
 export function press(l: Blow[], b: Blow, most: number): Blow {

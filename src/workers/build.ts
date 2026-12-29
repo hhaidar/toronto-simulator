@@ -62,7 +62,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   finest(id: ModelId) { const geo = packGeo(buildFinest(id)); return { value: { geo, mats: materialTable() }, transfer: buffersOf(geo) }; },
   /** A vehicle that has been hit: what breaks, its new body, and what comes off. */
   damage({ id, fine, wreck, hits }: Dent) {
-    const key = `${id}|${fine}`; let b = bases.get(key); if (!b) { bases.set(key, (b = baseOf(id, fine))); if (bases.size > 6) bases.delete(bases.keys().next().value!); }
+    const key = `${id}|${fine}`; let b = bases.get(key); if (!b) { bases.set(key, (b = baseOf(id, fine))); if (bases.size > 12) bases.delete(bases.keys().next().value!); }
     const snaps = strike(b, wreck, hits), whole = !wreck.blows.length && !Object.keys(wreck.parts).length, s = whole ? { lods: [], pieces: [] } : shape(b, wreck, snaps.filter((q) => q.gone).map((q) => q.part as Part)), lods = s.lods.map(packGeo), pieces = s.pieces.map((q) => ({ ...q, geo: packGeo(q.geo) })), by = (z: number): number => wreck.blows.reduce((m, q) => (Math.sign(-q.nz) === z && Math.abs(q.nz) > 0.7 ? Math.max(m, q.d * Math.min(1, q.w / 0.5)) : m), 0), n = materialTable().length;
     const value: Dented = { wreck, snaps, lods, pieces, short: [by(-1), by(1)], lamps: lampsOf(b), quiet: b.plan.quiet, mats: told === n ? null : materialTable() }; told = n; return { value, transfer: [...lods, ...pieces.map((q) => q.geo)].flatMap(buffersOf) };
   },

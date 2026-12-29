@@ -64,8 +64,9 @@ export class Driving {
   /** The way from where the eyes were to where they are going: seconds left, of how many. */ private left = 0; private whole = 1; private readonly fromP = new pc.Vec3(); private readonly fromQ = new pc.Quat(); private readonly P = new pc.Vec3(); private readonly Q = new pc.Quat(); private readonly q = new pc.Quat();
   /** The vehicle somebody is just stepping out of. */ private behindMe: Own | null = null; /** km/h at the end of the dial */ private scale = 200; private wasYaw = 0; private far = 6; private door = 0; private quiet = 0; private headX = 0; private headZ = 0; private headY = 0; private clock = 0;
   /** Others that it pushes out of the way. */ readonly shove: Shove;
-  constructor(private readonly city: Streets, private readonly me: Player) { this.shove = new Shove(city, (speed, hard) => { if (this.quiet < 0.5) { this.quiet = 0.8; this.knocks.push({ kind: speed > 2.2 ? 'crash' : 'bump', hard }); } }, this.knocks); if (city.damage) city.damage.knocks = this.knocks; }
+  constructor(private readonly city: Streets, private readonly me: Player) { this.shove = new Shove(city, (speed, hard) => this.bang(speed, hard), this.knocks); if (city.damage) city.damage.knocks = this.knocks; }
   get on(): boolean { return this.own !== null; }
+  /** One knock at a time, unless a harder one comes: a crash is heard even right after a curb. */ private loud = 0; private bang(speed: number, hard: number): void { if (this.quiet < 0.5 || hard > this.loud + 0.25) { this.quiet = 0.8; this.loud = hard; this.knocks.push({ kind: speed > 2.2 ? 'crash' : 'bump', hard }); } }
 
   // ------------------------------------------------------------------------------------------------ getting in
   /** On foot: what is within reach? A few times a second is enough. */
@@ -159,7 +160,7 @@ export class Driving {
     if (w.horn && this.dash.bike && this.quiet <= 0) { this.quiet = 1.1; this.knocks.push({ kind: 'bell', hard: 1 }); } this.quiet -= dt; if (this.door > 0 && (this.door -= dt) <= 0) { o.flags &= ~VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 1 }); }
     o.wants = w.horn ? 9 : h.gas > 0.1 || h.brake > 0.1 ? 1.5 : 0; this.guard(h, dt); const n = Math.max(1, Math.min(24, Math.ceil(dt * RATE))), step = Math.min(dt, 0.1) / n; m.thump = 0; this.shove.begin(dt, env, o);
     for (let i = 0; i < n; i++) { const x = m.x, z = m.z, yaw = m.yaw; if (!(i & 1)) this.ground(env); m.step(step, h, this.under); if (this.offLimits()) { m.x = x; m.z = z; m.yaw = yaw; m.u *= -0.15; m.v = m.r = 0; } if (i & 1 || i === n - 1) this.meet(i & 1 ? 2 * step : step); } this.shove.end(dt, o.x, o.z);
-    if (m.thump > 0.25 && this.quiet < 0.6) { this.quiet = 0.9; this.knocks.push({ kind: 'bump', hard: clamp(m.thump / 2.2, 0.15, 1) }); }
+    if (m.thump > 0.25 && this.quiet < 0.6) { this.quiet = 0.9; this.loud = clamp(m.thump / 2.2, 0.15, 1); this.knocks.push({ kind: 'bump', hard: this.loud }); }
     this.write(o, m, env); this.crashed(o); if (m instanceof Car) this.ail(o, m, dt); this.feel(dt, m); p.x = o.x; p.z = o.z; p.feet = o.y;
     // the head goes along with the vehicle, and looks ahead again by itself after a while
     const by = turn(m.yaw - this.wasYaw); this.wasYaw = m.yaw; const drift = m.speed > 3 ? clamp(Math.atan2(-m.v, Math.abs(m.u)), -0.5, 0.5) : 0, back = this.seat ? 0 : m.u < -0.6 ? 0 : -drift * 0.6;
@@ -193,7 +194,7 @@ export class Driving {
   /** Pushed out along (nx, nz), and what that does to its speed: a dull knock that hardly bounces, and rubs along. */
   private knock(px: number, pz: number, nx: number, nz: number, deep: number, ox: number, oz: number): void {
     const m = this.motion!; m.x += nx * deep; m.z += nz * deep; const [ax, az] = m.at(px, pz), vx = ax - ox, vz = az - oz, vn = vx * nx + vz * nz; if (vn >= -0.02) return; const arm = (pz - m.z) * nx - (px - m.x) * nz, k = 1 / m.mass + (arm * arm) / m.turns, j = (-1.12 * vn) / k, tx = vx - nx * vn, tz = vz - nz * vn, t = Math.hypot(tx, tz), f = t > 0.05 ? Math.min(0.32 * j, t * m.mass * 0.5) / t : 0;
-    m.hit(px, pz, nx * j - tx * f, nz * j - tz * f); if (vn < -1.6 && m instanceof Car) this.walls.push({ x: px, z: pz, nx, nz, e: (0.5 * vn * vn) / k, v: -vn }); if (vn < -0.7 && this.quiet < 0.5) { this.quiet = 0.8; this.knocks.push({ kind: vn < -2.2 ? 'crash' : 'bump', hard: clamp(-vn / 9, 0.12, 1) }); }
+    m.hit(px, pz, nx * j - tx * f, nz * j - tz * f); if (vn < -1.6 && m instanceof Car) this.walls.push({ x: px, z: pz, nx, nz, e: (0.5 * vn * vn) / k, v: -vn }); if (vn < -0.7) this.bang(-vn, clamp(-vn / 9, 0.12, 1));
   }
 
   /** People first: the speed from which it can still stop before anybody on its way, whatever the driver does. Newer cars also brake at the last moment before other cars, unless the foot stays on the gas. */
