@@ -5,9 +5,9 @@
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { SERVICES, isStreet, mendTracks } from '../../src/sim/services.ts';
 import { tramRoutes, type Route } from '../../src/sim/tracks.ts';
-import { baked } from '../lib/where.ts';
+import { bakedJson } from '../lib/read.ts';
 
-const folder = process.argv[2], s = (await Bun.file(folder ? `${folder}/public/data/streets.json` : baked('streets.json')).json()) as StreetsFile, joins = mendTracks(s), routes = tramRoutes(s), bad: string[] = [];
+const folder = process.argv[2], s = (folder ? await Bun.file(`${folder}/public/data/streets.json`).json() : await bakedJson('streets.json')) as StreetsFile, joins = mendTracks(s), routes = tramRoutes(s), bad: string[] = [];
 const at = (x: number, z: number): string => `(${x.toFixed(0)}, ${z.toFixed(0)})`, gap = (l: number[]): number => { let q = 0; for (let k = 0; k + 3 < l.length; k += 2) q += Math.hypot(l[k + 2]! - l[k]!, l[k + 3]! - l[k + 1]!); return q; };
 console.log(`${s.tram.length} pieces of track; gaps below bridges that are closed: ${joins.length}`); for (const l of joins) console.log(`   ${at(l[0]!, l[1]!)} to ${at(l.at(-2)!, l.at(-1)!)}, ${gap(l).toFixed(0)} m`);
 
@@ -29,8 +29,9 @@ for (const { r, by } of all) {
   let off = 0, where = ''; for (let i = 0; i < r.n; i++) { const x = r.x[i]!, z = r.z[i]!; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) used.add(spot(x + a * 2, z + b * 2)); let d = 9; for (const q of rails.get(key(Math.floor(x / G), Math.floor(z / G))) ?? []) d = Math.min(d, away(q, x, z)); if (d > 0.6) { off++; where ||= at(x, z); } }
   if (off > 45) bad.push(`${r.line} leaves the rails for ${off} m, first at ${where}`);
 }
+const done = new Set<Route>(); // (on the joined map a line comes twice, once on either side of the gap)
 for (const v of SERVICES) {
-  const it = all.find(({ r }) => r.line === v.no && r.signs[0]!.to === v.to && r.weight >= 0.5); if (!it) { if (v.outside) console.log(`  ${v.no.padEnd(5)}${v.to}: outside this map`); else bad.push(`${v.no} to ${v.to} is missing`); continue; }
+  const it = all.find(({ r }) => r.line === v.no && r.signs[0]!.to === v.to && r.weight >= 0.5 && !done.has(r) && r.x[0]! >= (v.from ?? -Infinity)); if (it) done.add(it.r); if (!it) { if (v.outside) console.log(`  ${v.no.padEnd(5)}${v.to}: outside this map`); else bad.push(`${v.no} to ${v.to} is missing`); continue; }
   for (const [name] of v.legs) { const m = [...it.by].reduce((q, [n, w]) => (isStreet(n, name) ? q + w : q), 0); if (m < 90) bad.push(`${v.no} to ${v.to} hardly runs on ${name}: ${m} m`); }
 }
 const bare = new Map<string, number>(), sum = new Map<string, number>();

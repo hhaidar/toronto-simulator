@@ -173,8 +173,9 @@ export class CitySim {
       if (t === VT.Taxi) { if (!tr.hired[v]) l |= LIGHT.Sign; else o.flags[n] = SEATED[tr.hired[v]!]!; }
       o.lights[n] = l; n++;
     }
-    n = this.trail.write(o, this.trains.write(o, n, max), max); if (this.kerb) n = this.kerb.write(o, n, max); if (this.works) n = this.works.write(o, n, max);
-    this.parked.update(Math.max(0, usual - n), this.refill); this.refill = false;
+    // (what runs on the railway comes on top: a hundred coaches somewhere on the map are no reason to park fewer cars in this street)
+    const rails = this.trains.write(o, n, max), coaches = rails - n; n = this.trail.write(o, rails, max); if (this.kerb) n = this.kerb.write(o, n, max); if (this.works) n = this.works.write(o, n, max);
+    this.parked.update(Math.max(0, usual - (n - coaches)), this.refill); this.refill = false;
     o.count = this.parked.write(o, n, max); this.folk.write(this.peds);
   }
 }

@@ -5,6 +5,7 @@
  */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { WAYS_END } from '../shared/geo-ref.ts';
+import { BAND, beyond } from '../shared/core.ts';
 import { RAIL_H, diveAt } from '../shared/rail.ts';
 import { DOWNTOWN, LAND_FINE } from '../shared/sheets.ts';
 import { FAR_IN, FAR_NORTH, FAR_OUT, LINES, type RailLine, type RailRoute } from './rail-lines.ts';
@@ -85,7 +86,7 @@ function walk(ix: TrackIndex, t0: number, i0: number, dir0: number, branch: numb
       if (guide) {
         guide.pass(ix.line[t]![i * 2]!, ix.line[t]![i * 2 + 1]!, yaw, pts.length / 2 - 1);
         // first whatever reaches the next street, then whatever stays on this one
-        if (turns.length || own > 0.07) for (const [k, near, far] of guide.next ? [[guide.at + 1, 0, 140], [guide.at, 48, 72]] as const : [[guide.at, 48, 72]] as const) {
+        if (turns.length || own > 0.07) for (const [k, near, far] of guide.next ? [[guide.at + 1, 0, guide.ahead], [guide.at, 48, 72]] as const : [[guide.at, 48, 72]] as const) {
           if (k < 0 || told) continue; if (own < 9 && guide.leads(ix, k, t, i, dir, near, far)) { best = null; told = true; continue; }
           let least = 9; for (const c of turns) if (Math.abs(c.w) < least && guide.leads(ix, k, c.h.t, c.h.i, c.h.dir, near, far)) { least = Math.abs(c.w); best = c.h; told = true; }
         }
@@ -143,7 +144,8 @@ export function tramRoutes(s: StreetsFile): Route[] {
   const ix = new TrackIndex([...s.tram, ...mendTracks(s)].filter((l) => l.length >= 4 && polyLength(l) > 4)), out: Route[] = [];
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const e of s.edges) if (!e.elev && e.cls !== 'pedestrian') { const b = boundsOf(e.pts); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
-  const rim = (x: number, z: number) => x < x0 + 14 || x > x1 - 14 || z < z0 + 14 || z > z1 - 14;
+  // (the streets go on for 60 m beyond what is modelled; where that is no rectangle, their outermost points say nothing)
+  const rim = BAND ? (x: number, z: number) => beyond(x, z) > 46 : (x: number, z: number) => x < x0 + 14 || x > x1 - 14 || z < z0 + 14 || z > z1 - 14;
   const own = s.edges.filter((e) => e.cls === 'pedestrian' && e.tram).map((e) => e.pts), halts = s.stops.filter((q) => q.kind === 'streetcar');
   /** An end in the open is a tunnel portal if the track has its own right of way there; otherwise the survey just stops. */
   const portal = (x: number, z: number) => own.some((e) => within(e, x, z, 7));
@@ -161,10 +163,10 @@ export function tramRoutes(s: StreetsFile): Route[] {
   };
   // 1. the lines of the plan, from the edge of the map or the tunnel to the edge or the tunnel
   for (const v of SERVICES) {
-    if (!new Guide(s, v.legs).known) continue; let best: number[] | null = null, signs: Route['signs'] = [];
+    if (!new Guide(s, v.legs).known) continue; const west = v.from ?? -Infinity; let best: number[] | null = null, signs: Route['signs'] = [];
     ix.line.forEach((l, t) => { for (const dir of [1, -1]) {
-      const i = dir > 0 ? 0 : l.length / 2 - 1, x = l[i * 2]!, z = l[i * 2 + 1]!; if (!rim(x, z) && !(portal(x, z) && deadEnd(ix, t, -dir, rim))) continue;
-      const g = new Guide(s, v.legs); if (![0, 6, 12].some((d) => { const j = i + dir * Math.min(d, ix.len(t) - 1); return g.on(0, l[j * 2]!, l[j * 2 + 1]!, ix.yaw(t, j, dir)); })) continue;
+      const i = dir > 0 ? 0 : l.length / 2 - 1, x = l[i * 2]!, z = l[i * 2 + 1]!; if (x < west || (!rim(x, z) && !(portal(x, z) && deadEnd(ix, t, -dir, rim)))) continue;
+      const g = new Guide(s, v.legs, v.loop); if (![0, 6, 12].some((d) => { const j = i + dir * Math.min(d, ix.len(t) - 1); return g.on(0, l[j * 2]!, l[j * 2 + 1]!, ix.yaw(t, j, dir)); })) continue;
       const p = walk(ix, t, i, dir, 0, rim, true, g).pts, n = p.length; if (g.next || n < 640 || (best && best.length >= n) || !(rim(p[n - 2]!, p[n - 1]!) || portal(p[n - 2]!, p[n - 1]!)) || !keepsRight(ix, p)) continue;
       best = p; signs = [{ from: 0, to: v.to }]; if (v.back !== undefined) signs.push({ from: Math.round((g.to[v.turn!]! + g.from[v.turn! + 1]!) / 2), to: v.back });
     } });

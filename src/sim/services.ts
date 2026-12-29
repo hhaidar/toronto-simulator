@@ -4,7 +4,8 @@
  * `bun tools/data/tram-lines.ts` lists what became of each and fails if one is missing.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { NORTHERN, SHEET } from '../shared/sheets.ts';
+import { EAST_X, NORTHERN, SHEET } from '../shared/sheets.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { boundsOf, hypot, polyLength, within, wrap } from './util.ts';
 
 /** N = -Z, E = +X. */
@@ -16,6 +17,8 @@ export interface Service {
   /** Destination; the second one holds after the loop behind leg `turn`. */ to: string; back?: string; turn?: number;
   /** Share of the usual number of cars: lines that share a street share the cars too. */ share: number;
   /** Runs beyond the edge of today's map; the check does not miss it. */ outside?: true;
+  /** Longest way off the streets from one leg to the next (m), if it is more than usual: the loop of a station. */ loop?: number;
+  /** Begins east of this x: on the joined map a line comes twice, there is a gap between the city and the valley. */ from?: number;
 }
 const DOWNTOWN: readonly Service[] = [
   { no: '501', legs: [['Queen Street', 'W']], to: 'Long Branch', share: 1 },
@@ -46,7 +49,18 @@ const WHOLE: readonly Service[] = [
   { no: '510', legs: [['Queens Quay', 'W'], ['Spadina Avenue', 'N'], ['Spadina Crescent', 'N']], to: 'Spadina Stn', share: 1 },
   { no: '510', legs: [['Spadina Avenue', 'S'], ['Spadina Crescent', 'S'], ['Spadina Avenue', 'S'], ['Queens Quay', 'E']], to: 'Union Stn', share: 1 },
 ];
-export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : NORTHERN ? WHOLE : DOWNTOWN;
+/** The same lines east of Parliament Street, over the Don to Leslieville, Riverdale and Broadview Station. Whoever goes round the loop of the station has another destination afterwards. */
+const EAST: readonly Service[] = [
+  { no: '501', legs: [['Queen Street', 'W']], to: 'Long Branch', share: 1 },
+  { no: '501', legs: [['Queen Street', 'E']], to: 'Neville Park', share: 1 },
+  { no: '504A', legs: [['King Street', 'E'], ['Sumach Street', 'S'], ['Cherry Street', 'S']], to: 'Distillery', share: 0.6 },
+  { no: '504A', legs: [['Cherry Street', 'N'], ['Sumach Street', 'N'], ['King Street', 'W']], to: 'Dundas West Stn', share: 0.6 },
+  { no: '504B', legs: [['King Street', 'E'], ['Queen Street', 'E'], ['Broadview Avenue', 'N'], ['Broadview Avenue', 'S'], ['Queen Street', 'W'], ['King Street', 'W']], to: 'Broadview Stn', back: 'Dufferin Gate', turn: 2, loop: 280, share: 0.6 },
+  { no: '505', legs: [['Dundas Street', 'E'], ['Broadview Avenue', 'N'], ['Broadview Avenue', 'S'], ['Dundas Street', 'W']], to: 'Broadview Stn', back: 'Dundas West Stn', turn: 1, loop: 280, share: 1 },
+  { no: '506', legs: [['Gerrard Street', 'W']], to: 'High Park', share: 1 },
+  { no: '506', legs: [['Gerrard Street', 'E']], to: 'Main Street Stn', share: 1 },
+];
+export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : SHEET.parts ? [...WHOLE, ...EAST.map((s) => ({ ...s, from: EAST_X + 60 }))] : VALLEY ? EAST : NORTHERN ? WHOLE : DOWNTOWN;
 /** Is this edge a part of the street? 'Lower Spadina Avenue' and 'King Street East' are. */
 export const isStreet = (name: string | undefined, street: string): boolean => !!name && (name.startsWith(street) || name.startsWith(`Lower ${street}`));
 
@@ -59,7 +73,7 @@ export class Guide {
   /** The leg the line has reached; -1 before the first. */ at = -1;
   /** First and last metre on every leg. */ readonly from: number[]; readonly to: number[];
   private readonly parts: { p: number[]; box: readonly [number, number, number, number] }[][];
-  constructor(s: Pick<StreetsFile, 'edges'>, readonly legs: readonly Leg[]) {
+  constructor(s: Pick<StreetsFile, 'edges'>, readonly legs: readonly Leg[], /** how far ahead the next leg may begin */ readonly ahead = 140) {
     this.parts = legs.map(([street, , beside = BESIDE, beyond = BEYOND]) => s.edges.filter((e) => !e.elev && isStreet(e.name, street)).map((e) => { const b = boundsOf(e.pts), r = beside + beyond; return { p: e.pts, box: [b[0] - r, b[1] - r, b[2] + r, b[3] + r] as const }; })); this.from = legs.map(() => 0); this.to = legs.map(() => 0);
   }
   /** Is every street of the line on the map? */
@@ -90,7 +104,9 @@ export class Guide {
         if (deep > 2) return false; const e = dir > 0 ? n - 1 : 0, yaw = ix.yaw(t, e - dir * 2, dir);
         return ix.around(l[e * 2]!, l[e * 2 + 1]!, 1.3).some((h) => { if (h.t === t) return false; const f = Math.cos(ix.yaw(h.t, h.i, 1) - yaw), q = f > 0 ? 1 : -1; return Math.abs(f) > 0.955 && (q > 0 ? ix.len(h.t) - 1 - h.i : h.i) > 6 && this.leads(ix, k, h.t, h.i, q, near, far, d, deep + 1); });
       }
-      if (d >= near && this.on(k, l[j * 2]!, l[j * 2 + 1]!, ix.yaw(t, j, dir))) return true;
+      if (d < near || !this.on(k, l[j * 2]!, l[j * 2 + 1]!, ix.yaw(t, j, dir))) continue;
+      // (a street that parts at a flat angle, King from Queen, is beside this track for its first metres only)
+      const q = j + dir * 24; if (near > 0 || q < 0 || q >= n || this.on(k, l[q * 2]!, l[q * 2 + 1]!, ix.yaw(t, q, dir))) return true;
     }
     return false;
   }
