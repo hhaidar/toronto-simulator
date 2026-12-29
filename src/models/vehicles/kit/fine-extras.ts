@@ -14,17 +14,17 @@ interface Extras {
   /** Height of the side markers in front of the front wheels and behind the rear ones. */ marks?: V2;
   /** Wiper behind: height of its pivot, how far the blade reaches. */ wipe?: V2; jets?: boolean;
 }
-const SALOON: Extras = { back: [[0.2, 0.56], 0.575], front: [[0.63], 0.565], tow: [[0.415, 0.56], [0.38, 0.5]], pipes: { at: [[0.512, 0.3, 0.072, 0.0235]], under: -0.002, e: 3.2 }, marks: [0.6, 0.6], jets: true };
-const WAGON: Extras = { back: [[0.22, 0.6], 0.61], front: [[0.72], 0.66], tow: [[0.56, 0.62], [0.42, 0.55]], pipes: { at: [[0.62, 0.285, 0.046, 0.032]], under: 0.002, e: 2.4 }, wipe: [1.185, 0.4], marks: [0.66, 0.66], jets: true };
+const SALOON: Extras = { back: [[0.2, 0.56], 0.575], front: [[0.63], 0.565], tow: [[0.415, 0.572], [0.38, 0.525]], pipes: { at: [[0.512, 0.3, 0.072, 0.0235]], under: -0.002, e: 3.2 }, marks: [0.6, 0.6], jets: true };
+const WAGON: Extras = { back: [[0.22, 0.6], 0.645], front: [[0.72], 0.66], tow: [[0.56, 0.62], [0.42, 0.612]], pipes: { at: [[0.62, 0.285, 0.046, 0.032]], under: 0.002, e: 2.4 }, wipe: [1.185, 0.4], marks: [0.66, 0.66], jets: true };
 const TABLE: Record<string, Extras> = {
   sedan: SALOON, taxi: SALOON, suv: WAGON, police: { ...WAGON, back: [[0.22, 0.6], 0.63], pipes: { at: [[0.62, 0.3, 0.046, 0.032]], under: 0.002, e: 2.4 }, wipe: [1.245, 0.4] },
   hatch: { back: [[0.2, 0.55], 0.55], front: [[0.6], 0.55], tow: [[0.5, 0.56], [0.36, 0.48]], pipes: { at: [[0.505, 0.298, 0.062, 0.0225]], under: -0.002, e: 3.2 }, wipe: [1.035, 0.36], marks: [0.58, 0.58], jets: true },
-  tallhatch: { back: [[0.2, 0.52], 0.56], front: [[0.58], 0.55], tow: [[0.48, 0.56], [0.36, 0.49]], pipes: { at: [[0.46, 0.232, 0.03, 0.03]], under: 0.02, one: 1, mat: VM.steel }, wipe: [1.09, 0.34], marks: [0.6, 0.6], jets: true },
+  tallhatch: { back: [[0.2, 0.52], 0.56], front: [[0.58], 0.55], tow: [[0.48, 0.56], [0.36, 0.54]], pipes: { at: [[0.46, 0.232, 0.03, 0.03]], under: 0.02, one: 1, mat: VM.steel }, wipe: [1.09, 0.34], marks: [0.6, 0.6], jets: true },
   pickup: { back: [[0.36, 0.76], 0.6], pipes: { at: [[0.62, 0.36, 0.036, 0.036]], under: 0.06, one: 1, mat: VM.steel, long: 1.1 }, dot: VM.trim, marks: [0.72, 0.72], jets: true },
   van: { back: [[0.3, 0.72], 0.52], pipes: { at: [[0.55, 0.262, 0.03, 0.03]], under: 0.08, one: -1, mat: VM.steel, long: 1.1 }, dot: VM.trim, marks: [0.62, 0.62], jets: true },
   electric: { back: [[0.2, 0.56], 0.56], front: [[0.6], 0.5], tow: [[0.48, 0.5], [0.38, 0.49]], marks: [0.52, 0.58], jets: true }, crossover: { back: [[0.2, 0.6], 0.66], front: [[0.62], 0.56], tow: [[0.5, 0.56], [0.4, 0.59]], marks: [0.62, 0.68], jets: true }, fastback: { back: [[0.2, 0.6], 0.67], front: [[0.62], 0.56], tow: [[0.5, 0.56], [0.4, 0.6]], marks: [0.68, 0.68], jets: true },
   supergt: { back: [[0.24, 0.62], 0.56], tow: [null, [0.42, 0.5]] }, supercar: { back: [[0.7], 0.52], pipes: { at: [[0.36, 0.5, 0.05, 0.05]], under: 0.004 } },
-  chauffeur: { back: [[0.22, 0.62], 0.67], front: [[0.72], 0.69], tow: [null, [0.42, 0.6]], pipes: { at: [[0.6, 0.35, 0.062, 0.03]], under: -0.002, e: 3 }, wipe: [1.285, 0.42], marks: [0.72, 0.72], jets: true },
+  chauffeur: { back: [[0.22, 0.62], 0.605], front: [[0.72], 0.69], tow: [null, [0.42, 0.585]], pipes: { at: [[0.6, 0.35, 0.062, 0.03]], under: -0.002, e: 3 }, wipe: [1.285, 0.42], marks: [0.72, 0.72], jets: true },
 };
 type On = (a: number, b: number) => { p: V3; n: V3 };
 /** A thin line along a closed outline, as between a cover and what surrounds it. */
