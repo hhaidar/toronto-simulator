@@ -185,12 +185,11 @@ varying @interpolate(flat, either) vInst: u32;
 fn drawnBy(m: MatRec) -> u32 { return select(0u, u32(m.texSize - 99.5), m.layer < 0 && m.texSize > 100.0); }
 var leavesTex: texture_2d_array<f32>;
 var leavesTexSampler: sampler;
-var signsTex: texture_2d_array<f32>;
-var signsTexSampler: sampler;
+#include "cards"
 fn atlasAt(id: u32, uv: vec2f, dx: vec2f, dy: vec2f, seed: f32) -> vec4f {
   let page = u32(max(floor(uv.x + 1e-4), 0.0)); let q = vec2f(fract(uv.x), uv.y);
   if (id == 2u) { let autumn = select(0u, 1u, frame.misc.z > 1.5 && frame.misc.z < 2.5 && seed < 0.93); return textureSampleGrad(leavesTex, leavesTexSampler, q, min(page * 2u + autumn, 1u), dx, dy); }
-  return textureSampleGrad(signsTex, signsTexSampler, q, page, dx, dy);
+  return signAt(q, page, dx, dy);
 }
 #endif
 #if defined(SUNSHADOW0_PASS) || defined(SUNSHADOW1_PASS)
@@ -405,7 +404,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     if (a < noise1(vec2u(input.position.xy), frame.count.x, 21u)) { discard; }
     emis *= mix(1.0, 0.06, frame.sunDir.w); // at night only the lamps light it; a glow of its own would sprinkle sparks over the whole square
   } else if (at != 0u) {
-    let a = atlasAt(at, uv, dx, dy, I.seed); let texel = max(length(dx), length(dy)) * 2048.0; var cov = (a.a - 0.45) / clamp(texel * 0.55, 0.12, 0.9) + 0.5;
+    let a = atlasAt(at, uv, dx, dy, I.seed); let texel = max(length(dx), length(dy)) * select(2048.0, SIGN_SIDE * 0.5, at == 1u); var cov = (a.a - 0.45) / clamp(texel * 0.55, 0.12, 0.9) + 0.5;
     if ((m.flags & 8u) != 0u) { // a spray of leaves is flat. Seen from its edge it would be a streak, right before the eyes a wall: there it goes, leaf by leaf
       let keep = smoothstep(0.07, 0.36, abs(dot(normalize(cross(wx, wy)), toCam)) / dist) * smoothstep(0.5, 1.7, dist); if (keep < 0.99 && vnoise(uv * 45.0 + I.seed * 9.0) > keep) { discard; }
     }

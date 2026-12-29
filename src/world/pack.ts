@@ -36,6 +36,12 @@ export function packGeo(g: Geo): PackedGeo {
   return { buf, n, min: [x0, y0, z0], max: [x1, y1, z1], opaque: opaque.length ? opaque : null, panes, halls, ways, cut: b ? cut : null, tris: g.triangleCount, r: Math.sqrt(r), parts: g.parts };
 }
 export const packed = (g: Geo | PackedGeo): PackedGeo => ('buf' in g ? g : packGeo(g));
+/** Only the moving parts of the nearest level are kept. The others find theirs among them by kind and place, so they may have fewer of them, and in any order. */
+export function sameParts(id: string, p: PackedGeo, p0: PackedGeo): void {
+  if (p.parts === p0.parts || !p.parts.length) return; const free = new Set(p0.parts.keys());
+  const to = p.parts.map((q) => { let at = -1, best = Infinity; for (const k of free) { const o = p0.parts[k]!, d = Math.hypot(o.pivot[0] - q.pivot[0], o.pivot[1] - q.pivot[1], o.pivot[2] - q.pivot[2]); if (o.kind === q.kind && d < best - 1e-4) { best = d; at = k; } } free.delete(at); if (at < 0) console.error(`model ${id}: a farther level moves something (${q.kind}) that the nearest does not have`); return at + 1; });
+  if (to.some((v, k) => v !== k + 1)) { const u = new Uint16Array(p.buf); for (let i = 13; i < u.length; i += 14) if (u[i]) u[i] = to[u[i]! - 1]!; } p.parts = p0.parts;
+}
 /** Everything in a packed model that can change threads without a copy. */
 export const buffersOf = (p: PackedGeo): ArrayBuffer[] => [p.buf, p.opaque?.buffer, p.cut?.buffer].filter((b): b is ArrayBuffer => !!b);
 

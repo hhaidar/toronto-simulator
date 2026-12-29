@@ -17,7 +17,9 @@ import type { PatiosFile } from '../shared/patios-types.ts';
 import { layWays, patioWalls } from '../sim/lay-ways.ts';
 import { buffersIn, packSim, type PackedSim } from '../sim/prebuilt.ts';
 import { openWays } from '../sim/ways.ts';
+import { Opened } from '../shared/dense.ts';
 import { fetchReady } from '../world/ready-fetch.ts';
+import { openHung } from '../world/ready-signs.ts';
 import { addRoadSigns } from '../world/roadsigns.ts';
 import type { RoadSignsFile } from '../world/roadsigns-types.ts';
 import { buildSignTiles, glazingOf, type SignsFile, type SignTile } from '../world/signs.ts';
@@ -66,6 +68,8 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     for (let k = 0; k < of; k++) { const cut = buildSignTiles(b, s, { skip: (q) => insideAny(clear, q.outer), columns: [k, of] }); if (road) addRoadSigns(cut, road, s, 120, [k, of], loose); if (loose) cuts = loose.list(cut); for (const t of cut) tiles.push({ x: t.x, z: t.z, lods: t.lods.map(packGeo) }); }
     const value: PackedSigns = { tiles, pages: s.pages, pageSize: s.pageSize, glazing: glazingOf(s), mats: materialTable(), near: LEAN ? new Float32Array(0) : squaresNear(tiles, b, s, 512), cuts }; return { value, transfer: [...tiles.flatMap((t) => t.lods).flatMap(buffersOf), value.near.buffer, ...(cuts ? [cuts.at.buffer as ArrayBuffer, cuts.ranges.buffer as ArrayBuffer] : [])] };
   },
+  /** The same where the build has hung them up already (world/ready-signs.ts). */
+  async hung(url: string) { const value = openHung(new Opened(await fetchReady(url))); return { value, transfer: [value.near.buffer, value.cuts.at.buffer as ArrayBuffer, value.cuts.ranges.buffer as ArrayBuffer] }; },
   /** Lanes, footpaths and shores. What the city adds, walls and heights, arrives through `port` later on. */
   async map({ port, seed }: { port: MessagePort; seed: number }) {
     const city = heard<Outlines & { heights: Float32Array }>(port); let shores: Shores | null = null; const sim = packSim(await layWays(seed, city.then(ringsOf), (s) => { shores = surveyShores(s); }));

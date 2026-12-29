@@ -1,17 +1,17 @@
-/** The city that lies ready (src/world/ready.ts), made by tools/ready.ts: one process for each part of the joined map, and then one for the lanes and footpaths (tools/ready-ways.ts). It takes half a minute, so what came out is kept as long as neither the programs nor the map change. */
+/** The city that lies ready (src/world/ready.ts), made by tools/ready.ts: one process for each part of the joined map, and then one for the lanes and footpaths (tools/ready-ways.ts) and one for the signs (tools/ready-signs.ts). It takes a minute, so what came out is kept as long as neither the programs nor the map change. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { cpus, tmpdir, totalmem } from 'node:os';
 import { join, relative } from 'node:path';
 import { SHEETS } from '../../src/shared/sheets.ts';
 
-const ROOT = join(import.meta.dir, '../..'), KEEP = join(tmpdir(), 'toronto-ready-1'), TOOL = join(ROOT, 'tools/ready.ts'), WAYS = join(ROOT, 'tools/ready-ways.ts');
+const ROOT = join(import.meta.dir, '../..'), KEEP = join(tmpdir(), 'toronto-ready-1'), TOOL = join(ROOT, 'tools/ready.ts'), WAYS = join(ROOT, 'tools/ready-ways.ts'), SIGNS = join(ROOT, 'tools/ready-signs.ts');
 const all = (dir: string): string[] => readdirSync(dir).sort().flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? all(p) : [p]; });
 export interface ReadyPart { /** as in `folderOf` */ name: string; /** of all that is in it */ mark: string; folder: string; files: string[] }
 
 /** Everything that the result depends on: the program with all that it imports, and the files of the map. */
 async function inputs(): Promise<string> {
-  const h = new Bun.CryptoHasher('sha256'), r = await Bun.build({ entrypoints: [TOOL, WAYS], target: 'bun', loader: { '.wgsl': 'text' }, external: ['sharp'] }); if (!r.success) throw new Error(r.logs.map(String).join('\n')); for (const o of r.outputs) h.update(await o.text());
-  for (const f of ['', 'city', 'valley', 'toronto'].flatMap((d) => (d ? all(join(ROOT, 'public/data', d)) : readdirSync(join(ROOT, 'public/data')).sort().map((f) => join(ROOT, 'public/data', f)).filter((f) => statSync(f).isFile())))) { h.update(relative(ROOT, f)); h.update(readFileSync(f)); } return h.digest('hex').slice(0, 16);
+  const h = new Bun.CryptoHasher('sha256'), r = await Bun.build({ entrypoints: [TOOL, WAYS, SIGNS], target: 'bun', loader: { '.wgsl': 'text' }, external: ['sharp'] }); if (!r.success) throw new Error(r.logs.map(String).join('\n')); for (const o of r.outputs) h.update(await o.text());
+  for (const f of ['', 'city', 'valley', 'toronto'].flatMap((d) => (d ? all(join(ROOT, 'public/data', d)) : readdirSync(join(ROOT, 'public/data')).sort().map((f) => join(ROOT, 'public/data', f)).filter((f) => statSync(f).isFile())))) { h.update(relative(ROOT, f)); h.update(readFileSync(f)); } for (const f of readdirSync(join(ROOT, 'public/textures')).filter((q) => /^signs/.test(q)).sort()) { h.update(f); h.update(readFileSync(join(ROOT, 'public/textures', f))); } return h.digest('hex').slice(0, 16);
 }
 export async function readyParts(): Promise<ReadyPart[]> {
   const key = await inputs(), make = async (of: string, tool = TOOL, ...arg: string[]): Promise<ReadyPart> => {
@@ -19,6 +19,6 @@ export async function readyParts(): Promise<ReadyPart[]> {
       const work = `${folder}.${process.pid}`; rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true }); const p = Bun.spawn(['bun', tool, ...arg, work], { cwd: ROOT, stdout: 'inherit', stderr: 'inherit' }); if (await p.exited) throw new Error(`the ${of} could not be made ready`); renameSync(work, folder);
     }
     const files = all(folder).map((f) => relative(folder, f)).filter((f) => f !== 'outlines.json'), h = new Bun.CryptoHasher('sha256'); for (const f of files) { h.update(f); h.update(readFileSync(join(folder, f))); } return { name: `ready/${of}`, mark: h.digest('hex').slice(0, 8), folder, files };
-  }, parts = SHEETS.toronto.parts.map((p) => p.of), out: ReadyPart[] = []; if (cpus().length > 3 && totalmem() > 12 * 2 ** 30) out.push(...(await Promise.all(parts.map((p) => make(p, TOOL, p))))); else for (const p of parts) out.push(await make(p, TOOL, p));
-  return [...out, await make('ways', WAYS, ...out.map((p) => p.folder))]; // (the lanes and footpaths of all of it)
+  }, parts = SHEETS.toronto.parts.map((p) => p.of), out: ReadyPart[] = [], roomy = cpus().length > 3 && totalmem() > 12 * 2 ** 30; if (roomy) out.push(...(await Promise.all(parts.map((p) => make(p, TOOL, p))))); else for (const p of parts) out.push(await make(p, TOOL, p));
+  const at = out.map((p) => p.folder), rest = [() => make('ways', WAYS, ...at), () => make('signs', SIGNS, ...at)]; if (roomy) return [...out, ...(await Promise.all(rest.map((f) => f())))]; for (const f of rest) out.push(await f()); return out;
 }

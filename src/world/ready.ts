@@ -17,6 +17,9 @@ export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${
 /** Lanes and footpaths, which the build lays out for the whole map at once (sim/ways.ts); null while developing. */
 export const WAYS: string | null = READY && FILES['ready/ways'] ? `f/ready/ways/${FILES['ready/ways']}/ways.bin` : null;
 
+/** Folder of the signs, which the build hangs up for the whole map at once (world/ready-signs.ts); null while developing. */
+export const SIGNS: string | null = READY && FILES['ready/signs'] ? `f/ready/signs/${FILES['ready/signs']}/` : null;
+
 /** What stands at the head of base.bin. */
 export interface Head {
   /** The materials with the numbers that they have in these files. */ mats: Mat[]; /** Number of the boards' one, and of those through which light passes from behind (world/model-prims.ts). */ screen: number; open: number[];

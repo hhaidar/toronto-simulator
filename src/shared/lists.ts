@@ -21,6 +21,7 @@ export function openLists<T>(b: Uint8Array<ArrayBuffer>): T {
   const file = new Opened(b), back = (q: unknown): unknown => {
     if (q === null || typeof q !== 'object') return q; if (Array.isArray(q)) { for (let i = 0; i < q.length; i++) if (typeof q[i] === 'object') q[i] = back(q[i]); return q; }
     if ('$' in q) { const s = q as ListStand, r = file.next(); return s.d === undefined ? whole(r, s) : summed(r, s); }
-    if ('odd' in q) return Number(q.odd); /* (no text of this kind can say NaN) */ const all = q as Record<string, unknown>; for (const k in all) if (typeof all[k] === 'object') all[k] = back(all[k]); return all;
+    if ('odd' in q) return Number(q.odd); /* (no text of this kind can say NaN) */ if ('map' in q) return new Map(back(q.map) as [unknown, unknown][]); if ('set' in q) return new Set(back(q.set) as unknown[]);
+    const all = q as Record<string, unknown>; for (const k in all) if (typeof all[k] === 'object') all[k] = back(all[k]); return all;
   }; return back(file.note()) as T;
 }

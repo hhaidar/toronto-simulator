@@ -15,14 +15,18 @@ const DATA = /_b\.webp$/, KEEP = join(tmpdir(), 'toronto-small-2');
 const LIN = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4)), RAW = Float32Array.from({ length: 256 }, (_, i) => i / 255);
 const back = (v: number): number => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 
+/** The mean of sixteen pixels each, in linear light. `plain`: these are numbers, not colours. */
+export function quarter(data: Uint8Array, W: number, H: number, plain = false): Buffer {
+  const w = W >> 2, h = H >> 2, out = Buffer.alloc(w * h * 4), T = plain ? RAW : LIN;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+    let s = 0; const t = c === 3 ? RAW : T, at = (y * 4 * W + x * 4) * 4 + c; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) s += t[data[at + (j * W + i) * 4]!]!; s /= 16; out[(y * w + x) * 4 + c] = plain || c === 3 ? Math.round(s * 255) : back(s);
+  } return out;
+}
+
 /** The mean of sixteen pixels in linear light, as the graphics chip makes the smaller levels of a texture (bc.wgsl), so the small copy looks like the large picture from afar. It is seen for seconds only: from an alpha quality of 70 on, webp keeps nearly every bit of the alpha, which would take half of the file. People keep more: skin and hair get blotches otherwise, and all of them together are less than a megabyte. `mark` names the content. */
 export async function smallCopy(file: string, mark: string): Promise<Uint8Array> {
   const fine = file.includes('/people/'), kept = join(KEEP, `${mark}${fine ? '-fine' : ''}.webp`); if (existsSync(kept)) return Bun.file(kept).bytes();
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), W = info.width, w = W >> 2, h = info.height >> 2, out = Buffer.alloc(w * h * 4), plain = DATA.test(file), T = plain ? RAW : LIN;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
-    let s = 0; const t = c === 3 ? RAW : T, at = (y * 4 * W + x * 4) * 4 + c; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) s += t[data[at + (j * W + i) * 4]!]!; s /= 16; out[(y * w + x) * 4 + c] = plain || c === 3 ? Math.round(s * 255) : back(s);
-  }
-  const small = await sharp(out, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: fine ? 88 : 80, alphaQuality: fine ? 85 : 69, exact: true, smartSubsample: true, effort: 5 }).toBuffer(); mkdirSync(KEEP, { recursive: true }); await Bun.write(kept, small); return small;
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), small = await sharp(quarter(data, info.width, info.height, DATA.test(file)), { raw: { width: info.width >> 2, height: info.height >> 2, channels: 4 } }).webp({ quality: fine ? 88 : 80, alphaQuality: fine ? 85 : 69, exact: true, smartSubsample: true, effort: 5 }).toBuffer(); mkdirSync(KEEP, { recursive: true }); await Bun.write(kept, small); return small;
 }
 
 type Piece = Uint8Array | null;

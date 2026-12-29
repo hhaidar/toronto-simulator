@@ -18,6 +18,7 @@ import { COMMON } from './common.ts';
 import vnoise from './wgsl/vnoise.wgsl' with { type: 'text' };
 import rt from './wgsl/rt.wgsl' with { type: 'text' };
 import facade from './wgsl/facade.wgsl' with { type: 'text' };
+import cards from './wgsl/cards.wgsl' with { type: 'text' };
 import front from './wgsl/front.wgsl' with { type: 'text' };
 import low from './wgsl/low.wgsl' with { type: 'text' };
 import soot from './wgsl/soot.wgsl' with { type: 'text' };
@@ -56,7 +57,7 @@ registerChunk('world', WORLD_WGSL); registerChunk('groundkinds', GROUND_KINDS_WG
 registerChunk('vnoise', vnoise);
 registerChunk('rt', rt);
 registerChunk('facade', facade);
-registerChunk('front', front);
+registerChunk('cards', cards); registerChunk('front', front);
 registerChunk('low', low);
 registerChunk('soot', soot);
 registerChunk('lobby', lobby);

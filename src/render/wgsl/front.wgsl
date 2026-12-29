@@ -38,8 +38,7 @@ const SHOP_FLOOR: f32 = 0.17;
 struct Sticker { /** middle and half size on the glass; half width < 0: it glows */ at: vec4f, /** page + corner, size in the sign pages */ uv: vec4f }
 #ifdef FRONTS
 var<storage, read> stickers: array<Sticker>;
-var signsTex: texture_2d_array<f32>;
-var signsTexSampler: sampler;
+#include "cards"
 /** Doors that somebody goes through: how far the left and the right leaf (as seen from the street) have swung in, 0..1, and how far they had in the last frame. */
 var<storage, read> doorsNow: array<vec4f>;
 #endif
@@ -212,7 +211,7 @@ fn shopGlass(sh: Shop, P: Pane, d: vec3f, fp: vec2f, rnd: f32, open: f32, lamps:
   let n = sh.notes >> 28u; let first = sh.notes & 0xfffffffu; var add = vec3f(0.0);
   if (P.turn == 0.0) { for (var i = 0u; i < n; i++) {
     let N = stickers[first + i]; let half_ = abs(N.at.zw); let r = (P.p.xy - N.at.xy) / half_; if (max(abs(r.x), abs(r.y)) >= 1.0) { continue; }
-    let page = floor(N.uv.x); let uv = vec2f(N.uv.x - page, N.uv.y) + vec2f(r.x * 0.5 + 0.5, 0.5 - r.y * 0.5) * N.uv.zw; let lod = max(log2(max(fp.y, fp.x * 0.5) * N.uv.w * 4096.0 / (2.0 * half_.y)), 0.0); let c = textureSampleLevel(signsTex, signsTexSampler, uv, u32(page), lod);
+    let page = floor(N.uv.x); let uv = vec2f(N.uv.x - page, N.uv.y) + vec2f(r.x * 0.5 + 0.5, 0.5 - r.y * 0.5) * N.uv.zw; let lod = max(log2(max(fp.y, fp.x * 0.5) * N.uv.w * SIGN_SIDE / (2.0 * half_.y)), 0.0); let c = signLevel(uv, u32(page), lod);
     if (N.at.z < 0.0) { if (rnd < c.a * 0.9) { s.cls = CLS_COAT; s.albedo = c.rgb * 0.3; s.metal = coatPane(PANE); s.emissive = c.rgb * open * 3.4 * (0.5 + 0.5 * night); return s; } add += c.rgb * open * 0.02 * night; continue; }
     if (rnd < c.a) { s.cls = CLS_COAT; s.albedo = c.rgb * 0.72; s.metal = coatPane(PANE); s.emissive = c.rgb * glow * 0.05; return s; }
   } }

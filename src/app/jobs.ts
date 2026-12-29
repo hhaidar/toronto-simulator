@@ -20,11 +20,15 @@ import { joinRays, joinSites, joinTops, ownRays, type Site } from '../world/join
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
 import { adopt, type PackedGeo } from '../world/pack.ts';
 import { type Shelf, stow } from '../world/shelf.ts';
-import { type Head, READY, readyPath, WAYS } from '../world/ready.ts';
+import type { CutList } from '../world/cuts.ts';
+import type { Glazing } from '../world/fronts.ts';
+import { type Head, READY, readyPath, SIGNS, WAYS } from '../world/ready.ts';
+import { cardFile, type Hung, inFiles, smallFile } from '../world/ready-signs.ts';
+import { Cards } from '../render/cards.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import type { PackedSim } from '../sim/prebuilt.ts';
 import type { Survey } from '../render/water/survey.ts';
-import { Opener } from './opener.ts';
+import { OF_SIGNS, Opener } from './opener.ts';
 import type { MetroStation } from '../shared/metro.ts';
 import { digStation, type DugStation } from '../world/metro-dig.ts';
 import { landNow } from '../shared/rise.ts';
@@ -137,15 +141,22 @@ export function surveyMap(seed: number, streets: Promise<StreetsFile>): { city(s
 }
 
 /** Shop signs, and their artwork, on its way into a texture: null when a page of it is missing, or while it has not been baked. */
-export async function hangSigns(clear: Promise<number[][]>, pack: Promise<Packer>): Promise<(PackedSigns & { art: Promise<Texture | null> }) | null> {
+export async function hangSigns(clear: Promise<number[][]>, pack: Promise<Packer>, opener: Opener | null): Promise<Signs | null> {
   const none = (err: unknown): null => { console.warn('shop signs were left out:', err); return null; };
-  let art: Promise<Texture | null> | undefined;
+  let art: Promise<Texture | null> | undefined; if (SIGNS && opener) return signsReady(pack, opener).catch(none);
   try {
-    const s = await run<PackedSigns>('signs', await clear, [], (pages: string[]) => { art = lateOnes.texture(pack, { name: 'signs', paths: pages.map((q) => (q.startsWith('/') ? q : `/textures/${q}`)), wrap: true, aniso: 16 }).catch(none); }); seenFrom('signs', s.near); if (LEAN) { known(s); stow(s.tiles); } return { ...s, art: art! };
+    const s = await run<PackedSigns>('signs', await clear, [], (pages: string[]) => { art = lateOnes.texture(pack, { name: 'signs', paths: pages.map((q) => (q.startsWith('/') ? q : `/textures/${q}`)), wrap: true, aniso: 16 }).catch(none); }); seenFrom('signs', s.near); if (LEAN) { known(s); stow(s.tiles); } return { ...s, art: art!, cards: null };
   } catch (err) { void art?.then((t) => t?.destroy()); return none(err); }
 }
-const known = (s: PackedSigns): void => { adopt(s.tiles.flatMap((t) => t.lods as PackedGeo[]), s.mats); };
-/** (Phones have done it already.) */ export const adoptSigns = (s: PackedSigns): void => { if (!LEAN) known(s); };
+/** The signs of the map: shapes, perhaps on the shelf, what the shop fronts need of them, and the pictures on them. */
+export interface Signs { tiles: { x: number; z: number; lods: (PackedGeo | Shelf)[] }[]; glazing: Glazing; cuts: CutList | null; mats: readonly Mat[]; art: Promise<Texture | null>; /** where these lie in cards */ cards: Cards | null }
+/** Where the build has hung them up, their shapes and pictures come when somebody is near. */
+async function signsReady(pack: Promise<Packer>, opener: Opener): Promise<Signs> {
+  const [h, p] = await Promise.all([run<Hung>('hung', new URL(SIGNS!, document.baseURI).href + 'base.bin'), pack]), files = inFiles(h.tiles), cards = new Cards(p, { ...h, big: (k) => at(`/${SIGNS}${cardFile(k)}`), small: (k) => `/${SIGNS}${smallFile(k)}` }); opener.know(OF_SIGNS, h, adopt([], h.mats));
+  const tiles = h.tiles.map((t, i) => ({ x: t.x, z: t.z, lods: t.lods.map((q, l) => opener.shelf(q, OF_SIGNS, ...files[i]![l]!)) })); await cards.ahead(); return { tiles, glazing: h.glazing, cuts: h.cuts, mats: h.mats, art: Promise.resolve(cards.texture), cards };
+}
+const known = (s: { tiles: { lods: unknown[] }[]; mats: readonly Mat[] }): void => { adopt(s.tiles.flatMap((t) => t.lods as PackedGeo[]), s.mats); };
+/** (Phones have done it already.) */ export const adoptSigns = (s: Signs): void => { if (!LEAN && !s.cards) known(s); };
 
 type VehicleBatch = { models: PackedVehicle[]; failed: string[]; mats: readonly Mat[] };
 /** The whole fleet, split over three workers because the models are detailed. */

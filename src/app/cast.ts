@@ -6,7 +6,7 @@
  * by its name, source, switches and corners: if they agree with the place that really uses it, the scene finds it ready. A line that has fallen
  * behind does no harm: its program is compiled when the scene is complete, as if the line were not there, and `?debug` names it.
  */
-import { READY } from '../world/ready.ts';
+import { READY, SIGNS } from '../world/ready.ts';
 import { ofPart } from '../render/part-wgsl.ts';
 import { HALVES } from '../shared/halves.ts';
 import * as pc from 'playcanvas';
@@ -70,8 +70,8 @@ const xy = float(pc.SEMANTIC_POSITION, 2), xyz = float(pc.SEMANTIC_POSITION, 3),
 const parts = (rooms: boolean): Part[] => {
   const cull = pc.CULLFACE_NONE, both = [0, 1, 2] as const, air = { cull: pc.CULLFACE_NONE, blend: new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ONE_MINUS_SRC_ALPHA), depthWrite: false, depthTest: false, on: [3] as const }, lamps = { ...air, blend: new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ONE) }, thing = { aPos: xyz, aNrm: normal, aUv: uv, aMat: whole(pc.SEMANTIC_ATTR10, 2, pc.TYPE_UINT16) }, made = { aPos: xyz, aNormal: float(pc.SEMANTIC_NORMAL, 3), aUv: uv, aSkin: float(pc.SEMANTIC_TEXCOORD1, 4) }, blade = { aPos: xyz, aOwn: colour }, plant = { aPos: xyz, aNrm: normal, aCol: colour, aUv: share(pc.SEMANTIC_TEXCOORD0, 4, pc.TYPE_UINT8) }, corner = { aCorner: xyz };
   return [
-    { name: 'CityFacade', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FRONTS: true, ROOMS: rooms } },
-    { name: 'UberCut', src: uber, corners: thing, cull, defines: { CUTOUT: true }, on: both }, { name: 'Uber', src: uber, corners: thing, on: both }, { name: 'UberSome', src: uber, corners: thing, defines: { SOME: true }, on: [0, 2] }, { name: 'UberHall', src: uber, corners: thing, defines: { HALL: true, ROOMS: rooms } }, { name: 'UberCabin', src: uber, corners: thing, defines: { CABIN: true } }, { name: 'UberDoorway', src: uber, corners: thing, defines: { CABIN: true, DOORWAY: true } },
+    { name: 'CityFacade', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FRONTS: true, ROOMS: rooms, CARDS: !!SIGNS } },
+    { name: 'UberCut', src: uber, corners: thing, cull, defines: { CUTOUT: true, CARDS: !!SIGNS }, on: both }, { name: 'Uber', src: uber, corners: thing, on: both }, { name: 'UberSome', src: uber, corners: thing, defines: { SOME: true }, on: [0, 2] }, { name: 'UberHall', src: uber, corners: thing, defines: { HALL: true, ROOMS: rooms } }, { name: 'UberCabin', src: uber, corners: thing, defines: { CABIN: true } }, { name: 'UberDoorway', src: uber, corners: thing, defines: { CABIN: true, DOORWAY: true } },
     { name: 'WallPaint', src: print, corners: { aPos: xy }, cull }, { name: 'Grime', corners: { aPos: xy }, ...GRIME_DRAW }, { name: 'CityHorizon', src: city, corners: { aPos: xyzw }, cull, once: true, defines: { FAR: true } }, ...HALVES.flatMap((_, k): Part[] => [{ name: 'Marks', src: ofPart(marks, k), corners: { aPos: xy }, cull }, { name: 'Ground', src: ofPart(ground, k), once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) } }, ...(READY ? [{ name: 'GroundFar', src: ofPart(ground, k), once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) }, defines: { SHEET: true } }] : [])]),
     { name: 'TrimRelief', src: trim, corners: { aPos: xyz }, cull }, { name: 'TrimBalconies', src: trim, corners: { aPos: xyz }, cull },
     { name: 'Crowd', src: crowd, corners: { aPos: xyz, aNrm: normal, aUv: uv, aJoint: joints, aWeight: share(pc.SEMANTIC_ATTR11, 4, pc.TYPE_UINT8) }, cull, on: both }, { name: 'Land', src: land, once: true, corners: { aPos: xyz, aBank: uv }, cull }, { name: 'Homes', src: HOMES_WGSL, corners: { aCorner: xy }, cull }, { name: 'Ways', src: ways, once: true, corners: { aPos: xyz, aDat: float(pc.SEMANTIC_TEXCOORD0, 3) }, cull }, { name: 'Lake', src: lake, once: true, corners: { aPos: xyz }, late: !lakeSeen(whereabouts()) },

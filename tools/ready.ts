@@ -7,18 +7,20 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { asPage } from './lib/as-page.ts';
 
-/** For tools/ready-ways.ts, in the metres of this part: what nobody walks through. It is not published. */
-export interface Outlines { houses: number[][]; marks: number[][]; tops: number[][]; ground: number[][]; below: number[][] }
+/** For tools/ready-ways.ts and ready-signs.ts, in the metres of this part: what nobody walks through. It is not published. */
+export interface Outlines { houses: number[][]; marks: number[][]; tops: number[][]; ground: number[][]; below: number[][]; /** where nothing of the map hangs, because landmarks bring their own */ rings: number[][] }
 
 const [part, folder] = process.argv.slice(2); if (!part || !folder) throw new Error('which part, and where to?');
 await asPage(`#sheet=${part}&of=toronto`);
 const { build } = await import('../src/workers/site.ts'), { WORLD } = await import('../src/shared/geo-ref.ts'), { HF_W } = await import('../src/world/city.ts'), { Crate, bands, layers } = await import('../src/shared/dense.ts');
 const { cutTiles } = await import('./lib/ground-tiles.ts'), { packLaid, packLines, packPrims, TILE } = await import('../src/world/ready-ground.ts'), { packNear } = await import('../src/world/ready-rings.ts'), { isFine, outline, packShape, bare } = await import('../src/world/ready-shapes.ts'), { packFacts } = await import('../src/world/ready-facts.ts'), { RISE } = await import('../src/world/ready.ts');
-const { LOOKOUT } = await import('../src/models/landmarks/cn-tower.ts'), { SHUT } = await import('../src/models/landmarks/stackt-box.ts'), { landAt } = await import('../src/shared/land.ts');
+const { LOOKOUT } = await import('../src/models/landmarks/cn-tower.ts'), { sameParts } = await import('../src/world/pack.ts'), { SHUT } = await import('../src/models/landmarks/stackt-box.ts'), { landAt } = await import('../src/shared/land.ts');
 type Site = import('../src/workers/site.ts').PackedSite; type Top = import('../src/workers/site.ts').PackedTop; type Rays = import('../src/workers/site.ts').PackedRays; type Shape = import('../src/world/pack.ts').PackedGeo; type Facts = import('../src/world/ready.ts').Facts; type Head = import('../src/world/ready.ts').Head;
 
 const got = {} as { rings: number[][]; site: Site; top: Top; rays: Rays }, spy: import('../src/workers/site.ts').Spy = { steps: [], gone: [], under: [] };
 await build(false, (m) => { Object.assign(got, m); }, false, [], spy); const { rings, site, top, rays } = got, mats = site.mats; for (const f of site.failed) console.warn('left out:', f);
+// whatever moves goes by the numbers of the finest level: nobody can renumber a shape that comes later
+for (const q of [...site.marks.flatMap((m) => m.pieces), ...site.express.parts, ...site.tiles, ...site.tops]) for (const p of q.lods.slice(1)) sameParts('a piece', p, q.lods[0]!);
 const fine = (m: number): boolean => isFine(mats[m]!), sizes: Record<string, number> = {};
 const write = async (name: string, b: Uint8Array): Promise<void> => { const small = gzipSync(b, { level: 9 }), kind = name.replace(/\d+\.bin$/, '*'); sizes[kind] = (sizes[kind] ?? 0) + small.length; await Bun.write(join(folder, name), small); };
 mkdirSync(folder, { recursive: true });
@@ -51,7 +53,7 @@ const top0: Head = { mats: mats as Head['mats'], screen: mats.findIndex((m) => m
 if (process.env.SIZES) for (const [k, b] of parts) console.log(k.padEnd(10), (gzipSync(b, { level: 9 }).length / 1e3).toFixed(0).padStart(6), 'KB');
 { // houses that nobody walks under, and whatever else reaches the ground, as in src/app/world.ts
   const { sameCity } = await import('../src/world/city.ts'), { fetchLines } = await import('../src/shared/lines.ts'), { standLevel } = await import('../src/shared/level.ts'), file = await fetchLines<import('../src/shared/city-types.ts').BuildingsFile>('/data/buildings.json'); standLevel(file.buildings);
-  const { buildings } = sameCity(file, site.city.roll, site.marks.flatMap((m) => m.buildings ?? [])), o: Outlines = { houses: buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), marks: site.marks.flatMap((m) => m.solid), tops: site.tops.flatMap((t) => t.solid), ground: own.solids, below: (site.below as { rings: number[][] }).rings }; await Bun.write(join(folder, 'outlines.json'), JSON.stringify(o));
+  const { buildings } = sameCity(file, site.city.roll, site.marks.flatMap((m) => m.buildings ?? [])), o: Outlines = { houses: buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), marks: site.marks.flatMap((m) => m.solid), tops: site.tops.flatMap((t) => t.solid), ground: own.solids, below: (site.below as { rings: number[][] }).rings, rings }; await Bun.write(join(folder, 'outlines.json'), JSON.stringify(o));
 }
 await write('base.bin', new Crate().note(top0).add(...parts.map(([, b]) => b)).bytes);
 console.log(`${part}: ${squares.filter(Boolean).length} squares, ${site.marks.length} landmarks, ${Object.entries(sizes).map(([k, v]) => `${k} ${(v / 1e6).toFixed(2)}`).join(', ')} MB`); process.exit(0);

@@ -18,7 +18,7 @@ import { cabinData } from '../models/vehicles/kit/cabins.ts';
 import { hallData } from '../models/landmarks/halls.ts';
 import { LOOSE } from './knocked.ts';
 import { uploadedMats } from './mats.ts';
-import { packed, type PackedGeo } from './pack.ts';
+import { packed, type PackedGeo, sameParts } from './pack.ts';
 import uberSrc from '../render/wgsl/uber.wgsl' with { type: 'text' };
 
 export const TREE_BIT = 0x80000000;
@@ -52,12 +52,6 @@ const FORMAT = [
   { semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true },
   { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }, { semantic: pc.SEMANTIC_ATTR10, components: 2, type: pc.TYPE_UINT16, asInt: true },
 ];
-/** Only the moving parts of the nearest level are kept. The others find theirs among them by kind and place, so they may have fewer of them, and in any order. */
-export function sameParts(id: string, p: PackedGeo, p0: PackedGeo): void {
-  if (p.parts === p0.parts || !p.parts.length) return; const free = new Set(p0.parts.keys());
-  const to = p.parts.map((q) => { let at = -1, best = Infinity; for (const k of free) { const o = p0.parts[k]!, d = Math.hypot(o.pivot[0] - q.pivot[0], o.pivot[1] - q.pivot[1], o.pivot[2] - q.pivot[2]); if (o.kind === q.kind && d < best - 1e-4) { best = d; at = k; } } free.delete(at); if (at < 0) console.error(`model ${id}: a farther level moves something (${q.kind}) that the nearest does not have`); return at + 1; });
-  if (to.some((v, k) => v !== k + 1)) { const u = new Uint16Array(p.buf); for (let i = 13; i < u.length; i += 14) if (u[i]) u[i] = to[u[i]! - 1]!; } p.parts = p0.parts;
-}
 function meshes(device: pc.GraphicsDevice, p: PackedGeo, copied = false): Level {
   let shared: pc.VertexBuffer | null = null; const mk = (idx: PackedGeo['cut']) => { if (!idx) return null; const m = rawMesh(device, shared ?? p.buf, FORMAT, p.n, idx, p.min, p.max, copied); shared = m.vertexBuffer; return m; };
   const solid = mk(p.opaque), n = p.opaque?.length ?? 0, part = (base: number, count: number) => { // a stretch of the same buffers
@@ -87,11 +81,11 @@ export class Objects {
   private dynStart = 0;
   stats = { instances: 0, triangles: 0 };
 
-  constructor(readonly device: pc.GraphicsDevice, readonly r: Renderer, readonly w: WorldBuffers, tex: { leaves: pc.Texture; signs: pc.Texture; screens: pc.Texture; /** rooms with depth, for the glass of landmarks */ near: Record<string, pc.Texture>; /** record of the first of them, see hallData */ panes: number }) {
+  constructor(readonly device: pc.GraphicsDevice, readonly r: Renderer, readonly w: WorldBuffers, tex: { leaves: pc.Texture; signs: pc.Texture; /** where these lie in cards (render/cards.ts) */ cards: pc.Texture | null; screens: pc.Texture; /** rooms with depth, for the glass of landmarks */ near: Record<string, pc.Texture>; /** record of the first of them, see hallData */ panes: number }) {
     const attributes = { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aMat: pc.SEMANTIC_ATTR10 };
-    this.mats = [wgslMaterial('Uber', uberSrc, { attributes }), wgslMaterial('UberCut', uberSrc, { attributes, cull: pc.CULLFACE_NONE, defines: { CUTOUT: true } }), wgslMaterial('UberCabin', uberSrc, { attributes, defines: { CABIN: true } }), wgslMaterial('UberHall', uberSrc, { attributes, defines: { HALL: true, ROOMS: !!tex.near.roomA } }), wgslMaterial('UberDoorway', uberSrc, { attributes, defines: { CABIN: true, DOORWAY: true } }), wgslMaterial('UberSome', uberSrc, { attributes, defines: { SOME: true } })];
+    this.mats = [wgslMaterial('Uber', uberSrc, { attributes }), wgslMaterial('UberCut', uberSrc, { attributes, cull: pc.CULLFACE_NONE, defines: { CUTOUT: true, CARDS: !!tex.cards } }), wgslMaterial('UberCabin', uberSrc, { attributes, defines: { CABIN: true } }), wgslMaterial('UberHall', uberSrc, { attributes, defines: { HALL: true, ROOMS: !!tex.near.roomA } }), wgslMaterial('UberDoorway', uberSrc, { attributes, defines: { CABIN: true, DOORWAY: true } }), wgslMaterial('UberSome', uberSrc, { attributes, defines: { SOME: true } })];
     const bind: Record<string, any> = { frame: r.frame.buffer, mats: w.mats, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, leavesTex: tex.leaves, signsTex: tex.signs, screensAtlas: tex.screens };
-    for (const m of this.mats) for (const k in bind) m.setParameter(k, bind[k]);
+    for (const m of this.mats) for (const k in bind) m.setParameter(k, bind[k]); if (tex.cards) this.mats[1]!.setParameter('cardTable', tex.cards);
     const cabs = (this.cabs = storage(device, cabinData())); for (const k of [2, 4]) this.mats[k]!.setParameter('cabs', cabs); this.halls.setParameter('halls', storage(device, hallData(tex.panes))); for (const k in tex.near) this.halls.setParameter(k, tex.near[k]!);
   }
 
