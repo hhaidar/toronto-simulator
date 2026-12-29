@@ -191,8 +191,19 @@ const runways = downtown(osm.ways).filter((w) => w.tags.aeroway === 'runway' && 
 const taxi = downtown(osm.ways).filter((w) => w.tags.aeroway === 'taxiway' && !w.closed).map((w) => simplify(w.pts, 0.6, false).map(dm)), at2 = (f: (t: Tags) => unknown) => osm.points.filter((p) => f(p.tags) && (DOWNTOWN ? p.z > 250 : near(p))).map((p) => [dm(p.x), dm(p.z), p.tags]) as [number, number, Tags][];
 /** Where the nose wheel stops (x, z) and the heading in degrees (0 = east, 90 = south); the lead-in line ends near the gate of the same number. */
 const gates = downtown(osm.ways).filter((w) => w.tags.aeroway === 'parking_position' && w.tags.ref && w.pts.length > 3).map((w) => { const p = w.pts, n = p.length, g = osm.points.find((q) => q.tags.aeroway === 'gate' && q.tags.ref === w.tags.ref), flip = g && Math.hypot(p[0]! - g.x, p[1]! - g.z) < Math.hypot(p[n - 2]! - g.x, p[n - 1]! - g.z), [ax, az, bx, bz] = flip ? [p[2]!, p[3]!, p[0]!, p[1]!] : [p[n - 4]!, p[n - 3]!, p[n - 2]!, p[n - 1]!]; return [dm(bx), dm(bz), Math.round((Math.atan2(bz - az, bx - ax) * 180) / Math.PI)]; }), small = at2((t) => t.aeroway === 'parking_position' && !t.ref).map(([x, z]) => [x, z]).flat();
+/** What of a line lies on the land around the city. Where the city is modelled it has streets and paths of its own, so a lane ends at the rim of that, as the land does. */
+function offCity(p: number[]): number[][] {
+  if (!BAND) return [p]; const off = (x: number, z: number): boolean => beyond(x, z) >= RIM, out: number[][] = []; let was = off(p[0]!, p[1]!), run = was ? [p[0]!, p[1]!] : [];
+  for (let i = 2; i < p.length; i += 2) {
+    const ax = p[i - 2]!, az = p[i - 1]!, dx = p[i]! - ax, dz = p[i + 1]! - az, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 4)), there = (t: number): boolean => off(ax + dx * t, az + dz * t);
+    for (let k = 1; k <= n; k++) {
+      if (there(k / n) === was) continue; let a = (k - 1) / n, b = k / n; for (let s = 0; s < 8; s++) { const m = (a + b) / 2; if (there(m) === was) a = m; else b = m; } const x = ax + dx * a, z = az + dz * a;
+      if (was) { run.push(x, z); out.push(run); run = []; } else run = [ax + dx * b, az + dz * b]; was = !was;
+    } if (was) run.push(p[i]!, p[i + 1]!);
+  } if (run.length > 2) out.push(run); return out;
+}
 /** Lanes of the islands: 0 asphalt, 1 paved path, 2 boardwalk, 3 gravel; width; first point, then steps. */
-const lanes = osm.ways.filter((w) => w.tags.highway && WIDTH[w.tags.highway] && !(w.closed && w.tags.area === 'yes') && w.tags.tunnel !== 'yes' && !w.tags.indoor && w.pts.some((v, i) => i % 2 === 0 && within(FINE_BOX, v, w.pts[i + 1]!))).map((w) => {
+const lanes = osm.ways.filter((w) => w.tags.highway && WIDTH[w.tags.highway] && !(w.closed && w.tags.area === 'yes') && w.tags.tunnel !== 'yes' && !w.tags.indoor && w.pts.some((v, i) => i % 2 === 0 && within(FINE_BOX, v, w.pts[i + 1]!))).flatMap((w) => offCity(w.pts).map((pts) => ({ tags: w.tags, pts }))).map((w) => {
   const wd = Math.min(Number(w.tags.width) || WIDTH[w.tags.highway!]!, 14), sf = w.tags.surface ?? '', k = /wood|boardwalk/.test(sf) ? 2 : /gravel|sand|ground|dirt|unpaved|earth|grass|woodchips/.test(sf) || w.tags.highway === 'track' || (w.tags.highway === 'path' && !sf) ? 3 : wd < 4.2 ? 1 : 0, q = simplify(w.pts, 0.25, false).map(dm); return [k, dm(wd), q[0]!, q[1]!, ...q.slice(2).map((v, i) => v - q[i]!)]; });
 const buoys = at2((t) => /^buoy/.test(t['seamark:type'] ?? '')).flatMap(([x, z, t]) => [x, z, /lateral/.test(t['seamark:type']!) ? 1 : 0]), moorings = at2((t) => t['seamark:type'] === 'mooring').flatMap(([x, z]) => [x, z]);
 /** What the bank looks like at each corner: 0 cut edge without a bank, 1 wall, 2 piled rock, 3 beach, 4 a slope down to the floor of the Don Valley, where it goes on beyond the modelled band. */
