@@ -6,13 +6,15 @@ import { Clatter, type Din } from './clatter.ts';
 import { clamp01, fader, Knob, Loop, lowpass, type Desk } from './desk.ts';
 import { smoothstep, type Scene } from './scene.ts';
 import { Tyres } from './tyres.ts';
+import type { Break, Hurt } from '../drive/hurt.ts';
 
 export interface AtWheel {
   /** Which engine, its revs, those of the red line, how hard it works 0..1. */ voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; rpm: number; red: number; load: number;
   /** Pitch and level of this model among others, and how much of it comes into the cabin. */ pitch: number; level: number; inside: number;
   kmh: number; gear: string; /** How far the tyres slide, 0..1. */ slide: number; /** Share of their grip that they use, 0..1; how fast the tread is dragged over the road, m/s; how hard the brakes press, 0..1. */ strain: number; skid: number; brake: number;
   /** kg, and how uneven the ground is: up to 0.2 where it is paved. */ mass: number; rough: number; horn: boolean; /** Sits inside, or looks from behind. */ seat: boolean; bike: boolean;
-  /** What there was to hear once since the last frame; emptied here. */ knocks: { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }[];
+  /** Which vehicle, VT; how far the pedal is down, 0..1; a gear is being changed; the limiter holds it at its top speed; and what is wrong with it, see drive/hurt.ts. */ type: number; gas: number; shifting: boolean; limited: boolean; hurt: Hurt;
+  /** What there was to hear once since the last frame; emptied here. x, z: where, if it was not the visitor's own vehicle. */ knocks: { kind: 'door' | 'bump' | 'crash' | 'bell' | Break | Din; hard: number; x?: number; z?: number }[];
 }
 type Kind = 'four' | 'six' | 'ten' | 'motor' | 'ratchet' | 'low' | 'high' | 'beep';
 /** Revs at which the engines are worked out, and m/s at which the freewheel is. */ const AT = 2400, ROLLING = 5;
@@ -61,7 +63,7 @@ export class Wheel {
   knock(w: AtWheel): void {
     const d = this.desk, heavy = w.voice === 'diesel' ? 0.78 : 1; for (const { kind, hard } of w.knocks) {
       if (kind === 'door') d.shot('slam', { gain: 0.2 + 0.5 * hard, rate: (hard < 0.6 ? 1.35 : 0.95) * heavy, dark: hard < 0.6 ? 3200 : 5200, out: 'steps', late: 0.3 }); else if (kind === 'bell') d.shot('bell', { gain: 0.5, out: 'steps', late: 0.2, echo: 0.1 });
-      else if (kind === 'clank' || kind === 'hollow' || kind === 'rattle' || kind === 'soft') this.clatter.hit(kind, hard);
+      else if (kind === 'clank' || kind === 'hollow' || kind === 'rattle' || kind === 'soft') this.clatter.hit(kind, hard); else if (kind === 'metalpart' || kind === 'plasticpart') this.clatter.hit(kind === 'metalpart' ? 'clank' : 'hollow', hard);
       else if (kind === 'bump') d.shot('slam', { gain: 0.12 + 0.6 * hard, rate: 0.6 * heavy, dark: 700 + 900 * hard, out: 'steps', late: 0.15 });
       else { d.shot('slam', { gain: 0.5 + 0.8 * hard, rate: 0.52 * heavy, dark: 2600, out: 'steps', late: 0.15 }); d.shot('slam', { gain: 0.3 + 0.5 * hard, rate: 1.7, dark: 7000, after: 0.012, out: 'steps', late: 0.15 }); d.shot('slam', { gain: 0.25 * hard, rate: 0.8, dark: 4200, after: 0.09, out: 'steps', late: 0.15 }); }
     } w.knocks.length = 0;

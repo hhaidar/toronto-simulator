@@ -6,7 +6,8 @@ import type { AtWheel } from '../../src/audio/drive.ts';
 import type { AudioFrame } from '../../src/audio/scene.ts';
 import { Bike, Car, type Hands, type Under } from '../../src/drive/motion.ts';
 import { BIKES, CARS } from '../../src/drive/specs.ts';
-import { DIMS } from '../../src/sim/types.ts';
+import { unhurt } from '../../src/drive/hurt.ts';
+import { DIMS, VT } from '../../src/sim/types.ts';
 import { studio } from '../audio/listen.ts';
 import { loudness, octaves, truePeak } from '../audio/measure.ts';
 import { Context } from '../audio/webaudio.ts';
@@ -19,10 +20,10 @@ const wav = (ch: Float32Array[]): Uint8Array => { const n = ch[0]!.length, b = n
 const list: [string, () => Car | Bike][] = [...Object.keys(CARS).map(Number).map((t): [string, () => Car] => [CARS[t]!.name, () => { const d = DIMS[t]!, c = new Car(CARS[t]!, d.length, d.width, d.wheelbase, d.overhang); c.put(0, 0, 0, 0); return c; }]), ...Object.values(BIKES).map((b): [string, () => Bike] => [b.name, () => { const c = new Bike(b); c.put(0, 0, 0, 0); return c; }])];
 for (const [name, make] of list) for (const seat of [true, false]) {
   if (only && !name.includes(only)) continue; const m = make(), bike = m instanceof Bike, c = new Context(2, 0, RATE), w = S.make(c as never) as { setVolume(v: number): void; update(dt: number, f: AudioFrame): void }; w.setVolume(0.7); const v = bike ? null : (m as Car).spec.voice, seconds = PARTS.reduce((s, p) => s + p[1], 0);
-  const at: AtWheel = { voice: v ? v.loop : name.includes('e') && name.includes('-') ? 'electric' : 'none', rpm: 0, red: bike ? 1 : (m as Car).spec.red, load: 0, pitch: v?.pitch ?? 1, level: v?.level ?? 1, inside: v?.inside ?? 0, kmh: 0, gear: '1', slide: 0, strain: 0, skid: 0, brake: 0, mass: m.mass, rough: 0.06, horn: false, seat, bike, knocks: [] };
+  const at: AtWheel = { voice: v ? v.loop : name.includes('e') && name.includes('-') ? 'electric' : 'none', rpm: 0, red: bike ? 1 : (m as Car).spec.red, load: 0, pitch: v?.pitch ?? 1, level: v?.level ?? 1, inside: v?.inside ?? 0, kmh: 0, gear: '1', slide: 0, strain: 0, skid: 0, brake: 0, mass: m.mass, rough: 0.06, horn: false, seat, bike, type: bike ? VT.Cyclist : Number(Object.keys(CARS).find((k) => CARS[Number(k)] === (m as Car).spec) ?? 0), gas: 0, shifting: false, limited: false, hurt: unhurt(), knocks: [] };
   const out = c.render(seconds, [], FPS, (k) => {
     let t = k / FPS, p = PARTS[PARTS.length - 1]!; for (const q of PARTS) { if (t < q[1]) { p = q; break; } t -= q[1]; } const h: Hands = { gas: 0, brake: 0, steer: 0, hand: false, soft: false, ...p[2](m.speed) }; for (let i = 0; i < 8; i++) m.step(1 / 240, h, G);
-    at.rpm = m instanceof Car ? m.rpm : 0; at.load = m instanceof Car ? m.load : m.effort; at.kmh = Math.abs(m.u) * 3.6; at.slide = m.slide; at.strain = m.strain; at.skid = m.skid; at.brake = m.brake; at.horn = p[3]; if (bike && p[3] && t < 1 / FPS) at.knocks.push({ kind: 'bell', hard: 1 }); if (k === 0) at.knocks.push({ kind: 'door', hard: 1 });
+    at.rpm = m instanceof Car ? m.rpm : 0; at.load = m instanceof Car ? m.load : m.effort; at.gas = h.gas; at.shifting = m instanceof Car && m.changing; at.limited = m instanceof Car && m.limited; at.kmh = Math.abs(m.u) * 3.6; at.slide = m.slide; at.strain = m.strain; at.skid = m.skid; at.brake = m.brake; at.horn = p[3]; if (bike && p[3] && t < 1 / FPS) at.knocks.push({ kind: 'bell', hard: 1 }); if (k === 0) at.knocks.push({ kind: 'door', hard: 1 });
     w.update(1 / FPS, { x: 0, z: 0, yaw: 0, speed: bike ? m.speed : 0, mode: 'drive', surface: 'asphalt', env: e, crowd: 0, lake: 0, shore: 1e4, vehicles: [], events: [], y: 1.4, dist: 0, drive: at } as AudioFrame);
   });
   const mix = out[0]!, cut = (a: number, b: number): Float32Array[] => mix.map((x) => x.subarray(Math.round(a * RATE), Math.round(b * RATE))); let t = 0; const l: string[] = []; for (const [what, s] of PARTS) { const part = cut(t + 0.4, t + s), q = loudness(part, RATE).integrated; l.push(`${what} ${q.toFixed(1)}`); t += s; if (!Number.isFinite(q) && what !== 'idle') bad++; }
@@ -31,7 +32,7 @@ for (const [name, make] of list) for (const seat of [true, false]) {
 // what it sounds like to run into something, one blow at a time: hard, softly, and the same from the seat
 if (!only || 'knocks'.includes(only)) for (const kind of ['bump', 'crash', 'clank', 'hollow', 'rattle', 'soft'] as const) {
   const row: string[] = []; for (const [hard, seat] of [[1, false], [0.3, false], [1, true]] as const) {
-    const c = new Context(2, 0, RATE), w = S.make(c as never) as { setVolume(v: number): void; update(dt: number, f: AudioFrame): void }; w.setVolume(0.7); const at: AtWheel = { voice: 'electric', rpm: 0, red: 1, load: 0, pitch: 1, level: 1, inside: 0, kmh: 0, gear: '1', slide: 0, strain: 0, skid: 0, brake: 0, mass: 1600, rough: 0, horn: false, seat, bike: false, knocks: [] };
+    const c = new Context(2, 0, RATE), w = S.make(c as never) as { setVolume(v: number): void; update(dt: number, f: AudioFrame): void }; w.setVolume(0.7); const at: AtWheel = { voice: 'electric', rpm: 0, red: 1, load: 0, pitch: 1, level: 1, inside: 0, kmh: 0, gear: '1', slide: 0, strain: 0, skid: 0, brake: 0, mass: 1600, rough: 0, horn: false, seat, bike: false, type: VT.Electric, gas: 0, shifting: false, limited: false, hurt: unhurt(), knocks: [] };
     const out = c.render(5, [], FPS, (k) => { if (k === 3 * FPS || k === 1) at.knocks.push({ kind, hard }); w.update(1 / FPS, { x: 0, z: 0, yaw: 0, speed: 0, mode: 'drive', surface: 'asphalt', env: e, crowd: 0, lake: 0, shore: 1e4, vehicles: [], events: [], y: 1.4, dist: 0, drive: at } as AudioFrame); }), mix = out[0]!, part = mix.map((x) => x.subarray(3 * RATE, Math.round(3.6 * RATE))), peak = truePeak(part); if (peak > -0.5) bad++;
     row.push(`${loudest(part).toFixed(1)} dB, peak ${peak.toFixed(1)}`); if (!row[1] && !seat && folder) await Bun.write(`${folder}/knock-${kind}.wav`, wav(mix.map((x) => x.subarray(Math.round(2.9 * RATE), Math.round(4.6 * RATE))))); if (hard === 1 && !seat) row.push(octaves(part, RATE).map((x) => x.toFixed(0)).join(' '));
   } console.log(`${kind.padEnd(18)} hard ${row[0]}   soft ${row[2]}   from the seat ${row[3]}   octaves from 63 Hz: ${row[1]}`);

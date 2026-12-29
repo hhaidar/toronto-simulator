@@ -41,7 +41,7 @@ export abstract class Motion {
 
 export class Car extends Motion {
   readonly mass: number; readonly turns: number; /** Centre of mass to the front and to the rear axle. */ private readonly a: number; private readonly b: number;
-  /** 0 = neutral or standing, −1 backwards. */ gear = 1; rpm: number; /** Pedal as the engine feels it, 0..1; while a gear changes there is none. */ load = 0; /** Seconds until the next gear is in. */ private change = 0; private since = 9;
+  /** 0 = neutral or standing, −1 backwards. */ gear = 1; rpm: number; /** Pedal as the engine feels it, 0..1; while a gear changes there is none. */ load = 0; /** Seconds until the next gear is in. */ private change = 0; get changing(): boolean { return this.change > 0; } /** The limiter holds it at the most that this vehicle does. */ limited = false; private since = 9;
   private gas = 0; private stop = 0; private want = 0; private backwards = false; private wait = 0;
   private yF = 0; private yR = 0; private vF = 0; private vR = 0; /** Share of the grip that each axle needed sideways a moment ago. */ private usedF = 0; private usedR = 0; /** Of a sports car: how far a key has turned the wheel, −1..1, and the slip of the rear tyres a moment ago, rad. */ private key = 0; private stray = 0; /** Seconds for which stability control still keeps out of it, because somebody has pulled the handbrake. */ private pause = 0; private rockV = 0; private rollV = 0; private tilt = 0;
   /** `overhang`: front bumper to front axle, as in DIMS. The middle of the model is the middle of its length. */

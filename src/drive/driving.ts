@@ -23,6 +23,7 @@ import { WIRE_Y } from '../world/wire-height.ts';
 import { Bike, Car, type Hands, type Under } from './motion.ts';
 import { BIKES, CARS, type BikeKind, ROOF } from './specs.ts';
 import { type Interior, onBody } from './interior.ts';
+import { type Break, type Hurt, unhurt } from './hurt.ts';
 import { ELSEWHERE, Shove } from './shove.ts';
 
 /** So high the camera rides at most by itself, m. */ const UNDER_WIRE = WIRE_Y - 0.45;
@@ -45,9 +46,9 @@ export interface Streets {
 }
 /** For the instruments and the ears. */
 /** Vehicles with a light bar: it flashes, without the siren, for as long as somebody drives them. */ const BARS: ReadonlySet<number> = new Set([VT.Police, VT.Ambulance, VT.FireEngine]);
-export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
+export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** Which vehicle, VT; how far the pedal is down, 0..1 (`load` is what the engine makes of it); a gear is being changed; the limiter holds it at its top speed. */ type: number; gas: number; shifting: boolean; limited: boolean; /** What is wrong with it. */ hurt: Hurt; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
 /** Something to hear once: how hard, 0..1. */
-export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }
+export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Break | Din; hard: number; /** Where, if it was not the visitor's own vehicle. */ x?: number; z?: number }
 type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; id?: number; tint?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
 const carName = (type: number, tint: number): string => isPurrari(type, tint) ? 'Purrari' : CARS[type]!.name;
 const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as CabinKind; return id in CABINS ? id : 'sedan'; };
@@ -55,7 +56,7 @@ const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as Ca
 export class Driving {
   own: Own | null = null; motion: Car | Bike | null = null; /** Eyes in the driver's seat, or behind the vehicle, where everybody begins. */ seat = false;
   /** What can be done here, for whoever is on foot. */ prompt = ''; deed: (() => void) | null = null; near: 'car' | 'bike' | null = null;
-  readonly knocks: Knock[] = []; readonly dash: Dash = { name: '', bike: false, kmh: 0, gear: 'P', rpm: 0, red: 1, load: 0, slide: 0, strain: 0, skid: 0, brake: 0, mass: 1500, rough: 0, hand: false, seat: false, voice: 'none', pitch: 1, level: 1, inside: 0.5, horn: false, knocks: this.knocks };
+  readonly knocks: Knock[] = []; readonly dash: Dash = { name: '', bike: false, kmh: 0, gear: 'P', rpm: 0, red: 1, load: 0, slide: 0, strain: 0, skid: 0, brake: 0, mass: 1500, rough: 0, hand: false, seat: false, voice: 'none', pitch: 1, level: 1, inside: 0.5, horn: false, type: 0, gas: 0, shifting: false, limited: false, hurt: unhurt(), knocks: this.knocks };
   /** Whom the visitor has waved at. */ private called = 0;
   private wait = 0; private stopping = false; private lifted = true; private cab: Cabin | null = null; private discs: number[] = []; private r = 0.5; private readonly hands: Hands = { gas: 0, brake: 0, steer: 0, hand: false, soft: false }; private readonly under: Under = { grip: 1, drag: 0, front: 0, rear: 0, tilt: 0, rough: 0 };
   /** The way from where the eyes were to where they are going: seconds left, of how many. */ private left = 0; private whole = 1; private readonly fromP = new pc.Vec3(); private readonly fromQ = new pc.Quat(); private readonly P = new pc.Vec3(); private readonly Q = new pc.Quat(); private readonly q = new pc.Quat();
@@ -101,7 +102,7 @@ export class Driving {
     const o = t.take(); if (!o) { this.offer(null); return; } const d = DIMS[o.type]!, kind = t.kind ?? 'share'; this.own = o; o.driven = o.mine = true; o.loose = false; o.flags = 0; const from = Math.hypot(o.x - this.me.x, o.z - this.me.z);
     if (t.bike) { this.city.sim!.takeover.forget(); const m = new Bike(BIKES[kind], d.wheelbase); m.put(o.x, o.z, o.yaw, o.y); m.dist = o.dist; this.motion = m; this.cab = null; this.r = 0.27; this.discs = [0.55, 0, 0, 0, -0.5, 0]; }
     else { this.prepare(o.type, o.id, o.tint); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width); this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
-    const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
+    const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; D.type = o.type; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
     this.stopping = false; this.offer(null); this.wasYaw = o.yaw; this.far = this.back(); this.glide(Math.max(IN, Math.min(1.7, from / 5.5))); this.me.board(o.yaw, this.seat ? this.gaze : this.tilt);
   }
   /** For `resume`, on another page. */
@@ -153,7 +154,7 @@ export class Driving {
     const car = m instanceof Car, s = Math.sin(m.yaw), c = Math.cos(m.yaw); o.x = car ? m.mx : m.x; o.z = car ? m.mz : m.z; o.y = m.y; o.yaw = turn(m.yaw); o.pitch = m.pitch; o.rock = Math.round(m.rock * 2800) / 2800; o.roll = Math.round(m.roll * (car ? 5600 : 700)) / (car ? 5600 : 700); // (as the shader gets them, so that the cabin does not tremble around the eyes)
     o.speed = m.u; o.dist = m.dist; o.steer = m.steer; o.vx = -s * m.u - c * m.v; o.vz = -c * m.u + s * m.v; const dark = Math.max(env.night, 0.9 * env.storm, env.rain * 0.8, env.snow, env.fog * 1.4) > 0.2;
     o.lights = (dark ? LIGHT.Head : 0) | (m.braking ? LIGHT.Brake : 0) | (BARS.has(o.type) ? LIGHT.Beacon : 0); if (this.seat && this.left < IN * 0.5 && (!car || Math.max(env.rain, env.snow) < 0.02)) o.flags |= VFLAG.Empty; else o.flags &= ~VFLAG.Empty; // (in a car that counts as empty the wipers rest)
-    const D = this.dash; D.kmh = Math.abs(m.u) * 3.6; D.slide = m.slide; D.strain = m.strain; D.skid = Math.max(m.skid, this.shove.scrub); D.brake = m.brake; D.rough = this.under.rough; D.hand = this.hands.hand; D.seat = this.seat; if (car) { D.rpm = m.rpm; D.load = m.load; D.gear = m.gear < 0 ? 'R' : m.spec.gears.length < 2 ? 'D' : String(m.gear); } else { D.rpm = m.cadence * 60; D.load = m.effort; D.gear = m.spec.gears.length < 2 ? '' : String(m.gear); }
+    const D = this.dash; D.kmh = Math.abs(m.u) * 3.6; D.slide = m.slide; D.strain = m.strain; D.skid = Math.max(m.skid, this.shove.scrub); D.brake = m.brake; D.rough = this.under.rough; D.hand = this.hands.hand; D.seat = this.seat; D.gas = m.u < -0.1 ? this.hands.brake : this.hands.gas; if (car) { D.shifting = m.changing; D.limited = m.limited; D.rpm = m.rpm; D.load = m.load; D.gear = m.gear < 0 ? 'R' : m.spec.gears.length < 2 ? 'D' : String(m.gear); } else { D.rpm = m.cadence * 60; D.load = m.effort; D.gear = m.spec.gears.length < 2 ? '' : String(m.gear); }
   }
 
   /** The road under the four wheels. */
