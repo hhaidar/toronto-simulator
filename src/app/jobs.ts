@@ -87,7 +87,7 @@ export const dig = (station: MetroStation): Promise<DugStation> => run<DugStatio
 /** The ground around the city, cut in the background where the land bends below it. */
 export const farLand = (): Promise<LandMesh> => run<LandMesh>('land');
 
-type FromReady = { rings?: number[][]; near?: string[]; chunks?: CityMesh[]; site?: PackedSite; head?: Head; top?: PackedTop; rays?: PackedRays; error?: string };
+type FromReady = { rings?: number[][]; near?: string[]; chunks?: CityMesh[]; site?: PackedSite; head?: Head; top?: PackedTop; rays?: PackedRays; tall?: Uint8Array<ArrayBuffer>[]; error?: string };
 type FromSite = { /** Where no signs of the map may hang: landmarks bring their own. */ rings?: number[][]; site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
 /** What light can hit, as it goes to the chip: piece after piece. */ export type Rays = ReturnType<typeof joinRays>;
 /**
@@ -101,9 +101,9 @@ export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<
 }
 /** One part of a city that lies ready (world/ready.ts). A single worker opens it, and what is only seen from near by comes later, from the shelf. */
 function open(half: Half, k: number, opener: Opener): ReturnType<typeof raise> & { near: Promise<unknown>; chunks: Promise<CityMesh[]> } {
-  const wait = <T>() => { let ok!: (v: T | Promise<T>) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>(), near = wait<unknown>(), chunks = wait<CityMesh[]>(), { x, z } = whereabouts(), file = (name: string): string => new URL(readyPath(half, name), document.baseURI).href;
-  const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top, near, chunks]) q.no(e); };
-  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(lineFree('people').then(() => askInTurn(m.near!.map(file)))); else if (m.chunks) chunks.ok(m.chunks); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
+  const wait = <T>() => { let ok!: (v: T | Promise<T>) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>(), near = wait<unknown>(), chunks = wait<CityMesh[]>(), tall = wait<Uint8Array<ArrayBuffer>[]>(), { x, z } = whereabouts(), file = (name: string): string => new URL(readyPath(half, name), document.baseURI).href;
+  const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top, near, chunks, tall]) q.no(e); };
+  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(lineFree('people').then(() => askInTurn(m.near!.map(file)))); else if (m.chunks) chunks.ok(m.chunks); else if (m.rays) rays.ok(m.rays); else if (m.top) top.ok(m.top); else if (m.tall) { tall.ok(m.tall); w.terminate(); } else if (m.site) { m.site.over!.packed = tall.p; site.ok(shelve(m.site, m.head!, k, opener)); } };
   w.onerror = (e) => fail(new Error(`the city could not be opened: ${e.message}`)); w.postMessage({ page: document.baseURI, base: file('base.bin'), from: [x, z] });
   const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {}); return { rings: rings.p, site: site.p, rays: sorted, top: top.p, near: near.p, chunks: chunks.p };
 }

@@ -69,7 +69,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let p = start + rd * t; let h = max(p.y, 0.0);
     let sig = haze * exp(-h / 420.0) + dens * exp(-h / 38.0) * (0.55 + 0.9 * vnoise(p.xz * 0.011 + frame.camPos.w * 0.06 * WIND_WAY));
     let suv = worldUV(p.xz); var sun = 1.0; var lamp = vec3f(0.0);
-    if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { sun = smoothstep(-2.0, 3.0, p.y - sunFloor(suv)); let c = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0); lamp = c.rgb * frame.sunDir.w * exp(-abs(lampRise(p.y, c.a) - 4.0) * 0.18); }
+    if (all(suv > vec2f(0.0)) && all(suv < vec2f(1.0))) { sun = smoothstep(-2.0, 3.0, p.y - sunFloor(p.xz)); let c = textureSampleLevel(lampMap, lampMapSampler, suv, 0.0); lamp = c.rgb * frame.sunDir.w * exp(-abs(lampRise(p.y, c.a) - 4.0) * 0.18); }
     let src = frame.keyCol.rgb * ph * sun + mix(frame.amb.rgb * mix(0.45, 1.0, sat(h / 60.0)), horizon, 0.6) + lamp * 0.22;
     let a = exp(-sig * dt); acc += T * (1.0 - a) * src; T *= a;
   }

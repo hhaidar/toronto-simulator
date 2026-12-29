@@ -25,6 +25,7 @@ import { rayKinds, shapePrims } from '../world/ready-prims.ts';
 import { isFine } from '../world/ready-shapes.ts';
 import { roofItems } from '../world/rooftops.ts';
 import { shifted } from '../world/shifted.ts';
+import { packTall } from '../world/tall.ts';
 import { buildTrim } from '../world/trim-boxes.ts';
 import { fetchReady } from '../world/ready-fetch.ts';
 import { AFAR } from '../shared/halves.ts';
@@ -46,7 +47,7 @@ function around({ cols, squares }: Head, s: Facts['site'], [x, z]: readonly [x: 
   return l.sort((a, b) => a[1] - b[1]).map(([n]) => n);
 }
 
-export async function raise(to: (m: Told | { /** names of files */ near: string[] }, t: Transferable[]) => void, base: string, from: readonly [x: number, z: number]): Promise<void> {
+export async function raise(to: (m: Told | { /** names of files */ near: string[] } | { /** how high everything is, square by square (world/tall.ts) */ tall: Uint8Array<ArrayBuffer>[] }, t: Transferable[]) => void, base: string, from: readonly [x: number, z: number]): Promise<void> {
   const tell: Tell = PART!.dx || PART!.dz ? (m, t) => to(shifted(m, PART!.dx, PART!.dz), t) : to;
   const mapP = fetchLines<BuildingsFile>('/data/buildings.json'), farP = horizon(), landP = fetchLand(LAND_PATH).catch(() => null); mapP.catch(() => {}); farP.catch(() => {});
   const file = new Opened(await fetchReady(base)), head = file.note<Head>(), { mats } = head, facts = openFacts<Facts>(file.next(), Uint8Array.from(mats, (m) => (isFine(m) ? 1 : 0))), { site: s } = facts; tell({ rings: facts.rings }, []); to({ near: around(head, s, [from[0] - PART!.dx, from[1] - PART!.dz]) }, []);
@@ -57,15 +58,16 @@ export async function raise(to: (m: Told | { /** names of files */ near: string[
   { const known = new Map<string, NonNullable<(typeof s.kinds)[number]['street']>>(); for (const k of s.kinds) if (k.street) { const key = k.street.join(), had = known.get(key); if (had) (k as { street?: unknown }).street = had; else known.set(key, k.street); } } // (whoever looks for the houses opposite does so once for each street, not for each text that names it)
   const { buildings: list, shops: _s, lobbies, height: _h, chunks, ...walls } = city, none = { at: new Uint32Array(1), pts: new Float32Array(0), inside: new Uint8Array(0) };
   const site: PackedSite = {
-    ...s, ground: { ...facts.ground, ...lines, kinds, marks: beds, markCount: beds.byteLength / 48, firm: [], tiles: [], vertices: new Float32Array(0), indices: new Uint32Array(0) } as PackedSite['ground'], height: height.slice(), city: { ...walls, chunks: [], lobbies: lobbies.map(({ b: _b, ...l }) => l) }, over: overview(height, kinds), edges: [none, none], mats,
+    ...s, ground: { ...facts.ground, ...lines, kinds, marks: beds, markCount: beds.byteLength / 48, firm: [], tiles: [], vertices: new Float32Array(0), indices: new Uint32Array(0) } as PackedSite['ground'], height: new Float32Array(0), city: { ...walls, chunks: [], lobbies: lobbies.map(({ b: _b, ...l }) => l) }, over: overview(height, kinds, from), edges: [none, none], mats,
   };
-  const shapes = [...s.marks.map((m) => m.far), ...[...s.tops, ...s.leds, ...s.names].flatMap((q) => q.lods)], arrays: ArrayBufferView[] = [lines.segCells, lines.segIdx, kinds, site.height, ...(site.over ? [site.over.height, site.over.kinds, site.over.far.height] : []), ];
+  const shapes = [...s.marks.map((m) => m.far), ...[...s.tops, ...s.leds, ...s.names].flatMap((q) => q.lods)], arrays: ArrayBufferView[] = [lines.segCells, lines.segIdx, kinds, site.height, ...(site.over ? [site.over.kinds, site.over.far.height, ...site.over.tall.open.map((q) => q[1])] : [])];
   tell({ site, head }, [...new Set([...shapes.flatMap(buffersOf), ...arrays.map((a) => a.buffer as ArrayBuffer), lines.segs, beds, walls.bldg, walls.walls])]);
   // the page has enough to do with that until the walls follow the land
   for (const c of chunks) if (!c.far) { const q = cutToLand(c.positions, 4, c.indices, WALLS); c.positions = q.v as typeof c.positions; c.indices = q.idx as typeof c.indices; }
   tell({ chunks }, chunks.flatMap((c) => [c.positions.buffer as ArrayBuffer, c.indices.buffer as ArrayBuffer]));
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; }, spot = (x: number, z: number): string => `${Math.round(x * 16)},${Math.round(z * 16)}`, under = new Set<string>(); for (let i = 0; i < facts.under.length; i += 2) under.add(spot(facts.under[i]!, facts.under[i + 1]!));
   const trim = buildTrim(list, heightAt, (x, z) => x > WORLD.minX - 100 && x < WORLD.maxX + 100 && z > WORLD.minZ - 100 && z < WORLD.maxZ + 100); tell({ top: { roof: roofItems(list, (x, z) => (under.size && under.has(spot(x, z)) ? 1e3 : heightAt(x, z))), trim, track: facts.track } }, [trim.boxes.data, trim.balconies.data]);
+  { const tall = await packTall(height); to({ tall }, tall.map((b) => b.buffer)); }
 }
 
 const scope = self as unknown as { onmessage: (e: MessageEvent<{ page: string; base: string; from: readonly [x: number, z: number] }>) => void; postMessage(m: unknown, t?: Transferable[]): void };

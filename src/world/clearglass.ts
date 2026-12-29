@@ -57,5 +57,5 @@ export class ClearGlass {
   }
   /** The scene depth is a new texture after every change of size. */
   setDepth(t: pc.Texture): void { this.mat?.setParameter('sceneDepth', t); }
-  update(): void { if (this.mat && this.eye) this.mat.setParameter('shadowH', this.eye.images.shadowH); }
+  update(): void { if (this.mat && this.eye) for (const [k, v] of Object.entries(this.eye.sunHeights)) this.mat.setParameter(k, v); }
 }

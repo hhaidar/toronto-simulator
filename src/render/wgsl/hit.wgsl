@@ -30,7 +30,7 @@ fn skyIrr(n: vec3f) -> vec3f {
 fn fieldSun(p: vec3f) -> f32 {
   let uv = worldUV(p.xz);
   if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return 1.0; }
-  let h = sunFloor(uv);
+  let h = sunFloor(p.xz);
   return max(smoothstep(-0.8, 1.6, p.y - h), 1.0 - smoothstep(0.1, 1.0, h)); // (open ground in the sun has the height 0: there the sun reaches down to the street itself)
 }
 fn lampAt(p: vec2f) -> vec3f {

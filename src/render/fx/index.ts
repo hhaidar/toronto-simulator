@@ -9,7 +9,7 @@ import * as pc from 'playcanvas';
 import { CURB_H, LAKE_Y } from '../../shared/geo-ref.ts';
 import { smoothstep, type EnvState } from '../../shared/env.ts';
 import { FRAME_WGSL } from '../frame.ts';
-import { storage, upload } from '../gpu.ts';
+import { storage, upload, wgslIncludes } from '../gpu.ts';
 import { WORLD_WGSL } from '../world-wgsl.ts';
 import { NOISE_SIZE, bakeNoise } from './noise.ts';
 export { noiseAhead } from './noise.ts';
@@ -26,7 +26,7 @@ import smokeSrc from './smoke.wgsl' with { type: 'text' };
 export interface FxContext {
   device: pc.GraphicsDevice;
   /** The per-frame constants, see src/render/frame.ts. */ frame: pc.StorageBuffer;
-  /** R32F over WORLD: height of the tallest solid thing. */ cityHeight: pc.Texture;
+  /** R32F over WORLD: height of the tallest solid thing. */ cityHeight: pc.Texture; /** the same around the visitor, finer, on a joined map */ cityNear: pc.Texture | null;
   /** RGBA16F over WORLD: light from street lamps on the ground, at full night. */ lampMap: pc.Texture;
   /** Scene depth, reversed Z with an infinite far plane (view distance = near / depth, 0 = sky). */ depth: pc.Texture;
   /** The last picture in radiance, strongly blurred, without weather: what a drop shows of the lights behind it. */ blur: pc.Texture;
@@ -61,7 +61,7 @@ export type FxName = keyof typeof CODE;
 /** All of them, and the program of one. (Outside of the class, so that they can be compiled before there is any weather.) */
 export const FX = Object.keys(CODE) as FxName[];
 export function fxMaterial(name: FxName): pc.ShaderMaterial {
-  const m = new pc.ShaderMaterial({ uniqueName: `fx-${name}`, attributes: { vertex_position: pc.SEMANTIC_POSITION }, vertexWGSL: `#define VS\n${PREFIX}${CODE[name]}`, fragmentWGSL: `${PREFIX}${CODE[name]}` } as any);
+  const code = `${PREFIX.replace('#include "cityheight"', () => wgslIncludes().get('cityheight')!)}${CODE[name]}`, m = new pc.ShaderMaterial({ uniqueName: `fx-${name}`, attributes: { vertex_position: pc.SEMANTIC_POSITION }, vertexWGSL: `#define VS\n${code}`, fragmentWGSL: code } as any);
   m.name = `fx-${name}`; m.cull = pc.CULLFACE_NONE; m.blendType = pc.BLEND_PREMULTIPLIED; m.depthTest = false; m.depthWrite = false; m.update(); return m;
 }
 
@@ -102,7 +102,7 @@ export class WeatherFx {
     const quads = quadMesh(device, BATCH), screen = quadMesh(device, 1);
     const make = (name: FxName, mesh: pc.Mesh, order: number): pc.MeshInstance => {
       const m = fxMaterial(name);
-      m.setParameter('frame', ctx.frame as any); m.setParameter('cityHeight', ctx.cityHeight); m.setParameter('lampMap', ctx.lampMap);
+      m.setParameter('frame', ctx.frame as any); m.setParameter('cityHeight', ctx.cityHeight); if (ctx.cityNear) m.setParameter('cityNear', ctx.cityNear); m.setParameter('lampMap', ctx.lampMap);
       m.setParameter('sceneDepth', ctx.depth); m.setParameter('noiseTex', noise);
       m.setParameter('fxA', this.a); m.setParameter('fxB', this.b); m.setParameter('fxC', this.c); m.setParameter('fxD', this.d); m.setParameter('fxE', this.e);
       m.setParameter('fxWind', this.wind); m.setParameter('fxCamV', this.camV); m.setParameter('fxRoofA', this.roof[0]); m.setParameter('fxRoofB', this.roof[1]);

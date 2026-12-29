@@ -90,7 +90,7 @@ export class Fences {
   /** The scene depth is a new texture after every change of size. */
   setDepth(t: pc.Texture): void { this.mat?.setParameter('sceneDepth', t); }
   /** Once per frame: which of its maps tells how high the shadows of the houses reach, and where the eye is. */
-  update(cam: { x: number; z: number }): void { if (this.mat && this.eye) { this.mat.setParameter('shadowH', this.eye.images.shadowH); eye.x = cam.x; eye.z = cam.z; } }
+  update(cam: { x: number; z: number }): void { if (this.mat && this.eye) { for (const [k, v] of Object.entries(this.eye.sunHeights)) this.mat.setParameter(k, v); eye.x = cam.x; eye.z = cam.z; } }
   /** For measuring what all of this costs. */
   show(on: boolean, obj?: Objects): void { for (const m of [...this.made, ...this.shades]) m.visible = on; if (obj) for (const m of this.models) obj.setHidden(m, !on); }
 }

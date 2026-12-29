@@ -17,6 +17,9 @@ import { meanwhile } from './ahead.ts';
 import { MetroLight } from './metro.ts';
 import type { Bvh } from './bvh.ts';
 import { HF_H, HF_TEXEL, HF_W } from '../world/city.ts';
+import { FAR_CELL } from '../world/overview.ts';
+import { SIDE, WINDOW, CELL as FINE_CELL } from './tall-wgsl.ts';
+import type { TallWindow } from './tall-window.ts';
 import { shareStructs } from './material.ts';
 import { noiseTable } from './noise.ts';
 import { heightFormat } from './floatmap.ts';
@@ -45,7 +48,7 @@ export interface WorldBuffers {
   bvhNodes: pc.StorageBuffer; bvhPrims: pc.StorageBuffer;
   bldgs: pc.StorageBuffer; walls: pc.StorageBuffer; shops: pc.StorageBuffer; mats: pc.StorageBuffer;
   pbrA: pc.Texture; pbrB: pc.Texture; interiors: pc.Texture;
-  groundKinds: pc.Texture; lampMap: pc.Texture; cityHeight: pc.Texture; /** what cityHeight was made of */ heights: Float32Array; /** lettering and pictures for the LED boards */ screens: pc.Texture;
+  groundKinds: pc.Texture; lampMap: pc.Texture; cityHeight: pc.Texture; /** what cityHeight was made of */ heights: Float32Array; /** the heights around the visitor on a joined map */ tall: TallWindow | null; /** lettering and pictures for the LED boards */ screens: pc.Texture;
 }
 
 interface Targets {
@@ -59,6 +62,8 @@ interface Targets {
 
 export const SHADOW_SIZE = LEAN ? 1024 : 2048;
 const SHADOW_RANGE = 600;
+/** The map of the heights above which the sun shines, over the whole city. On a joined map it is coarse, and a window around the visitor finer than any map of all could be. Doubling steps for each, and how many of them a frame does. */
+const SUN_CELL = WINDOW ? FAR_CELL : HF_TEXEL, SUN_W = WINDOW ? Math.ceil(WORLD.sizeX / FAR_CELL) : HF_W, SUN_H = WINDOW ? Math.ceil(WORLD.sizeZ / FAR_CELL) : HF_H, SWEEP_STEPS = WINDOW ? 11 : 12, FINE_STEPS = 10, SWEEPS = WINDOW ? 4 : 2;
 /** Moving lights a cell can hold; the loop in lighting.wgsl reads the same number. */
 /** Where the boxes of the vehicles begin in their buffer, in vec4u, after the cells; and how many fit. */
 const BOX_AT = 32 * 32 * 2, MAX_BOXES = 420;
@@ -134,8 +139,9 @@ export class Renderer {
   private tone!: pc.RenderPassShaderQuad;
   private shadowTex: pc.Texture[] = []; private shadowCams: pc.Entity[] = [];
   /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: EdgeMaps | null = null;
-  private shadowH: [pc.Texture, pc.Texture, pc.Texture];
-  private sweep = { active: false, step: 0, cur: 0, front: 0, dir: [0, 0, 0] as number[], done: [9, 9, 9] as number[] };
+  private shadowH: [pc.Texture, pc.Texture, pc.Texture]; /** the same over the window around the visitor, on a joined map */ private shadowN: pc.Texture[] = [];
+  /** Above which height the sun reaches a place, for every program that includes "sunfloor". */ get sunHeights(): Record<string, pc.Texture> { const near = this.shadowN[this.sweep.near]; return near ? { shadowH: this.shadowH[this.sweep.front]!, shadowN: near } : { shadowH: this.shadowH[this.sweep.front]! }; }
+  private sweep = { active: false, step: 0, front: 0, near: 0, /** `version` of the window that the near map was made of */ seen: -1, dir: [0, 0, 0] as number[], done: [9, 9, 9] as number[], rect: [0, 0, -1, -1] as [number, number, number, number], /** those of the map that is in use */ fine: [0, 0, -1, -1] as [number, number, number, number] };
   private prevCam = [0, 0, 0];
   private vp = new pc.Mat4(); private vpu = new pc.Mat4(); private inv = new pc.Mat4(); private view = new pc.Mat4(); private proj = new pc.Mat4();
   private keyDir = [0, 1, 0]; private keyIsSun = true;
@@ -150,8 +156,8 @@ export class Renderer {
     this.lightCells = storage(device, LAMP_CELLS.w * LAMP_CELLS.h * 8);
     this.lightIdx = storage(device, 4 * MAX_LISTED + MAX_LIGHTS * REACH_DIRS * 2);
     this.exposure = storage(device, 32); this.dynCells = storage(device, this.dynData); this.cars = storage(device, this.carData);
-    const hf = (n: string) => tex2D(device, n, HF_W, HF_H, heightFormat(device), { storage: true });
-    this.shadowH = [hf('shadowH0'), hf('shadowH1'), hf('shadowH2')];
+    const hf = (n: string) => tex2D(device, n, SUN_W, SUN_H, heightFormat(device), { storage: true });
+    this.shadowH = [hf('shadowH0'), hf('shadowH1'), hf('shadowH2')]; if (WINDOW) this.shadowN = [0, 1, 2].map((i) => tex2D(device, `shadowN${i}`, SIDE, SIDE, heightFormat(device), { storage: true, wrap: true }));
     const put = this.gLayer.addMeshInstances.bind(this.gLayer); this.gLayer.addMeshInstances = (list, noShadows) => { for (const m of list) m.drawBucket = bucketOf(m.material as pc.Material); put(list, noShadows); };
     const layers = app.scene.layers;
     for (const l of [this.gLayer, this.folk, this.deep, ...this.shadowLayers, this.fxLayer]) layers.push(l);
@@ -175,7 +181,7 @@ export class Renderer {
   private hasCars = false;
   private buildKernels(): void {
     const d = this.device, K = (n: string, src: string, def: Record<string, string | number | boolean> = {}) => (this.k[n] = new Kernel(d, n, src, def));
-    K('prep', fieldSrc, { PREP: true }); K('sweep0', fieldSrc, { SWEEP: true }); K('sweep1', fieldSrc, { SWEEP: true });
+    K('prep', fieldSrc, { PREP: true }); for (let i = 0; i < SWEEPS; i++) K(`sweep${i}`, fieldSrc, { SWEEP: true }); if (WINDOW) for (let i = 0; i < SWEEPS; i++) K(`fine${i}`, fieldSrc, { FINE: true });
     K('down', denoiseSrc, { PASS_DOWN: true }); K('carryF', carrySrc, { FULL: true }); K('carryH', carrySrc, { HALF: true }); K('carryA', carrySrc, { AIR: true });
     // the rays read nine buffers with the vehicles in; machines that allow only eight do without
     const CARS = ((d as unknown as { wgpu: GPUDevice }).wgpu.limits.maxStorageBuffersPerShaderStage ?? 8) > 8;
@@ -306,7 +312,7 @@ export class Renderer {
       ...this.prePasses,
       ...this.sky.passes,
       P('Prep', ['prep']),
-      P('ShadowField', ['sweep0', 'sweep1'], () => this.prepareSweep()),
+      P('ShadowField', ['sweep0'], () => this.prepareSweep()),
       ...shadowPasses,
       this.gPass,
       P('Carry', ['carryF', 'carryH', 'carryA'], () => {
@@ -315,11 +321,11 @@ export class Renderer {
         this.k.carryH!.set({ fromA: o.halfN[l]!, toA: t.halfN[l]!, fromB: o.gi[l]!, toB: t.gi[l]!, fromC: o.re[l]!, toC: t.re[l]!, newSize: size(t.hw, t.hh) }).threads(t.hw, t.hh);
         this.k.carryA!.set({ fromA: o.vol[l]!, toA: t.vol[l]!, newSize: size(t.vw, t.vh) }).threads(t.vw, t.vh); return true;
       }),
-      P('SunRays', ['sun'], () => { const t = this.t, f = this.flip; return both('sun', { gbN: t.gbN, gbA: t.gbA, gbV: t.gbV, gbDepth: t.depth, shadowH: this.shadowH[this.sweep.front]!, before: t.shadow[1 - f]!, outTex: t.shadow[f]! }, t.w, t.h); }),
+      P('SunRays', ['sun'], () => { const t = this.t, f = this.flip; return both('sun', { gbN: t.gbN, gbA: t.gbA, gbV: t.gbV, gbDepth: t.depth, ...this.sunHeights, before: t.shadow[1 - f]!, outTex: t.shadow[f]! }, t.w, t.h); }),
       P('HalfRes', ['down'], () => { const t = this.t; this.k.down!.set({ gbN: t.gbN, gbDepth: t.depth, outTex: t.halfN[this.flip]!, halfRes: half() }).threads(t.hw, t.hh); }),
       P('TraceGI', ['gi'], () => {
         const t = this.t;
-        return this.rt.gi && both('gi', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, shadowH: this.shadowH[this.sweep.front]!, outTex: t.giRaw, halfRes: half(), gbV: t.gbV, halfPrev: t.halfN[1 - this.flip]!, giOld: t.gi[1 - this.flip]! }, t.hw, t.hh);
+        return this.rt.gi && both('gi', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, ...this.sunHeights, outTex: t.giRaw, halfRes: half(), gbV: t.gbV, halfPrev: t.halfN[1 - this.flip]!, giOld: t.gi[1 - this.flip]! }, t.hw, t.hh);
       }),
       P('DenoiseGI', ['giT', 'giB0', 'giB1', 'giB2'], () => {
         if (!this.rt.gi) return false;
@@ -332,7 +338,7 @@ export class Renderer {
       }),
       P('TraceReflections', ['refl'], () => {
         const t = this.t;
-        return this.rt.reflections && both('refl', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, shadowH: this.shadowH[this.sweep.front]!, outTex: t.reRaw, halfRes: half() }, t.hw, t.hh);
+        return this.rt.reflections && both('refl', { gbN: t.gbN, gbDepth: t.depth, gbA: t.gbA, history: this.last, ...this.sunHeights, outTex: t.reRaw, halfRes: half() }, t.hw, t.hh);
       }),
       P('DenoiseReflections', ['reT', 'reB'], () => {
         if (!this.rt.reflections) return false;
@@ -340,7 +346,7 @@ export class Renderer {
         this.k.reT!.set({ ...c, gbV: t.gbV, gbDepth: t.depth, halfPrev: t.halfN[1 - f]!, src: t.reRaw, hist: t.re[1 - f]!, outTex: t.re[f]!, cfg: [14, 1, 0, 0] }).threads(t.hw, t.hh);
         this.k.reB!.set({ ...c, src: t.re[f]!, outTex: t.reOut, cfg: [3, 1, 0, 0] }).threads(t.hw, t.hh);
       }),
-      P('Air', ['vol'], () => { if (this.metro.state === 2) return false; const t = this.t, f = this.flip; this.k.vol!.set({ gbDepth: t.depth, shadowH: this.shadowH[this.sweep.front]!, hist: t.vol[1 - f]!, outTex: t.vol[f]!, volRes: [t.vw, t.vh, 1 / t.vw, 1 / t.vh] }).threads(t.vw, t.vh); }),
+      P('Air', ['vol'], () => { if (this.metro.state === 2) return false; const t = this.t, f = this.flip; this.k.vol!.set({ gbDepth: t.depth, ...this.sunHeights, hist: t.vol[1 - f]!, outTex: t.vol[f]!, volRes: [t.vw, t.vh, 1 / t.vw, 1 / t.vh] }).threads(t.vw, t.vh); }),
       P('Lighting', ['light'], () => {
         const t = this.t, f = this.flip;
         return both('light', { gbA: t.gbA, gbN: t.gbN, gbE: t.gbE, gbV: t.gbV, gbDepth: t.depth, shadowTex: t.shadow[f]!, halfN: t.halfN[f]!, giTex: t.giOut, reflTex: t.reOut, volTex: t.vol[f]!, outTex: t.hdr, halfRes: half(), debugMode: this.debugMode }, t.w, t.h);
@@ -365,22 +371,32 @@ export class Renderer {
     cam.framePasses = passes;
   }
 
-  /** Two doubling steps of the shadow height field per frame; swaps in when complete so shading never sees a partial field. */
-  private prepareSweep(): boolean {
+  /**
+   * A few doubling steps of the shadow height field per frame; swaps in when complete so shading never sees a partial field. On a joined map first coarsely over all of it, then finely over the window around the
+   * visitor; when only the window has moved, only that.
+   */
+  private prepareSweep(): boolean | Kernel[] {
     if (this.metro.state === 2) return false;
-    const s = this.sweep, L = this.keyDir, moved = Math.hypot(L[0]! - s.done[0]!, L[1]! - s.done[1]!, L[2]! - s.done[2]!);
-    if (!s.active) { if (moved < 0.0022) return false; s.active = true; s.step = 0; s.dir = [...L]; }
-    const hl = Math.hypot(s.dir[0]!, s.dir[2]!) || 1e-4, slope = Math.max(0.01, s.dir[1]!) / hl, back = [0, 1, 2].filter((i) => i !== s.front) as [number, number];
-    for (const n of ['sweep0', 'sweep1']) {
-      const texels = 2 ** s.step, metres = texels * HF_TEXEL, src = s.step === 0 ? this.world.cityHeight : this.shadowH[back[(s.step + 1) % 2]!]!;
-      this.k[n]!.set({ src, outTex: this.shadowH[back[s.step % 2]!]!, step_: [(s.dir[0]! / hl) * (metres / WORLD.sizeX), (s.dir[2]! / hl) * (metres / WORLD.sizeZ), metres * slope, 0] }).threads(HF_W, HF_H);
-      s.step++;
+    const s = this.sweep, L = this.keyDir, tall = this.world.tall, last = SWEEP_STEPS + (tall ? FINE_STEPS : 0);
+    if (!s.active) {
+      const moved = Math.hypot(L[0]! - s.done[0]!, L[1]! - s.done[1]!, L[2]! - s.done[2]!) >= 0.0022; if (tall?.put()) return false; // (one new square a frame)
+      if (moved) { s.step = 0; s.dir = [...L]; } else if (tall && tall.version !== s.seen) s.step = SWEEP_STEPS; else return false; s.active = true;
     }
-    if (s.step >= 12) { s.active = false; s.done = s.dir; this.sweepSwap = back[(s.step - 1) % 2]!; }
-    return true;
+    const hl = Math.hypot(s.dir[0]!, s.dir[2]!) || 1e-4, slope = Math.max(0.01, s.dir[1]!) / hl, back = [0, 1, 2].filter((i) => i !== s.front) as [number, number], near = [0, 1, 2].filter((i) => i !== s.near) as [number, number], list: Kernel[] = [], whole = s.done === s.dir ? s.front : back[(SWEEP_STEPS - 1) % 2]!;
+    for (let i = 0; i < SWEEPS && s.step < last; i++, s.step++) {
+      if (s.step < SWEEP_STEPS) {
+        const metres = 2 ** s.step * SUN_CELL, src = s.step === 0 ? this.world.cityHeight : this.shadowH[back[(s.step + 1) % 2]!]!;
+        list.push(this.k[`sweep${i}`]!.set({ src, outTex: this.shadowH[back[s.step % 2]!]!, step_: [(s.dir[0]! / hl) * (metres / WORLD.sizeX), (s.dir[2]! / hl) * (metres / WORLD.sizeZ), metres * slope, 0] }).threads(SUN_W, SUN_H));
+      } else {
+        const n = s.step - SWEEP_STEPS, metres = 2 ** n * FINE_CELL; if (!n) { s.rect = [...tall!.rect]; s.seen = tall!.version; }
+        list.push(this.k[`fine${i}`]!.set({ src: n === 0 ? tall!.tex : this.shadowN[near[(n + 1) % 2]!]!, whole: this.shadowH[whole]!, outTex: this.shadowN[near[n % 2]!]!, step_: [(s.dir[0]! / hl) * metres, (s.dir[2]! / hl) * metres, metres * slope, 0], rect: s.rect }).threads(SIDE, SIDE));
+      }
+    }
+    if (s.step >= last) { s.active = false; s.done = s.dir; this.sweepSwap = { front: whole, near: near[(FINE_STEPS - 1) % 2]! }; }
+    return list;
   }
   private flat = new pc.Mat4(); private wideP = new pc.Mat4(); private wide = new pc.Mat4(); private prevUp = 0;
-  private sweepSwap = -1; private sunMaps: pc.RenderPassForward[] = [];
+  private sweepSwap: { front: number; near: number } | null = null; private sunMaps: pc.RenderPassForward[] = [];
 
   /** How much higher or lower than the land the camera is lifted by a large building that stands level, metres: shared/level.ts. */ private own = NaN;
   /** The heights of the land have arrived. The engine drops what its camera does not see: that camera looks along flat land, so it has to see a little further up and down. */
@@ -391,7 +407,7 @@ export class Renderer {
 
   /** Update constants. Call once per frame after moving the camera, before PlayCanvas renders. */
   update(env: EnvState, dt: number): void {
-    if (this.sweepSwap >= 0) { this.sweep.front = this.sweepSwap; this.sweepSwap = -1; }
+    if (this.sweepSwap) { this.sweep.front = this.sweepSwap.front; this.sweep.near = this.sweepSwap.near; this.sweep.fine = this.sweep.rect; this.sweepSwap = null; }
     this.flip = 1 - this.flip; this.frameIndex++; this.dissolve();
     this.ensureTargets();
     const f = this.frame, t = this.t, cam = this.camera.camera!, p = this.camera.getPosition();
@@ -484,7 +500,7 @@ export class Renderer {
       D[0] = 1 / R; D[5] = 1 / R; D[10] = 1 / SHADOW_RANGE; D[14] = 1; D[15] = 1; // reversed ortho: near → 1, far → 0
       f.mat(c === 0 ? 'shadowVP0' : 'shadowVP1', new pc.Mat4().mul2(o, v).data);
     }
-    f.vec('shadowInfo', radii[0]!, radii[1]!, (2 * radii[0]!) / SHADOW_SIZE, (2 * radii[1]!) / SHADOW_SIZE);
+    f.vec('fine', ...this.sweep.fine); f.vec('shadowInfo', radii[0]!, radii[1]!, (2 * radii[0]!) / SHADOW_SIZE, (2 * radii[1]!) / SHADOW_SIZE);
   }
 
   /** Light list: 12 floats each (pos, range, colour, cosCone, dir, kind). `reach`: how far each of them gets, reach.ts; it lies in front of the lists of the cells. */

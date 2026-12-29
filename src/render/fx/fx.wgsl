@@ -11,7 +11,7 @@ uniform fxWind: vec4f;  // wind on the rain x, z (m/s), wind on the snow x, z
 uniform fxRoofA: vec4f; // the nearest umbrella or awning that people work under: middle x, z, cos and sin of its yaw
 uniform fxRoofB: vec4f; // half its size along and across, height, 1 = round; no size: none near
 uniform fxCamV: vec4f;  // camera velocity (m/s), terminal speed of snow (m/s)
-var cityHeight: texture_2d<uff>;
+#include "cityheight"
 var lampMap: texture_2d<f32>;
 var lampMapSampler: sampler;
 var sceneDepth: texture_depth_2d;
@@ -24,7 +24,7 @@ const LOOP: f32 = 512.0;
 fn groundAt(xz: vec2f) -> f32 {
   let uv = worldUV(xz);
   if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) { return select(0.0, FX_LAKE, uv.y >= 1.0); }
-  return textureLoad(cityHeight, vec2i(uv * vec2f(textureDimensions(cityHeight))), 0).r;
+  return builtUp(xz);
 }
 /** Distance along the view axis to whatever is drawn at a pixel. */
 fn sceneZ(px: vec2f) -> f32 {

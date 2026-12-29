@@ -68,6 +68,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   // the sun in its panes: windscreen, rear window and roof are bent a little, so each has a cone of its own into which it throws the sun
   if (frame.keyCol.w > 0.5 && frame.keyDir.y > 0.02 && d < 4000.0) {
     let h = normalize(v + frame.keyDir.xyz); let fwd = vec3f(ahead.x, 0.0, ahead.y); let lean = 0.62 + 0.25 * fract(P.seed * 3.7); let w = vec3f(dot(h, normalize(fwd * lean + vec3f(0.0, 1.0, 0.0) * 0.8)), dot(h, normalize(-fwd * lean + vec3f(0.0, 0.9, 0.0))), h.y); let k = exp(-(1.0 - w) / vec3f(0.0022, 0.0022, 0.0009)) * vec3f(1.0, 0.8, 0.5); let g = k.x + k.y + k.z;
-    if (g > 0.02) { let top = P.p + vec3f(0.0, FAR_HIGH[type_].z - 0.2, 0.0); let edge = sunFloor(worldUV(top.xz)); if (top.y > edge) { put(top, frame.keyCol.rgb * g * 0.30 * smoothstep(80.0, 160.0, d) * (1.0 - 0.6 * wet), 0.5); } }
+    if (g > 0.02) { let top = P.p + vec3f(0.0, FAR_HIGH[type_].z - 0.2, 0.0); let edge = sunFloor(top.xz); if (top.y > edge) { put(top, frame.keyCol.rgb * g * 0.30 * smoothstep(80.0, 160.0, d) * (1.0 - 0.6 * wet), 0.5); } }
   }
 }

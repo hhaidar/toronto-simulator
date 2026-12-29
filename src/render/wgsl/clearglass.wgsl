@@ -37,7 +37,7 @@ varying @interpolate(flat, either) vK: u32;
 /** Share of a pixel of width f that a bar covers: d = distance from its middle, h = half its width. */
 fn bar(d: f32, h: f32, f: f32) -> f32 { return clamp(min(d + 0.5 * f, h) - max(d - 0.5 * f, -h), 0.0, f) / f; }
 fn sunAt(p: vec3f) -> vec3f {
-  let edge = min(sunFloor(worldUV(p.xz)), sunFloor(worldUV(p.xz + frame.keyDir.xz * 2.2)));
+  let edge = min(sunFloor(p.xz), sunFloor(p.xz + frame.keyDir.xz * 2.2));
   return frame.keyCol.rgb * smoothstep(edge - 0.9, edge + 0.9, p.y) * 0.318;
 }
 fn lampsAt(p: vec2f) -> vec3f { return textureSampleLevel(lampMap, lampMapSampler, worldUV(p), 0.0).rgb * frame.sunDir.w; }

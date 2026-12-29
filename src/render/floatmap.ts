@@ -5,6 +5,7 @@
 import * as pc from 'playcanvas';
 import { HF_H, HF_W } from '../world/city.ts';
 import { filled, registerChunk } from './gpu.ts';
+import { fineSweep, heightChunk, sunChunk, WINDOW } from './tall-wgsl.ts';
 import { LEAN } from '../shared/device.ts';
 
 const reader = (map: string, fn: string, blends: boolean): string => blends
@@ -21,8 +22,8 @@ export const heightFormat = (device: pc.GraphicsDevice): number => (typeof Float
 export const heightMap = (device: pc.GraphicsDevice, heights: Float32Array): pc.Texture => { const f = heightFormat(device); return filled(device, 'cityHeight', HF_W, HF_H, f, f === pc.PIXELFORMAT_R16F ? new Float16Array(heights) : heights); };
 /** Rooms behind windows in depth need twenty pictures ready for one program; some chips hold no more than 16, and phones have no memory for them. The others show one flat picture per room. */
 export const deepRooms = (device: pc.GraphicsDevice): boolean => !LEAN && (device as unknown as { wgpu: GPUDevice }).wgpu.limits.maxSampledTexturesPerShaderStage >= 20;
-/** Before any program is made. `plain`: the lake mirrors the city without the grain of its walls and without its rooms, on phones and on chips that hold no more than 16 pictures ready. `sunfloor`: the height above which the sun reaches a spot of the city; `sweptmap`: the map that the sweep of renderer.ts reads. */
+/** Before any program is made. `plain`: the lake mirrors the city without the grain of its walls and without its rooms, on phones and on chips that hold no more than 16 pictures ready. `sunfloor`: the height above which the sun reaches a spot of the city; `sweptmap`: the map that the sweep of renderer.ts reads; `cityheight`: how high the city is built; `finesweep`: the sweep around the visitor on a joined map (tall-wgsl.ts). */
 export function floatMaps(device: pc.GraphicsDevice): void {
-  registerChunk('plain', deepRooms(device) ? '' : '#define PLAIN\n');
-  const blends = (device as unknown as { textureFloatFilterable: boolean }).textureFloatFilterable || heightFormat(device) === pc.PIXELFORMAT_R16F; registerChunk('sunfloor', reader('shadowH', 'sunFloor', blends)); registerChunk('sweptmap', `${reader('src', 'swept', blends)}var outTex: texture_storage_2d<${heightFormat(device) === pc.PIXELFORMAT_R16F ? 'r16float' : 'r32float'}, write>;\n`);
+  registerChunk('plain', `${deepRooms(device) ? '' : '#define PLAIN\n'}${WINDOW ? '#define FAR_SUN\n' : ''}`);
+  const blends = (device as unknown as { textureFloatFilterable: boolean }).textureFloatFilterable || heightFormat(device) === pc.PIXELFORMAT_R16F; registerChunk('sunfloor', sunChunk(reader('shadowH', 'farSun', blends), blends)); registerChunk('cityheight', heightChunk()); registerChunk('finesweep', fineSweep(blends, heightFormat(device) === pc.PIXELFORMAT_R16F ? 'r16float' : 'r32float')); registerChunk('sweptmap', `${reader('src', 'swept', blends)}var outTex: texture_storage_2d<${heightFormat(device) === pc.PIXELFORMAT_R16F ? 'r16float' : 'r32float'}, write>;\n`);
 }

@@ -6,8 +6,9 @@ import { WORLD } from '../shared/geo-ref.ts';
 import { LEAN } from '../shared/device.ts';
 import { PART, WHOLE } from '../shared/sheets.ts';
 import { HF_H, HF_TEXEL, HF_W } from './city.ts';
+import { type Tall, tallOf } from './tall.ts';
 
-export interface Overview { x: number; z: number; w: number; h: number; height: Float32Array<ArrayBuffer>; /** as in `GroundData.kinds` */ kinds: Uint8Array<ArrayBuffer>; /** The heights once more in squares of FAR_CELL metres, for the skyline that the lake mirrors. */ far: { x: number; z: number; w: number; h: number; height: Float32Array<ArrayBuffer> } }
+export interface Overview { x: number; z: number; w: number; h: number; /** as in `GroundData.kinds` */ kinds: Uint8Array<ArrayBuffer>; /** The heights once more in squares of FAR_CELL metres, for the skyline that the lake mirrors. */ far: { x: number; z: number; w: number; h: number; height: Float32Array<ArrayBuffer> }; /** and as fine as they are, square by square */ tall: Tall; /** all squares, once a worker has packed them; only on the page */ packed?: Promise<Uint8Array<ArrayBuffer>[]> }
 export const FAR_CELL = 5;
 
 /** The highest of every k x k squares. */
@@ -20,9 +21,9 @@ function middle(from: Uint8Array, W: number, H: number, k: number): Uint8Array<A
   for (let j = 0; j < h; j++) { const row = Math.min(H - 1, j * k + at) * W; for (let i = 0; i < w; i++) out[j * w + i] = from[row + Math.min(W - 1, i * k + at)]!; } return out;
 }
 
-/** Null on a map of one piece, whose own maps are used as they are. */
-export function overview(height: Float32Array, kinds: Uint8Array): Overview | null {
+/** Null on a map of one piece, whose own maps are used as they are. `from`: where the visit begins. */
+export function overview(height: Float32Array, kinds: Uint8Array, from: readonly [x: number, z: number] | null = null): Overview | null {
   if (!WHOLE || !PART) return null; const cell = WHOLE.texel![LEAN ? 1 : 0], X = WORLD.minX + PART.dx - WHOLE.minX, Z = WORLD.minZ + PART.dz - WHOLE.minZ + (WHOLE.north ? -WHOLE.north : 0), k = cell / HF_TEXEL, f = FAR_CELL / HF_TEXEL;
   if (![k, f, X / cell, Z / cell, X / FAR_CELL, Z / FAR_CELL].every(Number.isInteger)) throw new Error(`the grid of ${PART.of} does not lie on that of ${WHOLE.id}: ${[k, f, X / cell, Z / cell]}`);
-  return { x: X / cell, z: Z / cell, ...highest(height, HF_W, HF_H, k), kinds: middle(kinds, HF_W, HF_H, k), far: { x: X / FAR_CELL, z: Z / FAR_CELL, ...highest(height, HF_W, HF_H, f) } };
+  return { x: X / cell, z: Z / cell, w: Math.ceil(HF_W / k), h: Math.ceil(HF_H / k), tall: tallOf(height, from), kinds: middle(kinds, HF_W, HF_H, k), far: { x: X / FAR_CELL, z: Z / FAR_CELL, ...highest(height, HF_W, HF_H, f) } };
 }

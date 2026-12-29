@@ -50,7 +50,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   // the ray in the frame of the fence: how far it moves along and up on one metre across
   let T = vec3f(d.x / L, 0.0, d.z / L); let N = vec3f(T.z, 0.0, -T.x); let dn = dot(D, N); let side = select(1.0, -1.0, dn > 0.0); let m = vec2f(dot(D, T), D.y) / max(abs(dn), 0.03); let F = N * side; // F looks to the eye
   let rnd = sqrt(1.0 + m * m); let sqr = 1.0 + abs(m); // how much wider than its face a round and a square bar look
-  let hx = worldUV(w.xz); let edge = min(sunFloor(hx), sunFloor(worldUV(w.xz + frame.keyDir.xz * 2.2)));
+  let hx = worldUV(w.xz); let edge = min(sunFloor(w.xz), sunFloor(w.xz + frame.keyDir.xz * 2.2));
   let l = Light(frame.keyCol.rgb * smoothstep(edge - 0.9, edge + 0.9, w.y), frame.amb.rgb, textureSampleLevel(lampMap, lampMapSampler, hx, 0.0).rgb * frame.sunDir.w, -D);
   let wet = frame.wx0.z; let paint = pow(unpack4x8unorm(R.paint).rgb, vec3f(2.2)) * (1.0 - 0.25 * wet); let gloss = unpack4x8unorm(R.paint).a * (1.0 + 1.2 * wet); let snow = sat(frame.wx1.x * 1.6);
   var c = vec3f(0.0); var a = 0.0; // what is in front of what follows, premultiplied

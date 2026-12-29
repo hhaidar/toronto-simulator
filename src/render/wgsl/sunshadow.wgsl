@@ -116,8 +116,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (vis > 0.0 && dist < select(70.0, 20.0, nearOnly) && !leaf) { vis *= contact(seen, land.yz, N, L, vz, u.x); }
   if (vis > 0.0) {
     // skip rays where the swept height field is unambiguous
-    let q = P.xz + N.xz * 3.2; var lo = 1e9; var hi = -1e9;
-    for (var i = 0; i < 5; i++) { let o = vec2f(select(select(0.0, 1.0, i == 1), -1.0, i == 2), select(select(0.0, 1.0, i == 3), -1.0, i == 4)) * 2.6; let h = sunFloor(worldUV(q + o)); lo = min(lo, h); hi = max(hi, h); }
+    let q = P.xz + N.xz * 3.2; let off = sunGrain(q); var lo = 1e9; var hi = -1e9;
+    for (var i = 0; i < 5; i++) { let o = vec2f(select(select(0.0, 1.0, i == 1), -1.0, i == 2), select(select(0.0, 1.0, i == 3), -1.0, i == 4)) * off; let h = sunFloor(q + o); lo = min(lo, h); hi = max(hi, h); }
     let inside = inWorld(P.xz, 10.0);
     if (inside && P.y < lo - 7.0 && N.y > 0.7 && !halled(P.xz)) { vis = 0.0; }
     else if (!(inside && P.y > hi + 9.0 && N.y > 0.7)) {

@@ -35,6 +35,7 @@ const FIELDS: [string, string][] = [
   ['wx2', 'vec4f'], // flash, temperature, cloud, storm
   ['blow', 'vec4f'], // metres the wind has gone since the start, now and in the last frame (whatever flutters takes its pace from this: time * speed would race on with every change of the wind); speed and direction in the last frame
   ['misc', 'vec4f'], // density of the haze (1 on a usual day), hour, season, day
+  ['fine', 'vec4f'], // within these borders (x and z, from and to) shadows are known finely, on a joined map (tall-window.ts)
   ['shadowInfo', 'vec4f'], // cascade0 radius, cascade1 radius, texel0, texel1 (world m)
   ['count', 'vec4u'], // frame index, feature flags, dynamic light count, static light count
   ['amb', 'vec4f'], // mean sky radiance (GPU-written each frame from the sky SH), w = auto exposure
