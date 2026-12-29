@@ -29,6 +29,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import type { PackedSim } from '../sim/prebuilt.ts';
 import type { Survey } from '../render/water/survey.ts';
 import { OF_SIGNS, Opener } from './opener.ts';
+import { passed } from '../shared/steps.ts';
 import type { MetroStation } from '../shared/metro.ts';
 import { digStation, type DugStation } from '../world/metro-dig.ts';
 import { landNow } from '../shared/rise.ts';
@@ -49,7 +50,7 @@ function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early
 function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void, half: Half | null = null): Promise<T> {
   return new Promise((ok, fail) => {
     const w = hire(withDevice(workerOf('/workers/build.js', half)), { type: 'module' }), end = () => w.terminate();
-    w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else ok(e.data.value); };
+    w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else { passed(`${job} is here`); ok(e.data.value); } };
     w.onerror = (e) => { end(); fail(new Error(`${job} worker: ${e.message}`)); }; w.postMessage({ job, arg, page: document.baseURI }, transfer);
     if (job === 'people') void lineFree('pictures').then(() => w.postMessage({ go: true })); // it gets ready, but its files are the largest and wait for their turn
   });
