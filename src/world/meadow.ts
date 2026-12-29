@@ -18,7 +18,7 @@ import roadSrc from '../render/wgsl/road.wgsl' with { type: 'text' };
 import meadowSrc from '../render/wgsl/meadow.wgsl' with { type: 'text' };
 import '../render/chunks.ts';
 
-export const MEADOW_WGSL = meadowSrc.replace('//LAWN', `${fnOf(roadSrc, 'lawnAt').replace('DOWNTOWN && !valleyHere(p)', 'false')}\n${fnOf(roadSrc, 'wildAt')}`);
+export const MEADOW_WGSL = meadowSrc.replace('//LAWN', `${fnOf(roadSrc, 'lawnAt').replace('DOWNTOWN && p.y > -1460.0 && !valleyHere(p)', 'false')}\n${fnOf(roadSrc, 'wildAt')}`);
 /** Metres along one block of the map, and blocks in a row. */ const BLOCK = 16, ROW = SIZE / BLOCK;
 /** Metres along a tile, blades on a square metre, levels of a blade (turf.ts), and where the ring comes in and goes out. */
 const RINGS = [

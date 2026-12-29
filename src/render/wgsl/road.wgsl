@@ -530,8 +530,8 @@ fn gravelSurf(p: vec2f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Loose {
 fn lawnAt(p: vec2f, e: vec2f) -> vec4f {
   let dry = select(0.22, 0.75, frame.misc.z > 2.5 || (frame.misc.z < 0.5 && frame.misc.w < 100.0)); let mown = 0.93 + 0.14 * smoothstep(-0.25, 0.25, sin(p.x * 3.4 + 0.3 * vnoise(p * 0.2))); let clover = smoothstep(0.55, 0.75, fbm2(p * 0.9 + 31.0));
   let patchy = fbm2(p * 0.11); var c = mix(vec3f(0.066, 0.122, 0.024), vec3f(0.165, 0.142, 0.056), sat(dry * (0.35 + 1.1 * patchy))) * mown; c = mix(c, vec3f(0.040, 0.102, 0.022), clover * 0.55); c *= 0.62 + 0.72 * fbm2(p * 0.7);
-  // (the lawns of the university and of Queen's Park are looked after, the one of King's College Circle most of all)
-  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN && !valleyHere(p)));
+  // (the lawns north of College Street are looked after, those of the university and of Queen's Park; the one of King's College Circle most of all)
+  let trod = smoothstep(0.55, 0.1, min(e.x, e.y)); var bare = smoothstep(0.66, 0.8, fbm2(p * 0.23) + 0.12 * vnoise(p * 2.0) + 0.22 * trod - select(0.13, 0.0, DOWNTOWN && p.y > -1460.0 && !valleyHere(p)));
   if (TENDED.z > 0.0) { bare *= smoothstep(0.95, 1.1, length((p - TENDED.xy) / max(TENDED.zw, vec2f(1.0)))); } return vec4f(c, bare);
 }
 /** The slopes and the floor of the Don Valley are nobody's lawn: rough grass that yellows in the sun, below the trees old leaves, earth and what grows in the shade. e.y < 0: that far under the trees. */
