@@ -30,6 +30,7 @@ export const FENCES: readonly FenceKind[] = [
   /** Chain-link with green cloth tied to it: vacant land. */ { id: 'chain-cloth', weave: WEAVE.Mesh, trim: TRIM_.Cloth, post: 3, r: 0.03, paint: GALV, gloss: 0.3, cloth: [0.075, 0.17, 0.115], reach: 400 },
   /** Hired panels with a blue frame round land that waits for its building. */ { id: 'panel', weave: WEAVE.Mesh, trim: TRIM_.Frame, post: 2.9, r: 0.019, paint: [0.09, 0.21, 0.42], gloss: 0.22, cloth: GALV, reach: 300 },
   /** The rods of the veil on the Prince Edward Viaduct (veil.ts), and the few thicker ones on the side of the street. */ { id: 'veil', weave: WEAVE.Bars, trim: TRIM_.Lit, post: 6.1, r: 0.0065, bar: 0.0065, gap: 0.127, paint: [0.66, 0.69, 0.7], gloss: 0.5, reach: 900 }, { id: 'veil-wide', weave: WEAVE.Bars, post: 6.1, r: 0.0085, bar: 0.0085, gap: 1.525, paint: [0.6, 0.62, 0.62], gloss: 0.4, reach: 300 },
+  /** Net of a tennis court, with its white band. */ { id: 'net', weave: WEAVE.Mesh, post: 99, r: 0.03, paint: [0.8, 0.8, 0.78], gloss: 0.12, cloth: [0.035, 0.037, 0.04], reach: 260 },
 ];
 /** A run that stands on the ground, on a hill and in a hollow too, and not on the wall of a bridge. */
 export const grounded = (q: readonly number[]): boolean => Math.max(q[3]! - landAt(q[2]!, q[4]!), q[6]! - landAt(q[5]!, q[7]!)) < 1;

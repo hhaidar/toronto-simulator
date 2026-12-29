@@ -8,7 +8,7 @@ import { PLACES } from '../../src/app/places.ts';
 import { M_H, M_W, packSward, SWARD } from '../../src/shared/meadow.ts';
 import { V_BOX } from '../../src/shared/valley.ts';
 import { Mask } from '../../src/sim/util.ts';
-import { buffer, diff, offset, toPolys, union, type Paths } from '../data/streets-geom.ts';
+import { buffer, diff, offset, polysToSet, toPolys, union, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import { asphalt, dry, feet, fields, hard, hollow, infields, kerb, mown, paths, scrub, shore, streets, strip, woods } from './growth.ts';
 
@@ -16,7 +16,7 @@ import { asphalt, dry, feet, fields, hard, hollow, infields, kerb, mown, paths, 
 const BESIDE = { road: 1.7, trail: 1.1, path: 0.35 }, BANK = 2.6, /** half the width of a path that people have trodden */ TROD = 0.55;
 
 const mask = (set: Paths): Mask => { const m = new Mask(1, V_BOX.minX, V_BOX.minZ, M_W, M_H); for (const p of toPolys(set)) m.fill(p); return m; }, tracks = streets.tracks ?? [], along = (trail: boolean, more: number): Paths => union(...tracks.filter((t) => (t.kind === 'trail') === trail).map((t) => buffer([t.pts], t.half + more, 'butt')));
-const ground = mask(hollow), bare = mask(union(offset(asphalt, 0.2), along(true, 0.35), along(false, 0.95), feet, offset(diff(hard, fields), 0.3))), field = mask(diff(fields, infields)), diamond = mask(infields), trodden = mask(buffer(paths, TROD)), wood = mask(woods), short = mask(union(offset(asphalt, BESIDE.road), along(true, 0.35 + BESIDE.trail), buffer(paths, TROD + BESIDE.path)));
+const ground = mask(hollow), bare = mask(union(offset(asphalt, 0.2), along(true, 0.35), along(false, 0.95), feet, offset(diff(hard, fields), 0.3), offset(polysToSet(streets.lot), 0.1))), field = mask(diff(fields, infields)), diamond = mask(infields), trodden = mask(buffer(paths, TROD)), wood = mask(woods), short = mask(union(offset(asphalt, BESIDE.road), along(true, 0.35 + BESIDE.trail), buffer(paths, TROD + BESIDE.path)));
 const seats = PLACES.map((p) => [p.x, p.z] as const), out = new Uint8Array(M_W * M_H), count = [0, 0, 0, 0];
 for (let j = 0, i = 0; j < M_H; j++) for (let k = 0; k < M_W; k++, i++) {
   const x = V_BOX.minX + k + 0.5, z = V_BOX.minZ + j + 0.5; if (!ground.at(x, z) || bare.at(x, z) || !dry(x, z, 0.03)) continue;

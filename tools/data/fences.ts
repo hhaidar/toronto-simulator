@@ -19,6 +19,7 @@ import { fenceKind, grounded, SOLID_KINDS, type FenceLine, type FencesFile } fro
 import { flags } from '../lib/browser.ts';
 import { loadSite, ROOT } from './extras/site.ts';
 import { baked } from '../lib/where.ts';
+import { court } from './court-lines.ts';
 import { LEFT_OUT_IDS, LOTS } from './fences-seen.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
 import type { HomesFile } from '../../src/world/homes-types.ts';
@@ -144,6 +145,12 @@ for (const { osm: id, kind, h } of LOTS) { const w = osm.ways.find((q) => q.id =
     if (kind === 'cut' && [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => up.road(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0, null, 0, 0.5))) continue; // (the expressway comes down there)
     const a: V2 = [x0 - nx * T * 0.5, z0 - nz * T * 0.5], b: V2 = [x1 - nx * T * 0.5, z1 - nz * T * 0.5], y = (x: number, z: number): number => (kind === 'cut' ? Math.max(bedAt(x, z) + 0.5, 1.2) : kind === 'bridge' ? 1.2 : d.top + 0.5) - 0.01; put(kind === 'rail' || y(x0, z0) > 3.2 ? 1.2 : 1.8, a[0], y(x0, z0), a[1], b[0], y(x1, z1), b[1], `railway, ${kind}`);
   }
+}
+
+// ---- nets across the tennis courts whose lines tools/data/yards.ts has painted ---------------------------------------------------------------
+for (const { tags, ring } of zones) {
+  if (tags.leisure !== 'pitch' || !/(^|;)tennis/.test(tags.sport ?? '')) continue; const c = court(ring, 'tennis'), [x, z, x1, z1] = c?.lines[0] ?? [], [ax, az, bx, bz] = c?.net ?? []; if (x === undefined || ax === undefined) continue;
+  const own = streets.yards?.lines.find((l) => Math.hypot(l[0]! - x, l[1]! - z!) < 1.6 && Math.hypot(l[2]! - x1!, l[3]! - z1!) < 1.6); if (!own) continue; const dx = own[0]! - x, dz = own[1]! - z!, a = [ax + dx, az! + dz], b = [bx! + dx, bz! + dz]; file.runs.push([fenceKind('net'), 1, ...[a[0]!, landAt(a[0]!, a[1]!) + CURB_H, a[1]!, b[0]!, landAt(b[0]!, b[1]!) + CURB_H, b[1]!].map(r2)]); count.nets = (count.nets ?? 0) + 12.2;
 }
 
 // ---- checks ------------------------------------------------------------------------------------------------------------------------------

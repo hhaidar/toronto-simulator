@@ -30,6 +30,7 @@ import { glazedGround, planLobbies } from '../../src/world/lobbies.ts';
 import { YARD_MARK, YARD_THINGS, YARD_UNIT, unpackYards, yardFile } from '../../src/world/yards.ts';
 import { Field, PointGrid, SC, buffer, closing, diff, disc, dropSmall, fromPath, inter, offset, opening, pieces, polySet, polysToSet, rect, resample, setArea, shoelace, tidy, toPath, toPolys, union, yawOf, type Line, type Paths } from './streets-geom.ts';
 import { REACH, survey, type Survey } from './streets-graph.ts';
+import { court } from './court-lines.ts';
 import { isClosed, loadOsm, wayLine, type Osm, type Tags } from './streets-osm.ts';
 import { areas, walls } from './streets-ground.ts';
 import { landCover } from './region-cover.ts';
@@ -297,12 +298,7 @@ function furnish(g: Ground, k: Known, d: ReturnType<typeof doorsOf>, s: StreetsF
 
   // ball courts: the lines of the game in the middle of the ground the map gives them
   const lot = new Field(g.lot); for (const { ring, sport } of k.courts) {
-    let best = 0, ux = 1, uz = 0; for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length, dx = ring[j]! - ring[i]!, dz = ring[j + 1]! - ring[i + 1]!, l = Math.hypot(dx, dz); if (l > best) { best = l; ux = dx / l; uz = dz / l; } } const us: number[] = [], vs: number[] = []; for (let i = 0; i < ring.length; i += 2) { us.push(ring[i]! * ux + ring[i + 1]! * uz); vs.push(ring[i + 1]! * ux - ring[i]! * uz); }
-    const cu = (Math.min(...us) + Math.max(...us)) / 2, cv = (Math.min(...vs) + Math.max(...vs)) / 2, U = Math.max(...us) - Math.min(...us), V = Math.max(...vs) - Math.min(...vs), at = (u: number, v: number): [number, number] => [(cu + u) * ux - (cv + v) * uz, (cu + u) * uz + (cv + v) * ux]; if (![[0, 0], [U * 0.3, V * 0.3], [-U * 0.3, V * 0.3], [U * 0.3, -V * 0.3], [-U * 0.3, -V * 0.3]].every(([u, v]) => lot.inside(...at(u!, v!)))) continue;
-    const line = (a: number, b: number, c: number, e: number): void => void out.lines.push([...at(a, b), ...at(c, e)]), frame = (a: number, b: number): void => { line(-a, -b, a, -b); line(-a, b, a, b); line(-a, -b, -a, b); line(a, -b, a, b); };
-    if (/tennis/.test(sport)) { const a = Math.min(11.885, U / 2 - 0.6), b = Math.min(5.485, V / 2 - 0.5); frame(a, b); for (const w of [-1, 1]) { line(-a, b * 0.75 * w, a, b * 0.75 * w); line(a * 0.539 * w, -b * 0.75, a * 0.539 * w, b * 0.75); } line(-a * 0.539, 0, a * 0.539, 0); }
-    else if (/basketball|multi/.test(sport)) { const a = Math.min(14, U / 2 - 1), b = Math.min(7.5, V / 2 - 0.4); frame(a, b); line(0, -b, 0, b); for (let i = 0; i < 20; i++) line(Math.cos(i * 0.31416) * 1.8, Math.sin(i * 0.31416) * 1.8, Math.cos((i + 1) * 0.31416) * 1.8, Math.sin((i + 1) * 0.31416) * 1.8); for (const w of [-1, 1]) { line(w * a, -2.45, w * (a - 5.8), -2.45); line(w * a, 2.45, w * (a - 5.8), 2.45); line(w * (a - 5.8), -2.45, w * (a - 5.8), 2.45); const [x, z] = at(w * (a + 0.35), 0); if (!by(x, z, 0.3)) put('ball_hoop', x, z, yawOf(-ux * w, -uz * w), 0.4); } }
-    else if (/pickleball/.test(sport)) { const n = Math.max(1, Math.floor(U / 8.5)); for (let i = 0; i < n; i++) { const m = ((i + 0.5) / n - 0.5) * U, b = Math.min(6.7, V / 2 - 0.4); for (const w of [-1, 1]) { line(m + 3.05 * w, -b, m + 3.05 * w, b); line(m - 3.05, b * w, m + 3.05, b * w); line(m - 3.05, 2.13 * w, m + 3.05, 2.13 * w); line(m, 2.13 * w, m, b * w); } } }
+    const c = court(ring, sport, false, (x, z) => lot.inside(x, z)); if (!c) continue; out.lines.push(...c.lines); for (const h of c.hoops) if (!by(h.x, h.z, 0.3)) put('ball_hoop', h.x, h.z, yawOf(-h.dx, -h.dz), 0.4);
   }
   const mine = (x: number, z: number): boolean => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1; return { things: out.things.filter((t) => mine(t[1], t[2])), stalls: out.stalls.filter((t) => mine(t[0], t[1])), lines: out.lines.filter((t) => mine(t[0], t[1])), trees: out.trees };
 }
