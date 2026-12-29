@@ -208,15 +208,15 @@ function awning(q: Pen, p: P, det: number): void {
       if (prev >= 0) g.tri(i, i + 1, prev + 1).tri(i, prev + 1, prev); prev = i;
     }
   }
-  const [zf, yf] = prof(1), hv = edge >= 0 ? 0.26 * (val / 0.24) : val;
+  const [zf, yf] = prof(1), hv = edge >= 0 ? 0.26 * (val / 0.24) : val, side = Math.min(0.997, ((zf - Z) * n) / w); // (the cloth goes on around the corner: its stripes are as wide at the sides as in front)
   if (det) g.beginPart({ kind: 'skirt', pivot: q.p(u, yf, zf) }); // the edge that hangs down, with what is written on it, flaps in the wind
   for (let c = 0; c < n; c++) { const xa = x0 + (w * c) / n, xb = x0 + (w * (c + 1)) / n; q.pic(edge >= 0 ? edge : cloth, [xa, yf - hv, zf], [xb, yf - hv, zf], [xb, yf, zf], [xa, yf, zf], 0.003, 0.997, edge >= 0 ? 0 : 0.01, edge >= 0 ? 1 : 0.2); }
-  if (det && form !== 2) { q.pic(cloth, [x0, yf - val, Z], [x0, yf - val, zf], [x0, yf, zf], [x0, yf, Z], 0.04, 0.2, 0.02, 0.2); q.pic(cloth, [x1, yf - val, zf], [x1, yf - val, Z], [x1, yf, Z], [x1, yf, zf], 0.04, 0.2, 0.02, 0.2); }
+  if (det && form !== 2) { q.pic(cloth, [x0, yf - val, Z], [x0, yf - val, zf], [x0, yf, zf], [x0, yf, Z], 0.003, side, 0.02, 0.2); q.pic(cloth, [x1, yf - val, zf], [x1, yf - val, Z], [x1, yf, Z], [x1, yf, zf], side, 0.003, 0.02, 0.2); }
   if (text >= 0 && on === 0) { g.use(FACE.print); q.pic(text, [u - tw / 2, yf - val / 2 - th / 2, zf + 0.008], [u + tw / 2, yf - val / 2 - th / 2, zf + 0.008], [u + tw / 2, yf - val / 2 + th / 2, zf + 0.008], [u - tw / 2, yf - val / 2 + th / 2, zf + 0.008]); g.use(FACE[p[15] ? 'clothlit' : 'cloth']); }
   if (det) g.endPart();
   if (form !== 2) for (const [x, s] of [[x0, -1], [x1, 1]] as const) { // side wings
-    const nn = q.dir(s, 0, 0), m = form === 1 ? rows : 1, i0 = g.v(q.p(x, yf, Z), nn, ...q.uv(cloth, 0.06, 0.3));
-    for (let r = 0; r <= m; r++) { const [z, yy] = prof(r / m); g.v(q.p(x, yy, z), nn, ...q.uv(cloth, 0.06 + 0.1 * (r / m), 0.9 - 0.6 * (r / m))); }
+    const nn = q.dir(s, 0, 0), m = form === 1 ? rows : 1, i0 = g.v(q.p(x, yf, Z), nn, ...q.uv(cloth, 0.003, 0.3));
+    for (let r = 0; r <= m; r++) { const [z, yy] = prof(r / m); g.v(q.p(x, yy, z), nn, ...q.uv(cloth, 0.003 + ((side - 0.003) * (z - Z)) / (zf - Z), 0.9 - 0.6 * (r / m))); }
     for (let r = 1; r <= m; r++) { if (s > 0) g.tri(i0, i0 + r + 1, i0 + r); else g.tri(i0, i0 + r, i0 + r + 1); }
   }
   if (text >= 0 && on !== 0) {

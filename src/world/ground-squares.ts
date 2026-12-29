@@ -56,10 +56,10 @@ export class GroundSquares {
     let most = 0; const all = heads.flatMap((h, k) => { const { dx, dz, minX, minZ } = HALVES[k]!; return h.squares.flatMap((n, i) => (n > 1 ? [{ x: minX + dx + (i % h.cols) * TILE, z: minZ + dz + Math.floor(i / h.cols) * TILE, n: n - 1 }] : [])); }), R = REACH + SPARE;
     for (const a of all) { let n = 0; for (const b of all) if (Math.hypot(Math.max(0, Math.abs(a.x - b.x) - TILE), Math.max(0, Math.abs(a.z - b.z) - TILE)) < R) n += b.n; if (n > most) most = n; } const prims = Math.ceil(most * 1.2) + 1000; return { prims, nodes: Math.ceil(prims * 0.6) };
   }
-  /** Lets the engine leave out what is not in view: the box of a square, lifted to where the land is there. */
+  /** Lets the engine leave out what is not in view: the box of a square, lifted to where the land is there. The engine's camera does not climb with the land (renderer.ts), so the box sinks by as much as the visitor stands higher. */
   private seen(mi: pc.MeshInstance, a: readonly number[], b: readonly number[]): pc.MeshInstance {
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const y = riseAt(a[0]! + ((b[0]! - a[0]!) * i) / 8, a[2]! + ((b[2]! - a[2]!) * j) / 8); if (y < lo) lo = y; if (y > hi) hi = y; } lo += a[1]! - 3; hi += b[1]! + 3;
-    const box = new pc.BoundingBox(new pc.Vec3((a[0]! + b[0]!) / 2, (lo + hi) / 2, (a[2]! + b[2]!) / 2), new pc.Vec3((b[0]! - a[0]!) / 2 + 1, (hi - lo) / 2, (b[2]! - a[2]!) / 2 + 1)); mi.cull = true; mi.isVisibleFunc = (camera: { frustum: pc.Frustum }): boolean => camera.frustum.containsAabb(box); return mi;
+    const y = (lo + hi) / 2, box = new pc.BoundingBox(new pc.Vec3((a[0]! + b[0]!) / 2, y, (a[2]! + b[2]!) / 2), new pc.Vec3((b[0]! - a[0]!) / 2 + 1, (hi - lo) / 2, (b[2]! - a[2]!) / 2 + 1)); mi.cull = true; mi.isVisibleFunc = (camera: { frustum: pc.Frustum }): boolean => { box.center.y = y - this.r.climbed; return camera.frustum.containsAabb(box); }; return mi;
   }
 
   /** The plain sheet under everything that is not here yet, and what stands out of it. */

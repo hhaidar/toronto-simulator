@@ -396,6 +396,7 @@ export class Renderer {
     return list;
   }
   private flat = new pc.Mat4(); private wideP = new pc.Mat4(); private wide = new pc.Mat4(); private prevUp = 0;
+  /** How much higher the visitor stands than on the flat world, metres. */ get climbed(): number { return this.prevUp; }
   private sweepSwap: { front: number; near: number } | null = null; private sunMaps: pc.RenderPassForward[] = [];
 
   /** How much higher or lower than the land the camera is lifted by a large building that stands level, metres: shared/level.ts. */ private own = NaN;

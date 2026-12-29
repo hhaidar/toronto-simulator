@@ -15,7 +15,7 @@ export const isFine = (m: Mat): boolean => !!(m.atlas || m.optic || m.body || m.
 export const outline = ({ buf: _b, opaque: _o, cut: _c, ...rest }: PackedGeo): Outline => rest;
 /** Such a shape in memory, until its corners come. */ export const bare = (o: Outline): PackedGeo => ({ ...o, buf: new ArrayBuffer(0), opaque: null, cut: null });
 
-/** `afar`: nobody comes near it, so places to four millimetres are enough. */
+/** `afar`: nobody comes near it, so places to four millimetres are enough. A shape without its corners still says how many it will have: whoever asks whether there is anything to it goes by that. */
 export function packShape(c: Crate, p: PackedGeo, fine: (mat: number) => boolean, afar = false): void {
   const f = new Float32Array(p.buf), i8 = new Int8Array(p.buf), u16 = new Uint16Array(p.buf), at = new Corners(p.n), place = [0, 1, 2].map(() => new Row()), face = [0, 1, 2].map(() => new Row()), along = [0, 1, 2, 3].map(() => new Row()), mat = new Row(), part = new Row(), unit = afar ? AFAR : PLACE, along_ = afar ? LONG / 8 : LONG;
   for (const l of [p.opaque, p.cut]) if (l) for (const i of l) at.add(i);
@@ -23,7 +23,7 @@ export function packShape(c: Crate, p: PackedGeo, fine: (mat: number) => boolean
     for (let k = 0; k < 3; k++) { place[k]!.step(Math.round(f[i * 7 + k]! * unit)); face[k]!.step(i8[i * 28 + 12 + k]!); } const m = u16[i * 14 + 12]!; mat.step(m); part.step(u16[i * 14 + 13]!);
     const sharp = fine(m), q = sharp ? FINE : along_; for (let k = 0; k < 2; k++) { const v = f[i * 7 + 4 + k]!; if (!(Math.abs(v * q) < 2 ** 30)) throw new Error(`a corner has ${v} beside it`); along[(sharp ? 2 : 0) + k]!.step(Math.round(v * q)); }
   }
-  c.note({ unit, n: at.order.length, solid: p.opaque?.length ?? 0, cut: p.cut?.length ?? 0, rest: { ...outline(p), n: at.order.length } }).add(at.row, ...place, ...face, mat, part, ...along);
+  c.note({ unit, n: at.order.length, solid: p.opaque?.length ?? 0, cut: p.cut?.length ?? 0, rest: { ...outline(p), n: p.buf.byteLength ? at.order.length : p.n } }).add(at.row, ...place, ...face, mat, part, ...along);
 }
 
 /** `sharp`: which materials have fine numbers beside their corners. `ids`: what the materials are called here, if they were numbered elsewhere. */
