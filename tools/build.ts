@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { BEYOND, PLACES } from '../src/app/places.ts';
 import { SHEETS, sheetWith } from '../src/shared/sheets.ts';
-import { dataPath, marked } from '../src/shared/at.ts';
+import { dataPath, halvesOf, marked } from '../src/shared/at.ts';
 import { atOnce } from '../src/shared/breathe.ts';
 import { belongs, BUNDLES, nameOf, tie } from '../src/shared/bundle.ts';
 import { openColumns, packColumns } from '../src/shared/columns.ts';
@@ -56,7 +56,7 @@ const main = await code('main.js', 'src/main.ts');
 
 // the page: the finished script instead of the one that is made on every load, and what it will ask for first
 const found = (path: string): string | null => { const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: typeof FIRST): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
-  /** The same files of the whole city, which is what a computer shows. */ whole = (l: typeof FIRST): typeof FIRST => l.flatMap(([p, ...more]) => (p === yardFile(0) ? yardsOf(SHEETS.city) : p.startsWith('/data/yards') ? [] : [p]).map((q) => [dataPath(q, SHEETS.city), ...more] as const)),
+  /** The same files of the whole city, which is what a computer shows. */ whole = (l: typeof FIRST): typeof FIRST => l.flatMap(([p, ...more]) => (p === yardFile(0) ? yardsOf(SHEETS.toronto) : p.startsWith('/data/yards') ? [] : p === '/data/rise.json' ? ['/data/land.json'] : [p]).flatMap((q) => halvesOf(q, SHEETS.toronto).map(([f, folder]) => [dataPath(f, SHEETS.toronto, folder), ...more] as const))),
   ahead = [names(FIRST.slice(0, PLAN)), ...[FIRST.slice(0, PLAN), FIRST.slice(PLAN, SOONER), FIRST.slice(SOONER)].map((l) => names(whole(l)))];
 /**
  * main.js itself can get lost or hang, and then nothing of ours is there to ask again (src/shared/ask.ts does that for every other file). So after twenty seconds, or at once when the browser gives up, the page fetches it

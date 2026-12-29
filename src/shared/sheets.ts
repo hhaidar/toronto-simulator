@@ -56,7 +56,7 @@ const page = typeof document !== 'undefined', query = typeof location === 'undef
 const named = query ? query.get('sheet') : (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SHEET;
 /** What a page shows that is not asked for a certain map: everything where there is room for it, else the half with the place it is asked for. Workers and tools are told, or work on downtown. */
 const near: Sheet | undefined = page ? sheetWith(query!.get('place') ?? '') : undefined;
-export const HOME: Sheet = !page ? SHEETS.downtown : near && (LEAN || near.id === 'valley') ? near : LEAN ? SHEETS.downtown : SHEETS.city;
+export const HOME: Sheet = !page ? SHEETS.downtown : LEAN ? near ?? SHEETS.downtown : SHEETS.toronto;
 /** In a worker that builds one part of a joined map: that map, and which part of it this is. The part is then a sheet like any other, in its own metres, but with the files that were cut at the seam. */
 const whole = query && !page ? query.get('of') : null;
 export const WHOLE: Sheet | null = whole ? SHEETS[whole as SheetId] : null, PART: Joined | null = WHOLE?.parts?.find((p) => p.of === named) ?? null;

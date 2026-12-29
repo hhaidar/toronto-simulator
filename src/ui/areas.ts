@@ -10,7 +10,7 @@ import { EAST, SHEET, SHEETS, type Sheet } from '../shared/sheets.ts';
 export const AREAS: readonly Sheet[] = LEAN || SHEET.id === 'downtown' || SHEET.id === 'queenspark' ? [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] : EAST ? [SHEETS.toronto] : [SHEETS.city, SHEETS.valley];
 /** The one this page shows. */
 export const AREA = SHEET;
-/** What a page shows whose address names no map and no place. */ const PLAIN: string = LEAN ? SHEETS.downtown.id : SHEETS.city.id;
+/** What a page shows whose address names no map and no place. */ const PLAIN: string = LEAN ? SHEETS.downtown.id : SHEETS.toronto.id;
 /** Where that part of the city is found. What belongs to a spot of this one stays behind; whatever else stands in the address comes along. `place`: one of its well-known places. */
 export function addressOf(id: string, place = ''): string {
   const u = new URL(location.href); for (const k of ['place', 'x', 'y', 'z', 'yaw', 'pitch', 'level', 'mode']) u.searchParams.delete(k); if (id === PLAIN) u.searchParams.delete('sheet'); else u.searchParams.set('sheet', id); if (place) u.searchParams.set('place', place); u.hash = ''; return u.href;
