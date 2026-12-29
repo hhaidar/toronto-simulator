@@ -14,6 +14,7 @@ import type { EdgeMaps, Renderer, WorldBuffers } from '../render/renderer.ts';
 import groundSrc from '../render/wgsl/ground.wgsl' with { type: 'text' };
 import marksSrc from '../render/wgsl/marks.wgsl' with { type: 'text' };
 import { sheet } from '../shared/dense.ts';
+import { lineFree } from '../shared/line.ts';
 import { rest } from '../shared/breathe.ts';
 import { LEAN } from '../shared/device.ts';
 import { HALVES, unseen } from '../shared/halves.ts';
@@ -62,7 +63,7 @@ export class GroundSquares {
 
   /** The plain sheet under everything that is not here yet, and what stands out of it. */
   async spread(): Promise<void> {
-    const all = this.parts.map((p) => [this.lay(p), unseen(HALVES[p.half]!, whereabouts())] as const); for (const [laid, later] of all) if (later) laid.catch((err: unknown) => console.warn('ground is missing in the distance:', err)); await Promise.all(all.flatMap(([laid, later]) => (later ? [] : [laid])));
+    const all = this.parts.map((p) => { const later = unseen(HALVES[p.half]!, whereabouts()); return [later ? lineFree('sight').then(() => this.lay(p)) : this.lay(p), later] as const; }); for (const [laid, later] of all) if (later) laid.catch((err: unknown) => console.warn('ground is missing in the distance:', err)); await Promise.all(all.flatMap(([laid, later]) => (later ? [] : [laid])));
   }
   private async lay(p: Part): Promise<void> {
     const { laid, ranges, w, land } = await this.opener.far(p.half); await rest(); const h = sheet(land, w, RISE), step = TILE / COARSE, add: pc.MeshInstance[] = [];

@@ -64,10 +64,15 @@ export class Rooms {
   }
   /** With the pictures for the distance, once all of them have arrived. `deep`: the nearest ones will be shown in depth. */
   static async load(waiting: Promise<Packer>, list: Promise<RoomsFile | null>, deep = true): Promise<Rooms> {
-    const [pack, known] = await Promise.all([waiting, list]), file: RoomsFile = known ?? { far: [], order: [...ROOM_ORDER], rooms: {} }, r = new Rooms(pack, file, known && deep ? (pack.compressed ? 14 : 5) : 0), n = FAR.cols * FAR.rows, S = 1 / (1 << pack.reduction); tellSizes(file);
-    if (!pack.light && (await r.farLater(file.far.map((f) => DIR + f), n))) { if (!r.known) pack.share(r.key, r.far); return r; } if (r.known) return r;
-    await pack.each(file.far.map((f) => DIR + f), (src, k) => { for (let i = 0; i < n && k * n + i < file.order.length; i++) { const c = i % FAR.cols, q = Math.floor(i / FAR.cols); pack.colour(src, [c * FAR.w * S, q * FAR.h * S, FAR.w * S, FAR.h * S], r.far, k * n + i, [(FAR.cols * FAR.w + c * FAR.share[0]) * S, q * FAR.share[1] * S, FAR.share[0] * S, FAR.share[1] * S], pack.compressed || pack.light ? 0 : 1); } });
-    pack.share(r.key, r.far, file.far.flatMap((f) => (cutOf(DIR + f) ?? []).filter((u): u is string => !!u))); return r;
+    const [pack, known] = await Promise.all([waiting, list]), file: RoomsFile = known ?? { far: [], order: [...ROOM_ORDER], rooms: {} }, r = new Rooms(pack, file, known && deep ? (pack.compressed ? 14 : 5) : 0), n = FAR.cols * FAR.rows, sheets = file.far.map((f) => DIR + f); tellSizes(file);
+    const quick = pack.light ? null : r.farLater(sheets, n), done = pack.later((async () => { if (await quick) { if (!r.known) pack.share(r.key, r.far); } else if (!r.known) await r.farNow(sheets, n); })());
+    if (pack.light || !sheets.every(smallOf)) await done; return r; // (small copies: nobody waits for them until somebody looks)
+  }
+  /** The sheets as they are. */
+  private async farNow(sheets: readonly string[], n: number): Promise<void> {
+    const { pack, file } = this, S = 1 / (1 << pack.reduction);
+    await pack.each(sheets, (src, k) => { for (let i = 0; i < n && k * n + i < file.order.length; i++) { const c = i % FAR.cols, q = Math.floor(i / FAR.cols); pack.colour(src, [c * FAR.w * S, q * FAR.h * S, FAR.w * S, FAR.h * S], this.far, k * n + i, [(FAR.cols * FAR.w + c * FAR.share[0]) * S, q * FAR.share[1] * S, FAR.share[0] * S, FAR.share[1] * S], pack.compressed || pack.light ? 0 : 1); } });
+    pack.share(this.key, this.far, sheets.flatMap((f) => (cutOf(f) ?? []).filter((u): u is string => !!u)));
   }
   /** Starts from small copies of the sheets; the large pictures follow room by room, those around the visitor first (render/late.ts). False if there are no small copies. */
   private async farLater(sheets: string[], n: number): Promise<boolean> {

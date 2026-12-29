@@ -8,6 +8,7 @@ import { fetchWoods, lifted } from '../../world/woods.ts';
 import { whereabouts } from '../late.ts';
 import { ask } from '../../shared/ask.ts';
 import { rest } from '../../shared/breathe.ts';
+import { lineFree } from '../../shared/line.ts';
 import * as pc from 'playcanvas';
 import { LAKE_Y } from '../../shared/geo-ref.ts';
 import type { EnvState } from '../../shared/env.ts';
@@ -78,7 +79,7 @@ export class Land {
     await rest(); if (town) { this.homes = new Homes(device, town, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map }); this.parts.push(this.homes.mesh); }
     await rest(); if (town && lines) this.parts.push((this.ways = new Ways(device, lines, LAND_Y, { ...plan, frame: r.frame.buffer, leafNoise: this.noise, skyMap: r.sky.map })).mesh);
     await rest(); if (VALLEY) lifted(maps); this.wood = new Wood(device, maps, r.frame.buffer, this.noise); this.parts.push(this.wood.plain, this.wood.near);
-    const woods = VALLEY ? this.plant() : null; if (woods && !unseen(HALVES.at(-1)!, whereabouts())) await woods;
+    if (VALLEY) { if (unseen(HALVES.at(-1)!, whereabouts())) void lineFree('sight').then(() => this.plant()).catch((e) => { console.warn('no woods in the valley:', e); }); else await this.plant(); }
     await rest(); this.works = new Works(device, file, LAND_Y, { frame: r.frame.buffer, leafNoise: this.noise }, maps.lamps); this.parts.push(...this.works.parts);
     await rest(); if (DOWNTOWN) { this.boats = new Boats(device, { frame: r.frame.buffer, leafNoise: this.noise }, this.sea, this.wakes, this.calm); this.parts.push(...this.boats.parts); } // (their courses run between its quays)
     r.gLayer.addMeshInstances(this.parts, true);

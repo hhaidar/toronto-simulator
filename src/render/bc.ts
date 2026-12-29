@@ -18,6 +18,8 @@ const USES: Record<Entry, number[]> = { picture: [0, 1, 3], bc7: [0, 1, 2], astc
 /** x, y, width, height in the source picture, pixels. */
 export type Region = readonly [number, number, number, number];
 /** Jobs that are handed over at once, at most. */ const JOBS = 256; /** Pixels that go over to the chip in one piece, about. */ const STRIP = 1 << 20;
+/** Pictures for the layers of one texture. `data` = no colours but numbers; `small` ones do not wait for a place; `blank`: colour of those that are missing, as bytes; `over` = these are small copies: the texture is that many levels larger, and what is above them is only an enlargement. */
+export interface Sheets { wrap?: boolean; aniso?: number; small?: boolean; blank?: readonly number[]; data?: boolean; over?: number }
 export const levelsOf = (w: number, h: number): number => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 export class Packer {
@@ -60,11 +62,17 @@ export class Packer {
   private readonly lines: Promise<unknown>[] = [];
   /** All files that were asked for until now are here, though not yet all on the chip. */
   arrived(): Promise<unknown> { return Promise.all(this.lines); }
+  private readonly fills: Promise<unknown>[] = [];
+  /** Everything that was asked for until now is in its texture, or will never be. */
+  filled(): Promise<unknown> { return Promise.all(this.fills); }
+  /** Work on a texture that nobody waits for before somebody looks. */
+  later<T>(job: Promise<T>): Promise<T> { this.fills.push(job.catch((err: unknown) => console.warn('a picture stays empty:', err))); return job; }
   /**
    * One picture after the other, straight from the line: `use` gets each one decoded, and it is closed afterwards. `small` ones do not wait for a place, but six at most lie in memory. A list takes its
    * places in its own order, so whoever holds one can always go on. False if a picture was missing; the others are used all the same.
    */
-  async each(paths: readonly string[], use: (src: GPUTexture, i: number, w: number, h: number) => void, isSmall = false): Promise<boolean> {
+  each(paths: readonly string[], use: (src: GPUTexture, i: number, w: number, h: number) => void, isSmall = false): Promise<boolean> { return this.later(this.one(paths, use, isSmall)); }
+  private async one(paths: readonly string[], use: (src: GPUTexture, i: number, w: number, h: number) => void, isSmall: boolean): Promise<boolean> {
     const shift = this.reduction, sources = shift === 2 ? paths.map(smallOf) : [];
     const small = isSmall && !this.light, files = paths.map(async (path, i) => { const p = sources[i] ?? path; const b = await unpacked(p); if (b) return b; if (!this.light) await lineFree(); try { const r = await ask(at(p)); return r.ok ? await r.blob() : null; } catch { return null; } }), next: Promise<ImageBitmap | null>[] = [], leave = () => { if (!small) this.leave(); }; let asked = 0, all = true, sent = 0, before: Promise<unknown> = Promise.resolve(); this.lines.push(Promise.all(files).then(() => {}));
     const read = (i: number): Promise<ImageBitmap | null> => {
@@ -82,11 +90,15 @@ export class Packer {
   private async surely(job: () => Promise<void>): Promise<boolean> {
     for (let k = 0; ; k++) try { await job(); return true; } catch (err) { this.enc = undefined; this.asked = 0; if (k === 4) { console.warn(`${String((err as Error)?.stack ?? err)} (page: ${(performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type})`); return false; } await this.gpu.queue.onSubmittedWorkDone().catch(() => {}); if (this.gone) await this.stopped(); if (k) await new Promise((r) => setTimeout(r, 100 * k)); }
   }
-  /** Like `pictures`, with `each`. Null if one is missing, unless `blank` says which colour it gets instead, as bytes. `data` = no colours but numbers. `over` = these are small copies:
-   * the texture is that many levels larger, and what is above them is only an enlargement. */
-  async stream(name: string, paths: readonly string[], o: { wrap?: boolean; aniso?: number; small?: boolean; blank?: readonly number[]; data?: boolean; over?: number } = {}): Promise<pc.Texture | null> {
-    let t: pc.Texture | undefined; const { over = 0 } = o, kind = o.data ? 'data' : 'colour', here = new Set<number>(), all = await this.each(paths, (src, i, w, h) => { t ??= this.array(name, w << over, h << over, paths.length, levelsOf(w << over, h << over), kind, o); if (over || o.data) this.whole(src, t, i, over); else this.colour(src, [0, 0, w, h], t, i); here.add(i); }, o.small); if (!all && o.blank) { t ??= this.array(name, 4, 4, paths.length, levelsOf(4, 4), kind, o); for (let i = 0; i < paths.length; i++) if (!here.has(i)) { const { width: w, height: h } = t, s = this.plain(o.blank, w, h); this.whole(s, t, i, 0); this.flush(s); } }
-    if ((all || o.blank) && t) return t; t?.destroy(); return null;
+  /** Like `pictures`, with `each`. Null if one is missing, unless there is a colour for it. */
+  async stream(name: string, paths: readonly string[], o: Sheets = {}): Promise<pc.Texture | null> {
+    let t: pc.Texture | undefined; const all = await this.fill((w, h) => (t ??= this.array(name, w, h, paths.length, levelsOf(w, h), o.data ? 'data' : 'colour', o)), paths, o); if ((all || o.blank) && t) return t; t?.destroy(); return null;
+  }
+  /** The same for whoever knows how large they are: the texture is there at once, and its pictures come into it one after the other. */
+  begin(name: string, paths: readonly string[], [w, h]: readonly [w: number, h: number], o: Sheets = {}): { texture: pc.Texture; done: Promise<boolean> } { const texture = this.array(name, w, h, paths.length, levelsOf(w, h), o.data ? 'data' : 'colour', o); return { texture, done: this.later(this.fill(() => texture, paths, { blank: [0, 0, 0, 0], ...o })) }; }
+  private async fill(texture: (w: number, h: number) => pc.Texture, paths: readonly string[], { over = 0, data, small, blank }: Sheets): Promise<boolean> {
+    const here = new Set<number>(), all = await this.each(paths, (src, i, w, h) => { const t = texture(w << over, h << over); if (over || data) this.whole(src, t, i, over); else this.colour(src, [0, 0, w, h], t, i); here.add(i); }, small);
+    if (!all && blank) { const t = texture(4, 4), { width: w, height: h } = t; for (let i = 0; i < paths.length; i++) if (!here.has(i)) { const s = this.plain(blank, w, h); this.whole(s, t, i, 0); this.flush(s); } } return all;
   }
   /** A sheet that is level `over` of one layer; the levels above it are enlarged, those below it are made as ever. */
   private whole(src: GPUTexture, dst: pc.Texture, layer: number, over: number): void {

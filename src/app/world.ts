@@ -19,7 +19,7 @@ import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
 import type { Cards } from '../render/cards.ts';
 import { passed } from '../shared/steps.ts';
-import { PLANTED, raysOf, SIGNS, STREETS } from '../world/ready.ts';
+import { PLANTED, raysOf, READY, SIGNS, STREETS } from '../world/ready.ts';
 import { waterSeen } from '../render/water/index.ts';
 import { Packer } from '../render/bc.ts';
 import { Renderer, type WorldBuffers } from '../render/renderer.ts';
@@ -69,7 +69,7 @@ import { buildFronts, SHOP_BYTES } from '../world/fronts.ts';
 import { lobbyRecords, paneLobbies } from '../world/lobbies.ts';
 import { Passengers } from '../world/passengers.ts';
 import { listRooms, Rooms } from '../world/rooms.ts';
-import { applyTexInfo, arrayTexture, imageTexture, loadCityTextures } from '../world/textures.ts';
+import { applyTexInfo, arrayTexture, imageTexture, loadCityTextures, textureOf } from '../world/textures.ts';
 import type { PedState, VehicleState } from '../sim/types.ts';
 import { Collider } from './collide.ts';
 import { fetchMetro, Metro, metroAll } from './metro.ts';
@@ -131,7 +131,7 @@ import { chooseTree } from '../models/trees/choose.ts';
 import { FarTrees, TREE_REACH, type Grown, type Standing, TREE_SHADE } from '../world/fartrees.ts';
 import { readying } from '../world/streets-ready.ts';
 import { LeafFall } from '../world/leaffall.ts';
-import { at } from '../shared/at.ts';
+import { at, sizeOf } from '../shared/at.ts';
 import { lineFree } from '../shared/line.ts';
 import { alive } from '../shared/pulse.ts';
 import { fetchLines, fetchPacked } from '../shared/lines.ts';
@@ -221,7 +221,7 @@ export class World {
     }
     const map = surveyMap(mod.SEED, data.then((d) => d.streets)), plantP = LEAN ? null : PLANTED ? readyPlants(siteP.ready!.opener) : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
-    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(siteP.ready?.opener ?? null), signP = hangSigns(siteP.rings, packP, siteP.ready?.opener ?? null), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
+    const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(siteP.ready?.opener ?? null), signP = hangSigns(siteP.rings, packP, siteP.ready?.opener ?? null), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = lineFree('stands').then(fetchHomes), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => lineFree(READY ? 'stands' : 'plan').then(() => mod.fetchLand())); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP, siteP.ready?.near, signP.then((s) => s?.arrived)]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
     void here.then((p) => late.start(p));
     const { buildings, streets } = await data; if (waterSeen(streets, whereabouts())) soon('WaterLight'); this.buildings = buildings; this.streets = streets; const line = await metroP; if (line) this.metro = new Metro(line, mod.SEED);
@@ -249,7 +249,7 @@ export class World {
     await step(0.4, 'Furnishing the sidewalks', 'city');
     const { props, shut } = await (propsP ?? mod.props().then((props) => ({ props, shut: null })));
     await step(0.46, 'Loading materials', 'props'); if (LEAN) sweep(); // (what the cutting and laying has left; the pictures that come next need the room)
-    const pack = await packP, tex = await texP, rooms = await listP; this.rooms = await roomP; const leaves = (await leafP)!, sign = await signP, screenPage = (await screenP)[0]; if (sign) adoptSigns(sign); if (LEAN) await furniture(); else await furnished; const { patios } = this; applyFloors(this.city.walls, this.extras?.file.floors ?? []);
+    const pack = await packP, tex = await texP, rooms = await listP; this.rooms = await roomP; const leaves = (await leafP)!, sign = await signP; if (sign) adoptSigns(sign); if (LEAN) await furniture(); else await furnished; const { patios } = this; applyFloors(this.city.walls, this.extras?.file.floors ?? []);
     await step(0.62, 'Growing the trees', 'textures');
     const trees = adoptTrees(await treeP), vehicles = adoptFleet(await fleetP);
     await step(0.7, 'Tracing the light', 'trees'); // (what light can hit is still being sorted: until then the lamps are hung)
@@ -261,7 +261,7 @@ export class World {
     for (const { d, b } of marks) lights.add(b.lights, d.x, 0, d.z, d.yaw);
     below.addLights(lights); this.metro?.light(lights);
     boards.addLights(lights); this.extras?.addLights(lights, homes); for (const [x, z, yaw] of parking?.lamps ?? []) lights.add(props.park_lamp?.lights, x, CURB_H, z, yaw);
-    await rest(); const screens = imageTexture(device, 'screens', screenPage ?? (await createImageBitmap(new ImageData(4, 4))), true); // (not packed: every colour channel holds a lettering of its own)
+    await rest(); const lettering = sizeOf('/textures/screens.webp'), page = screenP.then((l) => l[0] ?? null), later = lettering && textureOf(device, 'screens', lettering, page, true), screens = later?.texture ?? imageTexture(device, 'screens', (await page) ?? (await createImageBitmap(new ImageData(4, 4))), true); if (later) void pack.later(later.done); // (not packed: every colour channel holds a lettering of its own)
     const buf = (b: ArrayBuffer) => storage(device, new Uint8Array(b)), lampMap = await lights.bake(device).finally(() => passed('lamps')), fronts = buildFronts(this.city.shops, rooms, sign?.glazing ?? null), stickers = storage(device, fronts.stickers), records = new Uint8Array((this.city.shops.length + this.city.lobbies.length) * SHOP_BYTES + SHOP_BYTES);
     await rest(); records.set(new Uint8Array(fronts.shops, 0, this.city.shops.length * SHOP_BYTES)); records.set(new Uint8Array(lobbyRecords(this.city.lobbies, rooms)), this.city.shops.length * SHOP_BYTES);
     await step(0.76, 'Hanging the sky', 'lamps'); const bvh = await siteP.rays, blocks = ready ? new RayBlocks(device, HALVES.map(raysOf), GroundSquares.room(plots.map((p) => p.head!))) : null; passed('rays'); await step(0.8, 'Hanging the sky', 'bvh');
@@ -307,7 +307,7 @@ export class World {
     const lamps = (wooden: boolean): Promise<void> => each(streets.lamps, ([x, z, yaw, kind], i) => { if (!!this.extras?.hasLamp(i) === wooden) put(lampKind[kind] ?? 'lamp_cobra', x, this.feet(x, z), z, yaw); }); await lamps(false);
     for (const [x, y, z, yaw] of express.lamps) if (!inValley(x, z)) put('lamp_cobra', x, y, z, yaw); for (const [x, z, yaw] of quay) put('park_lamp', x, CURB_H, z, yaw);
     await rest(); this.signalSlots = streets.signals.map(([x, z, yaw, node, edge, arm = 2]) => ({ slot: put(['signal_pole', 'signal_short', 'signal_mast'][arm] ?? 'signal_mast', x, this.feet(x, z), z, yaw), node, edge })).filter((q) => q.slot >= 0);
-    await rest(); const cloth = new FlagList(); for (const { d, b } of marks) cloth.add(b.flags, d.x, 0, d.z, d.yaw); for (const p of flagpoles(streets)) { const y = p.y ?? this.feet(p.x, p.z); put('flagpole', p.x, y, p.z, p.yaw, p.size); if (p.flag) cloth.add([p.flag], p.x, y, p.z, 0); } for (const q of roof.items) if (q.id === 'helipad') cloth.add([sockOf(q.s ?? 1)], q.x, q.y, q.z, q.yaw); const banner = (await flagP)[0] ?? null; await rest(); this.flags = new Flags(device, r, cloth, pack, banner); await rest();
+    await rest(); const cloth = new FlagList(); for (const { d, b } of marks) cloth.add(b.flags, d.x, 0, d.z, d.yaw); for (const p of flagpoles(streets)) { const y = p.y ?? this.feet(p.x, p.z); put('flagpole', p.x, y, p.z, p.yaw, p.size); if (p.flag) cloth.add([p.flag], p.x, y, p.z, 0); } for (const q of roof.items) if (q.id === 'helipad') cloth.add([sockOf(q.s ?? 1)], q.x, q.y, q.z, q.yaw); await rest(); this.flags = new Flags(device, r, cloth, pack, flagP.then((l) => l[0] ?? null)); await rest();
     const lit = streets.walkEdges.filter((e) => e.kind === 1 && (e.node ?? -1) >= 0 && e.edge !== undefined);
     const cranes = new Cranes(buildings.buildings, streets.furniture.flatMap(([id, x, z]) => (id === 'tower_crane' ? [[x, z] as const] : [])));
     for (const [kind, x, z, yaw, look] of streets.furniture) { await rest(); const id = kind === 'bin' ? BIN_LOOKS[look ?? 0] ?? kind : kind === 'bench' && look ? 'quay_bench' : kind; if (id === 'manhole' || id === 'pigeon' || id === 'gull' || id === 'food_truck' || id === 'hotdog_cart' || id === 'flagpole' || (patios && id.startsWith('patio_'))) continue; if (id === 'tower_crane') { const own = rand(x, z); obj.place(propModel(id), { x, y: this.feet(x, z), z, ...cranes.swing(x, z, yaw, own), seed: own }); this.collider.circle(x, z, props[id]?.solid ?? 0); continue; } const mark = this.collider.mark(), slot = put(id, x, this.feet(x, z), z, yaw); if (id === 'bike_share' || id === 'bike_ebike') this.dock(slot, id === 'bike_ebike', x, z, yaw, mark); if (id.startsWith('patio_') && !this.seasonal.some((q) => q.model === propModel(id))) this.seasonal.push({ model: propModel(id), evergreen: false }); if (id === 'signal_ped' && slot >= 0) this.pedSignals.push({ slot, ...this.crossingAt(lit, x, z, yaw) }); }
@@ -367,9 +367,10 @@ export class World {
     // A function that was made here and lives on, such as r.onTargets, keeps every name of this one alive, and with them a second city: so these are emptied
     for (const { b } of marks) Object.assign(b, { geo: null, far: null, pieces: [], panes: undefined, shelf: undefined }); marks.length = 0; for (const t of [...tops, ...express.parts, ...site.tiles, ...(sign?.tiles ?? [])]) t.lods = []; for (const tr of trees) tr.wood = tr.leaves = []; for (const k of Object.keys(site)) delete (site as unknown as Record<string, unknown>)[k]; wb.heights = new Float32Array(0);
     await laidOut; await sorted; this.setSeason(Season.Summer); this.unload(); if (LEAN) for (const id in props) props[id as PropId]!.lods = [];
-    pack.rest(); await step(0.93, 'Switching on the lights', 'objects'); if (LEAN) sweep();
+    this.pictured = pack.filled().then(() => { pack.rest(); passed('pictures'); }); await step(0.93, 'Switching on the lights', 'objects'); if (LEAN) { await this.pictured; sweep(); }
   }
 
+  /** All pictures of the first view are in their textures; until then these are empty. */ pictured: Promise<unknown> = Promise.resolve();
   /** Names and places of all landmarks. */ plans: readonly Plan[] = [];
   /** The landmarks that were built here, by parts of the map, for `openStairs`. */ private standing: Seen[][] = [];
   /** Lets the visitor onto the stairs and terraces of the landmarks. Until then, and if it fails, their outlines keep everybody out. */

@@ -20,7 +20,8 @@ import { yardsOf } from '../src/world/yards.ts';
 import { bundle } from './lib/bundle.ts';
 import { densePeople } from './lib/person.ts';
 import { readyParts } from './lib/ready.ts';
-import { ROOMS, roomsOf, smallCopy, SQUARES, squaresOf, TWICE } from './lib/small.ts';
+import sharp from 'sharp';
+import { ROOMS, roomsOf, SIZED, smallCopy, SQUARES, squaresOf, TWICE } from './lib/small.ts';
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'dist'), PUB = join(ROOT, 'public');
 /** Inputs of `bun run textures:pack` and of the sign atlas; the app never asks for them. */
@@ -41,6 +42,9 @@ for (const f of Object.keys(files).filter((f) => /^data\/.*\.json$/.test(f) && s
 // people at half the size (src/world/people-pack.ts), the finest shapes on their own
 { const dir = 'assets/people/'; for (const [bin, b] of densePeople(complete(JSON.parse(readFileSync(join(PUB, dir, 'people.json'), 'utf8')) as PeopleManifest), (f) => readFileSync(join(PUB, dir, f)))) { const name = dir + bin; if (files[name]) rmSync(join(OUT, marked(name, files[name]!))); files[name] = mark(b); await Bun.write(join(OUT, marked(name, files[name]!)), b); } }
 await Promise.all(Object.keys(files).filter((f) => TWICE.test(f)).map(async (f) => { const small = await smallCopy(join(PUB, f), files[f]!), name = `small/${f}`; files[name] = mark(small); await Bun.write(join(OUT, marked(name, files[name]!)), small); }));
+// how large the pictures are of which textures are made before they arrive (sizeOf in src/shared/at.ts): one size for a whole folder where all of its pictures share it
+{ const sizes = new Map<string, string>(), folders = new Map<string, Set<string>>(); for (const f of Object.keys(files).filter((f) => SIZED.test(f)).sort()) { const { width, height } = await sharp(join(PUB, f)).metadata(), s = `${width}x${height}`, dir = f.replace(/[^/]+$/, ''); sizes.set(f, s); folders.set(dir, (folders.get(dir) ?? new Set()).add(s)); }
+  files.sizes = [...new Set([...sizes].map(([f, s]) => { const dir = f.replace(/[^/]+$/, ''); return `${folders.get(dir)!.size === 1 ? dir : f} ${s}`; }))].join(); }
 // pages that are asked for in pieces: one mark for all pieces of a page, and behind it, a bit for each, which of them there are (cutOf in src/shared/at.ts)
 for (const f of Object.keys(files).filter((f) => SQUARES.test(f) || ROOMS.test(f)).sort()) {
   const all = await (ROOMS.test(f) ? roomsOf : squaresOf)(join(PUB, f), files[f]!), name = `cut/${f}`, own = mark(all.map((b) => (b ? mark(b) : '-')).join()), has = Array.from({ length: Math.ceil(all.length / 4) }, (_, k) => [0, 1, 2, 3].reduce((n, i) => n | (all[k * 4 + i] ? 1 << i : 0), 0).toString(16)).join('');
@@ -60,7 +64,7 @@ const main = await code('main.js', 'src/main.ts');
 // the page: the finished script instead of the one that is made on every load, and what it will ask for first
 type Files = ReturnType<typeof firstFiles>[0]; const found = (path: string): string | null => { const own = /^\/(ready\/[^/]+)\/(.+)$/.exec(path); if (own) return files[own[1]!] ? `f/${own[1]}/${files[own[1]!]!.slice(0, 8)}/${own[2]}` : null; const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: Files): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
   /** The same files of the whole city, which is what a computer shows. */ whole = (l: Files): Files => l.flatMap(([p, ...more]) => (p === '/data/rise.json' ? ['/data/land.json'] : [p]).flatMap((q) => halvesOf(q, SHEETS.toronto).map(([f, folder]) => [dataPath(f, SHEETS.toronto, folder), ...more] as const))),
-  lists = firstFiles(true, yardsOf(SHEETS.toronto), true), ahead = [names(lists[0]), names(whole([...lists[0], ...lists[1]])), names(whole(lists[2]))];
+  lists = firstFiles(true, yardsOf(SHEETS.toronto), true, false), ahead = [names(lists[0]), names(whole([...lists[0], ...lists[1]])), ...lists.slice(2, 4).map((l) => names(whole(l)))];
 /**
  * main.js itself can get lost or hang, and then nothing of ours is there to ask again (src/shared/ask.ts does that for every other file). So after twenty seconds, or at once when the browser gives up, the page fetches it
  * by itself, over another connection, and begins anew as soon as it lies in the browser's cache: three times at most, then it says so.
@@ -72,7 +76,7 @@ halt=new AbortController();wait(8);fetch('./${main}',{cache:'reload',credentials
 wait(20);`;
 /** As soon as main.js is here, and while it is being read: the line would be idle. Phones only ask for the plan, that of downtown; and nobody who names a map. */
 const beyond = BEYOND.map((p) => p.id).join('|'), lost = [...PLACES, ...BEYOND].filter((p) => (p.sheet ?? SHEETS.downtown.id) !== (sheetWith(p.id) ?? SHEETS.downtown).id); if (lost.length) { console.error(`src/shared/sheets.ts does not name ${lost.map((p) => p.id).join(', ')} among the places of their sheet`); process.exit(1); }
-const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[half,soon,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l,n=99,i=0)=>{const next=()=>i<l.length?fetch(l[i++]).then((r)=>r.blob()).catch(()=>{}).then(next):0;return Promise.all(Array.from({length:Math.min(n,l.length)},next))};if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q)){if(!/[?&]place=(${beyond})(&|$)/.test(q))get(half)}else get(soon).then(()=>get(map,6))}}</script>`;
+const next = `<script>${guard}const ahead=()=>{come();const q=location.search,[half,soon,base,map]=${JSON.stringify(ahead)};if(!/[?&]sheet=/.test(q)){const get=(l,n=99,i=0)=>{const next=()=>i<l.length?fetch(l[i++]).then((r)=>r.blob()).catch(()=>{}).then(next):0;return Promise.all(Array.from({length:Math.min(n,l.length)},next))};if(matchMedia('(pointer: coarse)').matches||/[?&]device=/.test(q)){if(!/[?&]place=(${beyond})(&|$)/.test(q))get(half)}else get(soon).then(()=>get(base)).then(()=>get(map,6))}}</script>`;
 const early = soon.map((f) => `<link rel="preload" as="fetch" crossorigin href="./${f}">`), page = readFileSync(join(ROOT, 'index.html'), 'utf8'), start = /const q = location\.search;\s*import\('\.\/main\.js' \+ q\);/;
 if (!start.test(page)) { console.error('index.html does not start main.js the way tools/build.ts expects'); process.exit(1); }
 await Bun.write(join(OUT, 'index.html'), page.replace(start, `import('./${main}').then(come,lost);`).replace('</head>', `${next}\n<link rel="modulepreload" href="./${main}" onload="ahead()">\n${early.join('\n')}\n</head>`));

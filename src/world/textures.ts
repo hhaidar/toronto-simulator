@@ -35,6 +35,12 @@ export function imageTexture(device: pc.GraphicsDevice, name: string, img: Image
   } as any));
 }
 
+/** The same as soon as it is known how large it will be: empty, until `img` is here. */
+export function textureOf(device: pc.GraphicsDevice, name: string, [width, height]: readonly [number, number], img: Promise<ImageBitmap | null>, srgb: boolean): { texture: pc.Texture; done: Promise<void> } {
+  const texture = new pc.Texture(device, { name, width, height, format: srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, anisotropy: 4 } as any);
+  return { texture, done: img.then((q) => { if (!q) return; texture.setSource(q as any); letGo(texture); }) };
+}
+
 export interface CityTextures { pbrA: pc.Texture; pbrB: pc.Texture; manifest: TextureManifest }
 
 const pages = (kind: 'a' | 'b'): string[] => TEX_LAYERS.map((n) => `/textures/pack/${n}_${kind}.webp`);

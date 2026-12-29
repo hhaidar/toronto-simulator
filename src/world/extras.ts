@@ -18,6 +18,7 @@ import { LAND_PATH, LAND_PHONE } from '../shared/rise.ts';
 import { Season } from '../shared/env.ts';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
+import { lineFree } from '../shared/line.ts';
 import { STREETS } from './ready.ts';
 import { ROOMY, type Bin } from '../sim/den.ts';
 import { MAX_LIGHTS } from './lights.ts';
@@ -67,7 +68,7 @@ const LIGHT_SLOTS = MAX_LIGHTS - 96;
 const run = (early: (e: EarlyExtras) => void): Promise<PackedThings> => inTurn(() => new Promise((ok, fail) => {
   const w = hire(at('/workers/extras.js'), { type: 'module' }), streets = STREETS && new URL(`${STREETS}base.bin`, document.baseURI).href, end = () => w.terminate();
   w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: PackedThings; error?: string }>) => { if (data.early) { early(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
-  w.onerror = (e) => { end(); fail(new Error(`things worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, land: LEAN ? LAND_PHONE : LAND_PATH, streets });
+  w.onerror = (e) => { end(); fail(new Error(`things worker: ${e.message}`)); }; void lineFree('stands').then(() => w.postMessage({ page: document.baseURI, land: LEAN ? LAND_PHONE : LAND_PATH, streets }));
 }));
 const without = (what: string) => (err: unknown): null => { console.warn(`${what} left out:`, err); return null; };
 /** Takes over what a worker built, with its materials. */
@@ -101,7 +102,7 @@ export class Extras {
 
   /** Starts right away and is done as soon as it is known what stands where; `place` waits for the rest. Null when there is nothing to show. */
   static async load(pack: Promise<Packer>, late: Late): Promise<Extras | null> {
-    const gardens = inTurn(() => Gardens.open()).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: [`/textures/${ART_PAGE}.webp`], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
+    const gardens = inTurn(() => lineFree('stands').then(() => Gardens.open())).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: [`/textures/${ART_PAGE}.webp`], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
     return new Promise((ok) => { const things: Promise<PackedThings | null> = run((early) => ok(new Extras(early, { things, gardens, art, market, dirt }))).then(away).catch((err: unknown) => { ok(null); return without('wires, bins and the like were')(err); }); });
   }
 

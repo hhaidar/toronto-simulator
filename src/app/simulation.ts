@@ -19,6 +19,7 @@ import { createSoundscape, type SoundLike } from './sound.ts';
 import { sceneAhead } from '../render/ahead.ts';
 import { standAt } from '../render/late.ts';
 import { inSight } from '../shared/line.ts';
+import { AFAR } from '../shared/halves.ts';
 import { passed } from '../shared/steps.ts';
 import type { Visitor } from '../sim/metro-trains.ts';
 import { Pad } from './pad.ts';
@@ -81,12 +82,12 @@ export class Simulation implements SimApi {
     this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
       const who: Visitor = { get x() { return p.x; }, get z() { return p.z; }, get feet() { return p.feet; }, get aboard() { return p.aboard; }, put: (x, y, z) => { p.set(x, y, z); w.renderer.cut(0.4); }, nudge: (x, z) => p.nudge(x, z) }; if (w.metro) w.metro.who = () => (p.mode === 'walk' ? who : null); }
-    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z, READY ? 1500 : 0); passed('near shapes'); this.sound = createSoundscape(); this.sound?.setVolume(waiting() ? 0 : this.state.volume);
+    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z, READY ? AFAR : 0); passed('near shapes'); this.sound = createSoundscape(); this.sound?.setVolume(waiting() ? 0 : this.state.volume);
     const app = this.engine.app; (this.engine.device.gpuProfiler as { enabled: boolean }).enabled = true;
     // one step of the world decides what there is to draw; then everything waits until the programs for it are compiled
     { const p = this.player, cam = this.engine.camera; p.apply(cam); const c = cam.getPosition(); w.sim?.dose(...this.crowding.dose, false); await w.people(this.director.env, { x: c.x, y: c.y, z: c.z, yaw: p.yaw, pitch: p.pitch, walking: p.mode === 'walk' }); passed('streets filled'); }
     let early = true; app.on('update', (dt: number) => { if (early && this.frames) this.hud?.frame(); else this.frame(dt); });
-    app.autoRender = false; const first = new Promise<void>((done) => { app.once('frameend', () => done()); }); app.start(); await first; passed('one frame'); await Promise.all([sceneAhead(app, this.engine.camera.camera!, (f) => { this.state.loading = 0.93 + 0.06 * f; }), this.engine.compiled()]); passed('programs');
+    app.autoRender = false; const first = new Promise<void>((done) => { app.once('frameend', () => done()); }); app.start(); await first; passed('one frame'); await Promise.all([sceneAhead(app, this.engine.camera.camera!, (f) => { this.state.loading = 0.93 + 0.06 * f; }), this.engine.compiled()]); passed('programs'); await w.pictured;
     app.autoRender = true; await new Promise<void>((done) => { app.once('frameend', () => done()); }); early = false; this.frames = 0;
     // give clouds and exposure a moment to settle before anybody sees them, and on a first visit the picture settings too, unless this machine draws them with ease
     await new Promise<void>((done) => { const wait = () => (this.frames > (this.known || this.fixedScale || this.quality.eased ? 11 : 36) && !this.world.metro?.busy ? done() : requestAnimationFrame(wait)); wait(); });

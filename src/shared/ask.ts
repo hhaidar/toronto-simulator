@@ -72,7 +72,9 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
   }, { highWaterMark: 0 });
   return new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers });
 }
-/** Only so that the browser has it. */
-export const askAhead = async (url: string): Promise<void> => { const r = await ask(url); await r.body?.pipeTo(new WritableStream()); };
+/** Only so that the browser has it. `told` hears how many bytes are still to come, as far as the host has said how large the file is, and 0 at the end. */
+export const askAhead = async (url: string, told?: (rest: number) => void): Promise<void> => {
+  try { const r = await ask(url); let rest = Number(r.headers.get('content-length') ?? 0) || Infinity; told?.(rest); await r.body?.pipeTo(new WritableStream({ write(b: Uint8Array) { rest -= b.length; told?.(Math.max(1, rest)); } })); } finally { told?.(0); }
+};
 /** The same for many, in this order: the line is shared by all that is on its way, so there are never more than `most` at a time. */
-export async function askInTurn(urls: readonly string[], most = 8, each: () => void = () => {}): Promise<void> { let i = 0; const next = async (): Promise<void> => { while (i < urls.length) { await askAhead(urls[i++]!).catch(() => {}); each(); } }; await Promise.all(Array.from({ length: Math.min(most, urls.length) }, next)); }
+export async function askInTurn(urls: readonly string[], most = 8, told?: (url: string, rest: number) => void): Promise<void> { let i = 0; const next = async (): Promise<void> => { while (i < urls.length) { const url = urls[i++]!; await askAhead(url, told && ((n) => told(url, n))).catch(() => {}); } }; await Promise.all(Array.from({ length: Math.min(most, urls.length) }, next)); }

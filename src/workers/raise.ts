@@ -27,6 +27,7 @@ import { roofItems } from '../world/rooftops.ts';
 import { shifted } from '../world/shifted.ts';
 import { buildTrim } from '../world/trim-boxes.ts';
 import { fetchReady } from '../world/ready-fetch.ts';
+import { AFAR } from '../shared/halves.ts';
 import type { PackedRays, PackedSite, PackedTop } from './site.ts';
 
 type Told = { rings: number[][] } | { site: PackedSite; head: Head } | { top: PackedTop } | { rays: PackedRays } | { /** the walls and roofs, cut to the land */ chunks: CityMesh[] }; type Tell = (m: Told, t: Transferable[]) => void;
@@ -37,7 +38,7 @@ const HORIZON = PART === WHOLE?.parts!.at(-1), here = (b: BuildingRec): Building
 const horizon = async (): Promise<BuildingRec[]> => { if (!HORIZON) return []; const r = await ask(at('/data/horizon.json', WHOLE!.folder)).catch(() => null); return r?.ok ? horizonBuildings((await r.json()) as HorizonFile).map(here) : []; };
 
 /** Metres around the visitor within which the ground, near shapes of landmarks and bridges, and those from afar are wanted for the first picture, as GroundSquares.arrive and Objects.stock want them. */
-const GROUND = 420, NEAR = 540, AFAR = 1500;
+const GROUND = 420, NEAR = 640;
 /** What lies around the visitor, nearest first: the page has it fetched while the houses are still being raised. */
 function around({ cols, squares }: Head, s: Facts['site'], [x, z]: readonly [x: number, z: number]): string[] {
   const l: [string, number][] = [], plans = new Map(s.plans.map((p) => [p.id, p])), off = (v: number, a: number): number => Math.max(a - v, v - a - TILE, 0); squares.forEach((n, i) => { const d = Math.hypot(off(x, WORLD.minX + (i % cols) * TILE), off(z, WORLD.minZ + Math.floor(i / cols) * TILE)); if (n && d < GROUND) l.push([`ground/${i}.bin`, d]); });

@@ -25,6 +25,8 @@ export const partAt = (path: string, p: Joined): string => at(path).replace(/#.*
 export const pageIs = (address: string): void => { page = address; };
 /** Path of the small copy of a picture, which stands in until there is time for the large one (render/late.ts). Null when there is none, as while developing. */
 export const smallOf = (path: string): string | null => (FILES[`small${path}`] ? `/small${path}` : null);
+/** How large a picture is: whoever makes a texture of it does not have to wait until it is here. Null while developing. */
+export function sizeOf(path: string): [w: number, h: number] | null { const f = path.replace(/^\//, ''), q = FILES.sizes?.split(',').map((l) => l.split(' ')).find(([p]) => f.startsWith(p!)); return q ? (q[1]!.split('x').map(Number) as [number, number]) : null; }
 /** Address of the small copy of a large file of the map (shared/columns.ts). Null when there is none, as while developing. */
 export function packedOf(path: string, folder?: string): string | null { const name = `packed${dataPath(path, SHEET, folder).replace(/json$/, 'bin')}`, m = FILES[name]; return m ? new URL(marked(name, m), page).href : null; }
 /** Has the browser fetch the map of another sheet for later: whoever goes on into it with a new page finds it in the cache. Only in a finished build, where a name stands for one content. */

@@ -32,10 +32,10 @@ export class Flags {
   stats = { seen: 0 };
   private readonly data: Float32Array; private readonly vis: pc.StorageBuffer | null = null; private readonly ids: Uint32Array; private readonly draws: { mi: pc.MeshInstance; view: number; net: number }[] = [];
 
-  constructor(device: pc.GraphicsDevice, r: Renderer, list: FlagList, pack: Packer, sheet: ImageBitmap | null) {
-    const n = list.count; this.data = new Float32Array(list.data); this.ids = new Uint32Array(n * 3); if (!n || !sheet) { if (n) console.warn('flags were left out: no pictures'); return; }
-    const skip = pack.compressed ? 0 : 1, tex = pack.array('flags', W >> skip, H >> skip, FLAG_KINDS.length, 7, 'colour', { aniso: 8 }), src = pack.sheet(sheet); sheet.close();
-    for (let i = 0; i < FLAG_KINDS.length; i++) pack.colour(src, [(i % COLS) * W, Math.floor(i / COLS) * H, W, H], tex, i, undefined, skip); pack.flush(src);
+  constructor(device: pc.GraphicsDevice, r: Renderer, list: FlagList, pack: Packer, sheet: Promise<ImageBitmap | null>) {
+    const n = list.count; this.data = new Float32Array(list.data); this.ids = new Uint32Array(n * 3); if (!n) return;
+    const skip = pack.compressed ? 0 : 1, tex = pack.array('flags', W >> skip, H >> skip, FLAG_KINDS.length, 7, 'colour', { aniso: 8 });
+    void pack.later(sheet.then((img) => { if (!img) { console.warn('flags are bare: no pictures'); return; } const src = pack.sheet(img); img.close(); for (let i = 0; i < FLAG_KINDS.length; i++) pack.colour(src, [(i % COLS) * W, Math.floor(i / COLS) * H, W, H], tex, i, undefined, skip); pack.flush(src); }));
     const mat = wgslMaterial('Flags', flagSrc, { attributes: { aPos: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE }), bind: Record<string, unknown> = { frame: r.frame.buffer, flags: storage(device, this.data), flagVis: (this.vis = storage(device, this.ids.byteLength)), flagsTex: tex, reach: REACH }; for (const k in bind) mat.setParameter(k, bind[k] as any);
     const nets = NETS.map(([a, b]) => { const P: number[] = [], I: number[] = []; for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) { P.push(i / a, j / b); if (i < a && j < b) { const k = j * (a + 1) + i; I.push(k, k + 1, k + a + 2, k, k + a + 2, k + a + 1); } } return rawMesh(device, new Float32Array(P), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], P.length / 2, new Uint16Array(I), [-1, -1, -1], [1, 1, 1]); });
     const layers = [r.gLayer, ...r.shadowLayers]; for (const [view, net] of [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1]] as const) { const mi = new pc.MeshInstance(nets[net]!, mat, new pc.GraphNode()); mi.cull = false; mi.setInstancing(true as any); (mi as any).instancingCount = 0; mi.visible = false; mi.setParameter('visBase', 0); this.draws.push({ mi, view, net }); layers[view]!.addMeshInstances([mi], true); }

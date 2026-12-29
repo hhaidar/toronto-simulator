@@ -301,8 +301,8 @@ export function complete(m: PeopleManifest): PeopleManifest {
 /** Whose finest shape cannot wait, because nobody knows its size before it is made: whoever gets more triangles than the one they are like, and that one. */
 export const whole = (m: PeopleManifest, p: PersonRecord): boolean => m.people.some((q) => q.figure?.finer && (q === p || q.like === p.id));
 /** Fetches and decodes shapes and movements, a third of a second of work, for a worker. `who`: places in the list; whoever is like somebody else has to come together with them. */
-export async function readParts(m: PeopleManifest, { dir, at, bundled, split = false }: PeoplePlace, levels: readonly number[] = ALL, who: readonly number[] = m.people.map((_, i) => i)): Promise<PersonParts[]> {
-  const read = async (path: string): Promise<ArrayBuffer> => ((await bundled?.(dir + path)) ?? (await get(at(dir + path)))).arrayBuffer(), people = who.map((i) => m.people[i]!), of = (p: PersonRecord): readonly number[] => (levels[0] && whole(m, p) ? ALL : levels);
+export async function readParts(m: PeopleManifest, { dir, at, bundled, split = false }: PeoplePlace, levels: readonly number[] = ALL, who: readonly number[] = m.people.map((_, i) => i), /** hears when the last file has come */ here?: () => void): Promise<PersonParts[]> {
+  let open = 0; const read = async (path: string): Promise<ArrayBuffer> => { open++; try { return await ((await bundled?.(dir + path)) ?? (await get(at(dir + path)))).arrayBuffer(); } finally { if (!--open) here?.(); } }, people = who.map((i) => m.people[i]!), of = (p: PersonRecord): readonly number[] => (levels[0] && whole(m, p) ? ALL : levels);
   const own = new Map(await Promise.all(people.filter((p) => !(p.like && p.moves)).map(async (p) => [p.id, await decodePerson(m, p, of(p), read, split)] as const))); return people.map((p) => featured(m, tucked(own.get(p.id) ?? another(m, p, own.get(p.like!)!), p), p));
 }
 /** Bodies of the same person share a picture. */

@@ -12,7 +12,7 @@ import { FILES } from '../shared/files.ts';
 import { type Half, HALVES } from '../shared/halves.ts';
 import { belongs, unpacked } from '../shared/bundle.ts';
 import { LEAN, withDevice } from '../shared/device.ts';
-import { lineFree } from '../shared/line.ts';
+import { lineFree, peopleAreHere } from '../shared/line.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
 import type { PackedMap, PackedProps, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
@@ -56,7 +56,7 @@ function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (
     const w = hire(withDevice(workerOf('/workers/build.js', half)), { type: 'module' }), end = () => w.terminate();
     w.onmessage = (e: MessageEvent<{ value: T; error?: string; early?: never }>) => { if (e.data.early) { early?.(e.data.early); return; } end(); if (e.data.error) fail(new Error(e.data.error)); else { passed(`${job} is here`); ok(e.data.value); } };
     w.onerror = (e) => { end(); fail(new Error(`${job} worker: ${e.message}`)); }; w.postMessage({ job, arg, page: document.baseURI }, transfer);
-    if (job === 'people') void lineFree('pictures').then(() => w.postMessage({ go: true })); // it gets ready, but its files are the largest and wait for their turn
+    if (job === 'people') void lineFree('clothes').then(() => w.postMessage({ go: true })); // it gets ready, but its files are large and wait for their turn
   });
 }
 
@@ -65,8 +65,9 @@ export const loadImages = async (urls: string[]): Promise<(ImageBitmap | null)[]
 
 /** Everybody, with shapes and movements from three workers and pictures from another. `finest` asks for the finest shapes, which nobody waits for. */
 export async function loadEverybody(pack: Promise<Packer>, late: Late): Promise<{ a: PeopleAssets; pictures: Texture; wear: Wear | null; finest(): Promise<[person: number, shape: PeopleLod][]> }> {
-  const place = { dir: PEOPLE, at }, m = await readManifest(place), all = m.people.map((_, i) => i), split = `${PEOPLE.slice(1)}${FINE}${m.people[0]!.bin}` in FILES, some = async (levels: readonly number[], who: number[]): Promise<(readonly [number, PersonParts])[]> => (await run<PersonParts[]>('people', { m, levels, who, split })).map((q, k) => [who[k]!, q] as const);
-  const groups = LEAN ? [all] : (['women', 'men', 'others'] as const).map((b) => all.filter((i) => belongs(b, PEOPLE.slice(1) + m.people[i]!.bin))).filter((g) => g.length), few = Promise.all(groups.map((g) => some(FIRST, g))).then((l) => l.flat().sort((a, b) => a[0] - b[0]).map((q) => q[1]));
+  const place = { dir: PEOPLE, at }, m = await readManifest(place), all = m.people.map((_, i) => i), split = `${PEOPLE.slice(1)}${FINE}${m.people[0]!.bin}` in FILES, some = async (levels: readonly number[], who: number[], here?: () => void): Promise<(readonly [number, PersonParts])[]> => (await run<PersonParts[]>('people', { m, levels, who, split }, [], here)).map((q, k) => [who[k]!, q] as const);
+  const groups = LEAN ? [all] : (['women', 'men', 'others'] as const).map((b) => all.filter((i) => belongs(b, PEOPLE.slice(1) + m.people[i]!.bin))).filter((g) => g.length); let coming = groups.length; const one = (): void => { if (!--coming) peopleAreHere(); };
+  const few = Promise.all(groups.map((g) => some(FIRST, g, one))).then((l) => l.flat().sort((a, b) => a[0] - b[0]).map((q) => q[1])); void few.finally(peopleAreHere).catch(() => {});
   const finest = async (): Promise<[number, PeopleLod][]> => (await some(FINEST, all.filter((i) => !whole(m, m.people[i]!)))).map(([i, q]) => [i, q.lods[0]!]), [parts, wear, pictures] = await Promise.all([few, loadWear(PEOPLE, async (u) => (await loadImages([u]))[0]), late.texture(pack, { name: 'people', paths: picturesOf(m).map((i) => PEOPLE + i), wrap: true, aniso: 8, small: true })]);
   if (!pictures) throw new Error('a picture is missing'); return { a: peopleOf(m, parts, place), pictures, wear, finest };
 }
@@ -102,7 +103,7 @@ export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<
 function open(half: Half, k: number, opener: Opener): ReturnType<typeof raise> & { near: Promise<unknown>; chunks: Promise<CityMesh[]> } {
   const wait = <T>() => { let ok!: (v: T | Promise<T>) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>(), near = wait<unknown>(), chunks = wait<CityMesh[]>(), { x, z } = whereabouts(), file = (name: string): string => new URL(readyPath(half, name), document.baseURI).href;
   const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top, near, chunks]) q.no(e); };
-  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(askInTurn(m.near.map(file))); else if (m.chunks) chunks.ok(m.chunks); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
+  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.near) near.ok(lineFree('people').then(() => askInTurn(m.near!.map(file)))); else if (m.chunks) chunks.ok(m.chunks); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
   w.onerror = (e) => fail(new Error(`the city could not be opened: ${e.message}`)); w.postMessage({ page: document.baseURI, base: file('base.bin'), from: [x, z] });
   const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {}); return { rings: rings.p, site: site.p, rays: sorted, top: top.p, near: near.p, chunks: chunks.p };
 }
@@ -147,7 +148,7 @@ function sortPrims(prims: Float32Array<ArrayBuffer>, ids: Uint16Array): Promise<
  */
 export function surveyMap(seed: number, streets: Promise<StreetsFile>): { city(solid: readonly number[][], heights: Float32Array, lake: StreetsFile['lake']): void; done: Promise<{ sim: PackedSim | null; lake: Survey | null } | null> } {
   const { port1, port2 } = new MessageChannel(), failed = (what: string) => (err: unknown): null => { console.warn(`${what} on the main thread:`, err); return null; }, two = WAYS ? new MessageChannel() : null;
-  const done = two ? Promise.all([run<PackedSim>('ways', { port: port2, url: new URL(WAYS!, document.baseURI).href }, [port2]).catch(failed('lanes and footpaths are laid out')), run<Survey>('shores', { port: two.port2 }, [two.port2]).catch(failed('the shores are surveyed'))]).then(([sim, lake]) => ({ sim, lake })) : run<PackedMap>('map', { port: port2, seed }, [port2]).catch(failed('lanes and footpaths are laid out'));
+  const done = two ? Promise.all([lineFree('stands').then(() => run<PackedSim>('ways', { port: port2, url: new URL(WAYS!, document.baseURI).href }, [port2])).catch(failed('lanes and footpaths are laid out')), run<Survey>('shores', { port: two.port2 }, [two.port2]).catch(failed('the shores are surveyed'))]).then(([sim, lake]) => ({ sim, lake })) : run<PackedMap>('map', { port: port2, seed }, [port2]).catch(failed('lanes and footpaths are laid out'));
   if (two) streets.then((s) => port1.postMessage(s.road)).catch(() => {});
   return { done, city(solid, heights, lake) { const at = new Uint32Array(solid.length + 1); let n = 0; solid.forEach((r, i) => { n += r.length; at[i + 1] = n; }); const pts = new Float64Array(n); solid.forEach((r, i) => pts.set(r, at[i]!)); const h = heights.slice(); if (two) { two.port1.postMessage({ lake, heights: h }, [h.buffer]); port1.postMessage({ at, pts }, [at.buffer, pts.buffer]); } else port1.postMessage({ at, pts, heights: h }, [at.buffer, pts.buffer, h.buffer]); } };
 }
@@ -164,8 +165,8 @@ export async function hangSigns(clear: Promise<number[][]>, pack: Promise<Packer
 export interface Signs { tiles: { x: number; z: number; lods: (PackedGeo | Shelf)[] }[]; glazing: Glazing; cuts: CutList | null; mats: readonly Mat[]; art: Promise<Texture | null>; /** where these lie in cards */ cards: Cards | null; /** when those around the visitor have been fetched */ arrived?: Promise<void> }
 /** Where the build has hung them up, their shapes and pictures come when somebody is near. */
 async function signsReady(pack: Promise<Packer>, opener: Opener): Promise<Signs> {
-  const [h, p] = await Promise.all([opener.signs(), pack]), files = inFiles(h.tiles), cards = new Cards(p, { ...h, big: (k) => at(`/${SIGNS}${cardFile(k)}`), small: (k) => `/${SIGNS}${smallFile(k)}` }); opener.know(OF_SIGNS, h, adopt([], h.mats));
-  const tiles = h.tiles.map((t, i) => ({ x: t.x, z: t.z, lods: t.lods.map((q, l) => opener.shelf(q, OF_SIGNS, ...files[i]![l]!)) })); const arrived = askInTurn(signsAround(h.tiles, whereabouts()).map((f) => new URL(SIGNS + f, document.baseURI).href)); await cards.ahead(); return { arrived, tiles, glazing: h.glazing, cuts: h.cuts, mats: h.mats, art: Promise.resolve(cards.texture), cards };
+  const [h, p] = await Promise.all([lineFree('stands').then(() => opener.signs()), pack]), files = inFiles(h.tiles), cards = new Cards(p, { ...h, big: (k) => at(`/${SIGNS}${cardFile(k)}`), small: (k) => `/${SIGNS}${smallFile(k)}` }); opener.know(OF_SIGNS, h, adopt([], h.mats));
+  const tiles = h.tiles.map((t, i) => ({ x: t.x, z: t.z, lods: t.lods.map((q, l) => opener.shelf(q, OF_SIGNS, ...files[i]![l]!)) })); const arrived = Promise.all([lineFree('people').then(() => askInTurn(signsAround(h.tiles, whereabouts()).map((f) => new URL(SIGNS + f, document.baseURI).href))), cards.ahead()]).then(() => {}); return { arrived, tiles, glazing: h.glazing, cuts: h.cuts, mats: h.mats, art: Promise.resolve(cards.texture), cards };
 }
 const known = (s: { tiles: { lods: unknown[] }[]; mats: readonly Mat[] }): void => { adopt(s.tiles.flatMap((t) => t.lods as PackedGeo[]), s.mats); };
 /** (Phones have done it already.) */ export const adoptSigns = (s: Signs): void => { if (!LEAN && !s.cards) known(s); };
@@ -173,7 +174,7 @@ const known = (s: { tiles: { lods: unknown[] }[]; mats: readonly Mat[] }): void 
 type VehicleBatch = { models: PackedVehicle[]; failed: string[]; mats: readonly Mat[] };
 /** The whole fleet: opened where it lies ready, or split over three workers because the models are detailed. */
 export const buildFleet = async (opener: Opener | null): Promise<VehicleBatch[]> => {
-  if (FLEET && opener) { const { mats, models } = await opener.fleet(); opener.know(OF_FLEET, { mats }, adopt([], mats)); return [{ mats, failed: [], models: models.map((m, i) => (m.fine ? Object.assign(m, { near: opener.shelf(m.lods[0]!, OF_FLEET, `fine/${i}.bin`, 0) }) : m)) }]; }
+  if (FLEET && opener) { await lineFree('stands'); const { mats, models } = await opener.fleet(); opener.know(OF_FLEET, { mats }, adopt([], mats)); return [{ mats, failed: [], models: models.map((m, i) => (m.fine ? Object.assign(m, { near: opener.shelf(m.lods[0]!, OF_FLEET, `fine/${i}.bin`, 0) }) : m)) }]; }
   const n = 3, share: ModelId[][] = Array.from({ length: n }, () => []); [...VEHICLE_IDS, ...BIKE_IDS].forEach((id, i) => share[i % n]!.push(id)); return Promise.all(share.map((ids) => run<VehicleBatch>('vehicles', ids))); };
 /** In the order the simulation numbers them, then the bikes without a rider. A model that failed is replaced by the sedan. */
 export function adoptFleet(batches: VehicleBatch[]): PackedVehicle[] {

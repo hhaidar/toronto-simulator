@@ -6,6 +6,8 @@ import { join } from 'node:path';
 
 /** What late.ts asks for twice: every path below public/ that is worth a small copy. */
 export const TWICE = /^(?:textures\/(?:pack\/\w+|rooms\/far\d+|signs(?:-[a-z]+)?\d+|upstairs|leaves\w*|art(?:-[a-z]+)?|market)|assets\/people\/(?!wear)\w+)\.webp$/;
+/** Pictures of which the page makes textures before they have arrived. */
+export const SIZED = /^(?:textures\/(?:pack\/\w+|leaves\w*|art(?:-[a-z]+)?|market|grime|screens)|assets\/people\/(?!wear)\w+)\.webp$/;
 /** Pages with thousands of small pictures: of them the page asks for squares, those around the visitor first. Their sides are whole multiples of CUT. */
 export const SQUARES = /^textures\/(?:signs(?:-[a-z]+)?\d+|upstairs)\.webp$/, CUT = 512;
 /** Sheets with a picture of every room for the distance. They are cut into rooms: the picture, and below it its share of daylight, which the sheet keeps beside all pictures (FAR in src/world/rooms.ts). */

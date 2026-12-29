@@ -13,7 +13,7 @@
  * What is further away than REACH is not asked for at all until somebody comes nearer: it is most of a page, and most people never see it. The same goes for pictures of another time of the year (`asleep`).
  */
 import * as pc from 'playcanvas';
-import { at, cutOf, missing, smallOf } from '../shared/at.ts';
+import { at, cutOf, missing, sizeOf, smallOf } from '../shared/at.ts';
 import { withDevice } from '../shared/device.ts';
 import { hire } from '../shared/room.ts';
 import type { Ask, Hold, Order, Placed, Squares } from '../workers/pictures.ts';
@@ -60,7 +60,12 @@ export class Late {
   async textures(waiting: Promise<Packer>, wants: readonly Want[]): Promise<(pc.Texture | null)[]> {
     const were = known(), group: Group = { batches: [], lod: OVER }, cuts = wants.map((w) => w.paths.map(cutOf)), inSquares = cuts.map((c) => c.every((l) => !!l)), twice = wants.every((w) => w.paths.every(smallOf)) && !wants.every((w, i) => !inSquares[i] && were[w.name] === markOf(w.paths));
     const pack = await waiting, on = wants.map((w) => shelved(shelfName(w.name, w.paths))), ready = on.every((q) => !!q), urls = (i: number): string[] => wants[i]!.paths.flatMap((p, layer) => (inSquares[i] ? cuts[i]![layer]!.filter((u): u is string => !!u) : [at(p)]));
-    if (!ready && (!twice || pack.light)) return Promise.all(wants.map(async (w, i) => { const t = await pack.stream(w.name, w.paths, w); if (t) pack.share(shelfName(w.name, w.paths), t, urls(i)); return t; }));
+    /** Where it is known how large the pictures are, nobody waits for them: `full` hears of the texture when they are in it. */
+    const make = async (w: Want, paths: readonly string[], over: number, made: (t: pc.Texture) => void, full: (t: pc.Texture | null) => void): Promise<pc.Texture | null> => {
+      const size = pack.light ? null : sizeOf(w.paths[0]!); if (size) { const { texture: t, done } = pack.begin(w.name, paths, size, { ...w, over }); made(t); void done.then(() => full(t)); return t; }
+      const t = await pack.stream(w.name, paths, { ...w, over }); if (t) made(t); full(t); return t;
+    };
+    if (!ready && (!twice || pack.light)) return Promise.all(wants.map((w, i) => make(w, w.paths, 0, () => {}, (t) => { if (t) pack.share(shelfName(w.name, w.paths), t, urls(i)); })));
     const mine = wants.map(({ name, paths }, i): Batch => ({ name, paths, key: shelfName(name, paths), group, left: 0, asleep: 0, failed: false, cut: inSquares[i] ? cuts[i]![0]!.length : 0, sharp: false }));
     group.batches.push(...mine); this.groups.push(group);
     for (const [i, of] of mine.entries()) {
@@ -71,7 +76,7 @@ export class Late {
       if (!mine.some((b) => (b.cut ? b.left > 0 : b.left > b.asleep))) group.lod = 0;
       return wants.map((w, i) => { const t = (mine[i]!.texture = pack.shared(on[i]!, w.name, w.data ? 'data' : 'colour', w)); if (group.lod) this.clamp(pack, t, OVER); return t; });
     }
-    return Promise.all(wants.map(async (w, i) => { const t = await pack.stream(w.name, w.paths.map((p) => smallOf(p)!), { ...w, over: OVER }), b = mine[i]!; if (t) { b.texture = t; this.clamp(pack, t, OVER); pack.share(b.key, t); } else { b.left = 0; this.queue = this.queue.filter((q) => q.of !== b); } return t; }));
+    return Promise.all(wants.map((w, i) => { const b = mine[i]!; return make(w, w.paths.map((p) => smallOf(p)!), OVER, (t) => this.clamp(pack, t, OVER), (t) => { if (t) { b.texture = t; pack.share(b.key, t); } else { b.left = 0; this.queue = this.queue.filter((q) => q.of !== b); } }); }));
   }
   async texture(waiting: Promise<Packer>, want: Want): Promise<pc.Texture | null> { return (await this.textures(waiting, [want]))[0]!; }
 

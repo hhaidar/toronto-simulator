@@ -34,18 +34,18 @@ export function untie(list: (files: [path: string, bytes: number][]) => void, fi
 /** One that is on its way. `rest`: bytes to come, unknown until its list is here. */
 interface Open { files: Map<string, { ok(b: Blob | null): void; blob: Promise<Blob | null> }>; taken: Set<string>; listed: Promise<unknown>; rest: number; heard: Set<() => void> }
 const open = new Map<Bundle, Open | null>();
-/** Whoever wants a file may say so at any time; the line is theirs when this is done. */ let turn: Promise<unknown> = Promise.resolve();
+/** Whoever wants a file may say so at any time; the line is theirs when this is done. */ const turns = new Map<Bundle, Promise<unknown>>();
 function start(b: Bundle): Open | null {
   const had = open.get(b); if (had !== undefined) return had; if (LEAN || !FILES[nameOf(b)]) { open.set(b, null); return null; }
   let listed!: () => void; const o: Open = { files: new Map(), taken: new Set(), listed: new Promise<void>((ok) => { listed = ok; }), rest: Infinity, heard: new Set() }; open.set(b, o);
   const read = untie((list) => { o.rest = list.reduce((n, [, bytes]) => n + bytes, 0); for (const [p] of list) { let ok!: (b: Blob | null) => void; const blob = new Promise<Blob | null>((q) => { ok = q; }); o.files.set(p, { ok, blob }); } listed(); }, (p, bytes) => { o.rest -= bytes.length; o.files.get(p)!.ok(new Blob([bytes])); });
   void (async () => {
-    await turn; try { const r = await ask(at(`/${nameOf(b)}`), { priority: 'low' }); if (r.ok) for (const reader = r.body!.getReader(); ; ) { const { done, value } = await reader.read(); if (done) break; read(value); for (const h of o.heard) h(); } else console.warn(`${b}: ${r.status}`); } catch (err) { console.warn(`${b} is fetched file by file:`, err); }
+    await turns.get(b); try { const r = await ask(at(`/${nameOf(b)}`), { priority: 'low' }); if (r.ok) for (const reader = r.body!.getReader(); ; ) { const { done, value } = await reader.read(); if (done) break; read(value); for (const h of o.heard) h(); } else console.warn(`${b}: ${r.status}`); } catch (err) { console.warn(`${b} is fetched file by file:`, err); }
     o.rest = 0; listed(); for (const h of o.heard) h(); for (const f of o.files.values()) f.ok(null); // (whatever has not come by now is asked for on its own)
   })(); return o;
 }
-/** Asks for these bundles, and for every other one that somebody wants, as soon as `after` is done. */
-export function fetchBundles(names: readonly Bundle[], after: Promise<unknown>): void { turn = after; for (const b of names) start(b); }
+/** Asks for this bundle as soon as `after` is done. */
+export function fetchBundle(b: Bundle, after: Promise<unknown>): void { turns.set(b, after); start(b); }
 /** When no more than `bytes` of all of these are still to come. */
 export const nearly = (names: readonly Bundle[], bytes: number): Promise<void> => new Promise((ok) => {
   const all = names.map(start).filter((o) => !!o), look = (): void => { if (all.reduce((n, o) => n + o.rest, 0) > bytes) return; for (const o of all) o.heard.delete(look); ok(); }; for (const o of all) o.heard.add(look); look();

@@ -95,7 +95,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     const value = landMesh(file); return { value, transfer: [value.v.buffer, value.idx.buffer] };
   },
   /** Shapes and movements of some people, see readParts. */
-  async people({ m, levels, who, split }: { m: PeopleManifest; levels: readonly number[]; who: readonly number[]; split: boolean }) { await turn; const value = await readParts(m, { dir: PEOPLE, at, bundled: unpacked, split }, levels, who); return { value, transfer: [...buffersIn(value)] }; },
+  async people({ m, levels, who, split }: { m: PeopleManifest; levels: readonly number[]; who: readonly number[]; split: boolean }) { await turn; const value = await readParts(m, { dir: PEOPLE, at, bundled: unpacked, split }, levels, who, () => scope.postMessage({ early: true })); return { value, transfer: [...buffersIn(value)] }; },
   /** Distances to kerbs and walls. */
   edges([kerbs, walls]: [EdgeRings, EdgeRings]) { const value = edgeMap(kerbs, walls); return { value, transfer: [value.buffer] }; },
   /** Sorts what rays can hit. `f`: the used part of a PrimList. */
