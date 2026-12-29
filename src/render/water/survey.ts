@@ -9,7 +9,7 @@ export interface Shores { near: ShoreField; far: ShoreField; /** 256², four kin
 export interface Survey extends Shores { /** how high the city stands, seen from the water */ skyline: Float32Array }
 
 /** What follows from the map alone. */
-export const surveyShores = (streets: StreetsFile): Shores => ({ ...buildShoreField(streets), noise: bakeChannels(256, [[9, 9, 3, 41, false], [9, 9, 3, 57, false], [4, 4, 6, 73, false], [10, 10, 4, 89, true]]) });
+export const surveyShores = (streets: Pick<StreetsFile, 'lake'>): Shores => ({ ...buildShoreField(streets), noise: bakeChannels(256, [[9, 9, 3, 41, false], [9, 9, 3, 57, false], [4, 4, 6, 73, false], [10, 10, 4, 89, true]]) });
 
 /** Metres from a point to the water's edge, negative on land. Known near the modelled city only. */
 export function toWater(f: ShoreField, x: number, z: number): number {

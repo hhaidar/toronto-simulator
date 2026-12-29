@@ -209,7 +209,7 @@ export class World {
       await step(0.08, 'Raising landmarks');
       await Promise.all([siteP.site, siteP.top, packP]);
     }
-    const map = surveyMap(mod.SEED), plantP = LEAN ? null : lookRound(mod.SEED);
+    const map = surveyMap(mod.SEED, data.then((d) => d.streets)), plantP = LEAN ? null : lookRound(mod.SEED);
     const texP = loadCityTextures(packP, late), peopleP = loadEverybody(packP, late).catch((err: unknown) => { console.warn('people were left out:', err); return null; });
     const patioP = Patios.load(), roomP = Rooms.load(packP, listP, deepRooms(device)), leafP = late.texture(packP, { name: 'leaves', paths: ['/textures/leaves.webp', '/textures/leaves_autumn.webp'], wrap: true, aniso: 8, blank: [0, 0, 0, 0], asleep: ['/textures/leaves_autumn.webp'] }), flagP = loadImages(['/textures/flags.webp']), treeP = growTrees(), fleetP = buildFleet(), signP = hangSigns(siteP.rings, packP), extraP = Extras.load(packP, late), fenceP = Fences.load(), homesP = fetchHomes(), screenP = loadImages(['/textures/screens.webp']), landP = inTurn(() => mod.fetchLand()); landP.catch(() => {}); if (!LEAN) { const cut = farLand().catch((err: unknown) => { console.warn('the land around the city is cut on the main thread:', err); return landP.then((f) => mod.layLand(f.file)); }); cut.catch(() => {}); landP.then((f) => { f.laid = cut; }).catch(() => {}); } // (the lake reports it)
     const here = Promise.allSettled([data, siteP.site, peopleP, patioP, listP, flagP, treeP, fleetP, signP, extraP, fenceP, homesP, screenP]).then(async () => { const p = await packP; await p.arrived(); return p; }); // from then on the line is free
@@ -231,7 +231,7 @@ export class World {
     this.city = cityOf(buildings, site); await rest();
     const panes = this.city.shops.length + this.city.lobbies.length; this.city.lobbies.push(...paneLobbies()); const homes = await homesP;
     const below = (this.underpass = Object.assign(Object.create(Underpasses.prototype) as Underpasses, site.below)), boards = new Boards(site.panels, site.screens);
-    const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; const maps = await wholeMaps(device, plots), { cityHeight, groundKinds } = maps; map.city(barred, maps.far); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
+    const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; const maps = await wholeMaps(device, plots), { cityHeight, groundKinds } = maps; map.city(barred, maps.far, streets.lake); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
     // sorted in the background, like trees and vehicles; uploading the pictures meanwhile leaves them the time they need
     const { ready } = siteP, edgesP = ready ? null : Promise.all(plots.map((p, k) => measureEdges(...p.edges, HALVES[k]!))); edgesP?.catch(() => {});
     await step(0.4, 'Furnishing the sidewalks', 'city');
@@ -277,7 +277,7 @@ export class World {
     for (const q of site.leds) obj.place(obj.addModel('screens', q.lods, { shadow: 0 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     for (const t of tops) { await rest(); obj.place(obj.addModel(`top.${t.id}`, t.lods, { lodDist: [380], shadow: 0 }), { x: t.x, y: t.away === undefined ? 0 : t.away - (landBase() ?? 76.6) - riseAt(t.x, t.z), z: t.z, yaw: 0 }); for (const s of t.solid) this.collider.ring(s); }
     for (const q of site.names) obj.place(obj.addModel('tower names', q.lods, { shadow: 0 }), { x: q.x, y: 0, z: q.z, yaw: 0 });
-    for (const q of express.parts) await rest(), obj.place(obj.addModel('expressway', q.lods, { shadow: 200, ...(ready ? { lodDist: q.lods.length > 1 ? [420] : [], maxDist: 3600 } : {}) }), { x: q.x, y: 0, z: q.z, yaw: 0 });
+    for (const q of express.parts) await rest(), obj.place(obj.addModel('expressway', q.lods, { shadow: 200, ...(ready ? (q.lods.length > 1 ? { lodDist: [420], maxDist: 3600 } : { maxDist: 640 }) : {}) }), { x: q.x, y: 0, z: q.z, yaw: 0 });
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head
     for (const [x, z, r, top] of express.columns) if (inValley(x, z) && !top && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
     for (const t of site.tiles) await rest(), obj.place(obj.addModel('underpass', t.lods, UNDERPASS_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); for (const r of below.rings) this.collider.ring(r); for (const [x, z, r] of below.columns) this.collider.circle(x, z, r);

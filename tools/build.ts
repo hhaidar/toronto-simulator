@@ -1,5 +1,5 @@
 /**
- * Production build: bun run build → dist/, then `bun run start`. Source textures and fonts that only feed other tools are left out.
+ * Production build: bun run build → dist/, then `bun run start`. (NAMES=1: with all names left in the programs, for whoever wants to see in a profile what takes the time.) Source textures and fonts that only feed other tools are left out.
  *
  * Everything but the page itself and what is found by name from outside goes to dist/f/ under a name with a mark made of its content. The host
  * tells browsers to keep those files for good, so a second visit asks for the page and nothing else, and whatever has changed comes under a new name.
@@ -53,7 +53,7 @@ for (const b of BUNDLES) {
 for (const { name, mark, folder, files: list } of await ready) { files[name] = mark; for (const f of list) { const to = join(OUT, 'f', name, mark, f); mkdirSync(dirname(to), { recursive: true }); cpSync(join(folder, f), to); } }
 /** Bundles an entry, which then knows all files listed so far, and gives its address. (The list is sorted, or the same program would have another name after every build.) */
 /** Words that only the list of all landmarks contains. */ const LANDMARK = 'cupping a white council chamber like an eye';
-const code = async (name: string, entry: string): Promise<string> => { const r = await bundle(join(ROOT, entry), { minify: true, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) }); if (!r.ok) { console.error(r.error); process.exit(1); } if (name === 'main.js' && r.code.includes(LANDMARK)) { console.error('main.js contains the landmarks: the page must not import models/landmarks/index.ts (see Plan in src/workers/site.ts)'); process.exit(1); } files[name] = mark(r.code); const to = marked(name, files[name]!); await Bun.write(join(OUT, to), r.code); return to; };
+const code = async (name: string, entry: string): Promise<string> => { const r = await bundle(join(ROOT, entry), { minify: !process.env.NAMES, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) }); if (!r.ok) { console.error(r.error); process.exit(1); } if (name === 'main.js' && r.code.includes(LANDMARK)) { console.error('main.js contains the landmarks: the page must not import models/landmarks/index.ts (see Plan in src/workers/site.ts)'); process.exit(1); } files[name] = mark(r.code); const to = marked(name, files[name]!); await Bun.write(join(OUT, to), r.code); return to; };
 for (const f of readdirSync(join(ROOT, 'src/workers')).filter((f) => f.endsWith('.ts')).sort()) await code(`workers/${f.replace(/\.ts$/, '.js')}`, `src/workers/${f}`);
 const main = await code('main.js', 'src/main.ts');
 

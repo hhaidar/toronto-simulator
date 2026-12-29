@@ -79,7 +79,7 @@ function field(rings: number[][], x0: number, z0: number, cell: number, w: numbe
 }
 
 /** The quays in detail, and everything out to the islands more coarsely. Where the lake lies kilometres away, all of it is open water. */
-export function buildShoreField(streets: StreetsFile): { near: ShoreField; far: ShoreField } {
+export function buildShoreField(streets: Pick<StreetsFile, 'lake'>): { near: ShoreField; far: ShoreField } {
   const rings = streets.lake.flatMap((p) => [p.outer, ...(p.holes ?? [])]);
   const [x0, z0, cell, w, h] = AROUND.lake; return { near: field(rings, ...AROUND.shore, 4, 300), far: AROUND.own ? field(rings, x0, z0, cell, w, h, 2, 700) : { x0, z0, cell, w, h, data: new Float32Array(w * h * 2).map((_, i) => (i & 1 ? 1 : 2000)) } };
 }

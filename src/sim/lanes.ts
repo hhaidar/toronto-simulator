@@ -87,8 +87,8 @@ export class Net {
   /** Junction a lane ends at / a connector belongs to (-1 outside). */ readonly node: Int32Array;
   readonly from: Int32Array; readonly to: Int32Array;
   /** Street end (edge * 2 + end) whose signal applies to the element. */ readonly leg: Int32Array;
-  readonly len: Float32Array; readonly limit: Float32Array; readonly ds: Float32Array;
-  readonly p0: Int32Array; readonly pn: Int32Array;
+  readonly len: Float32Array; readonly limit: Float32Array; ds: Float32Array;
+  p0: Int32Array; readonly pn: Int32Array;
   readonly X: Float32Array; readonly Y: Float32Array; readonly Z: Float32Array; /** Speed limit including bends ahead. */ readonly V: Float32Array; readonly laneW: Float32Array;
   readonly left: Int32Array; readonly right: Int32Array;
   /** Innermost lane of the oncoming direction, for innermost lanes of undivided streets. */ readonly opp: Int32Array;
@@ -106,9 +106,15 @@ export class Net {
   /** Road node → merged junction, and members. */ readonly junction: Int32Array; readonly members: number[][];
   readonly layouts: Layout[];
   readonly lanesOf: Int32Array[];
-  /** Bounding circle per element. */ readonly cx: Float32Array; readonly cz: Float32Array; readonly cr: Float32Array;
+  /** Bounding circle per element. */ cx: Float32Array; cz: Float32Array; cr: Float32Array;
 
   /** Streetcar lines as chains of elements; `at` = metres along the route at the start of each, plus the end of the last. */ readonly lines: { el: Int32Array; at: Float64Array }[] = [];
+
+  /** Whatever follows from the rest: lanes that the build has laid out come without it (ways.ts). */
+  again(): void {
+    const n = this.n; for (let i = 0; i < n; i++) if (!this.full[i]) this.full[i] = this.len[i]!; this.ds = new Float32Array(n); this.p0 = new Int32Array(n); this.cx = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n);
+    for (let i = 0, p = 0; i < n; i++) { const m = this.pn[i]!; this.p0[i] = p; this.ds[i] = this.len[i]! / (m - 1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const e = p + m; p < e; p++) { const x = this.X[p]!, z = this.Z[p]!; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } this.cx[i] = (x0 + x1) / 2; this.cz[i] = (z0 + z1) / 2; this.cr[i] = hypot(x1 - x0, z1 - z0) / 2; }
+  }
 
   constructor(readonly streets: StreetsFile, readonly road: Mask, routes: readonly Route[] = []) {
     const { edges, nodes } = streets, E = edges.length;

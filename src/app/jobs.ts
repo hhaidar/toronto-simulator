@@ -20,7 +20,10 @@ import { joinRays, joinSites, joinTops, ownRays, type Site } from '../world/join
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
 import { adopt, type PackedGeo } from '../world/pack.ts';
 import { type Shelf, stow } from '../world/shelf.ts';
-import { type Head, READY, readyPath } from '../world/ready.ts';
+import { type Head, READY, readyPath, WAYS } from '../world/ready.ts';
+import type { StreetsFile } from '../shared/city-types.ts';
+import type { PackedSim } from '../sim/prebuilt.ts';
+import type { Survey } from '../render/water/survey.ts';
 import { Opener } from './opener.ts';
 import type { MetroStation } from '../shared/metro.ts';
 import { digStation, type DugStation } from '../world/metro-dig.ts';
@@ -36,7 +39,7 @@ const HEAVY = ['trees', 'vehicles', 'signs', 'people', 'edges', 'bvh'];
 function run<T>(job: string, arg?: unknown, transfer: Transferable[] = [], early?: (e: never) => void, /** the part of the map in whose metres it works */ half: Half | null = null): Promise<T> {
   const work = () => start<T>(job, arg, transfer, early, half);
   // The map waits for outlines via a port. Sending those must never depend on another queued job.
-  if (job === 'map') return inTurn(work);
+  if (job === 'map' || job === 'ways' || job === 'shores') return inTurn(work);
   return HEAVY.includes(job) ? inTurn(work, true) : work();
 }
 function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (e: never) => void, half: Half | null = null): Promise<T> {
@@ -124,10 +127,13 @@ function sortPrims(prims: Float32Array<ArrayBuffer>, ids: Uint16Array): Promise<
 /**
  * Lanes, footpaths and shores, laid out in the background. The worker starts on what the map alone tells it; `city` hands over
  * what it needs to know besides, outlines nobody walks through and the height field. Null if that fails: then the main thread does it.
+ * Of a finished build the lanes and footpaths only have to be opened, and a second worker sees to the shores.
  */
-export function surveyMap(seed: number): { city(solid: readonly number[][], heights: Float32Array): void; done: Promise<PackedMap | null> } {
-  const { port1, port2 } = new MessageChannel(), done = run<PackedMap>('map', { port: port2, seed }, [port2]).catch((err: unknown) => { console.warn('lanes and footpaths are laid out on the main thread:', err); return null; });
-  return { done, city(solid, heights) { const at = new Uint32Array(solid.length + 1); let n = 0; solid.forEach((r, i) => { n += r.length; at[i + 1] = n; }); const pts = new Float64Array(n); solid.forEach((r, i) => pts.set(r, at[i]!)); const h = heights.slice(); port1.postMessage({ at, pts, heights: h }, [at.buffer, pts.buffer, h.buffer]); } };
+export function surveyMap(seed: number, streets: Promise<StreetsFile>): { city(solid: readonly number[][], heights: Float32Array, lake: StreetsFile['lake']): void; done: Promise<{ sim: PackedSim | null; lake: Survey | null } | null> } {
+  const { port1, port2 } = new MessageChannel(), failed = (what: string) => (err: unknown): null => { console.warn(`${what} on the main thread:`, err); return null; }, two = WAYS ? new MessageChannel() : null;
+  const done = two ? Promise.all([run<PackedSim>('ways', { port: port2, url: new URL(WAYS!, document.baseURI).href }, [port2]).catch(failed('lanes and footpaths are laid out')), run<Survey>('shores', { port: two.port2 }, [two.port2]).catch(failed('the shores are surveyed'))]).then(([sim, lake]) => ({ sim, lake })) : run<PackedMap>('map', { port: port2, seed }, [port2]).catch(failed('lanes and footpaths are laid out'));
+  if (two) streets.then((s) => port1.postMessage(s.road)).catch(() => {});
+  return { done, city(solid, heights, lake) { const at = new Uint32Array(solid.length + 1); let n = 0; solid.forEach((r, i) => { n += r.length; at[i + 1] = n; }); const pts = new Float64Array(n); solid.forEach((r, i) => pts.set(r, at[i]!)); const h = heights.slice(); if (two) { two.port1.postMessage({ lake, heights: h }, [h.buffer]); port1.postMessage({ at, pts }, [at.buffer, pts.buffer]); } else port1.postMessage({ at, pts, heights: h }, [at.buffer, pts.buffer, h.buffer]); } };
 }
 
 /** Shop signs, and their artwork, on its way into a texture: null when a page of it is missing, or while it has not been baked. */

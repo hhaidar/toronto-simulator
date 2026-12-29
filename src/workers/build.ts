@@ -8,16 +8,16 @@ import { buildFinest } from '../models/vehicles/finest.ts';
 import { buildVehicle, type ModelId, type VehicleModel } from '../models/vehicles/index.ts';
 import { buildBvh, primsOf } from '../render/bvh.ts';
 import { type HarbourFile, landMesh } from '../render/water/land-mesh.ts';
-import { survey, surveyShores, type Survey } from '../render/water/survey.ts';
+import { survey, surveyShores, type Shores, type Survey } from '../render/water/survey.ts';
 import { at, pageIs } from '../shared/at.ts';
 import { unpacked } from '../shared/bundle.ts';
 import { fetchLines } from '../shared/lines.ts';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
-import { addTables } from '../shared/patio-tables.ts';
 import type { PatiosFile } from '../shared/patios-types.ts';
-import { layFronts } from '../sim/fronts.ts';
-import { fetchThicket } from '../shared/thicket.ts';
-import { buffersIn, layPaths, layRoads, packSim, type PackedSim } from '../sim/prebuilt.ts';
+import { layWays, patioWalls } from '../sim/lay-ways.ts';
+import { buffersIn, packSim, type PackedSim } from '../sim/prebuilt.ts';
+import { openWays } from '../sim/ways.ts';
+import { fetchReady } from '../world/ready-fetch.ts';
 import { addRoadSigns } from '../world/roadsigns.ts';
 import type { RoadSignsFile } from '../world/roadsigns-types.ts';
 import { buildSignTiles, glazingOf, type SignsFile, type SignTile } from '../world/signs.ts';
@@ -39,6 +39,10 @@ export type PackedTree = Omit<ReturnType<typeof buildTrees>[number], 'wood' | 'l
 export type PackedVehicle = Omit<VehicleModel, 'lods'> & { lods: ReturnType<typeof packGeo>[] };
 export interface PackedSigns { tiles: PackedTile[]; pages: string[]; pageSize: number; glazing: Glazing; mats: ReturnType<typeof materialTable>; /** see signs-near.ts */ near: Float32Array<ArrayBuffer>; /** What hangs on posts and can come loose from the tiles, see world/cuts.ts. */ cuts: CutList | null }
 export interface PackedMap { sim: PackedSim; lake: Survey }
+/** Outlines in one list, and where each of them begins. */ interface Outlines { at: Uint32Array; pts: Float64Array }
+const ringsOf = ({ at: from, pts }: Outlines): number[][] => Array.from({ length: from.length - 1 }, (_, i) => Array.from(pts.subarray(from[i]!, from[i + 1]!)));
+/** What the page sends later on. */ const heard = <T>(port: MessagePort): Promise<T> => new Promise((ok) => { port.onmessage = (e) => ok(e.data as T); });
+/** Two things, one after the other. */ const twice = <A, B>(port: MessagePort): { first: Promise<A>; then: Promise<B> } => { let a!: (v: A) => void, b!: (v: B) => void, n = 0; port.onmessage = (e) => (n++ ? b(e.data as B) : a(e.data as A)); return { first: new Promise((ok) => { a = ok; }), then: new Promise((ok) => { b = ok; }) }; };
 type Reply = { value: unknown; transfer: Transferable[] };
 
 const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
@@ -64,15 +68,15 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   },
   /** Lanes, footpaths and shores. What the city adds, walls and heights, arrives through `port` later on. */
   async map({ port, seed }: { port: MessagePort; seed: number }) {
-    const city = new Promise<{ at: Uint32Array; pts: Float64Array; heights: Float32Array }>((ok) => { port.onmessage = (e) => ok(e.data); });
-    const shops = fetchLines<BuildingsFile>('/data/buildings.json').then(layFronts).catch(() => undefined); // without it nobody queues at the clubs
-    const tables = fetchLines<PatiosFile>('/data/patios.json').catch(() => null);
-    const thicket = fetchThicket().catch(() => []);
-    const streets = await fetchLines<StreetsFile>('/data/streets.json'), roads = layRoads(streets), shores = surveyShores(streets);
-    const { at: from, pts, heights } = await city, solid = Array.from({ length: from.length - 1 }, (_, i) => Array.from(pts.subarray(from[i]!, from[i + 1]!)));
-    const patios = await tables; if (patios) addTables(patios, streets.furniture);
-    const value: PackedMap = { sim: packSim(layPaths(streets, roads, seed, solid, await shops, patios, await thicket)), lake: survey(shores, heights) }; return { value, transfer: [...buffersIn(value)] };
+    const city = heard<Outlines & { heights: Float32Array }>(port); let shores: Shores | null = null; const sim = packSim(await layWays(seed, city.then(ringsOf), (s) => { shores = surveyShores(s); }));
+    const value: PackedMap = { sim, lake: survey(shores!, (await city).heights) }; return { value, transfer: [...buffersIn(value)] };
   },
+  /** The same in two halves where the build has laid out the lanes and footpaths already: these, */
+  async ways({ port, url }: { port: MessagePort; url: string }) {
+    const { first: road, then: city } = twice<StreetsFile['road'], Outlines>(port), tables = fetchLines<PatiosFile>('/data/patios.json').then(patioWalls).catch(() => []), value = await openWays(await fetchReady(url), road, Promise.all([city, tables]).then(([o, t]) => [...ringsOf(o), ...t])); return { value, transfer: [...buffersIn(value)] };
+  },
+  /** and the shores. */
+  async shores({ port }: { port: MessagePort }) { const { lake, heights } = await heard<{ lake: StreetsFile['lake']; heights: Float32Array }>(port), value = survey(surveyShores({ lake }), heights); return { value, transfer: [...buffersIn(value)] }; },
   /** The ground around the city. */
   async land() {
     const [file, land] = await Promise.all([ask(at('/data/harbour.json')).then((r) => { if (!r.ok) throw new Error(`harbour.json: ${r.status}`); return r.json() as Promise<HarbourFile>; }), fetchLand(LAND_PATH)]); if (land) setLand(land);

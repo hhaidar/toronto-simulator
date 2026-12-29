@@ -52,31 +52,45 @@ const SOLID: Record<string, number> = {
 };
 
 export const CELL = 32, OCELL = 4;
+/** The walls of all outlines, and which of them come near each square of `g`. */
+function layWalls(solid: readonly (readonly number[])[], g: { on: number; om: number; cx0: number; cz0: number }): { wl: Float32Array; wall: Rows } {
+  const most = solid.reduce((n, r) => n + r.length / 2, 0) * 5, W = new Float64Array(most), P = 0.5; let w = 0;
+  for (const r of solid) { const n = r.length; let area = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; area += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; } const turn = area > 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, a = turn ? j : i, b = turn ? i : j, x = r[a]!, z = r[a + 1]!, dx = r[b]! - x, dz = r[b + 1]! - z, L = hypot(dx, dz); if (L > 0.01) { W[w] = x; W[w + 1] = z; W[w + 2] = dx / L; W[w + 3] = dz / L; W[w + 4] = L; w += 5; } } }
+  let cells = new Int32Array(w), items = new Int32Array(w), n = 0;
+  for (let i = 0; i < w; i += 5) { // into every square it comes near
+    const x = W[i]!, z = W[i + 1]!, L = W[i + 4]!, X = x + W[i + 2]! * L, Z = z + W[i + 3]! * L, a0 = Math.max(0, Math.floor((Math.min(x, X) - P - g.cx0) / OCELL)), a1 = Math.min(g.on - 1, Math.floor((Math.max(x, X) + P - g.cx0) / OCELL)), b0 = Math.max(0, Math.floor((Math.min(z, Z) - P - g.cz0) / OCELL)), b1 = Math.min(g.om - 1, Math.floor((Math.max(z, Z) + P - g.cz0) / OCELL));
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+      const cx = g.cx0 + (a + 0.5) * OCELL - x, cz = g.cz0 + (b + 0.5) * OCELL - z, t = clamp(cx * W[i + 2]! + cz * W[i + 3]!, 0, L); if (!(hypot(cx - t * W[i + 2]!, cz - t * W[i + 3]!) < OCELL * 0.708 + P)) continue;
+      if (n === cells.length) { const c = new Int32Array(n * 2), d = new Int32Array(n * 2); c.set(cells); d.set(items); cells = c; items = d; } cells[n] = b * g.on + a; items[n++] = i;
+    }
+  }
+  return { wl: Float32Array.from(W.subarray(0, w)), wall: rowsOf(g.on * g.om, cells.subarray(0, n), items) };
+}
 /** What the lines people walk along keep from walls, metres; and how deep inside one somebody may be to be put out again: further in they are there on purpose. */ const ROOM = 0.36, IN = 0.45; /** Between a hedge and a kerb one person fits through that much, counted from middle to middle of the squares. */ const NARROW = 0.5; /** Two walls that far apart meet there: the numbers are only good to a tenth of a millimetre. */ const TIE = 0.002;
 
 export class Walk {
   readonly nN: number; readonly nE: number;
   readonly X: Float32Array; readonly Z: Float32Array;
-  readonly A: Int32Array; readonly B: Int32Array; readonly ux: Float32Array; readonly uz: Float32Array; readonly len: Float32Array; readonly kind: Uint8Array;
+  readonly A: Int32Array; readonly B: Int32Array; ux: Float32Array; uz: Float32Array; len: Float32Array; readonly kind: Uint8Array;
   /** Usable range sideways of the line a→b, right positive: free of asphalt, water and rows of posts and trees. */ readonly lo: Float32Array; readonly hi: Float32Array;
   /** On which side of a→b the street lies: 1 right, -1 left, 0 unknown. */ readonly kerb: Int8Array;
   /** For crossings: arc length from a where the asphalt starts and ends. */ readonly k0: Float32Array; readonly k1: Float32Array;
   /** Nobody may use this edge: it runs along the carriageway. */ readonly shut: Uint8Array;
   /** Leads over the asphalt of a lane or driveway that no traffic uses: people just walk on. */ readonly lane: Uint8Array;
   /** Crossing record per edge (index into net.crossings) or -1; street end whose signal governs it. */ readonly cross: Int32Array; readonly crossEnd: Int32Array;
-  readonly adjS: Int32Array; readonly adjE: Int32Array;
+  adjS!: Int32Array; adjE!: Int32Array;
   /** People per metre at the busiest hour, and which hourly curve applies. */ readonly dens: Float32Array; readonly pull: Uint8Array; /** What nightlife adds, following the curve `late`, and what runners add. */ readonly late: Float32Array; readonly run: Float32Array;
   /** Waterfront or park: joggers and dogs. */ readonly green: Uint8Array;
   // coarse cells for streaming
-  /** People at peak per cell and hourly curve. */ readonly cellD: Float32Array;
-  /** Streaming cells: columns, rows, corner. */ readonly cn: number; readonly cm: number; readonly cx0: number; readonly cz0: number; readonly cellS: Int32Array; readonly cellE: Int32Array;
+  /** People at peak per cell and hourly curve. */ cellD!: Float32Array;
+  /** Streaming cells: columns, rows, corner. */ readonly cn: number; readonly cm: number; readonly cx0: number; readonly cz0: number; cellS!: Int32Array; cellE!: Int32Array;
   // obstacles
   readonly on: number; readonly om: number; /** Which of them stand in each square. */ things!: Rows; obX: Float32Array; obZ: Float32Array; obR: Float32Array;
   /** Water, pools and the inside of buildings. */ readonly noGo: Mask;
-  /** Walls as they stand, which the half-metre squares of `noGo` only know roughly: start, direction and length of each (five numbers, the open side on the right hand as one goes along), sorted into the same squares as the obstacles. */ readonly wl: Float32Array; readonly wall: Rows; /** Where keep() moved somebody to. */ KX = 0; KZ = 0;
+  /** Walls as they stand, which the half-metre squares of `noGo` only know roughly: start, direction and length of each (five numbers, the open side on the right hand as one goes along), sorted into the same squares as the obstacles. */ wl: Float32Array; wall: Rows; /** Where keep() moved somebody to. */ KX = 0; KZ = 0;
   /** Sideways stretches of every edge that something solid takes up: pairs from, to in ascending order. */ private blS!: Int32Array; private bl!: Float32Array;
   /** Multiplier per hourly curve for the current time and weather. */ readonly level = new Float32Array(PULLS.length);
-  /** Crossing → elements of the road network that pass over it: element and where. */ readonly overS: Int32Array; readonly overL: Int32Array; readonly over0: Float32Array; readonly over1: Float32Array; readonly overU: Float32Array;
+  /** Crossing → elements of the road network that pass over it: element and where. */ overS!: Int32Array; overL!: Int32Array; over0!: Float32Array; over1!: Float32Array; overU!: Float32Array;
 
   /** `solid` = outlines of buildings; without them people keep to the mapped width of the sidewalks. */
   constructor(readonly s: StreetsFile, readonly net: Net, sig: Signals, solid: readonly number[][] = [], fronts?: Fronts, /** What grows or stands in the way, see shared/thicket.ts. */ thicket?: Thicket) {
@@ -123,11 +137,7 @@ export class Walk {
       }
     };
     const plan = worldGrid(CELL, 160, 352); this.cn = plan.w; this.cm = plan.h; this.cx0 = plan.x0; this.cz0 = plan.z0; this.on = Math.ceil((this.cn * CELL) / OCELL); this.om = Math.ceil((this.cm * CELL) / OCELL);
-    { const W: number[] = []; for (const r of solid) { const n = r.length; let area = 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; area += r[i]! * r[j + 1]! - r[j]! * r[i + 1]!; } const turn = area > 0; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, a = turn ? j : i, b = turn ? i : j, x = r[a]!, z = r[a + 1]!, dx = r[b]! - x, dz = r[b + 1]! - z, L = hypot(dx, dz); if (L > 0.01) W.push(x, z, dx / L, dz / L, L); } }
-      const cells: number[] = [], items: number[] = [], P = 0.5; for (let i = 0; i < W.length; i += 5) { // into every square it comes near
-        const x = W[i]!, z = W[i + 1]!, L = W[i + 4]!, X = x + W[i + 2]! * L, Z = z + W[i + 3]! * L, a0 = Math.max(0, Math.floor((Math.min(x, X) - P - this.cx0) / OCELL)), a1 = Math.min(this.on - 1, Math.floor((Math.max(x, X) + P - this.cx0) / OCELL)), b0 = Math.max(0, Math.floor((Math.min(z, Z) - P - this.cz0) / OCELL)), b1 = Math.min(this.om - 1, Math.floor((Math.max(z, Z) + P - this.cz0) / OCELL));
-        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const cx = this.cx0 + (a + 0.5) * OCELL - x, cz = this.cz0 + (b + 0.5) * OCELL - z, t = clamp(cx * W[i + 2]! + cz * W[i + 3]!, 0, L); if (hypot(cx - t * W[i + 2]!, cz - t * W[i + 3]!) < OCELL * 0.708 + P) { cells.push(b * this.on + a); items.push(i); } }
-      } this.wl = Float32Array.from(W); this.wall = rowsOf(this.on * this.om, Int32Array.from(cells), items); }
+    { const { wl, wall } = layWalls(solid, this); this.wl = wl; this.wall = wall; }
     for (let i = 0; i < m; i++) fit(i);
     // nodes drawn too close to a wall or a kerb leave no room to walk: move them to where there is some
     const touch = csr(((r) => { E.forEach((e, i) => { r[e.a]!.push(i); if (e.b !== e.a) r[e.b]!.push(i); }); return r; })(Array.from({ length: n }, (): number[] => []))), moved = new Set<number>();
@@ -161,14 +171,7 @@ export class Walk {
       }
     }
 
-    const rows: number[][] = Array.from({ length: n }, () => []); E.forEach((e, i) => { if (e.a === e.b || this.shut[i]) return; rows[e.a]!.push(i); rows[e.b]!.push(i); });
-    const c = csr(rows); this.adjS = c.start; this.adjE = c.list;
-
-    // streaming cells
-    const cells: number[][] = Array.from({ length: this.cn * this.cm }, () => []);
-    for (let i = 0; i < m; i++) if (this.dens[i]! > 0) cells[this.cellOf((this.X[this.A[i]!]! + this.X[this.B[i]!]!) / 2, (this.Z[this.A[i]!]! + this.Z[this.B[i]!]!) / 2)]!.push(i);
-    const cc = csr(cells); this.cellS = cc.start; this.cellE = cc.list;
-    this.cellD = new Float32Array(this.cn * this.cm * PULLS.length); cells.forEach((l, q) => { for (const i of l) { const o = q * PULLS.length; this.cellD[o + this.pull[i]!] = this.cellD[o + this.pull[i]!]! + this.dens[i]! * this.len[i]!; this.cellD[o + PULL.Late] = this.cellD[o + PULL.Late]! + this.late[i]! * this.len[i]!; this.cellD[o + PULL.Run] = this.cellD[o + PULL.Run]! + this.run[i]! * this.len[i]!; } });
+    this.joints(); this.crowds();
 
     // things standing on the pavement
     const ox: number[] = [], oz: number[] = [], or: number[] = [], put = (x: number, z: number, r: number) => { ox.push(x); oz.push(z); or.push(r); };
@@ -181,10 +184,27 @@ export class Walk {
     if (thick) wet.with(thick, road); wet.tight(); // from here on nobody steps into them
     this.obX = Float32Array.from(ox); this.obZ = Float32Array.from(oz); this.obR = Float32Array.from(or); this.sort(); this.strips();
 
-    // which vehicle paths cross which crossing
-    const over: { el: number; s0: number; s1: number; u: number }[][] = net.crossings.map(() => []);
-    for (let el = 0; el < net.n; el++) for (let k = net.xhS[el]!; k < net.xhS[el + 1]!; k++) over[net.xhC[k]!]!.push({ el, s0: net.xh0[k]!, s1: net.xh1[k]!, u: net.xhU[k]! });
-    const oc = csr(over.map((r) => r.map((q) => q.el))), flat = over.flat(); this.overS = oc.start; this.overL = oc.list; this.over0 = Float32Array.from(flat, (q) => q.s0); this.over1 = Float32Array.from(flat, (q) => q.s1); this.overU = Float32Array.from(flat, (q) => q.u);
+    this.crossed(net);
+  }
+  /** Which edges meet at each node. */
+  private joints(): void {
+    const n = this.nN, m = this.nE, S = new Int32Array(n + 1), own = (i: number): boolean => this.A[i] !== this.B[i] && !this.shut[i]; for (let i = 0; i < m; i++) if (own(i)) { S[this.A[i]! + 1] = S[this.A[i]! + 1]! + 1; S[this.B[i]! + 1] = S[this.B[i]! + 1]! + 1; } for (let i = 0; i < n; i++) S[i + 1] = S[i + 1]! + S[i]!;
+    const E = new Int32Array(S[n]!), at = S.slice(0, n); for (let i = 0; i < m; i++) if (own(i)) for (const q of [this.A[i]!, this.B[i]!]) { E[at[q]!] = i; at[q] = at[q]! + 1; } this.adjS = S; this.adjE = E;
+  }
+  /** What there is in each cell for streaming. */
+  private crowds(): void {
+    const m = this.nE, cells = this.cn * this.cm, in_ = new Int32Array(m).fill(-1), S = new Int32Array(cells + 1), D = new Float32Array(cells * PULLS.length); for (let i = 0; i < m; i++) if (this.dens[i]! > 0) { const c = (in_[i] = this.cellOf((this.X[this.A[i]!]! + this.X[this.B[i]!]!) / 2, (this.Z[this.A[i]!]! + this.Z[this.B[i]!]!) / 2)); S[c + 1] = S[c + 1]! + 1; } for (let c = 0; c < cells; c++) S[c + 1] = S[c + 1]! + S[c]!;
+    const E = new Int32Array(S[cells]!), at = S.slice(0, cells); for (let i = 0; i < m; i++) { const c = in_[i]!; if (c < 0) continue; E[at[c]!] = i; at[c] = at[c]! + 1; const o = c * PULLS.length; for (const [p, d] of [[this.pull[i]!, this.dens[i]!], [PULL.Late, this.late[i]!], [PULL.Run, this.run[i]!]] as const) D[o + p] = D[o + p]! + d * this.len[i]!; } this.cellS = S; this.cellE = E; this.cellD = D;
+  }
+  /** Which vehicle paths cross which crossing. */
+  private crossed(net: Net): void {
+    const n = net.crossings.length, S = new Int32Array(n + 1), many = net.xhS[net.n]!; for (let k = 0; k < many; k++) S[net.xhC[k]! + 1] = S[net.xhC[k]! + 1]! + 1; for (let i = 0; i < n; i++) S[i + 1] = S[i + 1]! + S[i]!;
+    const at = S.slice(0, n), L = new Int32Array(many), s0 = new Float32Array(many), s1 = new Float32Array(many), u = new Float32Array(many); for (let el = 0; el < net.n; el++) for (let k = net.xhS[el]!; k < net.xhS[el + 1]!; k++) { const c = net.xhC[k]!, o = at[c]!; at[c] = o + 1; L[o] = el; s0[o] = net.xh0[k]!; s1[o] = net.xh1[k]!; u[o] = net.xhU[k]!; } this.overS = S; this.overL = L; this.over0 = s0; this.over1 = s1; this.overU = u;
+  }
+  /** Whatever follows from the rest and from the walls: footpaths that the build has laid out come without it (sim/ways.ts). */
+  again(solid: readonly (readonly number[])[], net: Net): void {
+    const m = this.nE; this.ux = new Float32Array(m); this.uz = new Float32Array(m); this.len = new Float32Array(m); for (let i = 0; i < m; i++) { const a = this.A[i]!, b = this.B[i]!, dx = this.X[b]! - this.X[a]!, dz = this.Z[b]! - this.Z[a]!, L = hypot(dx, dz) || 1e-3; this.ux[i] = dx / L; this.uz[i] = dz / L; this.len[i] = L; }
+    const { wl, wall } = layWalls(solid, this); this.wl = wl; this.wall = wall; this.sort(); this.joints(); this.crowds(); this.crossed(net);
   }
 
   /** Narrow the usable range of edge e to what the walls really leave: shoulders keep ROOM from them. */

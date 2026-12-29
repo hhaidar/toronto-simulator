@@ -7,6 +7,7 @@ import { rest } from '../shared/breathe.ts';
 import { CitySim } from '../sim/index.ts';
 import type { WorksWish } from '../sim/works.ts';
 import { unpackSim, type PackedSim } from '../sim/prebuilt.ts';
+import { SEED } from '../sim/ways.ts';
 export { SkySystem, SKY_WGSL } from '../render/sky/index.ts';
 export { noiseAhead, WeatherFx } from '../render/fx/index.ts';
 export { buildScreens, screenPanels, screensWgsl } from '../world/screens.ts';
@@ -22,7 +23,7 @@ export async function props(): Promise<Partial<Record<PropId, PropModel>>> {
 }
 
 /** Traffic and pedestrians. Without a sim the streets are merely empty, so a failure here must not stop the load. */
-export const SEED = 1834;
+export { SEED };
 export async function createSim(streets: StreetsFile, maxVehicles: number, maxPeds: number, most: number, solid: number[][] = [], made: PackedSim | null = null, works: WorksWish | null = null): Promise<CitySim | null> {
   try { return await CitySim.create(streets, { seed: SEED, maxVehicles, maxPeds, most, solid, made: made && unpackSim(made, streets), works }); } catch (err) { console.warn('the simulation could not start:', err); return null; }
 }

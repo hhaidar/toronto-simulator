@@ -192,6 +192,9 @@ export class Mask {
   without(m: Mask): void { for (let q = 0; q < this.of.length; q++) { const k = m.of[q]!; if (!k || !this.of[q]) continue; const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = this.bits[o + l]! & ~m.bits[(k << 5) + l]!; } }
   /** Adds what is set in `m`, except where `but` is set too. */
   with(m: Mask, but: Mask): void { for (let q = 0; q < this.of.length; q++) { const k = m.of[q]!, b = but.of[q]!; if (!k || b === 1 || this.of[q] === 1) continue; const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = this.bits[o + l]! | (m.bits[(k << 5) + l]! & ~but.bits[(b << 5) + l]!); } }
+  copy(): Mask { return Object.assign(Object.create(Mask.prototype) as Mask, this, { of: this.of.slice(), bits: this.bits.slice() }); }
+  /** Takes away what is set there: both begin at the same corner. */
+  minus(m: Mask): this { for (let q = 0; q < this.of.length; q++) { const a = this.of[q]!, b = m.of[q]!; if (!a || !b) continue; const o = this.own(q), p = b << 5; for (let l = 0; l < 32; l++) this.bits[o + l] = this.bits[o + l]! & ~m.bits[p + l]!; } return this.tight(); }
   /** When nothing more is written: gives back the squares that are set all over or not at all, and the room for more. */
   tight(): this {
     const B = this.bits; let n = 2; for (let q = 0; q < this.of.length; q++) { const k = this.of[q]!; if (k < 2) continue; let all = -1, any = 0; for (let o = k << 5, e = o + 32; o < e; o++) { all &= B[o]!; any |= B[o]!; } if (all === -1 || !any) this.of[q] = any ? 1 : 0; else n++; }
