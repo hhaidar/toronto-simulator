@@ -24,6 +24,7 @@ import { wayOn } from '../shared/joints.ts';
 
 /** Where the ladder begins on a phone or tablet: at the bottom. The browser does not tell an old phone from a strong tablet, and a picture that gets sharper is nicer than one that stutters. */
 const POCKET = 0;
+/** Seconds for each picture of a city that stands still (HudState.pace 0): nobody moves so that one could see it, but where somebody walks or flies the streets fill as they always do. And for how many pictures it goes on after a jump. */ const STILL = 1e-6, STIR = 20;
 
 export class Simulation implements SimApi {
   private readonly regularRays = { reflections: true, shadows: true, gi: true, volumetrics: true };
@@ -96,7 +97,7 @@ export class Simulation implements SimApi {
 
   // --- the loop -----------------------------------------------------------------------------------------------------
   private frame(raw: number): void {
-    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : dt * s.pace;
+    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30));
     if (live) this.director.update(live);
     p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
     if (p.mode === 'tour') { if (this.tour.update(live)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
@@ -108,7 +109,7 @@ export class Simulation implements SimApi {
     const tower = w.tower; if (tower) { tower.update(live, env.time, p, c, this.touch.on, w.renderer.planes); p.deed = tower.deed; }
     w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, way = !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
     if (p.mode === 'walk' && live) { D.look(live); p.deedAs = way ? 'way' : 'lift'; if (!p.deed && D.deed && (D.prompt || !this.touch.on)) { /* (the jump button of a phone only becomes another one where the screen says so) */ p.deed = D.deed; p.deedAs = D.near!; } }
-    w.update(env, live, { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on, covered: s.pad.menu }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
+    w.update(env, live || (s.photo ? 0 : STILL), { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on, covered: s.pad.menu }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
 
     // what the HUD shows
     s.weather = this.director.weather; s.autoWeather = this.director.auto; s.clockRate = this.director.clockRate; s.mode = p.mode; s.x = c.x; s.y = p.mode === 'walk' ? p.y : c.y; s.z = c.z; s.yaw = yaw;
@@ -137,8 +138,8 @@ export class Simulation implements SimApi {
     this.director.setHour(h); this.changed();
   }
   setClockRate(r: number): void { this.director.clockRate = Math.max(0, r); this.changed(); }
-  setWeather(k: WeatherKind | 'auto'): void { this.director.setWeather(k); this.changed(); }
-  setSeason(s: SeasonId): void { if (s !== this.director.env.season) { this.world?.renderer.cut(0.6); this.director.setSeason(s); this.director.anyDay(); } this.changed(); }
+  setWeather(k: WeatherKind | 'auto'): void { const now = !this.state.pace; /* (while nothing moves no cloud would ever arrive) */ this.director.setWeather(k, now); if (now) this.world?.renderer.cut(0.6); this.changed(); }
+  setSeason(s: SeasonId): void { if (s !== this.director.env.season) { this.world?.renderer.cut(0.6); this.director.setSeason(s); this.director.anyDay(); if (!this.state.pace) this.director.jump(); } this.changed(); }
   setMood(m: Mood | 'auto'): void { this.world?.renderer.cut(0.6); this.director.setMood(m); this.changed(); }
   setMode(m: MoveMode): void {
     const p = this.player; if (!p || m === p.mode || m === 'drive') return; const got = this.drive.on ? this.drive.eject() : null; /* where somebody stands who has just got out */ if (got) this.world.renderer.cut();
@@ -174,7 +175,8 @@ export class Simulation implements SimApi {
   travel(q: Stand): void { if (!this.player) { this.wish = q; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); return; } this.stage.note(q.fair); this.go(q); }
   /** The same without a note for the way back. */
   go(q: Stand & { level?: number }): void { this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.moved(); }
-  /** The picture has nothing to do with the last one, and what the HUD shows may be another thing now. */ moved(): void { this.world.renderer.cut(); this.changed(); }
+  /** The picture has nothing to do with the last one, and what the HUD shows may be another thing now. */ moved(): void { this.world.renderer.cut(); this.stir = STIR; this.changed(); }
+  /** Pictures for which a city that stands still goes on, after a jump or a change of everybody in it: then they all are where they belong. */ private stir = 0;
   cross(area: string, place?: Place): void { goOver(this, area, place, place?.id); }
   /** Metres of free view from a spot before something solid stands in the way, up to 24. */
   ahead(x: number, z: number, yaw: number): number { const c = this.world?.collider, hx = -Math.sin(yaw), hz = -Math.cos(yaw); if (c) for (let t = 1; t < 24; t += 0.5) if (c.blocked(x + hx * t, z + hz * t, 0.1)) return t; return 24; }
@@ -198,7 +200,7 @@ export class Simulation implements SimApi {
   private chosen(): void { this.crowded(); this.recrowd = 0.4; const c = this.crowding; this.save('to.crowd', c.auto ? `auto@${c.room},${c.room}` : `own@${c.level('people')},${c.level('vehicles')}`); this.changed(); }
   setCrowd(k: 'people' | 'vehicles', share: number): void { this.crowding.set(k, share); this.chosen(); }
   /** Everybody outside is exchanged at once, which is a cut and takes most of a second. */
-  setGridlock(on: boolean): void { if (on === this.state.gridlock) return; this.state.gridlock = on; this.save('to.gridlock', on ? 'on' : 'off'); if (this.state.ready) this.world.sim?.gridlock(on); this.changed(); }
+  setGridlock(on: boolean): void { if (on === this.state.gridlock) return; this.state.gridlock = on; this.save('to.gridlock', on ? 'on' : 'off'); if (this.state.ready) this.world.sim?.gridlock(on); this.stir = STIR; this.changed(); }
   setPace(p: number): void { this.state.pace = Math.min(1, Math.max(0, p)); this.changed(); }
   setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = Math.min(this.crowding.room, this.crowding.ceiling); this.chosen(); }
   private crowds(dt: number, interval: number): void {

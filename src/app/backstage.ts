@@ -72,6 +72,8 @@ interface Look { x: number; z: number; yaw: number; pitch: number }
 export class Backstage implements StageApi {
   readonly rides = RIDES; readonly paints = PAINTS; private readonly mine = new Set<number>(); /** The colour that comes next of what comes in any. */ private readonly dealt = new Map<string, number>(); private readonly trail: Stop[] = []; private busy = false; /** Places where a scene has been already, by its name: next time it is another one. */ private readonly been = new Map<string, number[]>();
   constructor(readonly sim: Simulation) {}
+  /** Nothing begins and nobody gets anywhere while the city stands still. Slower than usual is fine. */
+  private thaw(): void { if (!this.sim.state.pace) this.sim.setPace(1); }
   private get ready(): boolean { return !!this.sim.world && !!this.sim.player; }
 
   // --- vehicles
@@ -89,7 +91,7 @@ export class Backstage implements StageApi {
     barred: (x, z) => { const k = this.sim.world.collider.surface(x, z); return k === K.Track || k === K.Ballast || k === K.Pool || k === K.Quay || k === K.Outer || k === K.Retain; },
   };
   ride(id: string, paint: string, drive: boolean): Said {
-    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); const said = drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint)); if (said.ok && paint === 'any') this.dealt.delete(id); return said;
+    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); if (drive) this.thaw(); const said = drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint)); if (said.ok && paint === 'any') this.dealt.delete(id); return said;
   }
   /** In front of the visitor, where they can see it. */
   private front(r: Ride, tint: number): Said {
@@ -139,7 +141,7 @@ export class Backstage implements StageApi {
 
   // --- special events
   get shows(): readonly Show[] { return this.ready ? SCENES.filter((q) => q.here(this)) : []; }
-  async show(id: string): Promise<Said> { const q = SCENES.find((c) => c.id === id); if (!q || !this.ready || !q.here(this)) return no('That does not happen here.'); if (this.busy) return no('One moment, the last one is still on its way.'); this.busy = true; try { return await q.go(this); } catch (why) { console.error(why); return no('Nobody came this time. Try it again.'); /* (its people did not get here over the network) */ } finally { this.busy = false; } }
+  async show(id: string): Promise<Said> { const q = SCENES.find((c) => c.id === id); if (!q || !this.ready || !q.here(this)) return no('That does not happen here.'); if (this.busy) return no('One moment, the last one is still on its way.'); this.busy = true; this.thaw(); try { return await q.go(this); } catch (why) { console.error(why); return no('Nobody came this time. Try it again.'); /* (its people did not get here over the network) */ } finally { this.busy = false; } }
 
   /** Where one of the rare scenes can be, on this part of the map; nowhere on a phone, which has no people to spare for it. */
   stageOf(act: Act): EncounterPlace[] { return this.sim.world?.encounters ? ENCOUNTER_PLACES.filter((p) => p.act === act && (p.sheet ?? 'downtown') === SHEET.id) : []; }

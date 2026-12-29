@@ -9,7 +9,7 @@ import { VT } from '../../src/sim/types.ts';
 import { lastOne } from '../../src/shared/calendar.ts';
 import { AREAS, env, load } from './town.ts';
 
-const arg = (k: string, d: string): string => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]!; }, first = process.argv[2], places = (first && !first.startsWith('--') ? first : 'kingwest,dundas,spadina').split(','), minutes = Number(arg('--minutes', '10')), hour = Number(arg('--hour', '17')), only = arg('--only', ''), S = await load(), DT = 1 / 30;
+const arg = (k: string, d: string): string => { const i = process.argv.indexOf(k); return (i < 0 ? '' : process.argv[i + 1] ?? '').replace(/^--.*/, '') || d; }, first = process.argv[2], places = (first && !first.startsWith('--') ? first : 'kingwest,dundas,spadina').split(','), minutes = Number(arg('--minutes', '10')), hour = Number(arg('--hour', '17')), only = arg('--only', ''), S = await load(), DT = 1 / 30;
 /** Seconds without anybody over a line at which cars wait: more than this is a knot that nobody unties. */ const KNOT = 420;
 let wrong = 0; const say = (ok: boolean, what: string): void => { if (!ok) { wrong++; console.log(`   WRONG: ${what}`); } };
 for (const place of places) {

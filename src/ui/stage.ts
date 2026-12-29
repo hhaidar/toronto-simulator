@@ -129,7 +129,7 @@ export class Stage {
   private list(): void {
     const l = this.api.stage.shows, key = l.map((q) => q.id).join(); if (key === this.listed) return; this.listed = key;
     const row = (icon: string, name: string, where: string, text: string, fn: () => void): HTMLElement => { const b = el('button', 'th-row', { type: 'button' }, svg(icon), el('span', '', null, el('b', '', null, name), where ? el('i', '', null, where) : null, el('small', '', null, text))); b.addEventListener('click', fn); return b; };
-    this.shows.replaceChildren(...l.map((q) => row(SHOW_ICON[q.id] ?? ICON.stage, q.name, q.where, q.text, () => void this.begin(q.id))), ...(l.length > 1 ? [row(ICON.die, 'Surprise me', '', 'Any of them, and you will see which', () => { const o = this.api.stage.shows.filter((q) => q.id !== this.shown); void this.begin(o[Math.floor(Math.random() * o.length)]!.id); })] : []));
+    this.shows.replaceChildren(...l.map((q) => row(SHOW_ICON[q.id] ?? ICON.stage, q.name, q.where, q.text, () => void this.begin(q.id))), ...(l.length > 1 ? [row(ICON.die, 'Surprise me', '', 'Any of them. You will see which.', () => { const o = this.api.stage.shows.filter((q) => q.id !== this.shown); void this.begin(o[Math.floor(Math.random() * o.length)]!.id); })] : []));
     this.more.textContent = !l.length ? 'Nothing special can happen here.' : AREA.id !== 'downtown' ? 'More of them happen downtown.' : '';
   }
   private async begin(id: string): Promise<void> {

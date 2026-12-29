@@ -20,13 +20,13 @@ import { Rand } from '../../src/sim/util.ts';
 import { AREAS, env, load } from './town.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const has = (k: string): boolean => process.argv.includes(k), arg = (k: string, d: string): string => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]!; }, first = process.argv[2], places = (first && !first.startsWith('--') ? first : 'kingwest,dundas').split(','), times = Number(arg('--times', '60')), only = arg('--only', '');
+const has = (k: string): boolean => process.argv.includes(k), arg = (k: string, d: string): string => { const i = process.argv.indexOf(k); return (i < 0 ? '' : process.argv[i + 1] ?? '').replace(/^--.*/, '') || d; }, first = process.argv[2], places = (first && !first.startsWith('--') ? first : 'kingwest,dundas').split(','), times = Number(arg('--times', '60')), only = arg('--only', '');
 (globalThis as any).innerWidth = 1512; (globalThis as any).innerHeight = 860; (globalThis as any).requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
 const S = await load(), DT = 1 / 30, C = new Collider(S.base.kindAt, S.heightAt); S.solid.forEach((r, n) => C.ring(r, n >= S.marks[0] && n < S.marks[1])); let bad = 0; const wrong = (s: string): void => { bad++; console.log(`   WRONG ${s}`); };
 
 /** As much of the app as the backstage touches. */
 function app(city: any, at: { x: number; z: number; yaw: number }): any {
-  const s: any = { frames: 0, state: { x: at.x, y: 1.7, z: at.z, yaw: at.yaw, nearby: '', street: 'here', touch: { on: false }, pad: { on: false } }, engine: { camera: { camera: { fov: 62 } } }, player: { mode: 'walk', x: at.x, y: 1.7, z: at.z, yaw: at.yaw, pitch: 0, feet: 0.15 }, drive: { own: null, eject() { s.drive.own = null; }, board(o: any) { o.driven = o.mine = true; s.drive.own = o; } }, director: new Director(), deep: () => null, moved() {}, setHour(h: number) { s.director.setHour(h); },
+  const s: any = { frames: 0, state: { x: at.x, y: 1.7, z: at.z, yaw: at.yaw, nearby: '', street: 'here', pace: 1, touch: { on: false }, pad: { on: false } }, engine: { camera: { camera: { fov: 62 } } }, player: { mode: 'walk', x: at.x, y: 1.7, z: at.z, yaw: at.yaw, pitch: 0, feet: 0.15 }, drive: { own: null, eject() { s.drive.own = null; }, board(o: any) { o.driven = o.mine = true; s.drive.own = o; } }, director: new Director(), deep: () => null, moved() {}, setHour(h: number) { s.director.setHour(h); },
     world: { sim: city, collider: C, heightAt: S.heightAt, buildings: S.buildings, fleet: { palettes: Array.from({ length: 32 }, () => new Uint32Array(64)) }, renderer: { cut() {} }, encounters: null, dk: { here: false } },
     stands: (x: number, z: number) => { const k = C.surface(x, z); return k !== K.Road && k !== K.Track && k !== K.Pool && C.ground(x, z) > -1 && !C.blocked(x, z, 0.45); },
     arrive(q: any) { Object.assign(s.player, { x: q.x, z: q.z, yaw: q.yaw, feet: q.level ?? 0.15 }); Object.assign(s.state, { x: q.x, z: q.z, yaw: q.yaw }); }, go(q: any) { s.drive.eject(); s.arrive(q); } };
