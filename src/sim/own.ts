@@ -17,6 +17,7 @@ const LIKE = new Map<number, number>(); export const looksOf = (id: number): num
 /** The number under which the same vehicle was there a moment ago, so that nothing about it starts anew when it changes hands. */
 const WAS = new Map<number, number>(); export const formerly = (id: number): number => WAS.get(id) ?? id;
 const changes = (now: number, before: number): void => { WAS.delete(now); WAS.set(now, before); if (WAS.size > 120) WAS.delete(WAS.keys().next().value!); };
+/** Numbers never come twice, not even in a second city of the same page: the two memories above would mistake one vehicle for another. */ let SERIAL = 0;
 /** What the visitor drives right now, or 0. */ let MINE = 0; export const isMine = (id: number): boolean => id !== 0 && id === MINE;
 
 /** What a vehicle of traffic takes back with it when its own driver has the wheel again. */
@@ -44,7 +45,7 @@ export function between(ax: number, az: number, ay: number, al: number, aw: numb
 }
 
 export class Owned {
-  readonly list: Own[] = []; private serial = 0;
+  readonly list: Own[] = [];
   /** How close a point is to the nearest of them: distance to the box, which one, and its closest point. */ X = 0; Z = 0;
   /** Not looked at by `near`: it is just changing hands. */ but: Own | null = null;
   constructor(private readonly ctx: Ctx, private readonly parked: Parked) { parked.taken = (s) => this.list.some((o) => { const d = DIMS[parked.type[s]!]!, x = parked.x[s]!, z = parked.z[s]!; return hypot(o.x - x, o.z - z) < 14 && between(o.x, o.z, o.yaw, o.hl, o.hw, x, z, parked.yaw[s]!, d.length / 2, d.width / 2) < 0.25; }); }
@@ -53,7 +54,7 @@ export class Owned {
 
   /** A vehicle for the visitor that stands at a place. */
   add(type: number, x: number, y: number, z: number, yaw: number, tint: number, back: (() => void) | null = null, slot = -1, like = 0): Own {
-    const d = DIMS[type]!, o: Own = { id: OWN_ID + ++this.serial, type, x, y, z, yaw, pitch: 0, rock: 0, roll: 0, speed: 0, dist: 0, steer: 0, tint, lights: 0, flags: 0, vx: 0, vz: 0, hl: d.length / 2, hw: d.width / 2, driven: true, mine: true, from: null, rest: 0, loose: false, spin: 0, mass: bulk(type), turns: (bulk(type) * (d.length * d.length + d.width * d.width)) / 12.5, wants: 0, left: 0, slot, back }; if (like) { LIKE.set(o.id, like); changes(o.id, like); }
+    const d = DIMS[type]!, o: Own = { id: OWN_ID + ++SERIAL, type, x, y, z, yaw, pitch: 0, rock: 0, roll: 0, speed: 0, dist: 0, steer: 0, tint, lights: 0, flags: 0, vx: 0, vz: 0, hl: d.length / 2, hw: d.width / 2, driven: true, mine: true, from: null, rest: 0, loose: false, spin: 0, mass: bulk(type), turns: (bulk(type) * (d.length * d.length + d.width * d.width)) / 12.5, wants: 0, left: 0, slot, back }; if (like) { LIKE.set(o.id, like); changes(o.id, like); }
     while (this.list.length >= MOST) { let i = this.list.findIndex((q) => !q.driven && this.ctx.hidden(q.x, q.z, AWAY, 300)); if (i < 0) i = this.list.findIndex((q) => !q.driven); if (i < 0) break; this.drop(i); } this.list.push(o); return o;
   }
   /** Takes a parked car; its place stays empty until the car is back. */

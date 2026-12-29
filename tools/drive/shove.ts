@@ -7,10 +7,15 @@
  *   deck    up on the expressway
  *   left    whoever gets out while something still slides; a car that the visitor has left; and streetcars, which nobody moves
  *   cost    what it costs while nobody pushes, and while somebody does
+ * BREAK=1: vehicles also break and get shorter.
  * The driving is that of the game (src/drive/driving.ts) with everything solid in the city; only the picture and the hands are missing.
  */
 import { Skyway } from '../../src/app/skyway.ts';
+import { type Wreck, whole } from '../../src/damage/blow.ts';
+import { type Base, baseOf } from '../../src/damage/parts.ts';
+import { type Crash, hitOf, strike } from '../../src/damage/strike.ts';
 import { Driving } from '../../src/drive/driving.ts';
+import { VEHICLE_IDS } from '../../src/models/vehicles/index.ts';
 import { heft } from '../../src/drive/shove.ts';
 import type { Car } from '../../src/drive/motion.ts';
 import type { EnvState } from '../../src/shared/env.ts';
@@ -18,18 +23,26 @@ import type { PatiosFile } from '../../src/shared/patios-types.ts';
 import { addTables } from '../../src/shared/patio-tables.ts';
 import { layFronts } from '../../src/sim/fronts.ts';
 import { CitySim, DIMS, VFLAG, VT } from '../../src/sim/index.ts';
-import type { Own } from '../../src/sim/own.ts';
+import { looksOf, type Own } from '../../src/sim/own.ts';
 import { layPaths, layRoads } from '../../src/sim/prebuilt.ts';
 import { baked } from '../lib/where.ts';
 import { street } from '../sim/street.ts';
 import { AREAS, env } from '../sim/town.ts';
-import { lap, Witness, type Box } from './witness.ts';
+import { type Box, cropped, lap, Witness } from './witness.ts';
 
 const parts = (process.argv[2] ?? 'open,chain,street,angles,deck,left,cost').split(','), say = !!process.env.TELL, S = await street(), C = S.col; C.holds = S.holds; C.sky = new Skyway(S.streets);
 const patios = (await Bun.file(baked('patios.json')).json()) as PatiosFile; addTables(patios, S.streets.furniture); const thicket = Bun.file(baked('thicket.bin')), made = layPaths(S.streets, layRoads(S.streets), 7, S.solid, layFronts(S.buildings), patios, (await thicket.exists()) ? await thicket.arrayBuffer() : null);
 const DT = 1 / 60, NAME = Object.fromEntries(Object.entries(VT).map(([k, v]) => [v, k.toLowerCase()])), kmh = (v: number): string => (v * 3.6).toFixed(0), wrong: string[] = []; const fail = (what: string): void => { wrong.push(what); console.log(`   WRONG: ${what}`); };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+
+/** With BREAK=1 vehicles break as in the game, and are shorter then (app/damage.ts without what one sees and hears). */
+const BREAKS = !!process.env.BREAK, bases = new Map<string, Base>();
+class Breaker {
+  private readonly all = new Map<number, Wreck>(); hits = 0; knocks: unknown[] = []; constructor(private readonly sim: Any) {}
+  hit(q: Crash): void { const id = looksOf(q.id), kind = VEHICLE_IDS[q.type]!; let b = bases.get(kind); if (!b) bases.set(kind, (b = baseOf(kind, false))); let w = this.all.get(id); if (!w) this.all.set(id, (w = whole())); this.hits++; const h = hitOf(q, 0.4); if (![h.x, h.z, h.nx, h.nz, h.e, h.v, h.w].every(Number.isFinite) || h.e < 0) fail(`a hit that is none: ${JSON.stringify(q)}`); strike(b, w, [h]); const by = (z: number): number => w!.blows.reduce((m, o) => (Math.sign(-o.nz) === z && Math.abs(o.nz) > 0.7 ? Math.max(m, o.d * Math.min(1, o.w / 0.5)) : m), 0), s: [number, number] = [by(-1), by(1)]; for (const o of this.sim.own.list as Own[]) if (looksOf(o.id) === id) o.short = s; }
+  harm(): void {} hurt(): null { return null; }
+}
 
 /** The city around a place, and somebody at the wheel in it. */
 class Trial {
@@ -38,10 +51,10 @@ class Trial {
   constructor(x: number, z: number, cars: number, people: number, readonly e: EnvState = env(12, {}), seed = Number(process.env.SEED ?? 11)) {
     this.sim = new CitySim(S.streets, { seed, maxVehicles: cars, maxPeds: people, solid: S.solid, made: { ...made } } as Any); this.cam = { x, y: 1.7, z, yaw: 0 }; const hands = this.hands;
     this.man = { mode: 'drive', x, z, feet: 0, yaw: 0, pitch: 0, frozen: false, aboard: -1, wheel: () => ({ ...hands }), ride: () => {}, board() { this.mode = 'drive'; }, setMode(m: string) { this.mode = m; }, teleport(a: number, b: number) { this.x = a; this.z = b; } };
-    this.drive = new Driving({ collider: C, docked: [], interior: null, sim: this.sim, cut: () => {} } as Any, this.man);
+    this.drive = new Driving({ collider: C, docked: [], interior: null, sim: this.sim, cut: () => {}, damage: BREAKS ? new Breaker(this.sim) : null } as Any, this.man);
   }
   /** Nobody else is there: only what the test puts somewhere. */
-  alone(): this { const s = this.sim; s.started = true; s.step = (dt: number) => { s.own.update(dt); s.takeover.update(dt); }; s.parked.update = () => {}; s.parked.n = 0; s.lastX = this.cam.x; s.lastZ = this.cam.z; return this; }
+  private lonely = false; alone(): this { const s = this.sim; this.lonely = true; s.started = true; s.step = (dt: number) => { s.own.update(dt); s.takeover.update(dt); }; s.parked.update = () => {}; s.parked.n = 0; s.lastX = this.cam.x; s.lastZ = this.cam.z; return this; }
   /** At the wheel of a new vehicle that already does so many m/s. */
   sit(type: number, x: number, z: number, yaw: number, v: number, y = 0): Own { const D = this.drive; if (D.own) { const i = this.sim.own.list.indexOf(D.own); D.eject(); if (i >= 0) this.sim.own.drop(i); } const o = this.sim.own.add(type, x, y, z, yaw, 0.4); D.enter({ name: 'x', bike: false, type, take: () => o }); D.left = 0; D.door = 0; o.flags = 0; this.man.x = this.cam.x = x; this.man.z = this.cam.z = z; this.hands.hand = false; this.sim.update(1e-3, this.cam, this.e); /* (after a jump the streets are filled anew, and 24 s go by: it stands meanwhile) */ const m = D.motion as Car; m.u = v; m.gear = v > 14 ? 4 : v > 7 ? 3 : v > 3 ? 2 : 1; D.write(o, m, this.e); this.sim.update(1e-4, this.cam, this.e); return o; } // (so that nothing from before is still in the list of vehicles)
   put(type: number, x: number, z: number, yaw: number, y = 0): Own { const o = this.sim.own.add(type, x, y, z, yaw, 0.6); o.driven = o.mine = false; o.flags = VFLAG.Empty; return o; }
@@ -50,7 +63,7 @@ class Trial {
     this.drive.update(DT, this.e); for (const k of this.drive.knocks) this.knocks.push(`${k.kind} ${k.hard.toFixed(2)}`); this.drive.knocks.length = 0; const o = this.drive.own as Own | null; if (o) { this.cam.x = o.x; this.cam.z = o.z; } this.sim.setPlayer(1e6, 1e6);
     const near = new Map<Own, number[]>(); for (const q of this.sim.own.list as Own[]) if (!was.has(q)) { let b: number[] | null = null, d = 1.2; for (const p of at.values()) { const e = Math.hypot(p[0]! - q.x, p[1]! - q.z); if (e < d) { d = e; b = p; } } if (b) near.set(q, b); }
     for (const q of this.sim.own.list as Own[]) { const w = was.get(q) ?? near.get(q); if (![q.x, q.y, q.z, q.yaw, q.vx, q.vz, q.spin, q.pitch, q.roll, q.rock].every(Number.isFinite)) fail(`not a number: ${NAME[q.type]}`); if (!w || q.driven) continue; const gone = Math.hypot(q.x - w[0]!, q.z - w[1]!), fast = Math.max(w[3]!, Math.hypot(q.vx, q.vz)), more = gone - fast * DT * (fast > 3 ? 1.6 : 1) /* (in a chain it is faster in between, before it passes that on) */, turn = Math.abs(((q.yaw - w[2]! + 9 * Math.PI) % (2 * Math.PI)) - Math.PI) - Math.max(w[4]!, Math.abs(q.spin)) * DT; if (say && more > 0.03) console.log("   jump", more.toFixed(3), "gone", gone.toFixed(3), "speed before", w[3]!.toFixed(2), "after", Math.hypot(q.vx, q.vz).toFixed(2)); if (more > this.worst.jump) { this.worst.jump = more; this.worst.who = `${NAME[q.type]!}, ${(gone * 100).toFixed(0)} cm in one step, ${w[3]!.toFixed(1)} m/s before and ${Math.hypot(q.vx, q.vz).toFixed(1)} after`; } this.worst.turn = Math.max(this.worst.turn, turn); if (Math.abs(q.y - w[5]!) > 0.12) fail(`${NAME[q.type]} leaps ${(q.y - w[5]!).toFixed(2)} m up or down`); }
-    this.sim.update(DT, this.cam, this.e); this.eye?.look(); for (const q of this.sim.events) if (q.kind === 'horn') this.horns++;
+    this.sim.update(DT, this.cam, this.e); if (this.lonely) { const v = this.sim.vehicles; for (let i = 0; i < v.count; i++) if (v.id[i] < 0x40000000) v.speed[i] = 0; } /* (whoever does not move here has no speed either) */ this.eye?.look(); for (const q of this.sim.events) if (q.kind === 'horn') this.horns++;
   }
   /** The visitor brakes, and then stands: with the foot on the brake it would drive backwards after that, and push those behind it. */
   stay(): void { const m = this.drive.motion as Car | null, h = this.hands; h.ahead = m && m.u > 0.3 ? -1 : 0; h.hand = !m || m.u <= 0.3; if (!m) h.hand = false; }
@@ -58,7 +71,7 @@ class Trial {
   settle(most = 14): number { let t = 0; while (t < most && (this.stay(), true) && (this.sim.own.list as Own[]).some((o) => o.loose)) { this.frame(); t += DT; } if (t >= most) fail(`still slides after ${most} s: ${(this.sim.own.list as Own[]).filter((o) => o.loose).map((o) => `${NAME[o.type]} ${Math.hypot(o.vx, o.vz).toFixed(3)} m/s ${o.spin.toFixed(3)}`).join(', ')}`); return t; }
   /** How deep it is in something, m: other vehicles, and walls. */
   inside(o: Own): [number, number] {
-    let deep = 0; const v = this.sim.vehicles, own = this.sim.own; for (let i = 0; i < v.count; i++) { if (v.id[i] === o.id || Math.abs(v.y[i] - o.y) > 2.2 || v.type[i] === VT.Cyclist || Math.hypot(v.x[i] - o.x, v.z[i] - o.z) > 20) continue; const d = DIMS[v.type[i]]!; deep = Math.max(deep, lap(o, { x: v.x[i], z: v.z[i], yaw: v.yaw[i], hl: d.length / 2, hw: d.width / 2 })); } void own;
+    let deep = 0; const v = this.sim.vehicles, own = this.sim.own; o = cropped(o, o.short); for (let i = 0; i < v.count; i++) { if (v.id[i] === o.id || Math.abs(v.y[i] - o.y) > 2.2 || v.type[i] === VT.Cyclist || Math.hypot(v.x[i] - o.x, v.z[i] - o.z) > 20) continue; const d = DIMS[v.type[i]]!; deep = Math.max(deep, lap(o, cropped({ x: v.x[i], z: v.z[i], yaw: v.yaw[i], hl: d.length / 2, hw: d.width / 2 }, (own.list as Own[]).find((q) => q.id === v.id[i])?.short))); }
     return [deep, wall(o)];
   }
 }
@@ -117,7 +130,7 @@ if (parts.includes('street')) {
     for (let k = 0, tries = 0; k < 14 && tries < 240; tries++) {
       const traffic = k % 2 === 1, v = sim.vehicles, speed = [6, 20, 50, 35, 80, 12, 25][k % 7]! / 3.6, type = WHO[(k * 5 + 1) % WHO.length]!; let i = -1, best = 1e9; for (let q = 0; q < v.count; q++) { const id = v.id[q]; if (traffic ? id >= 0x40000000 || v.type[q] === VT.Cyclist || (tries % 3 ? v.speed[q] > 1 : false) : id < 0x80000000 || !T.drive.shove.parked(id)) continue; const d = Math.abs(Math.hypot(v.x[q] - x, v.z[q] - z) - (tries * 1.7) % 75); if (d < best) { best = d; i = q; } } if (i < 0) { for (let f = 0; f < 15; f++) sim.update(1 / 30, T.cam, T.e); if (tries % 12 === 11) k++; continue; }
       const id = v.id[i], X = v.x[i], Z = v.z[i], Y = v.y[i], u = v.speed[i], yaw = v.yaw[i], t0 = v.type[i], far = 6 + DIMS[type]!.length / 2 + DIMS[t0]!.length / 4, lead = u > 1 ? (far - 2) / Math.max(4, speed) : 0, from = approach(T, type, X - Math.sin(yaw) * u * lead, Z - Math.cos(yaw) * u * lead, Y, id, yaw + [0, 1.57, 0.8, -1.2, 2.6][tries % 5]!, far); if (!from) { for (let f = 0; f < 6; f++) sim.update(1 / 30, T.cam, T.e); continue; } k++; sum.hits++; T.sit(type, from[0], from[1], from[2], speed + (Math.cos(from[2] - yaw) > 0.7 ? u : 0), Y); T.hands.ahead = 1; T.knocks.length = 0; let first = false; const pushed = new Set<Own>(), began = new Map<Own, number>();
-      for (let t = 0; t < 1.7; t += DT) { T.frame(); for (const o of sim.own.list as Own[]) if (o.loose) { pushed.add(o); if (!began.has(o)) began.set(o, wall(o)); } first ||= pushed.size > 0; if (t > 1.1) T.stay(); if (t > 0.05) sum.deepest = Math.max(sum.deepest, T.inside(T.drive.own)[0]); const p = sim.peds; for (const o of pushed) if (o.loose) for (let q = 0; q < p.count; q++) if (Math.abs(p.x[q] - o.x) < 4 && Math.abs(p.z[q] - o.z) < 4 && Math.abs(p.y[q] - o.y) < 1.2 && Math.hypot(o.vx, o.vz) > 0.5 && sim.own.apart(o, p.x[q], p.z[q]) < 0.02) { sum.touched++; if (say) console.log(`   somebody ${sim.own.apart(o, p.x[q], p.z[q]).toFixed(2)} m, car at ${Math.hypot(o.vx, o.vz).toFixed(1)} m/s`); } }
+      for (let t = 0; t < 1.7; t += DT) { T.frame(); for (const o of sim.own.list as Own[]) if (o.loose) { pushed.add(o); if (!began.has(o)) began.set(o, wall(o)); } first ||= pushed.size > 0; if (t > 1.1) T.stay(); if (t > 0.05) { const deep = T.inside(T.drive.own)[0]; if (say && deep > 0.3 && deep > sum.deepest) console.log(`   ${(deep * 100).toFixed(0)} cm inside another one after ${t.toFixed(2)} s: ${NAME[T.drive.own.type]} at ${T.drive.own.x.toFixed(1)}, ${T.drive.own.z.toFixed(1)}, ${T.drive.motion?.u.toFixed(1)} m/s, touches ${near(T, T.drive.own)}, own ${JSON.stringify((sim.own.list as Own[]).filter((o) => Math.hypot(o.x - T.drive.own.x, o.z - T.drive.own.z) < 9).map((o) => [NAME[o.type], o.id - 0x40000000, o.x.toFixed(1), o.z.toFixed(1), o.yaw.toFixed(2), o.loose, o.driven, o.short?.map((q) => q.toFixed(2)), o.vx.toFixed(1), o.vz.toFixed(1)]))}`); sum.deepest = Math.max(sum.deepest, deep); } const p = sim.peds; for (const o of pushed) if (o.loose) for (let q = 0; q < p.count; q++) if (Math.abs(p.x[q] - o.x) < 4 && Math.abs(p.z[q] - o.z) < 4 && Math.abs(p.y[q] - o.y) < 1.2 && Math.hypot(o.vx, o.vz) > 0.5 && sim.own.apart(o, p.x[q], p.z[q]) < 0.02) { sum.touched++; if (say) console.log(`   somebody ${sim.own.apart(o, p.x[q], p.z[q]).toFixed(2)} m, car at ${Math.hypot(o.vx, o.vz).toFixed(1)} m/s`); } }
       T.settle(); T.hands.ahead = 0; T.hands.hand = false; const D = T.drive, me = D.own as Own; for (const o of pushed) { if (!sim.own.list.includes(o)) continue; /* (it is one of traffic again already) */ const [deep, into] = T.inside(o); if (deep > 0.02) fail(`${place}: ${NAME[o.type]} ${(deep * 100).toFixed(1)} cm inside another one at ${o.x.toFixed(0)}, ${o.z.toFixed(0)}`); if (into > 0.03) fail(`${place}: ${NAME[o.type]} ${(into * 100).toFixed(1)} cm inside a wall at ${o.x.toFixed(1)}, ${o.z.toFixed(1)}, yaw ${o.yaw.toFixed(2)} (${(began.get(o)! * 100).toFixed(1)} cm when it was hit), held by ${(sim.vehicles.id as number[]).length ? near(T, o) : ''}`); if (!C.sky?.up(o.x, o.z, o.y) && Math.abs(o.y - C.level(o.x, o.z, o.y)) > 0.3) fail(`${place}: ${NAME[o.type]} hangs ${(o.y - C.level(o.x, o.z, o.y)).toFixed(2)} m above the ground`); }
       if (say) console.log(`   ${NAME[type]} at ${kmh(speed)} into ${NAME[t0]} ${traffic ? 'of traffic' : 'parked'} (${kmh(u)} km/h): pushed ${pushed.size}${pushed.size ? ` ${[...pushed].map((o) => `${NAME[o.type]} ${Math.hypot(o.x - X, o.z - Z).toFixed(1)} m`).join(', ')}` : ''} ${T.knocks.slice(0, 3).join(' ')}`); if (first) { sum.pushed++; sum.chain += pushed.size - 1; } const i2 = sim.own.list.indexOf(me); D.eject(); if (i2 >= 0) sim.own.drop(i2);
       // do those with a driver get back to where they belong?

@@ -1,11 +1,26 @@
 /** What a blow does to a vehicle: how deep it goes, and what breaks. The same blow on the same vehicle always does the same. */
-import { depth, type Blow, type Part, press, type State, type Wreck } from './blow.ts';
+import { DIMS } from '../sim/types.ts';
+import { depth, type Blow, type Part, press, type State, STIFF, type Wreck } from './blow.ts';
 import { felt, type Hull, moved, type V } from './crush.ts';
 import type { Break } from '../drive/hurt.ts';
 import { type Base, halfAt, noseAt, OF, type Plan, tailAt } from './parts.ts';
 
 /** A hit, in the coordinates of the model. */
 export interface Hit { x: number; z: number; nx: number; nz: number; /** kJ that this vehicle has to swallow */ e: number; /** m/s at which they met */ v: number; /** Half the width that touches, middle and half height of what has hit it. */ w: number; y: number; h: number; /** how much stiffer than a car this vehicle is */ stiff: number; seed: number }
+/** What has been hit, in the world. */
+export interface Crash {
+  id: number; type: number; /** The middle of its model, and where it looks. */ x: number; z: number; yaw: number;
+  /** Middle of the place, the way into the vehicle, and how far to both sides along (-nz, nx) it is touched, metres. */ px: number; pz: number; nx: number; nz: number; lo: number; hi: number;
+  /** kJ that it has to swallow; m/s at which they met; middle and half height of what has hit it. */ e: number; v: number; y: number; h: number;
+}
+/** The same in the coordinates of the model, and only as wide as the vehicle is. */
+export function hitOf(q: Crash, seed: number): Hit {
+  const s = Math.sin(q.yaw), k = Math.cos(q.yaw), dx = q.px - q.x, dz = q.pz - q.z, D = DIMS[q.type]!, hw = D.width / 2, hl = D.length / 2, nx = k * q.nx - s * q.nz, nz = s * q.nx + k * q.nz, x = k * dx - s * dz, z = s * dx + k * dz, ends = Math.abs(nz) > 0.7, most = ends ? hw : hl, lim = (v: number): number => Math.max(-most, Math.min(most, v));
+  let a = ends ? x - nz * q.lo : z + nx * q.lo, b = ends ? x - nz * q.hi : z + nx * q.hi; if (a > b) [a, b] = [b, a]; a = lim(a); b = lim(b);
+  // something straight that is met at an angle only gets hold of the corner
+  const slope = ends ? Math.abs(nx) / Math.abs(nz) : Math.abs(nz) / Math.max(1e-3, Math.abs(nx)), reach = 2 * (0.17 / Math.max(0.03, slope) + 0.12); if (b - a > reach) { const side = ends ? -Math.sign(nx) || 1 : -Math.sign(nz) || 1; if (side > 0) a = b - reach; else b = a + reach; }
+  const mid = (a + b) / 2; return { x: ends ? mid : x, z: ends ? z : mid, nx, nz, e: q.e, v: q.v, w: Math.max(0.14, (b - a) / 2), y: q.y, h: q.h, stiff: STIFF[q.type] ?? 1, seed };
+}
 /** Something has broken: what one hears, how hard (0..1), where. `gone`: it flies off and is a thing of its own from now on. */
 export interface Snap { part: Part | 'pane' | 'panel'; kind: Break; hard: number; x: number; y: number; z: number; gone: boolean }
 

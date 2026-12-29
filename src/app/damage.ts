@@ -3,9 +3,9 @@
  * (src/damage), and a few milliseconds later the vehicle is drawn with its own shape, its loose parts tumble over the road, and its driver hears and feels what is broken. Everybody else keeps the
  * shape of their kind. Whoever has not been seen for a while is whole again, and so are all of them once the visitor switches damage off.
  */
-import { type Part, STIFF, type Wreck, whole } from '../damage/blow.ts';
+import { type Part, type Wreck, whole } from '../damage/blow.ts';
 import { Debris } from '../damage/debris.ts';
-import type { Hit, Snap } from '../damage/strike.ts';
+import { type Crash, type Hit, hitOf, type Snap } from '../damage/strike.ts';
 import type { Knock } from '../drive/driving.ts';
 import type { Hurt } from '../drive/hurt.ts';
 import { CARS } from '../drive/specs.ts';
@@ -29,12 +29,6 @@ const LOOSE: Partial<Record<Part, readonly [number, boolean]>> = { bumperF: [7, 
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-/** What has been hit, in the world. */
-export interface Crash {
-  id: number; type: number; /** The middle of its model, and where it looks. */ x: number; z: number; yaw: number;
-  /** Middle of the place, the way into the vehicle, and how far to both sides along (-nz, nx) it is touched, metres. */ px: number; pz: number; nx: number; nz: number; lo: number; hi: number;
-  /** kJ that it has to swallow; m/s at which they met; middle and half height of what has hit it. */ e: number; v: number; y: number; h: number;
-}
 interface Case { like: number; type: number; tint: number; base: number; /** Its place among the broken ones, or -1 while there is no shape yet. */ at: number; wreck: Wreck; queue: Hit[]; busy: boolean; fine: boolean; got: Dented | null; hurt: Hurt; seen: number; steam: number; /** Metres shorter in front and at the back. */ short: [number, number] | null }
 interface Bit { slot: number; model: number; body: Body; metal: boolean; /** Seconds that it has to be off the ground before it is heard again. */ hush: number }
 /** What a broken vehicle does to whoever drives it, see `Car.harm`. */
@@ -61,11 +55,7 @@ export class Damage {
   hit(q: Crash): void {
     if (!this.isOn || !this.fleet || !CARS[q.type] || q.type === VT.Cyclist) return; const like = looksOf(q.id), own = this.own!.list.find((o) => o.id === q.id), tint = own?.tint ?? this.tintOf(q.id); if (tint === null) return;
     let c = this.cases.get(like); if (!c) { const base = this.fleet.kindOf(q.type, like, tint); if (!this.models[base]) return; c = { like, type: q.type, tint, base, at: -1, wreck: whole(), queue: [], busy: false, fine: false, got: null, hurt: { grind: 0, drag: 0, steam: 0, rattle: 0, misfire: 0, flat: 0 }, seen: 0, steam: 0, short: null }; this.cases.set(like, c); }
-    // into the coordinates of the model, and only as wide as the vehicle is
-    const s = Math.sin(q.yaw), k = Math.cos(q.yaw), dx = q.px - q.x, dz = q.pz - q.z, D = DIMS[q.type]!, hw = D.width / 2, hl = D.length / 2, nx = k * q.nx - s * q.nz, nz = s * q.nx + k * q.nz, x = k * dx - s * dz, z = s * dx + k * dz, ends = Math.abs(nz) > 0.7, tx = -nz, tz = nx; let a = ends ? x + tx * q.lo : z + tz * q.lo, b = ends ? x + tx * q.hi : z + tz * q.hi; if (a > b) [a, b] = [b, a]; const most = ends ? hw : hl; a = clamp(a, -most, most); b = clamp(b, -most, most);
-    // something straight that is met at an angle only gets hold of the corner
-    const slope = ends ? Math.abs(nx) / Math.abs(nz) : Math.abs(nz) / Math.max(1e-3, Math.abs(nx)), reach = 2 * (0.17 / Math.max(0.03, slope) + 0.12); if (b - a > reach) { const side = ends ? -Math.sign(nx) || 1 : -Math.sign(nz) || 1; if (side > 0) a = b - reach; else b = a + reach; }
-    const w = Math.max(0.14, (b - a) / 2), mid = (a + b) / 2; c.queue.push({ x: ends ? mid : x, z: ends ? z : mid, nx, nz, e: q.e, v: q.v, w, y: q.y, h: q.h, stiff: STIFF[q.type] ?? 1, seed: (this.seed = (this.seed * 16807) % 2147483647) / 2147483647 }); this.pump(c);
+    c.queue.push(hitOf(q, (this.seed = (this.seed * 16807) % 2147483647) / 2147483647)); this.pump(c);
   }
   private tintOf(id: number): number | null { const v = this.vehicles!; for (let i = 0; i < v.count; i++) if (v.id[i] === id) return v.tint[i]!; return null; }
   /** Where a vehicle is right now: x, y, z, yaw and its speed over the ground. */

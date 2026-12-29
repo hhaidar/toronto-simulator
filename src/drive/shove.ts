@@ -10,9 +10,9 @@ import type { Collider } from '../app/collide.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
 import { STIFF } from '../damage/blow.ts';
-import type { Crash } from '../app/damage.ts';
+import type { Crash } from '../damage/strike.ts';
 import { bulk } from '../sim/bulk.ts';
-import { MOST, formerly, type Own, type Owned } from '../sim/own.ts';
+import { formerly, isOwn, MOST, type Own, type Owned } from '../sim/own.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
 import { K } from '../world/ground.ts';
 import { Car, type Motion } from './motion.ts';
@@ -111,7 +111,7 @@ export class Shove {
     for (let i = 0; i < v.count; i++) {
       const dx = v.x[i]! - x, dz = v.z[i]! - z; if (dx > 40 || dx < -40 || dz > 40 || dz < -40) continue; const t = v.type[i]!, id = v.id[i]!; if (id === me || id === was || t === VT.Cyclist || ELSEWHERE.has(t) || Math.abs(v.y[i]! - y) > 2.2) continue;
       const d = DIMS[t]!, u = v.speed[i]!, R = reach + (d.length + d.width) / 2 + Math.abs(u) * dt; if (dx * dx + dz * dz > R * R || L.some((l) => l.o.id === id) || N.some((n) => n.at === i)) continue;
-      const b = body(), yaw = v.yaw[i]!; b.x = v.x[i]!; b.z = v.z[i]!; b.y = v.y[i]!; b.yaw = yaw; b.s = Math.sin(yaw); b.c = Math.cos(yaw); b.hl = d.length / 2; b.hw = d.width / 2; b.vx = -b.s * u; b.vz = -b.c * u; b.id = id; b.type = t;
+      const b = body(), yaw = v.yaw[i]!; b.x = v.x[i]!; b.z = v.z[i]!; b.y = v.y[i]!; b.yaw = yaw; b.s = Math.sin(yaw); b.c = Math.cos(yaw); b.hl = d.length / 2; b.hw = d.width / 2; b.vx = -b.s * u; b.vz = -b.c * u; b.id = id; b.type = t; const q = isOwn(id) ? s.own.list.find((w) => w.id === id)?.short : null; if (q) { b.hl -= (q[0] + q[1]) / 2; b.cg = (q[0] - q[1]) / 2; }
       const empty = id >= 0x80000000, may = !!CARS[t] && (!empty || this.parked(id)); N.push({ b, id, type: t, at: i, x0: b.x, z0: b.z, may, manned: !empty && !(v.flags[i]! & VFLAG.Empty), gone: false, told: false });
     }
   }
