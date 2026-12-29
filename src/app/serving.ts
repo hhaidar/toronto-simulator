@@ -112,9 +112,9 @@ export class Serving {
     const L = this.stalls(); if (!L) return n; for (const q of L.list) { const d = Math.hypot(q.x - this.eye.x, q.z - this.eye.z); if (!q.out || d > 26) continue; if (q.van) { n = this.galley.steam(q, q.van, data, n, Math.min(1, (26 - d) / 8)); continue; } const floor = CURB_H + landAt(q.x, q.z), hot = q.step === STEP.Free && q.chore === CHORE.Turn ? 0.5 : 0.3;
       for (let k = 0; k < 2; k++) n = this.veil(data, n, this.world(q, [0.34 + 0.17 * k, 1.03, 0.1 - 0.12 * k], floor), (q.n * 0.37 + k * 0.53) % 1, hot, Math.min(1, (26 - d) / 8)); } return n;
   }
-  /** One veil of smoke or steam that climbs from p. */
-  veil(data: Float32Array, n: number, p: P3, seed: number, k: number, near: number): number {
-    if (n >= SMOKE.max || k <= 0) return n; const R = SMOKE.row * 4, r = n * R; data.fill(0, r, r + R); data[r + 3] = data[r + 11] = -1; data[r + 6] = 2; data[r + 12] = seed; data[r + 13] = k; data[r + 14] = near; for (let j = SMOKE.head; j < SMOKE.row; j++) { data[r + j * 4] = p[0]; data[r + j * 4 + 1] = p[1]; data[r + j * 4 + 2] = p[2]; } return n + 1;
+  /** One veil of smoke or steam that climbs from p; steam of a radiator (kind 3) stays behind where the source was, which moves with vx, vz. */
+  veil(data: Float32Array, n: number, p: P3, seed: number, k: number, near: number, kind = 2, vx = 0, vz = 0): number {
+    if (n >= SMOKE.max || k <= 0) return n; const R = SMOKE.row * 4, r = n * R; data.fill(0, r, r + R); data[r + 3] = data[r + 11] = -1; data[r + 6] = kind; data[r + 12] = seed; data[r + 13] = k; data[r + 14] = near; for (let j = SMOKE.head; j < SMOKE.row; j++) { const t = (j - SMOKE.head) * SMOKE.step; data[r + j * 4] = p[0] - vx * t; data[r + j * 4 + 1] = p[1]; data[r + j * 4 + 2] = p[2] - vz * t; } return n + 1;
   }
   /** Called by the arms in every frame, once everybody is where they are. */
   plan(s: PedState, crowd: Crowd, cam: { x: number; y: number; z: number }, dt: number): void {

@@ -115,8 +115,8 @@ export class Damage {
   }
   /** Steam out of broken radiators, for the smoke of the city (app/serving.ts): returns how many there are now. */
   smoke(serving: Serving, data: Float32Array, n: number): number {
-    for (const c of this.cases.values()) { if (!(c.steam > 0.05) || c.at < 0) continue; const p = this.where(c.like); if (!p) continue; const d = Math.hypot(p[0] - this.at.x, p[2] - this.at.z); if (d > 34) continue; const [X, Y, Z, yaw] = p, s = Math.sin(yaw), k = Math.cos(yaw), v = this.models[c.base]!.v, z = -v.length / 2 + 0.75 + (c.short?.[0] ?? 0), fade = Math.min(1, (34 - d) / 8);
-      for (const [x, share] of [[-0.24, 1], [0.27, 0.85], [0.02, 0.7]] as const) n = serving.veil(data, n, [X + k * x + s * z, Y + 0.86, Z - s * x + k * z], (c.like * 0.377 + x * 1.7 + 9) % 1, c.steam * share, fade); }
+    for (const c of this.cases.values()) { if (!(c.steam > 0.05) || c.at < 0) continue; const p = this.where(c.like); if (!p) continue; const d = Math.hypot(p[0] - this.at.x, p[2] - this.at.z); if (d > 34) continue; const [X, Y, Z, yaw, vx, vz] = p, s = Math.sin(yaw), k = Math.cos(yaw), v = this.models[c.base]!.v, z = -v.length / 2 + 0.75 + (c.short?.[0] ?? 0), fade = Math.min(1, (34 - d) / 8);
+      for (const x of [-0.27, 0.24]) n = serving.veil(data, n, [X + k * x + s * z, Y + 0.84, Z - s * x + k * z], (c.like * 0.377 + x * 1.7 + 9) % 1, c.steam, fade, 3, vx, vz); }
     return n;
   }
   /** Every frame, before the fleet is written. */

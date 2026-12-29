@@ -12,7 +12,7 @@ import type { PackedGeo } from './pack.ts';
 import { CELL, type Block, type Relief } from './relief.ts';
 import { angles, Body, FLAT, hullOf, MODE, type Floor, type Hull } from './tumble.ts';
 
-interface Kind { kg: number; /** What it sounds like. */ din: Din; /** Stands on a thin post. */ way?: 'post' | 'bend'; /** Height of its weight, share of its own. */ low?: number; /** Gives way to a bicycle too. */ light?: true }
+interface Kind { kg: number; /** What it sounds like. */ din: Din; /** Stands on a thin post. */ way?: 'post' | 'bend'; /** Height of its weight, share of its own. */ low?: number; /** Gives way to a bicycle too. */ light?: true; /** Sheet metal and plastic off a vehicle: squeezed against a wall it crumples and does not stop anybody. */ limp?: true }
 /** Everything that gives way, by the id of its model. */
 export const KINDS: Readonly<Record<string, Kind>> = {
   bin: { kg: 85, din: 'hollow' }, bin_steel: { kg: 95, din: 'clank' }, bin_pedal: { kg: 85, din: 'hollow' }, bin_park: { kg: 95, din: 'clank', low: 0.33 }, news_box: { kg: 48, din: 'clank' },
@@ -102,7 +102,7 @@ export class Knocked {
   }
   /** Something that has come off a vehicle: the instance `slot`, which stands where it was, with the shape `g`. It is gone when nobody looks, or with `sweep`. */
   fling(g: PackedGeo, slot: number, kg: number, metal: boolean, v: readonly [number, number, number], spin: readonly [number, number, number], over: () => void): Body {
-    const f = this.o.floats, a = slot * 16, q: Group = { entry: -1, all: [], age: 0, parked: [], x: f[a]!, z: f[a + 2]!, pool: [], over }; this.groups.push(q); const w = this.body(q, 0, -1, slot, hullOf(new Float32Array(g.buf), g.n, 7, 0.5), { kg, din: metal ? 'clank' : 'hollow' }), b = w.body; w.hit = true; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin; return b;
+    const f = this.o.floats, a = slot * 16, q: Group = { entry: -1, all: [], age: 0, parked: [], x: f[a]!, z: f[a + 2]!, pool: [], over }; this.groups.push(q); const w = this.body(q, 0, -1, slot, hullOf(new Float32Array(g.buf), g.n, 7, 0.5), { kg, din: metal ? 'clank' : 'hollow', limp: true }), b = w.body; w.hit = true; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin; return b;
   }
   /** Takes away all that has come off vehicles. */
   sweep(): void { for (let i = this.groups.length - 1; i >= 0; i--) if (this.groups[i]!.over) this.stand(i); }
@@ -225,7 +225,7 @@ export class Knocked {
     if (flat) { if (n && !q.over && out && m && hypot(m.u, m.v) > 1) this.noise(q, 1.6, out); q.over = n > 0; return; } if (!n) return; X /= n; Y /= n; Z /= n;
     // out the shortest way; from the bonnet and the roof it slides off to a side
     const ways = [hl - fmin, fmax + hl, hw - lmin, lmax + hw, up + 0.05]; let k = 0; for (let i = 1; i < 5; i++) if (ways[i]! < ways[k]!) k = i; const deep = min(0.5, k === 4 ? up : ways[k]!), side = (c * (dx + X) - s * (dz + Z)) / hw; let nx = k === 0 ? -s : k === 1 ? s : k === 2 ? c : k === 3 ? -c : c * side * 0.5 + s * 0.3, nz = k === 0 ? -c : k === 1 ? c : k === 2 ? -s : k === 3 ? s : -s * side * 0.5 + c * 0.3, ny = k === 4 ? 1 : 0; if (k === 4) { const l = hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
-    const px = b.x + X, pz = b.z + Z; let [ux, uz] = m ? m.at(px, pz) : [-s * speed, -c * speed]; const vn = (ux - b.vx) * nx + (uz - b.vz) * nz; if (deep < 0.02 && vn < 0.08) return; const thin = min(0.2, b.slim), tight = deep > thin, held = m !== null && k < 4 && b.wall > 0 && b.wallX * nx + b.wallZ * nz < -0.3 && b.against(this.c); if (held) { b.wall = 0.25; if (tight) { m!.x -= nx * (deep - thin); m!.z -= nz * (deep - thin); } if (ux * nx + uz * nz < 0.02) return; }
+    const px = b.x + X, pz = b.z + Z; let [ux, uz] = m ? m.at(px, pz) : [-s * speed, -c * speed]; const vn = (ux - b.vx) * nx + (uz - b.vz) * nz; if (deep < 0.02 && vn < 0.08) return; const thin = min(0.2, b.slim), tight = deep > thin && !q.kind.limp, held = m !== null && k < 4 && b.wall > 0 && b.wallX * nx + b.wallZ * nz < -0.3 && b.against(this.c); if (held) { b.wall = 0.25; if (tight) { m!.x -= nx * (deep - thin); m!.z -= nz * (deep - thin); } if (ux * nx + uz * nz < 0.02) return; }
     if (!b.awake) b.wake(); if (vn > 0.4) b.t = min(b.t, 1.2);
     if (m && held) { // squeezed against something solid: it slips off to a side if it can, and the car is slowed down; when it cannot get any thinner the car stops
       const w = ux * nx + uz * nz; q.pin = max(q.pin, w); if (w > 0) { const arm = (pz - m.z) * nx - (px - m.x) * nz, j = min(1.02 * w, tight ? Infinity : 0.4) / (1 / m.mass + (arm * arm) / m.turns); m.hit(px, pz, -nx * j, -nz * j); if (w > 0.8 && out) this.noise(q, w, out); }
