@@ -4,7 +4,7 @@ import { CALM } from './director.ts';
 import { DOOR } from '../shared/cab.ts';
 import { isPurrari, washed } from '../sim/rare.ts';
 import { ACT, LIGHT, PFLAG, VFLAG, VT, type VehicleState, type PedState } from '../sim/types.ts';
-import { Geo } from '../core/geo.ts';
+import { Geo, type PartDef } from '../core/geo.ts';
 import { defineMaterial, M } from '../core/materials.ts';
 import { formerly, isOwn, looksOf } from '../sim/own.ts';
 import type { Crowd } from '../world/crowd.ts';
@@ -49,6 +49,12 @@ export class Fleet {
     });
   }
 
+  /** Vehicles that are drawn as something else than their kind, by the number that their looks go by: which model (app/damage.ts). */ readonly broken = new Map<number, number>(); /** Which of these models have one lamp left of two. */ private readonly odd = new Set<number>();
+  /** One more model at the end, without a shape so far. */
+  spare(model: number): number { const k = this.models.push({ model, v: this.models[0]!.v }) - 1; this.palettes.push(this.palettes[0]!); this.tyres.push(this.tyres[0]!); return k; }
+  /** It looks like the kind `as` now, with lamps and wheels of its own. */
+  recast(kind: number, as: number, v: PackedVehicle, parts: readonly PartDef[]): void { this.models[kind]!.v = v; this.palettes[kind] = this.palettes[as]!; const w = parts.filter((p) => p.kind === 'wheel' || p.kind === 'steer'), z = w.map((p) => p.pivot[2]), was = this.tyres[as]!; this.tyres[kind] = w.length ? [Math.min(...z), Math.max(...z), was[2]!, was[3]!] : was; if (v.taillights.length < this.models[as]!.v.taillights.length) this.odd.add(kind); else this.odd.delete(kind); }
+
   private readonly clad: number;
   private readonly purrari: number;
   /** Which model a vehicle is drawn with. */
@@ -61,7 +67,7 @@ export class Fleet {
   /** Instance bits: 0-6 lamps (LIGHT), 7 and 8 the cabin door on the right and on the left is not shut, 9 and 10 one passenger behind on the right, on the left, 11 nobody inside (see cabin.wgsl), 12-19 dip and 20-28 lean of the body, 29 leans as a whole (bikes; see `sprung` in inst.wgsl), 30 vehicle. The byte above the tint says how far the cargo door is open, or the cabin door while there is one of bits 7 and 8; the height scale less 1 says how far it was in the last frame (a vehicle has one size). */
   /** `riders`: which bikes are drawn without their built-in rider (the models behind the vehicles, see BIKE_IDS), and how far wheels have turned. */
   update(s: VehicleState, cam: { x: number; y: number; z: number }, env: EnvState, riders: { alone: Uint8Array; dist: Float32Array } | null = null): void {
-    const bikes = this.models.findIndex(({ v }) => v.id === 'bicycle') - 1, kind = (i: number): number => (riders && riders.alone[i] ? bikes + riders.alone[i]! : this.kindOf(s.type[i]!, looksOf(s.id[i]!), s.tint[i]!));
+    const bikes = this.models.findIndex(({ v }) => v.id === 'bicycle') - 1, kind = (i: number): number => { if (riders && riders.alone[i]) return bikes + riders.alone[i]!; const like = looksOf(s.id[i]!); return (this.broken.size ? this.broken.get(like) : undefined) ?? this.kindOf(s.type[i]!, like, s.tint[i]!); };
     const n = Math.min(s.count, this.max), f = this.obj.floats, u = this.obj.uints, start = new Int32Array(this.models.length + 1);
     for (let i = 0; i < n; i++) start[kind(i) + 1]!++; for (let t = 0; t < this.models.length; t++) start[t + 1]! += start[t]!;
     this.models.forEach((m, t) => this.obj.setDynamic(m.model, this.first + start[t]!, start[t + 1]! - start[t]!));
@@ -108,12 +114,12 @@ export class Fleet {
     for (const [d, i] of near) {
       const v = this.models[kind(i)]!.v, yaw = s.yaw[i]!, sn = Math.sin(yaw), cs = Math.cos(yaw), hl = v.headlights; if (!hl.length) continue;
       // two beams up close, one combined further away
-      const pair = d < 24 && hl.length > 1 && this.lightCount + 2 <= MAX_LIGHTS, lamps = pair ? [hl[0]!, hl[1]!] : [[0, hl[0]![1], hl[0]![2]] as [number, number, number]], fade = Math.min(1, (95 - d) / 25) * env.night * (pair ? 1 : 1.8);
+      const pair = d < 24 && hl.length > 1 && this.lightCount + 2 <= MAX_LIGHTS, lamps = pair ? [hl[0]!, hl[1]!] : hl.length < 2 ? [hl[0]!] : [[0, hl[0]![1], hl[0]![2]] as [number, number, number]], fade = Math.min(1, (95 - d) / 25) * env.night * (pair ? 1 : 1.8);
       for (const [lx, ly, lz] of lamps) { if (this.lightCount >= MAX_LIGHTS) return; this.put(s.x[i]! + cs * lx + sn * (lz - 0.1), s.y[i]! + ly, s.z[i]! - sn * lx + cs * (lz - 0.1), 34, 1, 0.93, 0.82, 26 * fade, 0.87, -sn, s.rock[i]! - 0.09, -cs, pair || hl.length < 2 ? 0 : Math.abs(hl[0]![0])); }
       if (s.speed[i]! < -0.05 && d < 46 && v.taillights.length && this.lightCount < MAX_LIGHTS) { const q = v.taillights[0]!; this.put(s.x[i]! + sn * (q[2] + 0.25), s.y[i]! + q[1], s.z[i]! + cs * (q[2] + 0.25), 8, 1, 0.96, 0.88, 1.6 * Math.min(1, (46 - d) / 12) * env.night, 0, sn, 0, cs); } // backing up
       if (s.lights[i]! & 2 && d < 46 && v.taillights.length && this.lightCount < MAX_LIGHTS) {
-        const q = v.taillights[0]!, both = d < 20 && Math.abs(q[0]) > 0.3 && this.lightCount + 2 <= MAX_LIGHTS; // one lamp on the centre line is enough from afar; up close it would mirror as a dot in the middle
-        for (const lx of both ? [-q[0], q[0]] : [0]) this.put(s.x[i]! + cs * lx + sn * (q[2] + 0.25), s.y[i]! + q[1], s.z[i]! - sn * lx + cs * (q[2] + 0.25), 9, 1, 0.05, 0.03, (both ? 0.75 : 1.5) * Math.min(1, (46 - d) / 12) * env.night, 0, sn, 0, cs, both || Math.abs(q[0]) < 0.3 ? 0 : Math.abs(q[0])); // backwards only: the lamps do not shine on the car they belong to
+        const q = v.taillights[0]!, one = this.odd.has(kind(i)), both = !one && d < 20 && Math.abs(q[0]) > 0.3 && this.lightCount + 2 <= MAX_LIGHTS; // one lamp on the centre line is enough from afar; up close it would mirror as a dot in the middle
+        for (const lx of both ? [-q[0], q[0]] : [one ? q[0] : 0]) this.put(s.x[i]! + cs * lx + sn * (q[2] + 0.25), s.y[i]! + q[1], s.z[i]! - sn * lx + cs * (q[2] + 0.25), 9, 1, 0.05, 0.03, (both ? 0.75 : 1.5) * Math.min(1, (46 - d) / 12) * env.night, 0, sn, 0, cs, both || one || Math.abs(q[0]) < 0.3 ? 0 : Math.abs(q[0])); // backwards only: the lamps do not shine on the car they belong to
       }
     }
   }

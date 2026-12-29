@@ -26,7 +26,7 @@ export interface Own {
   id: number; type: number; x: number; y: number; z: number; yaw: number; pitch: number; rock: number; roll: number; speed: number; dist: number; steer: number; tint: number; lights: number; flags: number;
   /** Metres a second over the ground. */ vx: number; vz: number; /** Half length and half width. */ hl: number; hw: number;
   /** Somebody is at the wheel: the visitor, or (not `mine`) its own driver on the way back into traffic. */ driven: boolean; mine: boolean; /** It came out of traffic and goes back there. */ from: Origin | null;
-  /** Seconds until its driver has the wheel again, while it stands. */ rest: number; /** Pushed, and still sliding: turning, radians a second. */ loose: boolean; spin: number; /** kg, and kg·m² about the vertical. */ mass: number; turns: number; /** Metres in front from which people step aside although it stands: it wants to move off, or sounds its horn. */ wants: number; /** Seconds since they got out. */ left: number;
+  /** Seconds until its driver has the wheel again, while it stands. */ rest: number; /** Pushed, and still sliding: turning, radians a second. */ loose: boolean; spin: number; /** kg, and kg·m² about the vertical. */ mass: number; turns: number; /** So many metres of its nose and its tail are pressed in (app/damage.ts), null = none. */ short?: readonly [number, number] | null; /** Metres in front from which people step aside although it stands: it wants to move off, or sounds its horn. */ wants: number; /** Seconds since they got out. */ left: number;
   /** Where it was parked, or −1. */ slot: number; /** Called when it goes back. */ back: (() => void) | null;
 }
 

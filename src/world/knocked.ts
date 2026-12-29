@@ -55,7 +55,7 @@ export interface Ears { readonly length: number; push(b: Bang): unknown }
 /** An instance that goes along with a body. */
 interface Part { model: number; slot: number; /** Its origin from the centre of mass, and its own angles, both as the body's axes were. */ x: number; y: number; z: number; yaw: number; pitch: number; /** Its 16 words as they were. */ was: Uint32Array | null; strayed: number; /** Out of another model. */ cut: boolean }
 interface Fallen { body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto. */ shape: Block | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean; /** What it looks like as soon as it has hit the ground. */ breaks?: Pool }
-interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[] }
+interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[]; /** It has come off a vehicle (app/damage.ts): called when it goes. */ over?: () => void }
 /** Pieces of the sets that there is one of in the model of a whole table. */
 interface Pool { model: number; first: number; n: number; used: Uint8Array; kind: number }
 export interface Piece { id: 'piece.table' | 'piece.chair' | 'piece.high' | 'piece.stool'; look: string; x: number; z: number; yaw: number }
@@ -100,6 +100,12 @@ export class Knocked {
     const g: Group = { entry: -1, all: [], age: 0, parked: [], x, z, pool: [{ p, k }] }; this.groups.push(g); this.show(p); const q = this.body(g, p.kind, -1, p.first + k), b = q.body; q.breaks = w; b.drag = drag; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin;
     return { body: b, there: () => this.groups.includes(g) };
   }
+  /** Something that has come off a vehicle: the instance `slot`, which stands where it was, with the shape `g`. It is gone when nobody looks, or with `sweep`. */
+  fling(g: PackedGeo, slot: number, kg: number, metal: boolean, v: readonly [number, number, number], spin: readonly [number, number, number], over: () => void): Body {
+    const f = this.o.floats, a = slot * 16, q: Group = { entry: -1, all: [], age: 0, parked: [], x: f[a]!, z: f[a + 2]!, pool: [], over }; this.groups.push(q); const w = this.body(q, 0, -1, slot, hullOf(new Float32Array(g.buf), g.n, 7, 0.5), { kg, din: metal ? 'clank' : 'hollow' }), b = w.body; w.hit = true; [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin; return b;
+  }
+  /** Takes away all that has come off vehicles. */
+  sweep(): void { for (let i = this.groups.length - 1; i >= 0; i--) if (this.groups[i]!.over) this.stand(i); }
   /** It has hit the ground: from now on it is drawn as the broken one, at the same place. */
   private shatter(q: Fallen): void {
     const w = q.breaks!, own = q.group.pool[0]!, part = q.parts[0]!, k = w.used.indexOf(0); delete q.breaks; if (k < 0) return; const to = w.first + k; this.o.uints.copyWithin(to * 16, part.slot * 16, part.slot * 16 + 16); part.slot = to;
@@ -152,8 +158,8 @@ export class Knocked {
   private part(model: number, slot: number, b: Body, yaw0: number): Part {
     const f = this.o.floats, u = this.o.uints, o = slot * 16, s = sin(yaw0), c = cos(yaw0), dx = f[o]! - b.x, dy = f[o + 1]! - b.y, dz = f[o + 2]! - b.z, was = u.slice(o, o + 16); u[o + 13] = ((u[o + 13]! & 0x07ffffff) | LOOSE) >>> 0; if (model >= 0) this.o.stray(model, slot, ROOM); return { model, slot, x: c * dx - s * dz, y: dy, z: s * dx + c * dz, yaw: f[o + 3]! - yaw0, pitch: f[o + 10]!, was, strayed: ROOM, cut: false };
   }
-  private body(g: Group, k: number, model: number, slot: number, hull = this.hulls.get(k)!): Fallen {
-    const f = this.o.floats, o = slot * 16, yaw = f[o + 3]!, kind = LIST[k]!, b = new Body(hull, kind.kg, f[o]!, f[o + 1]!, f[o + 2]!, yaw, f[o + 8]!), q: Fallen = { body: b, kind, parts: [this.part(model, slot, b, yaw)], group: g, hit: false, over: false, on: null, pin: 0, shape: null, heard: 0, last: true }; g.all.push(q); this.count++; return q;
+  private body(g: Group, k: number, model: number, slot: number, hull = this.hulls.get(k)!, kind = LIST[k]!): Fallen {
+    const f = this.o.floats, o = slot * 16, yaw = f[o + 3]!, b = new Body(hull, kind.kg, f[o]!, f[o + 1]!, f[o + 2]!, yaw, f[o + 8]!), q: Fallen = { body: b, kind, parts: [this.part(model, slot, b, yaw)], group: g, hit: false, over: false, on: null, pin: 0, shape: null, heard: 0, last: true }; g.all.push(q); this.count++; return q;
   }
   /** Something that nothing holds. Where it goes is what `shove` says. */
   private loosen(e: number): void {
@@ -283,7 +289,7 @@ export class Knocked {
   private stand(i: number): void {
     const g = this.groups[i]!, u = this.o.uints, f = this.o.floats, E = this.E, e = g.entry * 9; this.groups.splice(i, 1);
     const back = (slot: number, was: Uint32Array): void => { const o = slot * 16, a = f[o + 8]!, b = f[o + 9]!; u.set(was, o); f.copyWithin(o + 4, o, o + 4); f[o + 8] = a; f[o + 9] = b; this.o.poke(slot); }; // (its size belongs to whoever hides it meanwhile, see den.ts)
-    for (const q of g.all) { this.count--; for (const p of q.parts) if (p.cut) this.cuts!.back(p.slot); else if (p.model >= 0) { this.o.stray(p.model, p.slot, -p.strayed); back(p.slot, p.was!); } } for (const q of g.parked) back(q.slot, q.was); for (const { p, k } of g.pool) { p.used[k] = 0; this.show(p); }
+    for (const q of g.all) { this.count--; for (const p of q.parts) if (p.cut) this.cuts!.back(p.slot); else if (p.model >= 0) { this.o.stray(p.model, p.slot, -p.strayed); back(p.slot, p.was!); } } for (const q of g.parked) back(q.slot, q.was); for (const { p, k } of g.pool) { p.used[k] = 0; this.show(p); } g.over?.();
     if (g.entry < 0) return; this.c.stow([E[e + 3]!, E[e + 4]!], [E[e + 5]!, E[e + 6]!], false); this.down[g.entry] = 0; this.seats(g.entry, false);
   }
   /** Everything stands again at once. */

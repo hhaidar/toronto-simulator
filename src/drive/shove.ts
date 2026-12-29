@@ -9,6 +9,8 @@
 import type { Collider } from '../app/collide.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import type { EnvState } from '../shared/env.ts';
+import { STIFF } from '../damage/blow.ts';
+import type { Crash } from '../app/damage.ts';
 import { bulk } from '../sim/bulk.ts';
 import { MOST, formerly, type Own, type Owned } from '../sim/own.ts';
 import { DIMS, LIGHT, VFLAG, VT, type PedState, type VehicleState } from '../sim/types.ts';
@@ -23,6 +25,7 @@ const G = 9.81;
 /** Metres: from here on two things touch; so deep they may stay in each other. */ const NEAR = 0.015, SLOP = 0.004;
 /** Rounds in which all forces of a step agree with each other. */ const ROUNDS = 12;
 /** Tyres sideways; along, in gear or with the brake on: slowly, and sliding fast; the same with a driver who steps on the brake. Parts of the weight. */ const ACROSS = 0.65, GEAR = 0.25, LOCKED = 0.42, FOOT = 0.32, BRAKED = 0.52;
+/** m/s from which a hit may leave something behind. */ const DENT = 1.6;
 /** What is left of all that for something the visitor leans on, up to a walking pace: strictly no ordinary car would get another one to move sideways, and then nobody could push anybody out of the way. */ const LEAN = 0.16, CREEP = 1.6, WALK = 4.5;
 /** A knock that changes its speed by less, m/s, does not move a parked car, or one with somebody in it. */ const TAP = 0.12, TAP_MANNED = 0.3;
 /** Seconds something has to stand until it counts as standing. */ const STAND = 0.35;
@@ -36,7 +39,8 @@ const smooth = (a: number, b: number, v: number): number => { const t = clamp((v
 
 /** A box on the road. Heading is (−s, −c). */
 interface Body {
-  /** Centre of mass, and how many metres it lies in front of the middle of the box. */ x: number; z: number; cg: number; yaw: number; s: number; c: number; hl: number; hw: number; y: number;
+  /** Whose it is: its number, and its kind. */ id: number; type: number;
+  /** Centre of mass, and how many metres it lies in front of the middle of the box, and of the middle of the model. */ x: number; z: number; cg: number; cg0: number; yaw: number; s: number; c: number; hl: number; hw: number; y: number;
   vx: number; vz: number; /** rad/s to the left */ w: number; /** 1/kg and 1/(kg·m²); 0 = nothing moves it */ im: number; ii: number;
   /** Which walls hold it at the moment: normals. */ walls: number[]; /** Metres it was moved out of others in this step. */ shift: number; slide: Slide | null;
 }
@@ -52,18 +56,31 @@ class Ram implements Rammer {
 interface Other { b: Body; id: number; type: number; /** Its place in the lists of the simulation. */ at: number; x0: number; z0: number; /** May be pushed at all. */ may: boolean; manned: boolean; gone: boolean; /** It has been offended in this frame. */ told: boolean }
 interface Slide {
   o: Own; b: Body; manned: boolean; /** Metres in front of the middle: axles. */ front: number; rear: number; /** Road under the axles, on springs. */ yF: number; yR: number; vF: number; vR: number; tilt: number; rockV: number; rollV: number;
-  /** Grip of the ground under it, 1 = dry asphalt. */ grip: number; still: number; age: number; discs: number[]; r: number; /** It was in the water or in the cut already. */ wet: number; /** m/s at which its tyres are dragged over the road. */ drag: number; /** Somebody leans on it, 0..1. */ lean: number;
+  /** Grip of the ground under it, 1 = dry asphalt. */ grip: number; still: number; age: number; discs: number[]; r: number; /** It was in the water or in the cut already. */ wet: number; /** m/s at which its tyres are dragged over the road. */ drag: number; /** Somebody leans on it, 0..1. */ lean: number; /** What of its nose and tail was pressed in when `discs` were made. */ short: Own['short'];
 }
 interface Touch { a: Body; b: Body; x: number; z: number; /** From a to b. */ nx: number; nz: number; rub: number; goal: number; near: number; /** m/s at which they closed in. */ hard: number; /** What it takes to change the speed by 1 m/s, and what has been given. */ kn: number; kt: number; pn: number; pt: number; an: number; bn: number; at: number; bt: number }
 interface Pair { a: Body; b: Body; other: Other | null; /** How fast each of them goes into the other. */ ca: number; cb: number; first: number; last: number }
 interface Hold { b: Body; f: number; ml: number; mt: number; kl: number; kt: number; pl: number; pt: number }
 
-const body = (): Body => ({ x: 0, z: 0, cg: 0, yaw: 0, s: 0, c: 1, hl: 1, hw: 1, y: 0, vx: 0, vz: 0, w: 0, im: 0, ii: 0, walls: [], shift: 0, slide: null });
+/** Circles around its outline, and the box: as long as it still is. */
+function fit(l: Slide): void {
+  const { o, b, r } = l, q = (l.short = o.short), f = q ? q[0] : 0, e = q ? q[1] : 0, a0 = r + e - o.hl, a1 = o.hl - r - f, hw = o.hw - r, n = Math.ceil((a1 - a0) / 0.36), D = l.discs; b.hl = o.hl - (f + e) / 2; b.cg = (f - e) / 2; D.length = 0; for (let k = 0; k <= n; k++) { const a = a0 + ((a1 - a0) * k) / n; D.push(a, -hw, a, hw); if ((k === 0 || k === n) && hw > r) D.push(a, 0); }
+}
+
+const body = (): Body => ({ id: 0, type: 0, x: 0, z: 0, cg: 0, cg0: 0, yaw: 0, s: 0, c: 1, hl: 1, hw: 1, y: 0, vx: 0, vz: 0, w: 0, im: 0, ii: 0, walls: [], shift: 0, slide: null });
 /** Walls, trees, and people one must not touch. */ const WALL = body();
+/** Is it hit at an end of it, rather than at a side? */ const ends = (b: Body, nx: number, nz: number): boolean => Math.abs(b.s * nx + b.c * nz) > 0.7;
+/** How hard it is there. */ const firm = (b: Body, nx: number, nz: number): number => (STIFF[b.type] ?? 1) * (ends(b, nx, nz) ? 1 : 0.45);
+/** Middle and half height of what it hits others with: bumpers, or a whole side. */
+const high = (b: Body, nx: number, nz: number): readonly [number, number] => { const tall = (ROOF[b.type] ?? 1.5) > 2.2; return ends(b, nx, nz) ? (tall ? [0.95, 0.65] : b.type === VT.Suv || b.type === VT.Pickup || b.type === VT.Chauffeur ? [0.68, 0.32] : [0.55, 0.28]) : tall ? [1.3, 1] : [0.72, 0.45]; };
+/** How far something solid goes on to both sides of a place on its face, along (-nz, nx), up to a metre and a half: a post, or a wall. (nx, nz) is the way out of it. */
+export function extent(C: Collider, x: number, z: number, nx: number, nz: number, y: number): [number, number] {
+  const solid = (t: number): boolean => { const px = x - nz * t - nx * 0.1, pz = z + nx * t - nz * 0.1, [a, b] = C.move(px, pz, 0, 0, 0.12, y + 0.26, y); return Math.hypot(a - px, b - pz) > 0.03; }; let lo = -0.12, hi = 0.12; for (let t = 0.24; t <= 1.5 && solid(t); t += 0.18) hi = t; for (let t = 0.24; t <= 1.5 && solid(-t); t += 0.18) lo = -t; return [lo, hi];
+}
 
 /** What pushing needs of the city. */
 export interface Yard {
-  readonly collider: Collider; /** What gives way when something is pushed into it. */ readonly loose?: Pick<Knocked, 'strike'> | null;
+  readonly collider: Collider; /** What gives way when something is pushed into it. */ readonly loose?: Pick<Knocked, 'strike'> | null; /** Where to say that a vehicle has been hit so hard that it might show. */ readonly damage?: { hit(q: Crash): void } | null;
   readonly sim: { readonly own: Owned; readonly takeover: { loosen(id: number): Own | null }; readonly vehicles: VehicleState; readonly peds: PedState; readonly parked: { readonly n: number; readonly shown: Int32Array }; offend(id: number): void } | null;
 }
 
@@ -86,7 +103,7 @@ export class Shove {
   /** Who is close enough to be met in this frame? */
   begin(dt: number, env: EnvState, o: Own | null): void {
     const s = this.city.sim!, L = this.slides, N = this.others; if (o) { const M = this.city.collider.movers; let n = 0; for (const m of M) if (m.id === undefined) M[n++] = m; M.length = n; } /* (in the first moment at the wheel all vehicles are still solid, as for somebody on foot: its own body would throw the car aside) */ this.tau = 0; this.env = env; N.length = 0; this.scrub = 0; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]!.o; if (q.driven) q.loose = false; if (!q.loose || !s.own.list.includes(q)) L.splice(i, 1); }
-    if (o) this.seek(o.x, o.z, o.y, o.hl + o.hw + 1.5 + Math.hypot(o.vx, o.vz) * dt * 1.5, o.id, dt); for (const l of L) { this.seek(l.o.x, l.o.z, l.o.y, l.o.hl + l.o.hw + 1.5 + Math.hypot(l.o.vx, l.o.vz) * dt * 1.5, o?.id ?? -1, dt); l.grip = this.grip(l.o.x, l.o.z, l.o.y); }
+    if (o) this.seek(o.x, o.z, o.y, o.hl + o.hw + 1.5 + Math.hypot(o.vx, o.vz) * dt * 1.5, o.id, dt); for (const l of L) { this.seek(l.o.x, l.o.z, l.o.y, l.o.hl + l.o.hw + 1.5 + Math.hypot(l.o.vx, l.o.vz) * dt * 1.5, o?.id ?? -1, dt); l.grip = this.grip(l.o.x, l.o.z, l.o.y); if (l.o.short !== l.short) fit(l); }
     for (const id of this.press.keys()) if (!this.pressed.has(id)) this.press.delete(id); this.pressed.clear(); if (L.length) this.crowd(); else this.folk.length = 0;
   }
   private seek(x: number, z: number, y: number, reach: number, me: number, dt: number): void {
@@ -94,7 +111,7 @@ export class Shove {
     for (let i = 0; i < v.count; i++) {
       const dx = v.x[i]! - x, dz = v.z[i]! - z; if (dx > 40 || dx < -40 || dz > 40 || dz < -40) continue; const t = v.type[i]!, id = v.id[i]!; if (id === me || id === was || t === VT.Cyclist || ELSEWHERE.has(t) || Math.abs(v.y[i]! - y) > 2.2) continue;
       const d = DIMS[t]!, u = v.speed[i]!, R = reach + (d.length + d.width) / 2 + Math.abs(u) * dt; if (dx * dx + dz * dz > R * R || L.some((l) => l.o.id === id) || N.some((n) => n.at === i)) continue;
-      const b = body(), yaw = v.yaw[i]!; b.x = v.x[i]!; b.z = v.z[i]!; b.y = v.y[i]!; b.yaw = yaw; b.s = Math.sin(yaw); b.c = Math.cos(yaw); b.hl = d.length / 2; b.hw = d.width / 2; b.vx = -b.s * u; b.vz = -b.c * u;
+      const b = body(), yaw = v.yaw[i]!; b.x = v.x[i]!; b.z = v.z[i]!; b.y = v.y[i]!; b.yaw = yaw; b.s = Math.sin(yaw); b.c = Math.cos(yaw); b.hl = d.length / 2; b.hw = d.width / 2; b.vx = -b.s * u; b.vz = -b.c * u; b.id = id; b.type = t;
       const empty = id >= 0x80000000, may = !!CARS[t] && (!empty || this.parked(id)); N.push({ b, id, type: t, at: i, x0: b.x, z0: b.z, may, manned: !empty && !(v.flags[i]! & VFLAG.Empty), gone: false, told: false });
     }
   }
@@ -129,12 +146,12 @@ export class Shove {
     if (!L.length && !T.length) return; for (const l of L) { l.age += h; this.tyres(l, h); this.knock(l, h); this.walls(l); this.spare(l); }
     // --- what they do to each other
     for (const t of T) this.ready(t, h); for (let k = 0; k < ROUNDS; k++) { for (const q of H) this.brake(q); for (const t of T) this.push(t); }
-    for (const l of L) l.lean -= Math.min(l.lean, h * 5); for (const p of P) this.heard(p, me, h);
+    for (const l of L) l.lean -= Math.min(l.lean, h * 5); for (const p of P) this.heard(p, me, h); if (this.city.damage) this.scrape();
     // --- and where that takes them
     for (const l of L) { l.b.shift = 0; this.go(l, h); } for (let k = 0; k < 3; k++) { for (const p of P) this.part(p); for (const l of L) if (l.b.walls.length || k === 2) this.out(l, h); }
     for (const l of L) this.stand(l, h); if (me) { m!.x = me.x; m!.z = me.z; m!.u = -me.s * me.vx - me.c * me.vz; m!.v = -me.c * me.vx + me.s * me.vz; m!.r = me.w; }
   }
-  private mine(m: Motion, o: Own): Body { const b = this.me; b.x = m.x; b.z = m.z; b.y = m.y; b.yaw = m.yaw; b.s = Math.sin(m.yaw); b.c = Math.cos(m.yaw); b.cg = m instanceof Car ? m.cg : 0; b.hl = o.hl; b.hw = o.hw; const k = m instanceof Car ? heft(m.mass) : 1; b.im = 1 / (m.mass * k); b.ii = 1 / (m.turns * k); [b.vx, b.vz] = m.at(m.x, m.z); b.w = m.r; return b; }
+  private mine(m: Motion, o: Own): Body { const b = this.me; b.x = m.x; b.z = m.z; b.y = m.y; b.yaw = m.yaw; b.s = Math.sin(m.yaw); b.c = Math.cos(m.yaw); const q = o.short; b.cg0 = m instanceof Car ? m.cg : 0; b.cg = b.cg0 + (q ? (q[0] - q[1]) / 2 : 0); b.hl = o.hl - (q ? (q[0] + q[1]) / 2 : 0); b.hw = o.hw; b.id = o.id; b.type = o.type; const k = m instanceof Car ? heft(m.mass) : 1; b.im = 1 / (m.mass * k); b.ii = 1 / (m.turns * k); [b.vx, b.vz] = m.at(m.x, m.z); b.w = m.r; return b; }
 
   /** Metres between two boxes, negative if they overlap; which way from a to b is the shortest out, and whose side that is. */
   private nx = 0; private nz = 0; private side = 0;
@@ -168,8 +185,8 @@ export class Shove {
     const s = this.city.sim!, v = s.vehicles, i = q.at, all = s.own.list; if (all.length >= MOST && !all.some((o) => o.id === q.id) && !all.some((o) => !o.driven && !o.loose && Math.hypot(o.x - q.b.x, o.z - q.b.z) > AWAY)) { q.may = false; return false; } // (another one would have to vanish in plain view)
     const o = s.takeover.loosen(q.id); if (!o) { q.may = false; return false; } q.gone = true; const d = DIMS[o.type]!, b = q.b, manned = !(o.flags & VFLAG.Empty), l = v.lights[i]!;
     o.x = b.x; o.z = b.z; o.pitch = v.pitch[i]!; o.rock = v.rock[i]!; o.roll = v.roll[i]!; if (manned) { o.flags |= v.flags[i]! & ~(VFLAG.Siren | VFLAG.Open); o.lights = (l & ~LIGHT.Known) | LIGHT.Brake; }
-    b.vx = o.vx; b.vz = o.vz; b.w = 0; b.im = 1 / o.mass; b.ii = 1 / o.turns; const front = d.length / 2 - d.overhang, rear = front - d.wheelbase, rise = Math.tan(o.pitch), r = Math.min(0.5, d.width * 0.27), hl = d.length / 2 - r, hw = d.width / 2 - r, n = Math.ceil((2 * hl) / 0.36), discs: number[] = []; for (let k = 0; k <= n; k++) { const a = -hl + (2 * hl * k) / n; discs.push(a, -hw, a, hw); if ((k === 0 || k === n) && hw > r) discs.push(a, 0); }
-    const w: Slide = { o, b, manned, front, rear, yF: o.y + rise * front, yR: o.y + rise * rear, vF: 0, vR: 0, tilt: 0, rockV: 0, rollV: 0, grip: this.grip(o.x, o.z, o.y), still: 0, age: 0, discs, r, wet: 0, drag: 0, lean: 0 }; b.slide = w; w.wet = this.barred(w); this.slides.push(w); this.crowd(); return true;
+    b.vx = o.vx; b.vz = o.vz; b.w = 0; b.im = 1 / o.mass; b.ii = 1 / o.turns; const front = d.length / 2 - d.overhang, rear = front - d.wheelbase, rise = Math.tan(o.pitch), r = Math.min(0.5, d.width * 0.27);
+    const w: Slide = { o, b, manned, front, rear, yF: o.y + rise * front, yR: o.y + rise * rear, vF: 0, vR: 0, tilt: 0, rockV: 0, rollV: 0, grip: this.grip(o.x, o.z, o.y), still: 0, age: 0, discs: [], r, wet: 0, drag: 0, lean: 0, short: null }; b.slide = w; b.id = o.id; w.short = o.short; fit(w); w.wet = this.barred(w); this.slides.push(w); this.crowd(); return true;
   }
 
   // --- tyres, walls, people
@@ -211,7 +228,20 @@ export class Shove {
   private heard(p: Pair, me: Body | null, h: number): void {
     let j = 0, hard = 0; for (let i = p.first; i < p.last; i++) { const t = this.touches[i]!; j += t.pn; hard = Math.max(hard, t.hard); } const q = p.other, A = p.a.slide, B = p.b.slide; if (B && j > 0 && (p.a === me || A!.lean > 0.3)) B.lean = Math.min(1, B.lean + h * 7); else if (A && B && j > 0 && B.lean > 0.3) A.lean = Math.min(1, A.lean + h * 7);
     if (q) { const f = this.press.get(q.id) ?? 0; this.press.set(q.id, f + (j / h - f) * Math.min(1, h / 0.12)); this.pressed.add(q.id); if (hard > 0.7 && j > 0 && !q.told) { q.told = true; this.city.sim!.offend(q.id); } }
+    if (hard > DENT && j > 0 && this.city.damage) this.dent(p, me, hard);
     if (hard > 0.7 && j > 0) this.bang(hard, clamp((Math.sqrt((j * hard) / 2) / 246) * (p.a === me ? 1 : 0.6), 0.1, 1)); // (1 = a car against a wall at 32 km/h)
+  }
+
+  // --- what is broken afterwards
+  /** Metal takes what the speeds lose, by the true weights, and the softer of the two takes more of it. */
+  private dent(p: Pair, me: Body | null, hard: number): void {
+    const { a, b } = p, T = this.touches, f = T[p.first]!, g = T[p.last - 1]!, nx = f.nx, nz = f.nz, x = (f.x + g.x) / 2, z = (f.z + g.z) / 2, half = Math.max(0.22, Math.abs((g.x - f.x) * -nz + (g.z - f.z) * nx) / 2), own = a === me ? heft(bulk(a.type)) : 1;
+    const arm = (z - a.z) * nx - (x - a.x) * nz, brm = (z - b.z) * nx - (x - b.x) * nz, k = (a.im + arm * arm * a.ii) * own + (b.im + brm * brm * b.ii), e = (0.5 * hard * hard * (1 - BOUNCE * BOUNCE)) / k / 1000, ka = firm(a, nx, nz), kb = firm(b, nx, nz), D = this.city.damage!;
+    const ha = high(b, nx, nz), hb = high(a, nx, nz); D.hit({ id: a.id, type: a.type, x: a.x + a.s * a.cg0, z: a.z + a.c * a.cg0, yaw: a.yaw, px: x, pz: z, nx: -nx, nz: -nz, lo: -half, hi: half, e: (e * kb) / (ka + kb), v: hard, y: ha[0], h: ha[1] }); D.hit({ id: b.id, type: b.type, x: b.x + b.s * b.cg0, z: b.z + b.c * b.cg0, yaw: b.yaw, px: x, pz: z, nx, nz, lo: -half, hi: half, e: (e * ka) / (ka + kb), v: hard, y: hb[0], h: hb[1] });
+  }
+  /** What slides into a wall. */
+  private scrape(): void {
+    for (const t of this.touches) { if (t.b !== WALL || !t.rub || t.hard < DENT || t.pn <= 0) continue; const a = t.a, k = a.im + t.an * t.an * a.ii, [lo, hi] = extent(this.city.collider, t.x, t.z, -t.nx, -t.nz, a.y); this.city.damage!.hit({ id: a.id, type: a.type, x: a.x + a.s * a.cg0, z: a.z + a.c * a.cg0, yaw: a.yaw, px: t.x, pz: t.z, nx: -t.nx, nz: -t.nz, lo, hi, e: (0.5 * t.hard * t.hard) / k / 1000, v: t.hard, y: 0.9, h: 0.9 }); }
   }
 
   // --- moving on

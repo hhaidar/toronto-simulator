@@ -49,6 +49,7 @@ export class Car extends Motion {
     super(); this.mass = spec.mass; this.a = base * (1 - spec.front); this.b = base * spec.front; this.turns = (spec.mass * (length * length + wide * wide) * 0.92 * spec.spin) / 12; this.rpm = spec.idle;
     this.axleF = length / 2 - overhang; this.axleR = this.axleF - base; this.cg = this.axleF - this.a;
   }
+  /** What is broken about it (app/damage.ts): share of the power that is missing, radians to the left that the front wheels turn by themselves, grip of both axles, what flat tyres take to roll, and how far it leans on them. */ readonly harm = { weak: 0, pull: 0, front: 1, rear: 1, roll: 0, lean: 0 };
   /** Metres in front of the middle of the model: front axle, rear axle, centre of mass. */ readonly axleF: number; readonly axleR: number; readonly cg: number;
   /** Puts it down somewhere, at rest. (x, z) is the middle of the model. */
   put(x: number, z: number, yaw: number, y: number, tint = 0): void { void tint; this.yaw = yaw; this.x = x - Math.sin(yaw) * this.cg; this.z = z - Math.cos(yaw) * this.cg; this.yF = this.yR = this.y = y; this.u = this.v = this.r = this.rock = this.roll = this.pitch = this.vF = this.vR = this.rockV = this.rollV = this.tilt = this.heave = this.key = this.stray = this.pause = 0; }
@@ -66,7 +67,7 @@ export class Car extends Motion {
     this.gas = near(this.gas, wantGas, dt * (wantGas < this.gas ? 8 : quick)); this.stop = near(this.stop, wantStop, wantStop < this.stop ? dt * 9 : dt / Math.max(0.05, s.lag + (h.soft ? 0.02 : 0.11)));
     if (rev && this.gear > 0) { this.gear = -1; this.change = 0; } else if (!rev && this.gear < 0) this.gear = 1; this.braking = this.stop > 0.05 || (h.hand && v0 > 0.5);
     // --- hands. Nobody turns the wheel further than the front tyres can use, and at speed that is not far
-    const most = Math.min(s.lock, Math.atan((L * s.grip[0] * g.grip * G * 1.02) / Math.max(4, u * u)) + (sport ? sport.bend * (0.4 + 0.6 * g.grip) : 1.35 / s.bite[0]) * smooth(2, 9, v0)), aim = sport ? this.lead(sport, dt, h, most, u) : clamp(h.steer, -1, 1) * most, home = Math.abs(aim) < Math.abs(this.steer) || aim * this.steer < 0;
+    const most = Math.min(s.lock, Math.atan((L * s.grip[0] * g.grip * G * 1.02) / Math.max(4, u * u)) + (sport ? sport.bend * (0.4 + 0.6 * g.grip) : 1.35 / s.bite[0]) * smooth(2, 9, v0)), aim = sport ? this.lead(sport, dt, h, most, u) : clamp(h.steer, -1, 1) * most+ this.harm.pull * smooth(1, 6, v0) * (u < 0 ? -1 : 1), home = Math.abs(aim) < Math.abs(this.steer) || aim * this.steer < 0;
     this.want = near(this.steer, aim, dt * s.hands * (home ? 1.5 : 1) * (h.soft || sport ? 1.6 : 0.4 + 0.6 * Math.min(1, Math.abs(aim - this.steer) / 0.12)) * (1 - 0.35 * smooth(12, 40, v0))); this.steer = this.want;
     // --- engine and gears
     const N = s.gears.length, ratio = this.gear < 0 ? s.back : s.gears[this.gear - 1]!, turning = (v: number, k: number): number => ((Math.abs(v) / s.tyre) * k * 30) / Math.PI; let rpm = turning(u, ratio); this.since += dt;
@@ -78,12 +79,12 @@ export class Car extends Motion {
     }
     const cut = this.change > 0 ? 0.12 : 1, slip = s.idle ? s.idle + (Math.min(s.peak * 0.42, s.idle * 3.4) - s.idle) * this.gas : 0; // a converter lets the engine run ahead of the wheels when setting off
     rpm = Math.max(rpm, slip); this.rpm += (Math.min(s.red, rpm) - this.rpm) * (1 - Math.exp(-dt * (s.idle ? 11 : 30))); this.load += (this.gas * cut - this.load) * (1 - Math.exp(-dt * 14));
-    const dir = this.gear < 0 ? -1 : 1, limit = (dir < 0 ? s.rear : s.top) / 3.6, beyond = v0 - limit, fast = clamp(0.5 - beyond / 0.6, 0, 1); /* the limiter takes the power away gently over the last km/h, and gives it back as gently */ this.limited = fast < 0.9 && this.gas > 0.3; let drive = (dir * this.pull(rpm) * ratio * 0.85 * this.gas * cut * fast) / s.tyre / (1.03 + (s.idle ? (0.0022 * ratio * ratio * 1500) / m : 0)); // in a low gear much of it goes into spinning up the engine itself
+    const dir = this.gear < 0 ? -1 : 1, limit = (dir < 0 ? s.rear : s.top) / 3.6, beyond = v0 - limit, fast = clamp(0.5 - beyond / 0.6, 0, 1); /* the limiter takes the power away gently over the last km/h, and gives it back as gently */ this.limited = fast < 0.9 && this.gas > 0.3; let drive = (dir * this.pull(rpm) * ratio * 0.85 * this.gas * cut * fast * (1 - this.harm.weak)) / s.tyre / (1.03 + (s.idle ? (0.0022 * ratio * ratio * 1500) / m : 0)); // in a low gear much of it goes into spinning up the engine itself
     // --- what holds it back
-    const roll = (0.013 + g.drag) * m * G, coast = this.gas < 0.05 && v0 > 0.6 ? s.coast * m * (1 - Math.exp(-v0 / 4)) * (1 - this.stop) : 0, drag = v0 * 3.6 > 3 && beyond > 0.3 ? Math.min(1.6, 0.5 + beyond * 0.3) * m : 0, /* (faster than that, because something has pushed it: the engine brakes) */ sign = Math.sign(u) || 0, air = s.drag * u * Math.abs(u); let brake = this.stop * s.brakes * m;
+    const roll = (0.013 + g.drag + this.harm.roll) * m * G, coast = this.gas < 0.05 && v0 > 0.6 ? s.coast * m * (1 - Math.exp(-v0 / 4)) * (1 - this.stop) : 0, drag = v0 * 3.6 > 3 && beyond > 0.3 ? Math.min(1.6, 0.5 + beyond * 0.3) * m : 0, /* (faster than that, because something has pushed it: the engine brakes) */ sign = Math.sign(u) || 0, air = s.drag * u * Math.abs(u); let brake = this.stop * s.brakes * m;
     // --- weight on the axles
     const press = (sport?.wing ?? 0) * u * u, FzF = Math.max(0.08 * m * G, (m * G * this.b - m * this.ax * s.high) / L) + press * (1 - (sport?.aft ?? 0)), FzR = Math.max(0.06 * m * G, m * G + press - FzF), over = 1 - 0.16 * Math.min(1, (Math.abs(this.ay) * s.high) / (this.wide * 0.42 * G)); // a tyre that carries twice as much does not hold twice as much
-    const muF = s.grip[0] * g.grip * over, muR = s.grip[1] * g.grip * over, capF = muF * FzF, capR = muR * FzR;
+    const muF = s.grip[0] * g.grip * over * this.harm.front, muR = s.grip[1] * g.grip * over * this.harm.rear, capF = muF * FzF, capR = muR * FzR;
     // --- lengthwise: drive, brakes with their electronics, handbrake
     let driveF = drive * s.drive, driveR = drive * (1 - s.drive); let spin = 0;
     const angle = Math.abs(this.stray), rest = (share: number): number => Math.sqrt(1 - Math.min(1, share) ** 2);
@@ -136,7 +137,7 @@ export class Car extends Motion {
     [this.yF, this.vF] = axle(this.yF, this.vF, g.front); [this.yR, this.vR] = axle(this.yR, this.vR, g.rear);
     const q = (0 - this.axleR) / this.base; this.y = this.yR + (this.yF - this.yR) * q; this.pitch = Math.atan2(this.yF - this.yR, this.base); this.tilt += (g.tilt - this.tilt) * (1 - Math.exp(-dt * 14));
     const nose = s.dip * this.ax, side = s.lean * 0.55 * this.ay; // braking (ax < 0) dips the nose, a bend to the left leans it to the right. (The bits of an instance hold 2.6 degrees, so all of them lean about half as far as in life)
-    this.rockV += ((nose - this.rock) * w * w - this.rockV * d + g.rough * (Math.random() - 0.5) * 0.9 * Math.min(1, this.speed / 8)) * dt; this.rock = clamp(this.rock + this.rockV * dt, -0.045, 0.045); this.rollV += ((side + this.tilt - this.roll) * w * w - this.rollV * d + g.rough * (Math.random() - 0.5) * 0.7 * Math.min(1, this.speed / 8)) * dt; this.roll = clamp(this.roll + this.rollV * dt, -0.045, 0.045);
+    this.rockV += ((nose - this.rock) * w * w - this.rockV * d + g.rough * (Math.random() - 0.5) * 0.9 * Math.min(1, this.speed / 8)) * dt; this.rock = clamp(this.rock + this.rockV * dt, -0.045, 0.045); this.rollV += ((side + this.tilt + this.harm.lean - this.roll) * w * w - this.rollV * d + g.rough * (Math.random() - 0.5) * 0.7 * Math.min(1, this.speed / 8)) * dt; this.roll = clamp(this.roll + this.rollV * dt, -0.045, 0.045);
     const lift = (this.vF + this.vR) / 2; this.heave += (lift * 0.035 - this.heave) * (1 - Math.exp(-dt * 16));
   }
 }

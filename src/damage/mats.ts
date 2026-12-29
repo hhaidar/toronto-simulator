@@ -19,6 +19,11 @@ export const DM = {
   inner: defineMaterial('damage.inner', { color: [0.3, 0.3, 0.3], rough: 0.6, tint: true, noSnow: true }),
   /** Tempered glass falls into crumbs. */
   crumb: defineMaterial('damage.crumb', { color: [0.5, 0.6, 0.58], rough: 0.08, coat: 1, noSnow: true }),
+  /** Splinters: of rear lamps and of headlamps, of bumpers, and flakes of paint. */
+  red: defineMaterial('damage.red', { color: [0.42, 0.012, 0.018], rough: 0.15, coat: 1, noSnow: true }),
+  clear: defineMaterial('damage.clear', { color: [0.62, 0.65, 0.67], rough: 0.12, coat: 1, noSnow: true }),
+  shard: defineMaterial('damage.shard', { color: [0.05, 0.05, 0.053], rough: 0.7, noSnow: true }),
+  flake: defineMaterial('damage.flake', { color: [0.9, 0.9, 0.9], rough: 0.4, tint: true, noSnow: true }),
   /** Trunk: carpet. */
   carpet: defineMaterial('damage.carpet', { color: [0.07, 0.07, 0.073], rough: 1, noSnow: true }),
 } as const;

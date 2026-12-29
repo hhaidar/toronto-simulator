@@ -5,7 +5,8 @@ import type { Blow, Part, Wreck } from './blow.ts';
 import { apart, bend, copyOf, felt, geoOf, type Hull, join, type Mesh, moved, noise, refineNear, smooth, type V } from './crush.ts';
 import { insides } from './inside.ts';
 import { DM } from './mats.ts';
-import { type Base, halfAt, isLamp, lidAt, noseAt, OF, type Plan, tailAt } from './parts.ts';
+import { out as panesOut } from './strike.ts';
+import { type Base, isLamp, lidAt, noseAt, OF, type Plan, tailAt } from './parts.ts';
 
 export interface Piece { part: Part; geo: Geo; /** Where its middle was on the vehicle, and half its size. */ at: V3; half: V3 }
 export interface Shape { lods: Geo[]; pieces: Piece[] }
@@ -74,7 +75,7 @@ export function shape(b: Base, w: Wreck, /** what comes off just now */ gone: re
     // lamps: the lens is gone, what is left of the reflector hangs in the dark
     for (const k in LAMP_OF) { if (!w.parts[LAMP_OF[k]!]) continue; for (let t = 0; t < m.of.length; t++) { if (m.of[t] !== Number(k)) continue; const a = m.idx[t * 3]!; if (!isLamp(m.mat[a]!) && m.mat[a] !== VM.gap) continue; const n = noise(m.pos[a * 3]! * 23, m.pos[a * 3 + 1]! * 27, m.pos[a * 3 + 2]! * 23), to = n > 0.62 ? VM.lens : n > 0.5 && Number(k) >= OF.lampRL ? VM.red2 : DM.dark; for (let c = 0; c < 3; c++) { const v = m.idx[t * 3 + c]!, z = m.mat.length; m.pos.push(m.pos[v * 3]!, m.pos[v * 3 + 1]!, m.pos[v * 3 + 2]!); m.nrm.push(m.nrm[v * 3]!, m.nrm[v * 3 + 1]!, m.nrm[v * 3 + 2]!); m.uv.push(0, 0); m.mat.push(to); m.part.push(0); m.idx[t * 3 + c] = z; } } }
     // panes: side windows and the one behind fall out as crumbs, the windscreen holds together
-    const out = new Set<number>(), split = new Set<number>(); p.panes.forEach((q, k) => { const n = OF.PANE + k; if (q.kind === 'side' ? felt(l, Math.sign(q.at[0]) * halfAt(p, q.at[2]), q.at[2], true) > 0.13 : q.kind === 'back' && w.parts.back) out.add(n); else if (q.kind === 'screen' && w.parts.screen) split.add(n); });
+    const out = new Set<number>(), split = new Set<number>(); for (const k of panesOut(p, w)) out.add(OF.PANE + k); p.panes.forEach((q, k) => { if (q.kind === 'screen' && w.parts.screen) split.add(OF.PANE + k); });
     if (out.size) for (let t = 0; t < m.of.length; t++) if (out.has(m.of[t]!)) for (let c = 0; c < 3; c++) { const v = m.idx[t * 3 + c]!; m.mat[v] = m.mat[v] === VM.cabin ? VM.doorway : DM.dark; }
     if (split.size && level < 2) cracks(m, split, w, level === 0);
     for (const k in layers) if (level < 2) backed(m, Number(k), () => (Number(k) === OF.hood || Number(k) === OF.trunk ? DM.inner : DM.dark)); if (i === 0) for (const part of gone) { const q = piece(m, part, H); if (q) pieces.push(q); }

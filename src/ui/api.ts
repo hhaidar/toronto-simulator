@@ -62,6 +62,7 @@ export interface HudState {
   /** Pointer lock active. */ locked: boolean; /** The browser refuses it: the mouse looks around while its button is held. */ drag: boolean;
   /** Fingers instead of mouse and keys. */ readonly touch: Readonly<Fingers>; /** Or a controller. */ readonly pad: Pads;
   muted: boolean; volume: number;
+  /** Vehicles dent and lose parts in a crash. */ damage: boolean;
   photo: boolean;
   /** The instruments, while somebody drives or rides. */ drive: Dash | null;
 }
@@ -73,6 +74,7 @@ export interface SimApi {
   setHour(h: number): void;
   setClockRate(r: number): void;
   setWeather(k: WeatherKind | 'auto'): void;
+  /** Off: nothing breaks, and whatever was broken is whole again. */ setDamage(on: boolean): void;
   /** Changes foliage, sun path and typical weather. Picking a snowy weather in another season switches to winter by itself. */ setSeason(s: SeasonId): void;
   /** Character of the evening sky; 'auto' leaves it to the day, and asked again deals another one. Read it back from `state.env.mood`. */ setMood(m: Mood | 'auto'): void;
   setMode(m: MoveMode): void;
