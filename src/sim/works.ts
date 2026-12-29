@@ -1,12 +1,15 @@
 /**
- * Works in the street: three to five small sites in the whole city. The calendar says where: every kind lasts some days, then the next one turns up elsewhere, and on a given date
- * everybody finds them in the same places. They are chosen from the map where a stretch of curb lane or parking lane, a wall or a utility box is straight, long enough and has nothing
+ * Works in the street: three to five small sites downtown, as many in the north of the city and as many in the east. The calendar says where: every kind lasts some days, then the next one turns up elsewhere, and on a given date
+ * everybody finds them in the same places, on the one map of computers as on the smaller ones of phones. They are chosen from the map where a stretch of curb lane or parking lane, a wall or a utility box is straight, long enough and has nothing
  * in the way. A site says what stands where, who works there and when, and what may no longer be driven on, parked on or walked through. The models come from app/works.ts, and only
  * once somebody gets near.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
+import { DOWNTOWN, NORTHERN, SHEETS } from '../shared/sheets.ts';
+import { lotSpot } from '../shared/southing.ts';
 import { cartPlaces } from '../shared/stands.ts';
+import { inValley, V_DX, V_DZ, VALLEY } from '../shared/valley.ts';
 import type { Ctx } from './ctx.ts';
 import type { Doors } from './doors.ts';
 import type { Parked } from './parked.ts';
@@ -44,6 +47,13 @@ export interface Site {
 /** Metres from one site to the next. */ const APART = 260;
 /** What there is of each kind: for how many days, and how often at all; the last two not in winter. Those that stay longest choose first. */
 const ROTA: readonly (readonly [kind: number, days: number, chance: number])[] = [[WORK.Scaffold, 19, 1], [WORK.Trench, 6, 1], [WORK.Box, 3, 1], [WORK.Trench, 5, 0.45], [WORK.Manhole, 2, 0.6]];
+
+/** Parts of the city, each with a calendar of its own: downtown, the north, the east beyond the Don. */ const AREA = { Downtown: 0, North: 1, East: 2 } as const;
+/** Those that this map has something of. */ const AREAS: readonly number[] = [...(DOWNTOWN ? [AREA.Downtown] : []), ...(NORTHERN ? [AREA.North] : []), ...(VALLEY ? [AREA.East] : [])];
+const areaOf = (x: number, z: number): number => (inValley(x, z) ? AREA.East : NORTHERN && (!DOWNTOWN || z < SHEETS.downtown.minZ) ? AREA.North : AREA.Downtown);
+/** Where most people come by in each: around the towers, the university with Bloor Street, the Danforth. */
+const BUSY: readonly (readonly [number, number])[] = [[-350, -330], DOWNTOWN ? [-670, -2950] : [-350, -330], [-860 + V_DX, 1750 + V_DZ]];
+/** As many as there can be on one day. */ export const MOST = ROTA.length * AREAS.length;
 
 /** Do they work at this hour? On weekdays by day; at night and at the weekend only the closure stays, with its lamps. */
 export const working = (kind: number, hour: number, weekday: number, storm: number): boolean => storm < 0.6 && weekday > 0 && weekday < 6 && (kind === WORK.Trench ? hour > 7 && hour < 17.5 : kind === WORK.Scaffold ? hour > 7.5 && hour < 16.5 : hour > 8 && hour < 16);
@@ -94,16 +104,16 @@ export class Works {
   private first(k: number, i: number): number { return i * ROTA[k]![1] - Math.floor(hash2(this.wish.seed + 31, k) * ROTA[k]![1]); }
   private number(k: number, date: number): number { return Math.floor((date + Math.floor(hash2(this.wish.seed + 31, k) * ROTA[k]![1])) / ROTA[k]![1]); }
   /** Site i of row k: nowhere near those of the rows before it that are there on any of its days, and in another street. */
-  private site(k: number, i: number): Site | null {
-    const key = i * 8 + k; let q = this.known.get(key); if (q !== undefined) return q; const [kind, days, chance] = ROTA[k]!, a = this.first(k, i), R = new Rand(Math.floor(hash2(this.wish.seed + k * 7, i) * 0x7fffffff)); q = null;
-    if (R.next() < chance) {
-      const others: Site[] = []; for (let j = 0; j < k; j++) for (let n = this.number(j, a); n <= this.number(j, a + days - 1); n++) { const o = this.site(j, n); if (o) others.push(o); }
-      this.places ??= new Places(this); q = this.places.find(kind, R, (x, z) => others.every((o) => hypot(o.x - x, o.z - z) > APART), (street) => others.every((o) => o.street !== street)); if (q) { q.begins = a; q.ends = a + days - 1; }
+  private site(area: number, k: number, i: number): Site | null {
+    const key = (i * 8 + k) * 4 + area; let q = this.known.get(key); if (q !== undefined) return q; const [kind, days, chance] = ROTA[k]!, a = this.first(k, i), lot = Math.floor(hash2(this.wish.seed + k * 7 + area * 1009, i) * 0x7fffffff); q = null;
+    if (new Rand(lot).next() < chance) {
+      const others: Site[] = []; for (let j = 0; j < k; j++) for (let n = this.number(j, a); n <= this.number(j, a + days - 1); n++) { const o = this.site(area, j, n); if (o) others.push(o); }
+      this.places ??= new Places(this); q = this.places.find(kind, area, lot, (x, z) => others.every((o) => hypot(o.x - x, o.z - z) > APART), (street) => others.every((o) => o.street !== street)); if (q) { q.begins = a; q.ends = a + days - 1; }
     }
     this.known.set(key, q); return q;
   }
-  /** All sites of a date. */
-  on(date: number, winter = false): Site[] { const o: Site[] = []; for (let k = 0; k < (winter ? 3 : ROTA.length); k++) { const q = this.site(k, this.number(k, date)); if (q) o.push(q); } return o; }
+  /** All sites of a date. Where two parts of the city meet, the later one gives way. */
+  on(date: number, winter = false): Site[] { const o: Site[] = []; for (const a of AREAS) for (let k = 0; k < (winter ? 3 : ROTA.length); k++) { const q = this.site(a, k, this.number(k, date)); if (q && o.every((p) => hypot(p.x - q.x, p.z - q.z) > p.r + q.r + 30)) o.push(q); } return o; }
 
   /** Opens the sites, once it is known what day it is. */
   begin(folk: Peds): void {
@@ -167,6 +177,17 @@ class Places {
     for (let e = 0; e < walk.nE; e++) if (walk.kind[e] === 0 && !walk.shut[e] && !walk.lane[e] && walk.kerb[e] && walk.len[e]! > 15 && walk.dens[e]! > 0.03) this.paths.push(e);
     this.solid.forEach((p, i) => { let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let k = 0; k < p.length; k += 2) { a = Math.min(a, p[k]!); c = Math.max(c, p[k]!); b = Math.min(b, p[k + 1]!); e = Math.max(e, p[k + 1]!); } for (let u = Math.floor((a - 3) / 40); u <= Math.floor((c + 3) / 40); u++) for (let v = Math.floor((b - 3) / 40); v <= Math.floor((e + 3) / 40); v++) { const k = u * 4096 + v, l = this.houses.get(k); if (l) l.push(i); else this.houses.set(k, [i]); } });
   }
+  /** What a kind can choose from in one part of the city: number in its list, a number of its own that comes from where it lies, and how many people come by. */ private readonly lists = new Map<number, { at: Int32Array; own: Int32Array; pull: Float32Array; all: number }>();
+  private spot(kind: number, i: number): [number, number] { const { net: n, walk: w, s } = this.w; return kind === WORK.Box ? [s.furniture[i]![1], s.furniture[i]![2]] : kind === WORK.Scaffold ? [w.X[w.A[i]!]!, w.Z[w.A[i]!]!] : [n.cx[i]!, n.cz[i]!]; }
+  private list(kind: number, area: number): { at: Int32Array; own: Int32Array; pull: Float32Array; all: number } {
+    const from = kind === WORK.Box ? 1 : kind === WORK.Scaffold ? 2 : 0, key = from * 4 + area; let l = this.lists.get(key); if (l) return l; const at: number[] = [], own: number[] = [], pull: number[] = [], [bx, bz] = BUSY[area]!; let all = 0;
+    for (const i of [this.kerbs, this.boxes, this.paths][from]!) {
+      const [x, z] = this.spot(kind, i); if (areaOf(x, z) !== area) continue; const [a, b] = inValley(x, z) ? [x - V_DX, z - V_DZ] : lotSpot(x, z);
+      // more of them where more people come by; in the outer parts one would hardly see any
+      const p = 0.02 + Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 950 ** 2); at.push(i); own.push(Math.floor(hash2(Math.round(a * 4), Math.round(b * 4)) * 0x7fffffff)); pull.push(p); all += p;
+    }
+    this.lists.set(key, (l = { at: Int32Array.from(at), own: Int32Array.from(own), pull: Float32Array.from(pull), all })); return l;
+  }
   private any2(list: ArrayLike<number>, x: number, z: number, r: number): boolean { for (let i = 0; i < list.length; i += 2) if (hypot(list[i]! - x, list[i + 1]! - z) < r) return true; return false; }
   private stop(x: number, z: number, r = 34): boolean { return this.any2(this.stops, x, z, r); }
   private patio(x: number, z: number, r: number): boolean { return this.any2(this.tables, x, z, r); }
@@ -176,14 +197,18 @@ class Places {
   private near(b: Buckets | null, X: ArrayLike<number>, Z: ArrayLike<number>, x: number, z: number, r: number): boolean { return !!b && b.some(x, z, r, (i) => (X[i]! - x) ** 2 + (Z[i]! - z) ** 2 < r * r); }
   /** Is anything in the way within r? */ private any(x: number, z: number, r: number): boolean { return this.near(this.stuff, this.X, this.Z, x, z, r); }
 
-  find(kind: number, R: Rand, apart: (x: number, z: number) => boolean, other: (street: string) => boolean): Site | null {
-    const road = kind === WORK.Trench || kind === WORK.Manhole, from = road ? this.kerbs : kind === WORK.Box ? this.boxes : this.paths, n = this.w.net, w = this.w.walk, f = this.w.s.furniture; if (!from.length) return null;
-    for (let k = 0; k < 6000; k++) {
-      const i = from[R.int(from.length)]!, x = road ? n.cx[i]! : kind === WORK.Box ? f[i]![1] : w.X[w.A[i]!]!, z = road ? n.cz[i]! : kind === WORK.Box ? f[i]![2] : w.Z[w.A[i]!]!;
-      // more of them where more people come by; in the outer parts one would hardly see any
-      if (R.next() > 0.02 + Math.exp(-((x + 350) ** 2 + (z + 330) ** 2) / 950 ** 2) || !apart(x, z)) continue;
-      const q = kind === WORK.Trench ? this.trench(i, R) : kind === WORK.Manhole ? this.manhole(i, R) : kind === WORK.Box ? this.box(i, R) : this.scaffold(i, R); if (!q || !apart(q.x, q.z) || !other(q.street)) continue;
-      let ok = true; for (let j = 0; j < this.shun.length; j += 3) if (hypot(this.shun[j]! - q.x, this.shun[j + 1]! - q.z) < this.shun[j + 2]!) ok = false; if (ok) return q;
+  /** One place out of the list, with `lot` as the number that is drawn. Every place gets a turn of its own from where it lies, not from where it stands in the list: a map with more streets elsewhere has the same works here. */
+  find(kind: number, area: number, lot: number, apart: (x: number, z: number) => boolean, other: (street: string) => boolean): Site | null {
+    const l = this.list(kind, area), n = l.at.length; if (!n) return null;
+    for (let from = 0, to = 200 / l.all, round = 0; round < 4; round++, from = to, to *= 4) {
+      const next: [turn: number, k: number][] = []; for (let k = 0; k < n; k++) { const turn = -Math.log(1 - hash2(l.own[k]!, lot)) / l.pull[k]!; if (turn >= from && turn < to) next.push([turn, k]); } next.sort((a, b) => a[0] - b[0]);
+      for (const [, k] of next) {
+        const i = l.at[k]!, [x, z] = this.spot(kind, i); if (!apart(x, z)) continue; const R = new Rand(Math.floor(hash2(l.own[k]!, lot ^ 0x5bd1) * 0x7fffffff));
+        for (let t = 0; t < 3; t++) {
+          const q = kind === WORK.Trench ? this.trench(i, R) : kind === WORK.Manhole ? this.manhole(i, R) : kind === WORK.Box ? this.box(i, R) : this.scaffold(i, R); if (!q || !apart(q.x, q.z) || !other(q.street)) continue;
+          let ok = true; for (let j = 0; j < this.shun.length; j += 3) if (hypot(this.shun[j]! - q.x, this.shun[j + 1]! - q.z) < this.shun[j + 2]!) ok = false; if (ok) return q;
+        }
+      }
     }
     return null;
   }
