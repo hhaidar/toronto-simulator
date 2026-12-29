@@ -45,7 +45,7 @@ export function between(ax: number, az: number, ay: number, al: number, aw: numb
 }
 
 export class Owned {
-  readonly list: Own[] = [];
+  readonly list: Own[] = []; /** Those that are one of traffic again since a moment, and until when people still keep clear of them: whoever was held back beside one would otherwise walk right through it as it sets off. Takeover moves them along. */ readonly leaving: { o: Own; until: number }[] = []; /** All of whom people keep clear. */ around: readonly Own[] = this.list;
   /** How close a point is to the nearest of them: distance to the box, which one, and its closest point. */ X = 0; Z = 0;
   /** Not looked at by `near`: it is just changing hands. */ but: Own | null = null;
   constructor(private readonly ctx: Ctx, private readonly parked: Parked) { parked.taken = (s) => this.list.some((o) => { const d = DIMS[parked.type[s]!]!, x = parked.x[s]!, z = parked.z[s]!; return hypot(o.x - x, o.z - z) < 14 && between(o.x, o.z, o.yaw, o.hl, o.hw, x, z, parked.yaw[s]!, d.length / 2, d.width / 2) < 0.25; }); }
@@ -74,9 +74,9 @@ export class Owned {
   }
   /** How far somebody at x, z has to go to be out of the way of what comes: metres a second in X, Z, and whether anybody comes at all. */
   dodge(x: number, z: number): boolean {
-    for (const o of this.list) {
+    for (const o of this.around) {
       const v = hypot(o.vx, o.vz); if ((!o.driven && !o.loose) || (v < 0.4 && !o.wants) || Math.abs(o.y) > 2.5) continue; /* (those on foot are on the ground) */ const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 1600) continue;
-      const G = going(o, v), s = G.s, c = G.c, way = !o.loose && (o.speed < -0.2 || (o.wants < 0 && o.speed < 0.2)) ? -1 : 1, f = (-s * dx - c * dz) * way, r = c * dx - s * dz, room = G.hw + 0.55, far = G.hl + Math.max(Math.abs(o.wants), 0.8 + v * (v < 2.4 ? 1.5 : 0.4)); /* (a quick one is the business of alarm.ts) */ if (f < -G.hl - 0.3 || f > far || Math.abs(r) > room) continue;
+      const G = going(o, v), s = G.s, c = G.c, way = !o.loose && (o.speed < -0.2 || (o.wants < 0 && o.speed < 0.2)) ? -1 : 1, f = (-s * dx - c * dz) * way, r = c * dx - s * dz, lean = o.wants && !o.mine && !o.loose && (way < 0 || r < 0 === o.steer > 0) ? Math.min(0.5, Math.abs(o.steer) * 2) : 0 /* (its nose, or going backwards both, swing out to where the wheels point) */, room = G.hw + 0.55 + lean, far = G.hl + Math.max(Math.abs(o.wants), 0.8 + v * (v < 2.4 ? 1.5 : 0.4)); /* (a quick one is the business of alarm.ts) */ if (f < -G.hl - 0.3 || f > far || Math.abs(r) > room) continue;
       const side = r < 0 ? -1 : 1, near = 1 - clamp((f - G.hl) / Math.max(1, far - G.hl), 0, 1), q = (0.9 + 1.7 * near) * side; this.X = c * q; this.Z = -s * q; return true;
     }
     return false;

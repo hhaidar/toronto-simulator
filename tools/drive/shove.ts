@@ -49,7 +49,7 @@ class Trial {
   readonly sim: Any; readonly drive: Any; readonly hands = { right: 0, ahead: 0, hand: false, horn: false, out: false, view: false, soft: false }; readonly man: Any; readonly cam: { x: number; y: number; z: number; yaw: number };
   worst = { jump: 0, turn: 0, who: '' }; knocks: string[] = []; horns = 0; eye: Witness | null = null;
   constructor(x: number, z: number, cars: number, people: number, readonly e: EnvState = env(12, {}), seed = Number(process.env.SEED ?? 11)) {
-    this.sim = new CitySim(S.streets, { seed, maxVehicles: cars, maxPeds: people, solid: S.solid, made: { ...made } } as Any); this.cam = { x, y: 1.7, z, yaw: 0 }; const hands = this.hands;
+    this.sim = new CitySim(S.streets, { seed, maxVehicles: cars, maxPeds: people, most: 2 /* (room to spare, as in the game: in a full list whoever stands at the kerb is left out, and one drives into them unseen) */, solid: S.solid, made: { ...made } } as Any); this.cam = { x, y: 1.7, z, yaw: 0 }; const hands = this.hands;
     this.man = { mode: 'drive', x, z, feet: 0, yaw: 0, pitch: 0, frozen: false, aboard: -1, wheel: () => ({ ...hands }), ride: () => {}, board() { this.mode = 'drive'; }, setMode(m: string) { this.mode = m; }, teleport(a: number, b: number) { this.x = a; this.z = b; } };
     this.drive = new Driving({ collider: C, docked: [], interior: null, sim: this.sim, cut: () => {}, damage: BREAKS ? new Breaker(this.sim) : null } as Any, this.man);
   }
