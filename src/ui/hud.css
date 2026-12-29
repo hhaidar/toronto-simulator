@@ -583,7 +583,7 @@
 .th .th-paints button[aria-pressed='true'] { box-shadow: 0 0 0 calc(var(--u) * .16) var(--plate), 0 0 0 calc(var(--u) * .34) var(--accent); }
 .th-paints .is-any { background: conic-gradient(#C4262E, #DB651E, #E5B41F, #2F6B3F, #2C5A9C, #6E3E86, #C4262E); }
 .th-rides { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 6.6), 1fr)); gap: var(--s2); }
-.th-ride { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; height: calc(var(--u) * 4); padding: calc(var(--u) * .4) var(--s1) calc(var(--u) * .3); background: var(--well); border-radius: var(--r2); transition: background-color .15s; }
+.th-ride { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; height: calc(var(--u) * 3.8); padding: calc(var(--u) * .35) var(--s1) calc(var(--u) * .25); background: var(--well); border-radius: var(--r2); transition: background-color .15s; }
 .th-ride { scroll-margin: var(--s2) 0 calc(var(--low) + max(44px, var(--u) * 2.4) + var(--s2)); } /* whoever gets there with keys finds it above the line at the lower edge */
 .th-ride:hover { background: var(--line); }
 .th-ride:active { background: var(--accent); color: var(--on); }

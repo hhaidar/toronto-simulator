@@ -104,7 +104,7 @@ export class Backstage implements StageApi {
       for (const turn of [0, -Math.PI / 2, Math.PI / 2, Math.PI]) { const yaw = at + turn; o ??= s.world.sim!.berths.put({ type: r.type, x: x - Math.sin(yaw) * a, y: D?.y ?? Math.max(0, p.feet), z: z - Math.cos(yaw) * a, yaw, me: { x, z, yaw, gap } }, this.ground, tint); } // (whoever looks at a wall gets it beside them, or behind)
     }
     if (!o) return no(`No room for ${one(called(r))} here. Try a wider street.`); this.mine.add(o.id);
-    const side = Math.atan2(-(o.x - st.x) * Math.cos(st.yaw) + (o.z - st.z) * Math.sin(st.yaw), -(o.x - st.x) * Math.sin(st.yaw) - (o.z - st.z) * Math.cos(st.yaw)); const l = side > 0 ? 'left' : 'right', q = Math.abs(side); return yes(`${r.name}, ${far(o)} m ${up ? 'away' : q < 0.42 ? 'ahead' : q < 1.1 ? `ahead on the ${l}` : q < 2.3 ? `to your ${l}` : 'behind you'}`);
+    const side = Math.atan2(-(o.x - st.x) * Math.cos(st.yaw) + (o.z - st.z) * Math.sin(st.yaw), -(o.x - st.x) * Math.sin(st.yaw) - (o.z - st.z) * Math.cos(st.yaw)); const l = side > 0 ? 'left' : 'right', q = Math.abs(side); return yes(`${r.name}, ${far(o)} m ${up ? 'away' : q < 0.42 ? 'ahead' : q < 2.3 ? `to the ${l}` : 'behind you'}`);
   }
   /** Into the driver's seat, right here; whoever is driving something else gets this instead. */
   private wheel(r: Ride, tint: number): Said {
