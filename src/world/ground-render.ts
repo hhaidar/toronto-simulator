@@ -32,6 +32,6 @@ export function addGround(device: pc.GraphicsDevice, r: Renderer, g: Omit<Ground
   const b = new pc.MeshInstance(quad, paint, new pc.GraphNode()); b.cull = false;
   b.setInstancing(true as any); (b as any).instancingCount = g.markCount;
   const list = g.markCount ? [...tiles, b] : tiles;
-  r.gLayer.addMeshInstances(list, true); (r.edges ??= []).push(edges);
+  r.gLayer.addMeshInstances(list, true); (r.edges ??= { maps: [] }).maps.push(edges);
   return list;
 }

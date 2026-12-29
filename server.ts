@@ -2,14 +2,17 @@
  * Development and production server.
  *   bun run dev     bundles src/main.ts on every page load
  *   bun run start   serves the pre-built dist/
+ * READY=1 bun run dev raises the city once at the start and serves it ready (src/world/ready.ts), as a finished build does; otherwise workers build it in the browser on every load.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { bundle } from './tools/lib/bundle.ts';
+import { readyParts } from './tools/lib/ready.ts';
 
 const ROOT = import.meta.dir;
 const prod = process.argv.includes('--prod');
 const port = Number(process.env.PORT ?? 3000);
+const ready = process.env.READY && !prod ? await readyParts() : [], files = Object.fromEntries(ready.map((p) => [p.name, p.mark]));
 /** Only this computer. WebGPU needs https anywhere else, so opening the port to the network would not help anybody. */
 const hostname = process.env.HOST ?? '127.0.0.1';
 const TYPES: Record<string, string> = { '.json': 'application/json', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.wgsl': 'text/plain', '.ogg': 'audio/ogg' };
@@ -27,7 +30,7 @@ const inside = (dir: string, path: string): string | null => {
   return p.startsWith(dir) && existsSync(p) && statSync(p).isFile() ? p : null;
 };
 const js = async (entry: string, debug: boolean) => {
-  const r = await bundle(join(ROOT, entry), { debug, minify: false });
+  const r = await bundle(join(ROOT, entry), { debug, minify: false, files });
   return r.ok
     ? new Response(r.code, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } })
     : new Response(`document.body.innerText=${JSON.stringify(r.error)};console.error(${JSON.stringify(r.error)})`, { headers: { 'content-type': 'text/javascript' } });
@@ -46,6 +49,7 @@ const server = Bun.serve({
     if (path === '/') return file(join(ROOT, 'index.html'));
     if (path === '/main.js') return js('src/main.ts', url.searchParams.has('debug'));
     const worker = path.match(/^\/workers\/([\w-]+)\.js$/); if (worker) return js(`src/workers/${worker[1]}.ts`, false);
+    const made = path.match(/^\/f\/(ready\/\w+)\/\w+\/(.+)$/), part = made && ready.find((q) => q.name === made[1]); if (part) { const f = inside(part.folder, made![2]!); return f ? file(f) : new Response('Not found', { status: 404 }); }
     const p = inside(join(ROOT, 'public'), path);
     return p ? file(p) : new Response('Not found', { status: 404 });
   },

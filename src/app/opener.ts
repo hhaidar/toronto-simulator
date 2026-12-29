@@ -28,6 +28,6 @@ export class Opener {
   /** The `k`th shape in a file. Always the same worker for one file, which keeps it open for a while. */
   shape(half: number, name: string, k: number): Promise<PackedGeo> { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; const url = this.url(half, name); return this.ask((n) => ({ n, url, half, what: 'shape', k }), this.hands[h % HANDS]!); }
   /** A shape that is known but not here: `Objects.stock` fetches it when somebody comes near. */
-  shelf(head: PackedGeo, half: number, name: string, k: number): Shelf { return new Distant(head, () => this.shape(half, name, k)); }
+  shelf(head: PackedGeo, half: number, name: string, k: number): unknown { return new Distant(head, () => this.shape(half, name, k)); }
 }
 class Distant extends Shelf { constructor(head: PackedGeo, private readonly fetch: () => Promise<PackedGeo>) { super(head); } override take(): Promise<PackedGeo> { return this.fetch(); } }

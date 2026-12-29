@@ -39,6 +39,8 @@ import { assemble } from './gpu.ts';
 export interface SkyLike { passes: pc.FramePass[]; map: pc.Texture; sh: pc.StorageBuffer; /** 12 × vec4f, parameters of `skyDiscs`. */ discs: pc.StorageBuffer; sunColor: number[]; moonColor: number[]; /** Density of the haze against a usual day. */ haze?: number; update(env: EnvState, dt: number, camY: number): void }
 
 /** GPU resources describing the static world, shared by raster materials and ray-tracing kernels. */
+/** How far every place is from the kerbs: one map for each part of the city, or, where it lies ready, one of many layers with the list that says which square has which (world/ground-squares.ts). */
+export interface EdgeMaps { maps: pc.Texture[]; squares?: pc.StorageBuffer }
 export interface WorldBuffers {
   bvhNodes: pc.StorageBuffer; bvhPrims: pc.StorageBuffer;
   bldgs: pc.StorageBuffer; walls: pc.StorageBuffer; shops: pc.StorageBuffer; mats: pc.StorageBuffer;
@@ -131,7 +133,7 @@ export class Renderer {
   private gPass!: pc.RenderPassForward; private fxPass!: pc.RenderPassForward;
   private tone!: pc.RenderPassShaderQuad;
   private shadowTex: pc.Texture[] = []; private shadowCams: pc.Entity[] = [];
-  /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: pc.Texture[] | null = null;
+  /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: EdgeMaps | null = null;
   private shadowH: [pc.Texture, pc.Texture, pc.Texture];
   private sweep = { active: false, step: 0, cur: 0, front: 0, dir: [0, 0, 0] as number[], done: [9, 9, 9] as number[] };
   private prevCam = [0, 0, 0];

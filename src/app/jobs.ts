@@ -16,10 +16,12 @@ import { hire, inTurn } from '../shared/room.ts';
 import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
 import type { PackedMap, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
-import { joinRays, joinSites, joinTops, type Site } from '../world/joined-site.ts';
+import { joinRays, joinSites, joinTops, ownRays, type Site } from '../world/joined-site.ts';
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
 import { adopt, type PackedGeo } from '../world/pack.ts';
-import { stow } from '../world/shelf.ts';
+import { type Shelf, stow } from '../world/shelf.ts';
+import { type Head, READY, readyPath } from '../world/ready.ts';
+import { Opener } from './opener.ts';
 import type { MetroStation } from '../shared/metro.ts';
 import { digStation, type DugStation } from '../world/metro-dig.ts';
 import { landNow } from '../shared/rise.ts';
@@ -65,16 +67,31 @@ export const dig = (station: MetroStation): Promise<DugStation> => run<DugStatio
 /** The ground around the city, cut in the background where the land bends below it. */
 export const farLand = (): Promise<LandMesh> => run<LandMesh>('land');
 
+type FromReady = { rings?: number[][]; site?: PackedSite; head?: Head; top?: PackedTop; rays?: PackedRays; error?: string };
 type FromSite = { /** Where no signs of the map may hang: landmarks bring their own. */ rings?: number[][]; site?: PackedSite; top?: PackedTop; rays?: PackedRays; share?: PackedShare; laid?: LaidGround };
 /** What light can hit, as it goes to the chip: piece after piece. */ export type Rays = ReturnType<typeof joinRays>;
 /**
  * The city as it stands, built in the background: each part of the map by workers of its own, all of them at the same time. `all`: with the stairs of the stations that are not finished. `site` and `rays`,
  * what light can hit, define their materials; `rings` comes first, `top` last.
  */
-export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<Rays>; top: Promise<PackedTop>; rings: Promise<number[][]> } {
-  const parts = HALVES.map((h) => raise(h, all)), site = Promise.all(parts.map((p) => p.site)).then(joinSites); site.catch(() => {});
-  const rays = Promise.all([site, ...parts.map((p) => p.rays)] as const).then(([s, ...t]) => joinRays(t as Bvh[], s.from)), top = Promise.all([site, ...parts.map((p) => p.top)] as const).then(([s, ...t]) => joinTops(t as PackedTop[], s.from)); for (const p of [rays, top]) p.catch(() => {});
-  return { site, rays, top, rings: Promise.all(parts.map((p) => p.rings)).then((r) => r.flat()) };
+export function prepareSite(all: boolean): { site: Promise<Site>; rays: Promise<Rays>; top: Promise<PackedTop>; rings: Promise<number[][]>; /** the city lies ready: whoever opens it, and what light can hit, a tree for each part */ ready: { opener: Opener; trees: Promise<Bvh[]> } | null } {
+  const opener = READY ? new Opener() : null, parts = HALVES.map((h, k) => (opener ? open(h, k, opener) : raise(h, all))), site = Promise.all(parts.map((p) => p.site)).then(joinSites); site.catch(() => {});
+  const sorted = Promise.all([site, ...parts.map((p) => p.rays)] as const), rays = opener ? Promise.resolve({ nodes: [], prims: [] }) : sorted.then(([s, ...t]) => joinRays(t as Bvh[], s.from)), trees = opener ? sorted.then(([s, ...t]) => ownRays(t as Bvh[], s.from)) : null, top = Promise.all([site, ...parts.map((p) => p.top)] as const).then(([s, ...t]) => joinTops(t as PackedTop[], s.from)); for (const p of [rays, top, trees]) p?.catch(() => {});
+  return { site, rays, top, ready: opener && { opener, trees: trees! }, rings: Promise.all(parts.map((p) => p.rings)).then((r) => r.flat()) };
+}
+/** One part of a city that lies ready (world/ready.ts). A single worker opens it, and what is only seen from near by comes later, from the shelf. */
+function open(half: Half, k: number, opener: Opener): ReturnType<typeof raise> {
+  const wait = <T>() => { let ok!: (v: T) => void, no!: (e: Error) => void; const p = new Promise<T>((a, b) => { ok = a; no = b; }); p.catch(() => {}); return { p, ok, no }; }, rings = wait<number[][]>(), site = wait<PackedSite & { ids: Uint16Array; head: Head }>(), rays = wait<PackedRays>(), top = wait<PackedTop>();
+  const w = hire(withDevice(workerOf('/workers/raise.js', half)), { type: 'module' }), fail = (e: Error): void => { w.terminate(); for (const q of [rings, site, rays, top]) q.no(e); };
+  w.onmessage = ({ data: m }: MessageEvent<FromReady>) => { if (m.error) fail(new Error(m.error)); else if (m.rings) rings.ok(m.rings); else if (m.rays) rays.ok(m.rays); else if (m.top) { top.ok(m.top); w.terminate(); } else if (m.site) site.ok(shelve(m.site, m.head!, k, opener)); };
+  w.onerror = (e) => fail(new Error(`the city could not be opened: ${e.message}`)); w.postMessage({ page: document.baseURI, base: new URL(readyPath(half, 'base.bin'), document.baseURI).href });
+  const sorted = rays.p.then((r) => sortPrims(r.prims, adopt([], r.mats))); sorted.catch(() => {}); return { rings: rings.p, site: site.p, rays: sorted, top: top.p };
+}
+/** Tells its materials apart, and puts whatever lies in a file of its own on the shelf, in the order in which tools/ready.ts writes them. */
+function shelve(s: PackedSite, head: Head, k: number, opener: Opener): PackedSite & { ids: Uint16Array; head: Head } {
+  const ids = adopt([...s.marks.map((m) => m.far), ...[...s.tops, ...s.leds, ...s.names].flatMap((q) => q.lods)], s.mats), on = <T = PackedGeo>(name: string, l: PackedGeo[], from = 0): T[] => l.map((g, j) => opener.shelf(g, k, name, from + j) as T); /* (whoever draws them, Objects.addModel, takes either) */ for (const m of s.marks) for (const q of m.statues?.list ?? []) q.mat = ids[q.mat]!;
+  s.marks.forEach((m, i) => { const name = `marks/${i}.bin`; let n = 1; m.near = on<Shelf>(name, [m.geo])[0]!; for (const q of m.pieces) { q.lods = on(name, q.lods, n); n += q.lods.length; } }); s.express.parts.forEach((q, i) => { const [near, afar] = q.lods as [PackedGeo, PackedGeo]; q.lods = [...on(`bridges/${i}.bin`, [near]), ...(afar.n ? on('bridges/far.bin', [afar], i) : [])]; }); s.tiles.forEach((q, i) => { q.lods = on(`below/${i}.bin`, q.lods); });
+  opener.know(k, head, ids); return Object.assign(s, { ids, head });
 }
 /** One part of it. `rays` comes first (on phones after `site`), `top` a little later. Should a worker fail, the page runs the same file itself, or, for a part of a larger map, has another worker do all of it. */
 function raise(half: Half, all: boolean): { site: Promise<PackedSite & { ids: Uint16Array }>; rays: Promise<Bvh>; top: Promise<PackedTop>; rings: Promise<number[][]> } {

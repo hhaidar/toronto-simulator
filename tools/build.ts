@@ -19,6 +19,7 @@ import { EARLY, FIRST, PLAN, SOONER } from '../src/app/first.ts';
 import { yardFile, yardsOf } from '../src/world/yards.ts';
 import { bundle } from './lib/bundle.ts';
 import { densePeople } from './lib/person.ts';
+import { readyParts } from './lib/ready.ts';
 import { ROOMS, roomsOf, smallCopy, SQUARES, squaresOf, TWICE } from './lib/small.ts';
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'dist'), PUB = join(ROOT, 'public');
@@ -29,6 +30,7 @@ const PLAIN = ['manifest.webmanifest', 'assets/icon.png'];
 const t = performance.now(), mark = (d: Uint8Array | string): string => new Bun.CryptoHasher('sha256').update(d).digest('hex').slice(0, 8), files: Record<string, string> = {};
 const all = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return SKIP.includes(p) || f.startsWith('.') ? [] : statSync(p).isDirectory() ? all(p) : [p]; });
 
+/** The city raised once for everybody, by processes of its own. */ const ready = readyParts(); ready.catch(() => {});
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 for (const p of all(PUB)) { const name = relative(PUB, p).replaceAll('\\', '/'), plain = PLAIN.includes(name); if (!plain) files[name] = mark(readFileSync(p)); const to = join(OUT, plain ? name : marked(name, files[name]!)); mkdirSync(dirname(to), { recursive: true }); cpSync(p, to); }
 // large files of the map a second time, half as large (src/shared/lines.ts); what does not come out as it went in is left alone
@@ -48,6 +50,7 @@ for (const f of Object.keys(files).filter((f) => SQUARES.test(f) || ROOMS.test(f
 for (const b of BUNDLES) {
   const names = Object.keys(files).filter((f) => belongs(b, f)).sort(), whole = tie(names.map((f) => [f, readFileSync(join(OUT, marked(f, files[f]!)))])); files[nameOf(b)] = mark(whole); await Bun.write(join(OUT, marked(nameOf(b), files[nameOf(b)]!)), whole);
 }
+for (const { name, mark, folder, files: list } of await ready) { files[name] = mark; for (const f of list) { const to = join(OUT, 'f', name, mark, f); mkdirSync(dirname(to), { recursive: true }); cpSync(join(folder, f), to); } }
 /** Bundles an entry, which then knows all files listed so far, and gives its address. (The list is sorted, or the same program would have another name after every build.) */
 /** Words that only the list of all landmarks contains. */ const LANDMARK = 'cupping a white council chamber like an eye';
 const code = async (name: string, entry: string): Promise<string> => { const r = await bundle(join(ROOT, entry), { minify: true, files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) }); if (!r.ok) { console.error(r.error); process.exit(1); } if (name === 'main.js' && r.code.includes(LANDMARK)) { console.error('main.js contains the landmarks: the page must not import models/landmarks/index.ts (see Plan in src/workers/site.ts)'); process.exit(1); } files[name] = mark(r.code); const to = marked(name, files[name]!); await Bun.write(join(OUT, to), r.code); return to; };

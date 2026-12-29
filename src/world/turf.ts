@@ -6,7 +6,7 @@ import { edgesEverywhere } from '../render/part-wgsl.ts';
 import * as pc from 'playcanvas';
 import { rawMesh, wgslMaterial } from '../render/material.ts';
 import { storage, upload } from '../render/gpu.ts';
-import type { Renderer } from '../render/renderer.ts';
+import type { EdgeMaps, Renderer } from '../render/renderer.ts';
 import { Mask, Rand } from '../sim/util.ts';
 import type { Lawns } from './planting.ts';
 import roadSrc from '../render/wgsl/road.wgsl' with { type: 'text' };
@@ -30,9 +30,9 @@ export class Turf {
   stats = { tiles: 0, triangles: 0 };
   private readonly tex: pc.Texture; private readonly map = new Uint8Array(PIX * PIX); private readonly has = new Int32Array(SIDE * SIDE).fill(-1); private readonly T = new Float32Array(ROOM * 4); private readonly buf: pc.StorageBuffer; private readonly near: pc.MeshInstance; private readonly wide: pc.MeshInstance; private readonly tris: [number, number]; private x = 1e9; private z = 0; private a = 0; private b = 0;
 
-  constructor(device: pc.GraphicsDevice, r: Renderer, private readonly lawns: Lawns, /** of every part of the map */ edges: readonly pc.Texture[]) {
+  constructor(device: pc.GraphicsDevice, r: Renderer, private readonly lawns: Lawns, edges: EdgeMaps) {
     Mask.again(lawns.mask); this.tex = new pc.Texture(device, { name: 'lawnEdges', width: PIX, height: PIX, format: pc.PIXELFORMAT_R8, mipmaps: false, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, levels: [this.map] }); this.buf = storage(device, ROOM * 16);
-    const src = TURF_WGSL, add: pc.MeshInstance[] = [], make = (name: string, t: { mesh: pc.Mesh }, reach: number[]): pc.MeshInstance => { const mat = wgslMaterial(name, src, { attributes: { aPos: pc.SEMANTIC_POSITION, aOwn: pc.SEMANTIC_COLOR }, cull: pc.CULLFACE_NONE }), bind: Record<string, any> = { frame: r.frame.buffer, turfTiles: this.buf, field: this.tex, edges: edges[0]!, ...(edges[1] ? { edges1: edges[1] } : {}), reach }; for (const k in bind) mat.setParameter(k, bind[k]); const mi = new pc.MeshInstance(t.mesh, mat, new pc.GraphNode()); mi.cull = false; mi.setInstancing(true as any); (mi as any).instancingCount = 0; mi.visible = false; mi.setParameter('first', 0); add.push(mi); return mi; };
+    const src = TURF_WGSL, add: pc.MeshInstance[] = [], make = (name: string, t: { mesh: pc.Mesh }, reach: number[]): pc.MeshInstance => { const mat = wgslMaterial(name, src, { attributes: { aPos: pc.SEMANTIC_POSITION, aOwn: pc.SEMANTIC_COLOR }, cull: pc.CULLFACE_NONE }), bind: Record<string, any> = { frame: r.frame.buffer, turfTiles: this.buf, field: this.tex, edges: edges.maps[0]!, ...(edges.maps[1] ? { edges1: edges.maps[1] } : {}), ...(edges.squares ? { edgeSquares: edges.squares } : {}), reach }; for (const k in bind) mat.setParameter(k, bind[k]); const mi = new pc.MeshInstance(t.mesh, mat, new pc.GraphNode()); mi.cull = false; mi.setInstancing(true as any); (mi as any).instancingCount = 0; mi.visible = false; mi.setParameter('first', 0); add.push(mi); return mi; };
     const a = tile(device, 676, 3, 71), b = tile(device, 256, 2, 72); this.near = make('Turf', a, [NEAR, NEAR + 1.4, -2, -1]); this.wide = make('Turf far', b, [FAR - 4.5, FAR, NEAR - 0.6, NEAR + 1.2]); this.tris = [a.tris, b.tris]; r.gLayer.addMeshInstances(add, true);
   }
 

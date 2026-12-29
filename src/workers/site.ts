@@ -54,7 +54,7 @@ import { fetchAllYards } from '../world/yards.ts';
 
 export interface PackedPiece extends Omit<Piece, 'lods'> { lods: PackedGeo[] }
 /** A landmark as the page needs it. */
-export interface PackedLandmark extends Omit<LandmarkBuild, 'geo' | 'far' | 'pieces' | 'panes'> { id: string; /** without its vertices when it lies on the `shelf`, on phones */ geo: PackedGeo; shelf?: Kept; far: PackedGeo; pieces: PackedPiece[]; panes?: PaneMesh; seen: Seen; flags: readonly FlagAt[] }
+export interface PackedLandmark extends Omit<LandmarkBuild, 'geo' | 'far' | 'pieces' | 'panes'> { id: string; /** without its vertices when it lies on the `shelf`, on phones */ geo: PackedGeo; shelf?: Kept; /** where the city lies ready: its near shape, which comes with the visitor */ near?: Shelf; far: PackedGeo; pieces: PackedPiece[]; panes?: PaneMesh; seen: Seen; flags: readonly FlagAt[] }
 /** A thing in its own place. */
 export interface PackedPart { x: number; z: number; lods: PackedGeo[] }
 /** What the page has to know of a landmark. How it is built stays with the workers: those are megabytes of program. */

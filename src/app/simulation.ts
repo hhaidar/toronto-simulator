@@ -1,4 +1,5 @@
 /** The running application: owns the loop and implements everything the HUD can ask for. */
+import { READY } from '../world/ready.ts';
 import { welcome, type Fellow } from '../sim/fellows.ts';
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
 import type { HoldKey, HudState, MoveMode, Place, QualityId, RtFeature, SimApi, Stand } from '../ui/api.ts';
@@ -77,7 +78,7 @@ export class Simulation implements SimApi {
     this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
       const who: Visitor = { get x() { return p.x; }, get z() { return p.z; }, get feet() { return p.feet; }, get aboard() { return p.aboard; }, put: (x, y, z) => { p.set(x, y, z); w.renderer.cut(0.4); }, nudge: (x, z) => p.nudge(x, z) }; if (w.metro) w.metro.who = () => (p.mode === 'walk' ? who : null); }
-    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z); this.sound = createSoundscape(); this.sound?.setVolume(waiting() ? 0 : this.state.volume);
+    this.arrive(this.wish ?? start); await w.objects.stock(this.player.x, this.player.z, READY ? 1500 : 0); this.sound = createSoundscape(); this.sound?.setVolume(waiting() ? 0 : this.state.volume);
     const app = this.engine.app; (this.engine.device.gpuProfiler as { enabled: boolean }).enabled = true;
     // one step of the world decides what there is to draw; then everything waits until the programs for it are compiled
     { const p = this.player, cam = this.engine.camera; p.apply(cam); const c = cam.getPosition(); w.sim?.dose(...this.crowding.dose, false); await w.people(this.director.env, { x: c.x, y: c.y, z: c.z, yaw: p.yaw, pitch: p.pitch, walking: p.mode === 'walk' }); }
@@ -88,7 +89,7 @@ export class Simulation implements SimApi {
     await new Promise<void>((done) => { const wait = () => (this.frames > (this.known || this.fixedScale ? 11 : 36) && !this.world.metro?.busy ? done() : requestAnimationFrame(wait)); wait(); });
     await this.steady();
     if (this.world.sim) this.world.sim.onChange = () => this.world.renderer.cut(0.5);
-    this.world.late.reveal(); this.state.loading = 1; this.state.ready = true; this.changed(); void this.world.openStairs();
+    this.world.late.reveal(); this.world.objects.reveal(); this.world.squares?.reveal(); this.state.loading = 1; this.state.ready = true; this.changed(); void this.world.openStairs();
   }
 
   /** Whoever enters must be able to walk at once. The graphics chip is still busy after the page itself is done, with programs and pictures, and then a picture takes a second: so this waits until some have come one after the other as they should, though never long. */

@@ -207,19 +207,20 @@ export class Objects {
   private hand(add: pc.MeshInstance[][]): void { [this.r.gLayer, ...this.r.shadowLayers].forEach((l, i) => l.addMeshInstances(add[i]!, true)); }
   /** Where the shapes were last chosen for, and how often that has begun. */ private seat = { x: Infinity, z: Infinity, turn: 0, /** something has joined since */ late: false };
   /** Brings the shapes from the shelf that can be seen from around here, and takes the others off the chip. A few at a time while somebody walks, so that no frame waits for it. */
-  async stock(x: number, z: number): Promise<void> {
-    const s = this.seat, turn = ++s.turn, step = Math.hypot(x - s.x, z - s.z) < 4 * AROUND ? STEP : 24; s.x = x; s.z = z; s.late = false;
-    const todo = this.models.filter((m) => m.shelf && !this.sawn.has(m)).map((m) => ({ m, h: m.shelf!, k: this.least(m, x, z) })).filter((q) => q.k !== q.h.from).sort((a, b) => b.k - b.h.from - (a.k - a.h.from)); // what goes makes room first
+  async stock(x: number, z: number, /** only what can be seen from this very place, and not what is farther away than this: the rest comes as soon as there are frames */ first = 0): Promise<void> {
+    const s = this.seat, turn = ++s.turn, step = !first && Math.hypot(x - s.x, z - s.z) < 4 * AROUND ? STEP : 24; s.x = x; s.z = z; s.late = false; this.veiled = first > 0;
+    const todo = this.models.filter((m) => m.shelf && !this.sawn.has(m)).map((m) => ({ m, h: m.shelf!, k: this.least(m, x, z, first) })).filter((q) => q.k !== q.h.from).sort((a, b) => b.k - b.h.from - (a.k - a.h.from)); // what goes makes room first
     for (let i = 0; i < todo.length; i += step) {
       const some = todo.slice(i, i + step), got = await Promise.all(some.map(({ h, k }) => Promise.all(h.all.slice(k, h.from).map((q) => q.take())).catch((err: unknown) => { console.warn('a shape did not come back:', err); return null; }))); if (turn !== s.turn) return;
       some.forEach(({ m, k }, j) => { if (got[j] && !this.sawn.has(m)) this.swap(m, k, got[j]!); });
     }
   }
+  /** Nobody sees anything yet: what the first picture does not show has time. */ private veiled = false; reveal(): void { if (this.veiled) { this.veiled = false; this.seat.late = true; } }
   /** The finest level of a model that anybody within AROUND of a place could see; the number of its levels if it is out of sight. Whatever moves counts as near. */
-  private least(m: Model, x: number, z: number): number {
+  private least(m: Model, x: number, z: number, first: number): number {
     const f = this.f, { all, dist } = m.shelf!; if (!m.list.length) return 0; let k = all.length;
     for (const i of m.list) {
-      const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - AROUND; if (!m.standIn && d > m.maxDist / SHARPEST + R) continue;
+      const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - (first ? 0 : AROUND); if ((!m.standIn && d > m.maxDist / SHARPEST + R) || (first && d - R > first)) continue;
       const near = (Math.max(0, d - R * 0.5) * SHARPEST) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + BLEND)) l++; if (l < k) k = l; if (!k) break;
     }
     return k;
@@ -277,7 +278,7 @@ export class Objects {
 
   /** Cull, choose LODs, upload. `planes` = 5 inward world-space planes (left, right, bottom, top, near) as [nx, ny, nz, d]. */
   update(cam: { x: number; y: number; z: number }, planes: Float32Array, lodScale: number, casc: { x: number; z: number; r: number }[]): void {
-    if ((this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z); if (!(Math.hypot(cam.x - this.outlook.x, cam.z - this.outlook.z) < MARGIN)) this.lookAbout(cam.x, cam.z);
+    if (!this.veiled && (this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z); if (!(Math.hypot(cam.x - this.outlook.x, cam.z - this.outlook.z) < MARGIN)) this.lookAbout(cam.x, cam.z);
     const views = Math.min(VIEWS, 1 + this.r.sunShadows); // main view and the shadow maps that are drawn
     const f = this.f, V = this.visData, tmp = this.lodTmp, live = this.live, cnt = this.cnt, off = this.off; let top = 0, tris = 0, inst = 0, n = 0;
     const put = (entry: number | null, level: number, part: boolean): void => { if (entry === null) return; const at = level * 2 + (part ? 1 : 0); live[n] = entry; tmp[n++] = at; cnt[at]!++; };

@@ -1,6 +1,6 @@
 /**
  * The city as tools/build.ts has raised it once for everybody (tools/ready.ts): one folder for each part of a map that is put together, everything in the metres of that part. `base.bin` is what there is to know of
- * all of it, and how its landmarks look from afar; near shapes lie in files of their own, and the ground in squares, so that a visitor gets what is around him and no more. While developing there is none of this,
+ * all of it, and how its landmarks look from afar; near shapes lie in files of their own (bridges from afar in one, bridges/far.bin), and the ground in squares, so that a visitor gets what is around him and no more. While developing there is none of this,
  * and workers build the city anew every time (workers/site.ts).
  */
 import type { Mat } from '../core/materials.ts';
@@ -17,7 +17,7 @@ export const readyPath = (h: Half, name: string): string => `f/${folderOf(h)}/${
 /** What stands at the head of base.bin. */
 export interface Head {
   /** The materials with the numbers that they have in these files. */ mats: Mat[]; /** Number of the boards' one, and of those through which light passes from behind (world/model-prims.ts). */ screen: number; open: number[];
-  /** Squares of the ground, row after row: is there anything? */ cols: number; rows: number; squares: number[];
+  /** Squares of the ground, row after row: 0 where there is nothing, or one more than the triangles in it that rays can hit. */ cols: number; rows: number; squares: number[];
 }
 /** What is known of the city without its houses. Shapes that lie in files of their own have no corners here. */
 export interface Facts {

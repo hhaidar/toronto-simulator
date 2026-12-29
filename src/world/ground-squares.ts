@@ -9,10 +9,11 @@ import { letGo, storage, tex2D } from '../render/gpu.ts';
 import { rawMesh, wgslMaterial } from '../render/material.ts';
 import { ofPart } from '../render/part-wgsl.ts';
 import type { Block, RayBlocks } from '../render/ray-blocks.ts';
-import type { Renderer, WorldBuffers } from '../render/renderer.ts';
+import type { EdgeMaps, Renderer, WorldBuffers } from '../render/renderer.ts';
 import groundSrc from '../render/wgsl/ground.wgsl' with { type: 'text' };
 import marksSrc from '../render/wgsl/marks.wgsl' with { type: 'text' };
 import { sheet } from '../shared/dense.ts';
+import { rest } from '../shared/breathe.ts';
 import { LEAN } from '../shared/device.ts';
 import { HALVES } from '../shared/halves.ts';
 import { riseAt } from '../shared/rise.ts';
@@ -22,6 +23,7 @@ import { COARSE, type Lines, TILE } from './ready-ground.ts';
 import { EDGE_SIDE } from './ready-rings.ts';
 
 /** Complete squares lie this near, metres; from the air farther ones come as well, up to WIDE. */ const REACH = LEAN ? 420 : 720, WIDE = 1700;
+/** What is this near comes before the first picture. */ const FIRST = 420;
 /** Who is so much farther away than that goes again. */ const SPARE = 160;
 /** Maps of the distances to kerbs, one for each square that is here. */ export const LAYERS = LEAN ? 14 : 40;
 /** Squares on their way at the same time. */ const AT_ONCE = 6;
@@ -33,12 +35,12 @@ interface Part { half: number; x0: number; z0: number; cols: number; rows: numbe
 interface Ready { p: Part; i: number; q: Square }
 
 export class GroundSquares {
-  readonly edges: pc.Texture; /** which layer of `edges` belongs to which square, one more than that; 0 if it is not here */ readonly table: pc.StorageBuffer;
-  private readonly parts: Part[]; private readonly layers = Array.from({ length: LAYERS }, (_, i) => i); private readonly quad: pc.Mesh; private queue: Ready[] = []; private flying = 0; private at = { x: 1e9, z: 1e9, reach: 0 }; private readonly heard = new Set<() => void>();
+  /** see `EdgeMaps` */ readonly edgeMaps: EdgeMaps; readonly edges: pc.Texture; /** which layer of `edges` belongs to which square, one more than that; 0 if it is not here */ readonly table: pc.StorageBuffer;
+  private readonly parts: Part[]; private readonly layers = Array.from({ length: LAYERS }, (_, i) => i); private readonly quad: pc.Mesh; private queue: Ready[] = []; private flying = 0; private at = { x: 1e9, z: 1e9, reach: 0 };
   stats = { squares: 0, triangles: 0 };
 
   constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, w: WorldBuffers, lines: readonly Lines[], heads: readonly Head[], private readonly opener: Opener, private readonly rays: RayBlocks) {
-    let first = 0; this.edges = letGo(tex2D(device, 'edges', EDGE_SIDE, EDGE_SIDE, pc.PIXELFORMAT_RG16F, { layers: LAYERS })); this.table = storage(device, new Uint32Array(heads.reduce((n, h) => n + h.cols * h.rows, 0))); this.quad = rawMesh(device, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), [-1, -1, -1], [1, 1, 1]); this.quad.incRefCount();
+    let first = 0; this.edges = letGo(tex2D(device, 'edges', EDGE_SIDE, EDGE_SIDE, pc.PIXELFORMAT_RG16F, { layers: LAYERS })); this.table = storage(device, new Uint32Array(heads.reduce((n, h) => n + h.cols * h.rows, 0))); this.edgeMaps = { maps: [this.edges], squares: this.table }; this.quad = rawMesh(device, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), [-1, -1, -1], [1, 1, 1]); this.quad.incRefCount();
     this.parts = heads.map((h, k): Part => {
       const l = lines[k]!, bind: Record<string, unknown> = { frame: r.frame.buffer, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, edges: this.edges, edgeSquares: this.table, segs: storage(device, new Uint8Array(l.segs)), segCells: storage(device, l.segCells), segIdx: storage(device, l.segIdx) };
       const material = (name: string, src: string, attributes: Record<string, string>, defines: Record<string, boolean> = {}, more: Record<string, unknown> = {}): pc.ShaderMaterial => { const m = wgslMaterial(name, ofPart(src, k), { attributes, defines, ...(name === 'Marks' ? { cull: pc.CULLFACE_NONE } : {}) }); for (const [n, v] of Object.entries({ ...bind, ...more })) m.setParameter(n, v as never); return m; }, both = { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 }, { dx, dz, minX, minZ } = HALVES[k]!;
@@ -46,6 +48,11 @@ export class GroundSquares {
     });
   }
 
+  /** So much of what light can hit comes with the squares around a visitor, at the place where it is most. */
+  static room(heads: readonly Head[]): { nodes: number; prims: number } {
+    let most = 0; const all = heads.flatMap((h, k) => { const { dx, dz, minX, minZ } = HALVES[k]!; return h.squares.flatMap((n, i) => (n > 1 ? [{ x: minX + dx + (i % h.cols) * TILE, z: minZ + dz + Math.floor(i / h.cols) * TILE, n: n - 1 }] : [])); }), R = REACH + SPARE;
+    for (const a of all) { let n = 0; for (const b of all) if (Math.hypot(Math.max(0, Math.abs(a.x - b.x) - TILE), Math.max(0, Math.abs(a.z - b.z) - TILE)) < R) n += b.n; if (n > most) most = n; } const prims = Math.ceil(most * 1.2) + 1000; return { prims, nodes: Math.ceil(prims * 0.6) };
+  }
   /** Lets the engine leave out what is not in view: the box of a square, lifted to where the land is there. */
   private seen(mi: pc.MeshInstance, a: readonly number[], b: readonly number[]): pc.MeshInstance {
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const y = riseAt(a[0]! + ((b[0]! - a[0]!) * i) / 8, a[2]! + ((b[2]! - a[2]!) * j) / 8); if (y < lo) lo = y; if (y > hi) hi = y; } lo += a[1]! - 3; hi += b[1]! + 3;
@@ -53,7 +60,7 @@ export class GroundSquares {
   }
 
   /** The plain sheet under everything that is not here yet, and what stands out of it. */
-  async spread(rest: () => Promise<unknown>): Promise<void> {
+  async spread(): Promise<void> {
     await Promise.all(this.parts.map(async (p) => {
       const { laid, ranges, w, land } = await this.opener.far(p.half); await rest(); const h = sheet(land, w, RISE), step = TILE / COARSE, add: pc.MeshInstance[] = [];
       const all = laid.idx.length ? rawMesh(this.device, laid.v, FORMAT, laid.v.length / 6, laid.idx, laid.min, laid.max) : null, whole = new Uint16Array(COARSE * COARSE * 6); for (let j = 0, o = 0; j < COARSE; j++) for (let i = 0; i < COARSE; i++) { const a = j * (COARSE + 1) + i, c = a + COARSE + 1; whole.set([a, c, a + 1, a + 1, c, c + 1], o); o += 6; }
@@ -68,8 +75,10 @@ export class GroundSquares {
   }
 
   private far(p: Part, i: number, x: number, z: number): number { const a = p.x0 + (i % p.cols) * TILE, b = p.z0 + Math.floor(i / p.cols) * TILE; return Math.hypot(Math.max(a - x, 0, x - a - TILE), Math.max(b - z, 0, z - b - TILE)); }
+  /** Until the first picture is seen, nothing comes that is not in it. */ private veiled = true; reveal(): void { this.veiled = false; }
   /** Every frame: asks for what has come near, lets go of what is far, and puts one square in its place. */
   look(x: number, z: number, high: number): void {
+    if (this.veiled) return;
     const reach = Math.min(WIDE, REACH + Math.max(0, high - 20) * 4); if (Math.hypot(x - this.at.x, z - this.at.z) > 24 || Math.abs(reach - this.at.reach) > 60) { this.at = { x, z, reach }; this.clear(); this.wish(); }
     const q = this.queue.shift(); if (q) { this.seat(q); this.wish(); }
   }
@@ -77,7 +86,6 @@ export class GroundSquares {
   private wish(): void {
     const { x, z, reach } = this.at; if (this.flying + this.queue.length >= AT_ONCE) return; const list: { p: Part; i: number; d: number }[] = [];
     for (const p of this.parts) { const c0 = Math.max(0, Math.floor((x - reach - p.x0) / TILE)), c1 = Math.min(p.cols - 1, Math.floor((x + reach - p.x0) / TILE)), r0 = Math.max(0, Math.floor((z - reach - p.z0) / TILE)), r1 = Math.min(p.rows - 1, Math.floor((z + reach - p.z0) / TILE)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * p.cols + c; if (!p.has[i] || p.here.has(i) || p.asked.has(i)) continue; const d = this.far(p, i, x, z); if (d < reach) list.push({ p, i, d }); } }
-    if (!list.length && !this.flying && !this.queue.length) for (const f of [...this.heard]) f();
     for (const { p, i } of list.sort((a, b) => a.d - b.d).slice(0, AT_ONCE - this.flying - this.queue.length)) {
       p.asked.add(i); this.flying++; this.opener.square(p.half, i).then((q) => { this.queue.push({ p, i, q }); }, (err: unknown) => { console.warn('a square of the ground did not come:', err); setTimeout(() => p.asked.delete(i), 5000); }).finally(() => { this.flying--; });
     }
@@ -96,6 +104,9 @@ export class GroundSquares {
   }
   private mark(p: Part, i: number, v: number): void { this.table.write((p.first + i) * 4, new Uint32Array([v]) as never, 0, 1); }
   private get wgpu(): GPUDevice { return (this.device as unknown as { wgpu: GPUDevice }).wgpu; }
-  /** Until everything around a place is here. `look` has to go on being called. */
-  settled(): Promise<void> { return new Promise((ok) => { const f = (): void => { this.heard.delete(f); ok(); }; this.heard.add(f); }); }
+  /** Brings what the first picture shows from near by, before there are any frames. */
+  async arrive(x: number, z: number): Promise<void> {
+    this.at = { x, z, reach: FIRST }; const near: { p: Part; i: number; d: number }[] = []; for (const p of this.parts) for (let i = 0; i < p.has.length; i++) if (p.has[i]) { const d = this.far(p, i, x, z); if (d < FIRST) near.push({ p, i, d }); }
+    await Promise.all(near.sort((a, b) => a.d - b.d).map(async ({ p, i }) => { p.asked.add(i); try { const q = await this.opener.square(p.half, i); await rest(); this.seat({ p, i, q }); } finally { p.asked.delete(i); } })); this.at.reach = 0;
+  }
 }
