@@ -23,7 +23,28 @@ varying vD: vec2f;
 varying @interpolate(flat, either) vK: f32;
 #ifdef SHEET
 var groundKinds: texture_2d<u32>;
-fn kindOf(p: vec2f) -> u32 { let size = vec2i(textureDimensions(groundKinds)); return textureLoad(groundKinds, clamp(vec2i(floor(worldUV(p) * vec2f(size))), vec2i(0), size - 1), 0).r; }
+#else
+#ifdef SWARD
+var groundKinds: texture_2d<u32>;
+#endif
+#endif
+#ifdef SHEET
+fn kindOf(p: vec2f) -> u32 { let size = vec2i(textureDimensions(groundKinds)); return textureLoad(groundKinds, clamp(vec2i(floor(worldUV(p) * vec2f(size))), vec2i(0), size - 1), 0).r & 31u; }
+#endif
+#ifdef SWARD
+var meadow: texture_2d<f32>; // src/world/sward-map.ts
+var meadowSampler: sampler;
+/** How the grass stands here, `gSward` in road.wgsl: from the map of the blades close by, from the one of the whole city further away. */
+fn swardAt(p: vec2f) -> vec3f {
+  let far = length(p - frame.camPos.xz); var s = vec4f(0.0); if (far < 112.0) { let q = p - 0.5; let i = vec2i(floor(q)); let f = q - floor(q); for (var k = 0; k < 4; k++) { let o = vec2i(k & 1, k >> 1); let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1); let t = round(textureLoad(meadow, (i + o) & vec2i(255), 0) * 255.0); if (t.z + t.w > 0.0) { s += w * vec4f(select(0.0, 1.0, t.x > 0.5 && t.y < 64.0), select(1.0, 0.0, t.x > 0.5), t.x * 0.004, 1.0); } } if (s.w > 0.0) { s = vec4f(s.xyz / s.w, s.w * (1.0 - smoothstep(90.0, 112.0, far))); } }
+  var there = vec2f(0.0); if (s.w < 1.0) { let size = vec2i(textureDimensions(groundKinds)); let q = worldUV(p) * vec2f(size) - 0.5; let i = vec2i(floor(q)); let f = fract(q); for (var k = 0; k < 4; k++) { let o = vec2i(k & 1, k >> 1); let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1); let how = textureLoad(groundKinds, clamp(i + o, vec2i(0), size - 1), 0).r; if ((how >> 5u) == 1u) { there.x += w; } else if (how == K_GRASS) { there.y += w; } } }
+  return vec3f(mix(there, s.xy, s.w), s.z * s.w);
+}
+/** How high the bed lies below the river, as far as that map reaches. */
+fn bedAt(p: vec2f) -> f32 {
+  if (length(p - frame.camPos.xz) > 108.0) { return -1e3; } let q = p - 0.5; let i = vec2i(floor(q)); let f = q - floor(q); var y = 0.0;
+  for (var k = 0; k < 4; k++) { let o = vec2i(k & 1, k >> 1); let t = round(textureLoad(meadow, (i + o) & vec2i(255), 0) * 255.0); if (t.z + t.w == 0.0) { return -1e3; } y += select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1) * (t.z * 2.56 + t.w * 0.01 - 100.0); } return y;
+}
 #endif
 /**
  * Walls of the railway: bays between flat piers, a coping, the marks of the boards, streaks that run down from the top, squares of grey paint over old tags.
@@ -72,6 +93,9 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   }
   let sloped = fract(input.vK) > 0.1; // land that is not flat brings its slope along
   gWild = IN_VALLEY && sloped; gBelow = 0.15 - w.y;
+#ifdef SWARD
+  if (gWild && k == K_GRASS) { gSward = swardAt(w.xz); } if (gWild && k == K_POOL) { gBed = bedAt(w.xz); }
+#endif
   if (sloped || N.y > 0.7) { s = groundSurf(k, w, select(input.vD, w.xz, sloped), dx.xz, dy.xz, fp); if (sloped && k != K_POOL) { s.n = normalize(s.n - vec3f(input.vD.x, 0.0, input.vD.y)); } }
   else { // vertical faces: kerbs, quay walls, deck sides
     let t = pbr(T_concrete_wall, input.vD, ux, uy, 0.0); let T = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(N.y) > 0.9), N)); // undersides need another axis

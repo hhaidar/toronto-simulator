@@ -22,6 +22,8 @@ import { Greens, type PlantSource } from '../world/greens.ts';
 import { cornerOf, openPlants } from '../world/plant-squares.ts';
 import type { Opener } from './opener.ts';
 import { Trunks } from '../world/trunks.ts';
+import { Meadow } from '../world/meadow.ts';
+import { VALLEY } from '../shared/valley.ts';
 import { Turf } from '../world/turf.ts';
 import { hasPlants } from '../world/ready.ts';
 import { loadImages } from './jobs.ts';
@@ -47,7 +49,7 @@ export function lookRound(seed: number): { planted: Promise<PlantSource>; laid: 
 export const readyPlants = (opener: Opener): PlantSource => ({ has: hasPlants, square: (k) => opener.plants(k, ...cornerOf(k)) });
 
 export class Nature {
-  critters: Critters | null = null; greens: Greens | null = null; flora: Flora | null = null; turf: Turf | null = null; flutter: Flutter | null = null;
+  critters: Critters | null = null; greens: Greens | null = null; flora: Flora | null = null; turf: Turf | null = null; meadow: Meadow | null = null; flutter: Flutter | null = null;
   /** Where squirrels climb; World fills it while it places the trees. */ readonly trunks: Trunks;
   /** For birds, set by World: height of the roofs, canopies and bridges, and street lamps with something else in their place. */ sky: ((x: number, z: number) => number) | null = null; otherLamp: ((i: number) => boolean) | null = null;
   private readonly parts: NatureParts; private r!: Renderer; private people: People | null = null;
@@ -66,10 +68,10 @@ export class Nature {
     const { device } = pack, wild = wildOf(sim), [beasts, plants, grown] = await Promise.all([this.parts.beasts, this.parts.plants, this.parts.greens]), all = plants && grown, greens = (this.greens = all ? grown : new Greens(emptyPlanters())); await greens.arrive(at.x, at.z); this.r = r; if (wild) { wild.bark = this.trunks; wild.sky = this.sky; wild.flocks.otherLamp = this.otherLamp; }
     await rest(); if (beasts && wild) this.critters = new Critters(device, r, beasts.models, pack.pictures('coats', beasts.coats, { wrap: true, aniso: 4 }), wild.state.n); await rest(); this.flora = new Flora(device, r, all ? plants : [], greens); await rest(); if (all) this.flutter = new Flutter(device, r, plants, greens);
     // blades keep off kerbs and walls with the map that the ground uses, see ground-render.ts
-    await rest(); const edges = r.edges; if (all && edges) this.turf = new Turf(device, r, greens, edges); else if (DEVICE !== 'phone') console.warn('standing grass was left out');
+    await rest(); const edges = r.edges; if (all && edges) this.turf = new Turf(device, r, greens, edges); else if (DEVICE !== 'phone') console.warn('standing grass was left out'); if (all && VALLEY) { await rest(); this.meadow = new Meadow(device, r, greens); }
   }
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }, lodScale: number, sim: object | null, lake: Lake | null, people: People | null): void {
-    const wild = wildOf(sim), r = this.r; this.people = people; if (this.critters) this.critters.share = this.share; if (wild) this.critters?.update(wild.state, dt, cam, r.planes, lodScale, r.cascades, lake?.surfaceAt ?? null, this.hand); this.greens?.look(cam.x, cam.z, cam.y); this.flora?.update(env.season, cam, r.planes, lodScale); this.turf?.update(cam, r.planes); this.flutter?.update(env, cam);
+    const wild = wildOf(sim), r = this.r; this.people = people; if (this.critters) this.critters.share = this.share; if (wild) this.critters?.update(wild.state, dt, cam, r.planes, lodScale, r.cascades, lake?.surfaceAt ?? null, this.hand); this.greens?.look(cam.x, cam.z, cam.y); this.flora?.update(env.season, cam, r.planes, lodScale); this.turf?.update(cam, r.planes); this.meadow?.update(cam, r.planes); this.flutter?.update(env, cam);
   }
   /** How much is drawn of whoever holds a lead, see `Crowd.giving`. */
   private readonly share = (who: number): number => { for (const g of this.people?.giving ?? []) if (g.slot === who) return g.share; return 1; };

@@ -22,13 +22,14 @@ export function squaresAround(x: number, z: number, reach: number): number[] {
 export interface Lawns { edges: Float32Array; starts: Uint32Array; items: Uint32Array; /** blocks in a row, rows, corner */ n: number; m: number; x0: number; z0: number; mown: Uint8Array }
 export interface PlantSquare {
   /** How many; 32 bytes each: x, y, z, yaw, size, height by width, seed, flower colour with its turn in the plane of a wall in the highest byte (0 = none, 128 = upright); sorted by cell. Behind them one for each sheet of soil. */ n: number; plants: Float32Array<ArrayBuffer>;
-  kinds: Uint8Array<ArrayBuffer>; /** by cell of 24 m */ starts: Uint32Array<ArrayBuffer>; soil: Sheet[]; lawns: Lawns | null;
+  kinds: Uint8Array<ArrayBuffer>; /** by cell of 24 m */ starts: Uint32Array<ArrayBuffer>; soil: Sheet[]; lawns: Lawns | null; /** How the grass stands in the valley of the Don, two sheets of bits for every metre (`swardAt`). */ sward: Uint8Array<ArrayBuffer> | null;
 }
 
 /** Steps to a metre, to the size of a plant and to its height. */ export const FINE = 256, SIZES = 160, HIGHS = 96;
 /** Along the side of a square: half metres of the lawn, and bytes of a row of them. */ export const HALF = SIDE * 2, BYTES = HALF / 8;
+/** Bytes in a row of metres. */ export const THIN = SIDE / 8;
 /** An edge of a lawn counts for a block of the blades (turf.ts) this far. */ export const NEAR = 0.8, BLOCK = 8;
-export interface Note { n: number; tints: number[]; stones: number[]; beds: number; corners: number; edges: number; mown: boolean }
+export interface Note { n: number; tints: number[]; stones: number[]; beds: number; corners: number; edges: number; mown: boolean; sward?: boolean }
 
 /** `x0`, `z0`: corner of the square. */
 export function openPlants(bytes: Uint8Array<ArrayBuffer>, x0: number, z0: number): PlantSquare {
@@ -39,13 +40,16 @@ export function openPlants(bytes: Uint8Array<ArrayBuffer>, x0: number, z0: numbe
     const X = x0 + x[i]! * up, Y = y[i]! * up, Z = z0 + z[i]! * up; plants[e] = X; plants[e + 1] = Y; plants[e + 2] = Z; plants[e + 3] = ((turn[i]! * 16 + rest[i]!) / 4096) * 2 * Math.PI; plants[e + 4] = size[i]! / SIZES; plants[e + 5] = high[i]! / HIGHS; plants[e + 6] = hash2(X * 3.7 + Y, Z * 3.7 - Y) * 7; tints[e + 7] = q.tints[tint[i]!]!;
   }
   const walk = Array.from({ length: 4 }, () => plain(o.next(), q.edges)), mown = o.next(), edges = new Float32Array(q.edges * 4), back = (v: number): number => (v >>> 1) ^ -(v & 1); for (let e = 0, a = 0, b = 0; e < q.edges; e++) { const p = a + back(walk[0]![e]!), r = b + back(walk[1]![e]!); a = p + back(walk[2]![e]!); b = r + back(walk[3]![e]!); edges[e * 4] = x0 + p * up; edges[e * 4 + 1] = z0 + r * up; edges[e * 4 + 2] = x0 + a * up; edges[e * 4 + 3] = z0 + b * up; }
-  return { n, plants, kinds, starts, soil, lawns: q.edges || q.mown ? { ...blocks(edges, x0, z0), mown: q.mown ? unbanded(mown, BYTES) : new Uint8Array(HALF * BYTES) } : null };
+  return { n, plants, kinds, starts, soil, lawns: q.edges || q.mown ? { ...blocks(edges, x0, z0), mown: q.mown ? unbanded(mown, BYTES) : new Uint8Array(HALF * BYTES) } : null, sward: q.sward ? unbanded(o.next(), THIN) : null };
 }
 /** Beds in which nothing grows, with room for `n` plants before them. */
-export function bare(beds: readonly Bed[], x0: number, z0: number, n = 0): PlantSquare { const soil = sheets(beds, x0 + SIDE / 2, z0 + SIDE / 2), plants = new Float32Array((n + soil.length) * 8); soil.forEach((s, i) => { plants.set([s.x, 0, s.z, 0, 1, 1, 1], (n + i) * 8); s.plant = n + i; }); return { n, plants, kinds: new Uint8Array(0), starts: new Uint32Array(CELLS * CELLS + 1), soil, lawns: null }; }
-/** What of it is handed over instead of copied. */ export const partsOf = (q: PlantSquare): Transferable[] => [q.plants.buffer, q.kinds.buffer, q.starts.buffer, ...q.soil.flatMap((s) => [s.mesh.data, s.mesh.idx.buffer]), ...(q.lawns ? [q.lawns.edges.buffer, q.lawns.starts.buffer, q.lawns.items.buffer, q.lawns.mown.buffer] : [])] as Transferable[];
+export function bare(beds: readonly Bed[], x0: number, z0: number, n = 0): PlantSquare { const soil = sheets(beds, x0 + SIDE / 2, z0 + SIDE / 2), plants = new Float32Array((n + soil.length) * 8); soil.forEach((s, i) => { plants.set([s.x, 0, s.z, 0, 1, 1, 1], (n + i) * 8); s.plant = n + i; }); return { n, plants, kinds: new Uint8Array(0), starts: new Uint32Array(CELLS * CELLS + 1), soil, lawns: null, sward: null }; }
+/** What of it is handed over instead of copied. */ export const partsOf = (q: PlantSquare): Transferable[] => [q.plants.buffer, q.kinds.buffer, q.starts.buffer, ...q.soil.flatMap((s) => [s.mesh.data, s.mesh.idx.buffer]), ...(q.lawns ? [q.lawns.edges.buffer, q.lawns.starts.buffer, q.lawns.items.buffer, q.lawns.mown.buffer] : []), ...(q.sward ? [q.sward.buffer] : [])] as Transferable[];
 /** Is this half metre mown? `x`, `z`: as seen from the corner of the square. */
 export const mownAt = (l: Lawns, x: number, z: number): boolean => { const i = Math.floor(x * 2), j = Math.floor(z * 2); return i >= 0 && j >= 0 && i < HALF && j < HALF && ((l.mown[j * BYTES + (i >> 3)]! >> (i & 7)) & 1) === 1; };
+
+/** How the grass stands on this metre, one of SWARD in shared/meadow.ts. `x`, `z`: as seen from the corner of the square. */
+export const swardAt = (l: Uint8Array, x: number, z: number): number => { const i = Math.floor(x), j = Math.floor(z); if (i < 0 || j < 0 || i >= SIDE || j >= SIDE) return 0; const o = j * THIN + (i >> 3), s = i & 7; return ((l[o]! >> s) & 1) | (((l[SIDE * THIN + o]! >> s) & 1) << 1); };
 
 /** Sorts edges into blocks of 8 m, each with all that come within 80 cm of it; also those blocks that lie only partly in the square. */
 function blocks(edges: Float32Array, X: number, Z: number): Omit<Lawns, 'mown'> {

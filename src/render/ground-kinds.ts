@@ -14,7 +14,7 @@ export const KINDS_FORMAT = pc.PIXELFORMAT_R8U;
 export const GROUND_KINDS_WGSL = `
 var groundKinds: texture_2d<u32>;
 const GROUND_TONES = array<vec4f, ${TONES.length}>(${TONES.map((t) => `vec4f(${t.map((v) => v.toFixed(3)).join(', ')})`).join(', ')});
-fn toneOf(at: vec2i) -> vec4f { let size = vec2i(textureDimensions(groundKinds)); let k = textureLoad(groundKinds, clamp(at, vec2i(0), size - 1), 0).r; return GROUND_TONES[min(k, ${TONES.length - 1}u)]; }
+fn toneOf(at: vec2i) -> vec4f { let size = vec2i(textureDimensions(groundKinds)); let k = textureLoad(groundKinds, clamp(at, vec2i(0), size - 1), 0).r & 31u; return GROUND_TONES[min(k, ${TONES.length - 1}u)]; }
 /** At a place in the maps that lie over the whole world. */
 fn groundTone(uv: vec2f) -> vec4f { return toneOf(vec2i(floor(uv * vec2f(textureDimensions(groundKinds))))); }
 /** The same without steps. */

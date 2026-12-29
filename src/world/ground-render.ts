@@ -7,6 +7,7 @@ import { filled, spent, storage } from '../render/gpu.ts';
 import { type Half, HALVES } from '../shared/halves.ts';
 import { ofPart } from '../render/part-wgsl.ts';
 import groundSrc from '../render/wgsl/ground.wgsl' with { type: 'text' };
+import { swarded, swardMap } from './sward-map.ts';
 import marksSrc from '../render/wgsl/marks.wgsl' with { type: 'text' };
 
 /** A piece of a mesh, on the same buffers. */
@@ -20,8 +21,8 @@ export function addGround(device: pc.GraphicsDevice, r: Renderer, g: Omit<Ground
   const k = HALVES.indexOf(h), edges = filled(device, 'edges', h.w, h.h, pc.PIXELFORMAT_RG16F, edgeData); spent(edgeData);
   const buffers = { segs: storage(device, new Uint8Array(g.segs)), segCells: storage(device, g.segCells), segIdx: storage(device, g.segIdx) };
   const bind: Record<string, any> = { frame: r.frame.buffer, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, edges, ...buffers };
-  const big = 9000, ground = wgslMaterial('Ground', ofPart(groundSrc, k), { attributes: { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 } });
-  for (const n in bind) ground.setParameter(n, bind[n]);
+  const big = 9000, ground = wgslMaterial('Ground', ofPart(groundSrc, k), { attributes: { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 }, defines: swarded(k) });
+  for (const n in bind) ground.setParameter(n, bind[n]); if (swarded(k)['SWARD']) { ground.setParameter('meadow', swardMap(device)); ground.setParameter('groundKinds', w.groundKinds); }
   const mesh = rawMesh(device, g.vertices, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 3 }], g.vertices.length / 6, g.indices, [-big, -5, -big], [big, 60, big]);
   const tiles = g.tiles.map((t) => new pc.MeshInstance(partOf(device, mesh, t), ground, new pc.GraphNode()));
 

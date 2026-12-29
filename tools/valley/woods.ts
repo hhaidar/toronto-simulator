@@ -5,63 +5,26 @@
  * show: tall trees inside a wood, at its edge younger ones with leaves down to the ground and thickets in front of them, both reaching to the guide rail of the parkway and to the water; in the open, thickets with
  * rough grass between them; mown lawns only where the map has a lawn, a pitch or a park that is looked after.
  */
-import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
-import { valley, valleyAt, valleyNow, spanned, type ValleyFile } from '../../src/shared/valley.ts';
+import { valley, valleyAt, spanned, type ValleyFile } from '../../src/shared/valley.ts';
 import { PLACES } from '../../src/app/places.ts';
 import { sideAt } from '../../src/shared/valley-side.ts';
 import { CELL, PLANT, WOODS_V } from '../../src/shared/wild.ts';
-import { areas } from '../data/streets-ground.ts';
-import { loadOsm, wayLine } from '../data/streets-osm.ts';
-import { buffer, closing, diff, disc, dropSmall, Field, fromPath, inter, offset, polySet, setArea, shoelace, tidy, union, type Line } from '../data/streets-geom.ts';
+import { closing, dropSmall, fromPath, inter, setArea, shoelace, tidy } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import { brush, viewAt } from './ledges.ts';
-import { valleyMask } from './mesh.ts';
+import { free, hills, hollow, kerb, low, mown, open, patch, scrub, shore, signs, steep, step, strip, track, trunks, wood, woods } from './growth.ts';
 
 /** Metres between two tall trees, two plants of a thicket, two tufts of grass; south of `SHORELINE` the lake and the harbour begin. */
 const APART = 8.9, THICK = 3.7, TUFT = 2.7, SHORELINE = 3700;
-/** What stays free of trunks beside a road, and of everything beside a road, a path and a railway. */
-const ROADSIDE = 4.4, VERGE = 1.5, PATH = 1.3, RAILSIDE = 3.4;
-/** Parks that nobody mows. The others are lawns with trees. */
-const WILD_PARKS = /Brick Works|Lower Don|Todmorden Mills|Moore Park Ravine|Crothers|Taylor Creek|Ravine|Greenbelt|Cottonwood|Charles Sauriol|Milne|Rainbow|Warden|Wetland|Marsh/i;
-
-const hollow = await valleyMask(), osm = await loadOsm(), s = (await Bun.file(baked('streets.json')).json()) as StreetsFile, R = rng(4187);
-const box = polySet([[[WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.minZ, WORLD.maxX, WORLD.maxZ, WORLD.minX, WORLD.maxZ]]]), near = (p: ReturnType<typeof areas>) => inter(union(...p.map((a) => a.set)), box), land = (pick: (t: Record<string, string>) => boolean) => near(areas(osm, pick));
-const woods = land((t) => t.natural === 'wood' || t.landuse === 'forest'), rough = land((t) => t.natural === 'scrub' || t.natural === 'wetland'), meadow = land((t) => t.natural === 'grassland' || t.landuse === 'meadow' || t.landuse === 'brownfield'), wet = land((t) => t.natural === 'water' || !!t.water || t.waterway === 'riverbank');
-/** Looked after by somebody: mown, planted, paved or built on. */
-const lawns = diff(land((t) => (t.leisure === 'park' && !WILD_PARKS.test(t.name ?? '')) || /^(cemetery|recreation_ground|village_green)$/.test(t.landuse ?? '') || /^(golf_course|garden|playground|dog_park|track|sports_centre|schoolyard)$/.test(t.leisure ?? '')), woods, rough, meadow);
-/** The same, but only where the ground is level and as high as the streets: nobody takes a mower up the banks of the parkway, down beside it or behind a works yard. */
-const level = diff(land((t) => /^(grass|residential|commercial|retail|industrial|religious|farmland|construction)$/.test(t.landuse ?? '') || /^(school|university|college|hospital|parking)$/.test(t.amenity ?? '')), woods, rough, meadow);
-const hard = land((t) => t.leisure === 'pitch' || t.leisure === 'track' || t.leisure === 'swimming_pool' || t.amenity === 'parking' || !!t.building);
-
-const low = s.edges.filter((e) => e.elev), paths: Line[] = osm.ways.filter((w) => /^(footway|path|cycleway|track|steps|service|pedestrian)$/.test(w.tags.highway ?? '')).map((w) => wayLine(osm, w)).filter((l) => l.length >= 4), rails: Line[] = (s.tracks ?? []).filter((t) => t.kind !== 'trail').map((t) => t.pts);
-const feet = union(...(s.power ?? []).flatMap((l) => Array.from({ length: l.pts.length / 2 }, (_, i) => disc(l.pts[i * 2]!, l.pts[i * 2 + 1]!, 5))), ...(s.masts ?? []).map(([x, , z]) => disc(x, z, 1.1)), ...(s.gantries ?? []).map(([x, z]) => disc(x!, z!, 1.4)));
-const asphalt = union(...low.map((e) => buffer([e.pts], e.width / 2, 'square')), buffer(s.edges.filter((e) => !e.elev && e.cls !== 'pedestrian').map((e) => e.pts), 7)), base = diff(inter(hollow, box), asphalt, buffer(paths, PATH), buffer(rails, RAILSIDE), feet, offset(hard, 1.5));
-/** Where a trunk may stand; where anything may grow. */
-const trunkland = new Field(diff(base, offset(asphalt, ROADSIDE), buffer(rails, 5.2))), freeland = new Field(diff(base, offset(asphalt, VERGE))), soaked = new Field(offset(wet, 0.1));
-/** The Don as it was dug (river.ts) is narrower in places than on the map, where the parkway takes room from it: what lies above its water there is bank. */
-const reaches = (valleyNow()?.river ?? []).flatMap((r) => Array.from({ length: r.length / 5 }, (_, i) => [r[i * 5]!, r[i * 5 + 1]!, r[i * 5 + 2]!, Math.max(r[i * 5 + 3]!, r[i * 5 + 4]!) + 14] as const)), stream = new Map<string, (typeof reaches)[number][]>(); for (const q of reaches) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const id = `${Math.floor(q[0] / 60) + i},${Math.floor(q[1] / 60) + j}`; (stream.get(id) ?? stream.set(id, []).get(id)!).push(q); }
-const dry = (x: number, z: number, more: number): boolean => { let best = Infinity, level = 0; for (const [u, v, y, r] of stream.get(`${Math.floor(x / 60)},${Math.floor(z / 60)}`) ?? []) { const d = Math.hypot(u - x, v - z); if (d < r && d < best) { best = d; level = y; } } return best < Infinity ? valleyAt(x, z) > level + more : !soaked.inside(x, z); };
-const trunks = { inside: (x: number, z: number): boolean => trunkland.inside(x, z) && dry(x, z, 0.7) }, free = { inside: (x: number, z: number): boolean => freeland.inside(x, z) && dry(x, z, 0.12) };
-const wood = new Field(woods), scrub = new Field(rough), open = new Field(meadow), lawnAt = new Field(lawns), levelAt = new Field(level), shore = new Field(wet), kerb = new Field(asphalt), track = Field.lines(paths), signs = (s.boards ?? []).map((b) => [b[0], b[2]] as const);
-
-const steep = (x: number, z: number): number => Math.hypot(valleyAt(x + 3, z) - valleyAt(x - 3, z), valleyAt(x, z + 3) - valleyAt(x, z - 3)) / 6;
-const mown = { inside: (x: number, z: number): boolean => (lawnAt.inside(x, z) && steep(x, z) < 0.24 && kerb.near(x, z, 14).d > 13) || (levelAt.inside(x, z) && steep(x, z) < 0.13 && valleyAt(x, z) > -2) };
-
-/** The strip of grass between the two directions of the parkway, or between it and a ramp: mown, nothing grows there. */
-const strip = (x: number, z: number): boolean => { const on = (a: number, way: number): boolean => [3, 6, 9, 12].some((r) => kerb.inside(x + Math.cos(a) * r * way, z + Math.sin(a) * r * way)); return kerb.near(x, z, 12).d < 12 && [0, 1, 2, 3, 4, 5].some((k) => on((k * Math.PI) / 6, 1) && on((k * Math.PI) / 6, -1)) && steep(x, z) < 0.3; };
-
+const R = rng(4187);
 /** So high may something get at most below or beside a bridge. */
 const decks = low.flatMap((e) => { const q: [number, number, number, number][] = []; for (let i = 0; i < e.elev!.length; i++) if (e.elev![i]! - valleyAt(e.pts[i * 2]!, e.pts[i * 2 + 1]!) > 1.5) q.push([e.pts[i * 2]!, e.pts[i * 2 + 1]!, e.width / 2 + 5, e.elev![i]!]); return q; });
 /** Where visitors arrive down in the valley (the list of places) nothing grows, and in front of them only what they can look over. */
 const seats = PLACES.filter((p) => valleyAt(p.x, p.z) < -1 && !spanned(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, eye: valleyAt(p.x, p.z) + 1.65, fx: -Math.sin(p.yaw), fz: -Math.cos(p.yaw) }));
 const openTo = (x: number, z: number): number => { let top = Infinity; for (const p of seats) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 5) return -Infinity; if (d < 75 && (dx * p.fx + dz * p.fz) / d > 0.8) top = Math.min(top, p.eye - 0.45); } return top; };
 const ceiling = (x: number, z: number, y: number): number => { let top = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => spanned(x + a!, z + b!)) ? -2.5 - y : 99; top = Math.min(top, viewAt(x, z) - y, openTo(x, z) - y); for (const [u, v, r, h] of decks) if (Math.hypot(u - x, v - z) < r + 4) top = Math.min(top, h - 2.5 - y); return top; };
-/** Smooth noise, 0..1, hills about `size` metres apart: it makes one patch a thicket and the next one a meadow. */
-const cell = (i: number, j: number, k: number): number => { let h = (i * 374761393 + j * 668265263 + k * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const hills = (x: number, z: number, size: number, k: number): number => { const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (cell(i, j, k) * (1 - a) + cell(i + 1, j, k) * a) * (1 - b) + (cell(i, j + 1, k) * (1 - a) + cell(i + 1, j + 1, k) * a) * b; };
-const patch = (x: number, z: number, size: number, k: number): number => hills(x, z, size, k) * 0.65 + hills(x, z, size * 0.41, k + 7) * 0.35, step = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const inside = (x: number, z: number): boolean => x > WORLD.minX + 20 && x < WORLD.maxX - 20 && Math.abs(z) < WORLD.maxZ - 20;
 
 const out: [x: number, z: number, high: number, kind: number, rnd: number][] = [], count: Record<string, number> = {};

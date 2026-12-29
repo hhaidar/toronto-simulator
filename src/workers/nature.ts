@@ -6,6 +6,7 @@ import type { Clip, SkinMesh } from '../models/animals/flesh.ts';
 import { PLANTS, growPlant } from '../models/plants/species.ts';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { at, pageIs } from '../shared/at.ts';
+import { fetchSward } from '../shared/meadow.ts';
 import { type RiseFile, setLand } from '../shared/rise.ts';
 import { fetchLines } from '../shared/lines.ts';
 import type { PlantModel } from '../world/flora.ts';
@@ -32,7 +33,7 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   },
   /** What tools/ready-plants.ts does for everybody, as long as nobody has done it. Everything that needs no ground is done while the ground is still being laid; it comes with the second message. */
   async planting({ seed }: { seed: number }) {
-    const [streets, buildings, fences, homes] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<FencesFile>('/data/fences.json').catch(() => null), fetchHomes()]); for (const y of await fetchAllYards()) addYards(streets, y); const go = lookRound(streets, buildings, seed, fences, homes), { beds, land } = await ground; setLand(land); const value = [...packPlants(go(beds))];
+    const [streets, buildings, fences, homes, sward] = await Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<FencesFile>('/data/fences.json').catch(() => null), fetchHomes(), fetchSward().catch(() => null)]); for (const y of await fetchAllYards()) addYards(streets, y); const go = lookRound(streets, buildings, seed, fences, homes), { beds, land } = await ground; setLand(land); const value = [...packPlants(go(beds), sward)];
     return { value, transfer: value.map(([, b]) => b.buffer) as Transferable[] };
   },
 };

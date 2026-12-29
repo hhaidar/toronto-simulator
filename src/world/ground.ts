@@ -21,6 +21,7 @@ import { clear, Elevated, kerbless, walled } from './ramps.ts';
 import { valleyGround } from './parkway.ts';
 import { wayRibbons } from './valley-ways.ts';
 import { pondWater, riverWater } from './river.ts';
+import { KIND_BITS, KIND_MASK, sward } from '../shared/meadow.ts';
 import { spanned, VALLEY, valleyAt } from '../shared/valley.ts';
 import { LEASIDE_RIM, onLeaside, viaductWall } from '../shared/spans.ts';
 import { rounder } from './slivers.ts';
@@ -177,7 +178,7 @@ function shared(tri: readonly number[], into: (piece: number[], c: Cell) => void
 }
 
 /** What lies under a point, by the maps of all parts. On its own, because a function made inside buildGround would keep alive everything that was made there. */
-export const finder = (...kinds: Uint8Array[]) => (x: number, z: number): number => { const k = halfAt(x, z), i = texelOf(HALVES[k]!, x, z); return i < 0 ? K.Outer : kinds[k]?.[i] ?? K.Outer; };
+export const finder = (...kinds: Uint8Array[]) => (x: number, z: number): number => { const k = halfAt(x, z), i = texelOf(HALVES[k]!, x, z); return i < 0 ? K.Outer : (kinds[k]?.[i] ?? K.Outer) & KIND_MASK; };
 /** Along the seam of a map that is put together from two the ground goes on in the other one: [x, x, z, z] in metres of this part. */
 const SEAM: readonly (readonly [number, number, number, number])[] = !PART ? [] : ([[EAST_X, EAST_X, -1e5, 1e5], [EARLY.x, EARLY.x, EARLY.z0, EARLY.z1], [EARLY.x, EAST_X, EARLY.z0, EARLY.z0], [EARLY.x, EAST_X, EARLY.z1, EARLY.z1]] as const).map(([a, b, c, d]) => [a - PART!.dx, b - PART!.dx, c - PART!.dz, d - PART!.dz] as const);
 const alongSeam = (x0: number, z0: number, x1: number, z1: number): boolean => SEAM.some(([a, b, c, d]) => Math.min(x0, x1) > a - 0.6 && Math.max(x0, x1) < b + 0.6 && Math.min(z0, z1) > c - 0.6 && Math.max(z0, z1) < d + 0.6);
@@ -568,7 +569,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const kfill = (polys: Poly[], k: number) => { kg.fillStyle = `rgb(${k * 16 + 8},0,0)`; for (const p of polys) { kg.beginPath(); for (const r of [p.outer, ...(p.holes ?? [])]) { for (let i = 0; i < r.length; i += 2) { const x = (r[i]! - WORLD.minX) * sc, y = (r[i + 1]! - WORLD.minZ) * sc; if (i) kg.lineTo(x, y); else kg.moveTo(x, y); } kg.closePath(); } kg.fill('evenodd'); } };
   kfill(s.road, K.Road); kfill(s.sidewalk, K.Walk); kfill([...s.plaza, ...(s.yards?.paved ?? [])], K.Plaza); kfill([...s.grass, ...(s.yards?.grass ?? [])], K.Grass); kfill([...s.lot, ...(s.yards?.lot ?? [])], K.Lot); kfill([...(s.sand ?? []), ...(s.yards?.sand ?? []), ...(s.yards?.gravel ?? [])], K.Sand); kfill(s.lake, K.Quay); kfill(s.pool, K.Pool); kfill(s.boardwalk, K.Board); kfill(cuts.map((d) => d.poly), K.Ballast);
   const kd = new Uint32Array(kg.getImageData(0, 0, HF_W, HF_H).data.buffer), kinds = new Uint8Array(HF_W * HF_H); for (let i = 0; i < kinds.length; i++) kinds[i] = (kd[i]! & 255) >> 4;
-  if (VALLEY) for (let j = 0, i = 0; j < HF_H; j++) for (let k = 0; k < HF_W; k++, i++) if (!kd[i]) kinds[i] = valleyAt(WORLD.minX + (k + 0.5) * HF_TEXEL, WORLD.minZ + (j + 0.5) * HF_TEXEL) ? K.Grass : K.Outer; // (where nothing is drawn begins the painted plan)
+  if (VALLEY) for (let j = 0, i = 0; j < HF_H; j++) for (let k = 0; k < HF_W; k++, i++) if (!kd[i]) { const x = WORLD.minX + (k + 0.5) * HF_TEXEL, z = WORLD.minZ + (j + 0.5) * HF_TEXEL; kinds[i] = valleyAt(x, z) ? K.Grass | ((sward?.(x, z) ?? 0) << KIND_BITS) : K.Outer; } // (where nothing is drawn begins the painted plan)
   const kindAt = finder(kinds);
   // the two lines, green and blue, each 11 cm wide and 6 cm apart, in the middle of the Martin Goodman Trail where Queens Quay West was laid out anew; not across the streets
   for (const t of (s as StreetsFile & { trails?: number[][] }).trails ?? []) for (const [a, b] of stretches(t, 0.03, (x, z) => x > QUAY_TRAIL[0] && x < QUAY_TRAIL[1] && kindAt(x, z) === K.Lot)) {

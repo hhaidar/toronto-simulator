@@ -15,8 +15,8 @@ import '../render/chunks.ts';
 import { RELIEFS, landAt } from '../shared/land.ts';
 
 /** One function out of a shader file, so that there is only one place that knows the colour of the lawn. */
-const cut = (src: string, name: string): string => { const a = src.indexOf(`fn ${name}(`), line = src.indexOf('\n', a), one = src.slice(a, line); if (a < 0) throw new Error(`${name} is gone from road.wgsl`); return one.trimEnd().endsWith('}') ? one : src.slice(a, src.indexOf('\n}', a) + 2); };
-export const TURF_WGSL = turfSrc.replace('//LAWN', `${edgesEverywhere()}\n${cut(roadSrc, 'lawnAt')}`);
+export const fnOf = (src: string, name: string): string => { const a = src.indexOf(`fn ${name}(`), line = src.indexOf('\n', a), one = src.slice(a, line); if (a < 0) throw new Error(`${name} is gone from road.wgsl`); return one.trimEnd().endsWith('}') ? one : src.slice(a, src.indexOf('\n}', a) + 2); };
+export const TURF_WGSL = turfSrc.replace('//LAWN', `${edgesEverywhere()}\n${fnOf(roadSrc, 'lawnAt')}`);
 const HILLS = RELIEFS.length > 0, BLOCK = 8, SIDE = 5, RES = 32, SPAN = BLOCK * SIDE, PIX = SIDE * RES, NEAR = 5.2, FAR = 13, ROOM = 700;
 
 /** Blades of one tile: root x, z and corner number; four random numbers. `levels` 3: a blade that bends, 2: a triangle. */

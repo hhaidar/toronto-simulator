@@ -1,5 +1,5 @@
 /** What grows round the visitor: squares of plants, beds and lawns (plant-squares.ts) come while he walks towards them and go when they are far behind. Flora, turf and butterflies hear of it. */
-import { cornerOf, CX, CZ, DEEP, mownAt, type PlantSquare, SIDE, squaresAround, wayTo, WIDE } from './plant-squares.ts';
+import { cornerOf, CX, CZ, DEEP, mownAt, type PlantSquare, SIDE, squaresAround, swardAt, wayTo, WIDE } from './plant-squares.ts';
 
 /** Nobody sees a plant that is farther away, metres. */ export const SIGHT = 215;
 /** They are asked for so much earlier, and let go so much later. */ const AHEAD = 70, SPARE = 110;
@@ -20,6 +20,8 @@ export class Greens {
   /** Is it known what lies here? */ knows(x: number, z: number): boolean { const k = Greens.at(x, z); return k < 0 || this.here.has(k) || !this.source.has(k); }
   lawnsAt(x: number, z: number): PlantSquare['lawns'] { const k = Greens.at(x, z); if (k !== this.last) { this.last = k; this.lawns = this.here.get(k)?.lawns ?? null; if (k >= 0) [this.x0, this.z0] = cornerOf(k); } return this.lawns; }
   mown(x: number, z: number): boolean { const l = this.lawnsAt(x, z); return !!l && mownAt(l, x - this.x0, z - this.z0); }
+
+  /** How the grass stands on the ground of the valley, one of SWARD (shared/meadow.ts). */ sward(x: number, z: number): number { const k = Greens.at(x, z); if (k < 0) return 0; const l = this.here.get(k)?.sward; if (!l) return 0; const [x0, z0] = cornerOf(k); return swardAt(l, x - x0, z - z0); }
 
   private near(x: number, z: number, reach: number): number[] { return squaresAround(x, z, reach).filter((k) => this.source.has(k) && !this.here.has(k) && !this.asked.has(k)); }
   private seat(k: number, q: PlantSquare): void { this.asked.delete(k); this.last = -1; this.here.set(k, q); for (const g of this.who) g.come(k, q); }

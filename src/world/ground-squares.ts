@@ -21,6 +21,7 @@ import { HALVES, unseen } from '../shared/halves.ts';
 import { riseAt } from '../shared/rise.ts';
 import type { Square } from '../workers/open.ts';
 import { type Head, RISE } from './ready.ts';
+import { swarded, swardMap } from './sward-map.ts';
 import { COARSE, type Lines, TILE } from './ready-ground.ts';
 import { EDGE_SIDE } from './ready-rings.ts';
 
@@ -45,8 +46,8 @@ export class GroundSquares {
     let first = 0; this.edges = letGo(tex2D(device, 'edges', EDGE_SIDE, EDGE_SIDE, pc.PIXELFORMAT_RG16F, { layers: LAYERS })); this.table = storage(device, new Uint32Array(heads.reduce((n, h) => n + h.cols * h.rows, 0))); this.edgeMaps = { maps: [this.edges], squares: this.table }; this.quad = rawMesh(device, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), [-1, -1, -1], [1, 1, 1]); this.quad.incRefCount();
     this.parts = heads.map((h, k): Part => {
       const l = lines[k]!, bind: Record<string, unknown> = { frame: r.frame.buffer, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, edges: this.edges, edgeSquares: this.table, segs: storage(device, new Uint8Array(l.segs)), segCells: storage(device, l.segCells), segIdx: storage(device, l.segIdx) };
-      const material = (name: string, src: string, attributes: Record<string, string>, defines: Record<string, boolean> = {}, more: Record<string, unknown> = {}): pc.ShaderMaterial => { const m = wgslMaterial(name, ofPart(src, k), { attributes, defines, ...(name === 'Marks' ? { cull: pc.CULLFACE_NONE } : {}) }); for (const [n, v] of Object.entries({ ...bind, ...more })) m.setParameter(n, v as never); return m; }, both = { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 }, { dx, dz, minX, minZ } = HALVES[k]!;
-      const p: Part = { half: k, x0: minX + dx, z0: minZ + dz, cols: h.cols, rows: h.rows, has: h.squares, ground: material('Ground', groundSrc, both), paint: material('Marks', marksSrc, { aPos: pc.SEMANTIC_POSITION }), far: material('GroundFar', groundSrc, both, { SHEET: true }, { groundKinds: w.groundKinds }), plain: [], first, here: new Map(), asked: new Set() }; first += h.cols * h.rows; return p;
+      const material = (name: string, src: string, attributes: Record<string, string>, defines: Record<string, boolean> = {}, more: Record<string, unknown> = {}): pc.ShaderMaterial => { const m = wgslMaterial(name, ofPart(src, k), { attributes, defines, ...(name === 'Marks' ? { cull: pc.CULLFACE_NONE } : {}) }); for (const [n, v] of Object.entries({ ...bind, ...more })) m.setParameter(n, v as never); return m; }, both = { aPos: pc.SEMANTIC_POSITION, aDat: pc.SEMANTIC_TEXCOORD0 }, grass: Record<string, unknown> = swarded(k)['SWARD'] ? { meadow: swardMap(device), groundKinds: w.groundKinds } : {}, { dx, dz, minX, minZ } = HALVES[k]!;
+      const p: Part = { half: k, x0: minX + dx, z0: minZ + dz, cols: h.cols, rows: h.rows, has: h.squares, ground: material('Ground', groundSrc, both, swarded(k), grass), paint: material('Marks', marksSrc, { aPos: pc.SEMANTIC_POSITION }), far: material('GroundFar', groundSrc, both, { SHEET: true, ...swarded(k) }, { groundKinds: w.groundKinds, ...grass }), plain: [], first, here: new Map(), asked: new Set() }; first += h.cols * h.rows; return p;
     });
   }
 

@@ -23,7 +23,8 @@ import { fetchLines } from '../shared/lines.ts';
 import { METRO_OPEN, type MetroFile } from '../shared/metro.ts';
 import type { ParkingFile } from '../shared/parking-types.ts';
 import { moved, settleGeo, settleLights } from '../world/railside.ts';
-import { valleyNow } from '../shared/valley.ts';
+import { fetchSward, setSward } from '../shared/meadow.ts';
+import { VALLEY, valleyNow } from '../shared/valley.ts';
 import { cutModelToLand, cutToLand, LAND_PATH, LAND_PHONE, type LandFile, setLand, type RiseFile } from '../shared/rise.ts';
 import { boardPrims } from '../world/board-prims.ts';
 import { buildCity, HF_H, HF_TEXEL, HF_W, type CityData } from '../world/city.ts';
@@ -138,7 +139,7 @@ export async function build(all: boolean, to: Tell, lean: boolean, shares: reado
   const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), HORIZON ? maybe<HorizonFile>('/data/horizon.json', WHOLE?.folder) : null, land(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), others = shares.map(hears); files.catch(() => {}); // (awaited below)
   if (lean) setLand((await files)[4]);
   const failed: string[] = [], raise = (d: LandmarkDef) => { try { const b = d.build(); return [{ d, b, ready: lean ? fine(d, b, true) : null }]; } catch (err) { failed.push(`landmark ${d.id}: ${String(err)}`); return []; } }, first = shares.length ? [] : LANDMARKS.map((d) => (LAND_FINE && !lean && d.late ? null : raise(d))), tops = buildTowerTops();
-  const [streets, buildings, yards, horizon, rise, metro, parking, homes] = await files, height = new Float32Array(HF_W * HF_H), prims = new PrimList(); setLand(rise); const own = shares.length ? [] : LANDMARKS.flatMap((d, i) => first[i] ?? raise(d)); readyStreets(streets, buildings, yards); if (parking) addParking(streets, parking);
+  const [streets, buildings, yards, horizon, rise, metro, parking, homes] = await files; if (VALLEY && !lean) setSward(await fetchSward().catch(() => null)); const height = new Float32Array(HF_W * HF_H), prims = new PrimList(); setLand(rise); const own = shares.length ? [] : LANDMARKS.flatMap((d, i) => first[i] ?? raise(d)); readyStreets(streets, buildings, yards); if (parking) addParking(streets, parking);
   const holes = shares.length ? (await Promise.all(others.map((next) => next()))).flatMap((m) => ('pits' in m ? m.pits : [])) : own.flatMap(({ b }) => b.pits ?? []);
   const pits = metro?.stations.filter((s) => all || METRO_OPEN.includes(s.id)).flatMap((s) => s.entrances.map((e) => e.pit)) ?? [], laid = buildGround(streets, prims, height, [...holes, ...pits]); begin(); if (spy) { spy.heights = height.slice(); }
   if (shares.length) { const { vertices, indices, marks, markCount, firm } = laid; shares[0]!.postMessage({ vertices, indices, marks, markCount, firm } satisfies Laying, [...new Set([vertices.buffer, indices.buffer, marks])] as Transferable[]); }
