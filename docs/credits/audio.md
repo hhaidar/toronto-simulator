@@ -2,7 +2,7 @@
 
 All sounds in `public/audio/` are cut and mixed from recordings that their authors released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). CC0 asks for no credit; they get it here with thanks.
-Fifteen sounds are our own: the eight pieces that clubs, bars and rooftop patios play (tools/audio/music.ts), the organ and the rides of the fair (tools/audio/fair.ts), what the guitar players in the street play, the two signals at pedestrian crossings, the cooing of the pigeons, and the
+Twenty-four sounds are our own: the engines of the cars that pass by and the hum of slow electric cars (src/audio/engine.ts, which also is the engine of the car you drive), the eight pieces that clubs, bars and rooftop patios play (tools/audio/music.ts), the organ and the rides of the fair (tools/audio/fair.ts), what the guitar players in the street play, the two signals at pedestrian crossings, the cooing of the pigeons, and the
 helicopter, which is calculated while you play (src/audio/rotor.ts).
 
 | Recording | Author | Source | Used for |
@@ -152,6 +152,23 @@ helicopter, which is calculated while you play (src/audio/rotor.ts).
 | Car_horn_short | Adam_N (Freesound) | https://freesound.org/s/164625/ | horn |
 | Car_horn_mid | Adam_N (Freesound) | https://freesound.org/s/164626/ | horn |
 | Car Horn Beeps | hsaunier10 (Freesound) | https://freesound.org/s/254678/ | horn |
+| Metal foley for car crash, much crunching | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | crunch |
+| Car crash sweetener, sideswiping fender | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | crunch |
+| Various side swipes and metallic crashes | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_DESTRUCTION | crunch |
+| Car crashes, four versions | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | wreck |
+| Car crash metal sweetener | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | wreck |
+| Heavy short car crash | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_VEHICLES | wreck |
+| Glass windows smashed | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/Red_Library_Crashes | shatter |
+| Glass windows break | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/Red_Library_Crashes | shatter |
+| Ice Cube Tray Crack.wav | lmbubec (Freesound) | https://freesound.org/s/119452/ | splinter |
+| VSH-49-plastic-crack-bright-slam-med.wav | newagesoup (Freesound) | https://freesound.org/s/369106/ | splinter |
+| CRASH!.wav | reddagger (Freesound) | https://freesound.org/s/249873/ | splinter |
+| big smash with glass break.wav | drewkelly (Freesound) | https://freesound.org/s/171996/ | splinter |
+| Thrown Object | Bexhillcollege (Freesound) | https://freesound.org/s/272065/ | splinter |
+| Car tire blows out, very sharp | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_VEHICLES | tyreBurst |
+| Sliding metal scrapes | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | grind |
+| Car skids on its belly on cement, foley | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | drag |
+| Fender flapping on damaged car, bouncing | USC School of Cinematic Arts and Sunset Editorial collections | https://archive.org/details/SSE_Library_METAL | loose |
 | Car Door Porter Closing Muffled | RutgerMuller (Freesound) | https://freesound.org/s/50698/ | slam |
 | autotuer2 | baujahr66 (Freesound) | https://freesound.org/s/157256/ | slam |
 | car door close | ninebilly (Freesound) | https://freesound.org/s/173009/ | slam |
