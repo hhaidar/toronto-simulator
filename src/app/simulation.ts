@@ -24,7 +24,7 @@ import { wayOn } from '../shared/joints.ts';
 
 /** Where the ladder begins on a phone or tablet: at the bottom. The browser does not tell an old phone from a strong tablet, and a picture that gets sharper is nicer than one that stutters. */
 const POCKET = 0;
-/** Seconds for each picture of a city that stands still (HudState.pace 0): nobody moves so that one could see it, but where somebody walks or flies the streets fill as they always do. And for how many pictures it goes on after a jump. */ const STILL = 1e-6, STIR = 20;
+/** Seconds for each picture of a city that stands still (HudState.pace 0): nobody moves so that one could see it, but where somebody walks, drives or flies the streets fill as they always do. And for how many pictures it goes on after a jump. */ const STILL = 1e-6, STIR = 20;
 
 export class Simulation implements SimApi {
   private readonly regularRays = { reflections: true, shadows: true, gi: true, volumetrics: true };
@@ -85,7 +85,7 @@ export class Simulation implements SimApi {
     // give clouds and exposure a moment to settle before anybody sees them, and on a first visit the picture settings too
     await new Promise<void>((done) => { const wait = () => (this.frames > (this.known || this.fixedScale ? 11 : 36) && !this.world.metro?.busy ? done() : requestAnimationFrame(wait)); wait(); });
     await this.steady();
-    if (this.world.sim) this.world.sim.onChange = () => this.world.renderer.cut(0.5);
+    if (this.world.sim) this.world.sim.onChange = () => { this.world.renderer.cut(0.5); this.stir = STIR; };
     this.world.late.reveal(); this.state.loading = 1; this.state.ready = true; this.changed(); void this.world.openStairs();
   }
 
@@ -97,25 +97,25 @@ export class Simulation implements SimApi {
 
   // --- the loop -----------------------------------------------------------------------------------------------------
   private frame(raw: number): void {
-    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30)); if (s.pace) this.stir = 0;
+    const t0 = performance.now(), now = this.engine.stamp() || t0, interval = this.last ? now - this.last : 16.7; this.last = now; const s = this.state, w = this.world, p = this.player, cam = this.engine.camera, dt = Math.min(raw, 0.1), live = s.photo ? 0 : s.pace || !this.stir ? dt * s.pace : (this.stir--, Math.min(dt, 1 / 30)), /** The city stands still, but the visitor goes on, and so does what takes them along: a vehicle, an elevator, the tour. */ still = !s.pace && !s.photo, mine = still ? dt : live; if (s.pace) this.stir = 0;
     if (live) this.director.update(live);
-    p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
-    if (p.mode === 'tour') { if (this.tour.update(live)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
-    const c = cam.getPosition(), env = this.director.env, prof = this.engine.device.gpuProfiler as unknown as { _frameTime?: number };
+    p.frozen = s.photo; this.hands(p); p.update(dt); const D = this.drive; if (still && D.on) w.alone(() => D.update(mine, this.director.env)); else if (live) D.update(live, this.director.env); /* (in photo mode everything stands still) */ let yaw = p.yaw, pitch = p.pitch;
+    if (p.mode === 'tour') { if (this.tour.update(mine)) w.renderer.cut(0.7); this.tour.apply(cam); yaw = this.tour.yaw; pitch = this.tour.pitch; } else p.apply(cam); D.apply(cam, dt);
+    const c = cam.getPosition(); if (Math.hypot(c.x - s.x, c.z - s.z) > 90) this.stir = STIR; const env = this.director.env, prof = this.engine.device.gpuProfiler as unknown as { _frameTime?: number };
     if (!this.fixedScale) { this.quality.window = this.windowPixels(); if (this.quality.update(prof._frameTime ?? 0, interval, dt, this.cpu)) { this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); } w.renderer.scale = this.quality.scale; w.renderer.base = this.quality.pixels; w.renderer.output = this.quality.output;
       if (this.quality.id === 'auto' && this.quality.proven >= 0 && this.quality.proven !== this.proven) { this.proven = this.quality.proven; this.save('to.level', `${this.proven}@${Math.round(this.quality.window)}`); }
     }
-    if (live) this.crowds(dt, interval);
-    const tower = w.tower; if (tower) { tower.update(live, env.time, p, c, this.touch.on, w.renderer.planes); p.deed = tower.deed; }
-    w.lift.update(live, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, way = !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
-    if (p.mode === 'walk' && live) { D.look(live); p.deedAs = way ? 'way' : 'lift'; if (!p.deed && D.deed && (D.prompt || !this.touch.on)) { /* (the jump button of a phone only becomes another one where the screen says so) */ p.deed = D.deed; p.deedAs = D.near!; } }
-    w.update(env, live || (s.photo ? 0 : STILL), { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on, covered: s.pad.menu }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
+    if (live || (still && this.recrowd > 0)) this.crowds(dt, interval);
+    const tower = w.tower; if (tower) { tower.update(mine, env.time, p, c, this.touch.on, w.renderer.planes, live); p.deed = tower.deed; }
+    w.lift.update(mine, env, p, this.touch.on); p.deed = w.lift.deed ?? tower?.deed ?? null; const own = D.own, way = !p.deed && (own || p.mode === 'walk') && !s.photo && p.feet > -0.6 ? wayOn(p.x, p.z, own?.yaw ?? p.yaw) : null; if (way) p.deed = () => goOver(this, way.joint.to, { ...PLACES[0]!, x: way.x, z: way.z, yaw: own?.yaw ?? p.yaw, pitch: own ? 0 : p.pitch, car: D.ridden ?? undefined }); if (p.mode === 'walk') { p.apply(cam); D.apply(cam, 0); yaw = p.yaw; pitch = p.pitch; }
+    if (p.mode === 'walk' && mine) { if (still) w.alone(() => D.look(dt)); else D.look(dt); /* (whoever is on foot is as quick as ever, also where time goes slowly) */ p.deedAs = way ? 'way' : 'lift'; if (!p.deed && D.deed && (D.prompt || !this.touch.on)) { /* (the jump button of a phone only becomes another one where the screen says so) */ p.deed = D.deed; p.deedAs = D.near!; } }
+    w.update(env, live || (s.photo ? 0 : STILL), { x: c.x, y: c.y, z: c.z, yaw, pitch, walking: p.mode === 'walk' && !s.photo, driving: D.on, covered: s.pad.menu, real: s.photo ? 0 : dt, still }, (this.lod += Math.abs(this.quality.lod - this.lod) < 0.004 ? this.quality.lod - this.lod : (this.quality.lod - this.lod) * Math.min(1, dt * 0.8))); standAt(c.x, c.z, c.y); w.late.update(dt);
 
     // what the HUD shows
     s.weather = this.director.weather; s.autoWeather = this.director.auto; s.clockRate = this.director.clockRate; s.mode = p.mode; s.x = c.x; s.y = p.mode === 'walk' ? p.y : c.y; s.z = c.z; s.yaw = yaw;
     this.where.update(c.x, c.z, dt); s.street = this.where.street; s.nearby = this.where.nearby; if (w.collider.sky && (D.on || p.mode === 'walk')) { const y = D.own?.y ?? p.feet; if (w.collider.sky.up(p.x, p.z, y) && Math.abs(y) > 1.5) [s.street, s.nearby] = [shortName(w.collider.sky.name(p.x, p.z, y)) || 'Gardiner ramp', '']; } const deep = w.metro?.text(); if (deep) [s.street, s.nearby] = deep; s.prompt = w.lift.prompt || tower?.prompt || (way ? `${way.joint.on}: ${this.touch.on ? 'touch the button' : 'press E'}` : '') || (p.mode === 'walk' ? D.prompt : ''); s.drive = D.on ? D.dash : null; if (w.interior && D.on) { w.interior.night = env.night; w.interior.street = s.street; } if (w.lift.name) [s.street, s.nearby] = ['', w.lift.name]; if (tower?.name) { s.nearby = tower.name; if (tower.zone === 'top') s.street = ''; }
     this.fps += (1000 / Math.max(1, interval) - this.fps) * 0.05; s.fps = this.fps; s.gpuMs = this.quality.gpuMs; s.level = this.quality.level; [s.renderW, s.renderH] = w.renderer.renderSize; const k = w.counts(); s.counts.people = k.people; s.counts.vehicles = k.vehicles; s.counts.triangles = k.triangles; s.counts.drawCalls = k.draws;
-    this.sound?.update(dt, w, { x: c.x, y: c.y, z: c.z, yaw, speed: D.on ? (D.dash.bike ? D.dash.kmh / 3.6 : 0) : p.speed, dist: p.dist, mode: p.mode, running: p.running, airborne: p.airborne, footing: p.footing, drive: D.on || D.knocks.length ? D.dash : null }, env, !live); if (D.knocks.length > 6) D.knocks.length = 0; // (without sound nobody takes them away)
+    this.sound?.update(dt, w, { x: c.x, y: c.y, z: c.z, yaw, speed: D.on ? (D.dash.bike ? D.dash.kmh / 3.6 : 0) : p.speed, dist: p.dist, mode: p.mode, running: p.running, airborne: p.airborne, footing: p.footing, drive: D.on || D.knocks.length ? D.dash : null }, env, still ? 'city' : s.photo); if (D.knocks.length > 6) D.knocks.length = 0; // (without sound nobody takes them away)
     this.hud?.frame(); this.frames++; const ms = performance.now() - t0; this.cpu += (ms - this.cpu) * 0.05; s.cpuMs = this.cpu;
   }
 
@@ -174,7 +174,7 @@ export class Simulation implements SimApi {
   /** Chosen on the start screen while the city was still being built. */ private wish: Stand | null = null;
   travel(q: Stand): void { if (!this.player) { this.wish = q; standAt(q.x, q.z, q.y ?? (q.deck ? 300 : 0)); return; } this.stage.note(q.fair); this.go(q); }
   /** The same without a note for the way back. */
-  go(q: Stand & { level?: number }): void { if (Math.hypot(q.x - this.state.x, q.z - this.state.z) > 90) this.stir = STIR; this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.moved(); }
+  go(q: Stand & { level?: number }): void { this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); if (q.car) this.drive.resume(q.car); this.moved(); }
   /** The picture has nothing to do with the last one, and what the HUD shows may be another thing now. */ moved(): void { this.world.renderer.cut(); this.changed(); }
   /** Pictures for which a city that stands still goes on, after a jump to other streets or a change of everybody in them: then they all are where they belong. */ private stir = 0;
   cross(area: string, place?: Place): void { goOver(this, area, place, place?.id); }
@@ -200,7 +200,7 @@ export class Simulation implements SimApi {
   private chosen(): void { this.crowded(); this.recrowd = 0.4; const c = this.crowding; this.save('to.crowd', c.auto ? `auto@${c.room},${c.room}` : `own@${c.level('people')},${c.level('vehicles')}`); this.changed(); }
   setCrowd(k: 'people' | 'vehicles', share: number): void { this.crowding.set(k, share); this.chosen(); }
   /** Everybody outside is exchanged at once, which is a cut and takes most of a second. */
-  setGridlock(on: boolean): void { if (on === this.state.gridlock) return; this.state.gridlock = on; this.save('to.gridlock', on ? 'on' : 'off'); if (this.state.ready) this.world.sim?.gridlock(on); this.stir = STIR; this.changed(); }
+  setGridlock(on: boolean): void { if (on === this.state.gridlock) return; this.state.gridlock = on; this.save('to.gridlock', on ? 'on' : 'off'); if (this.state.ready) this.world.sim?.gridlock(on); this.changed(); }
   setPace(p: number): void { this.state.pace = Math.min(1, Math.max(0, p)); this.changed(); }
   setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = Math.min(this.crowding.room, this.crowding.ceiling); this.chosen(); }
   private crowds(dt: number, interval: number): void {

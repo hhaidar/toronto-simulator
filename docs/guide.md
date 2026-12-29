@@ -51,7 +51,7 @@ For motion controls, open **Menu → Settings → Gyroscope** and allow motion a
 - **Vehicles**: 21 of them, from a Bike Share bike to a fire engine, most in ten colours. One click puts one on the street in front of you, and you look there if it stands beside you or the card would hide it. Or it puts you at the wheel, from the tower, an island or the middle of the tour in the nearest street. *Take it away* clears away what you have put there.
 - **Events**: the scenes that a walk otherwise meets once in a while, if at all: the star, the premier and the mayor, the strong man, the falling chair, Darwin at IKEA, DK on his steps, a raccoon, The Ex and the news helicopter. A click takes you there, at an hour and in weather for it, and it begins. *Back to …* takes you back to where you were, to the same hour and the same weather.
 - **Places**: a street, a corner, a building or a shop by its name, a spot by its latitude and longitude, or anywhere.
-- **City**: slow motion until everything stands still but you (the speed is written at the top of the street for as long as it is not the usual one), a link to the very spot where you stand, and what the simulation is doing right now.
+- **City**: slow motion until everything stands still but you (the speed is written at the top of the street for as long as it is not the usual one). You can still walk, fly and drive through a frozen city, ride an elevator, take the tour, and change the hour, the weather and how many people there are. Also here: a link to the very spot where you stand, and what the simulation is doing right now.
 
 The map of Queen's Park has fewer of the events, and so have phones and tablets.
 

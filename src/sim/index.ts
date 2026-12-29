@@ -125,7 +125,7 @@ export class CitySim {
     this.lastX = cam.x; this.lastZ = cam.z;
     if (dt > 0) {
       // a clock that runs brings new people by itself; one that was set needs others at once
-      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + dt;
+      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + (dt > 1e-4 ? dt : 1 / 60) /* (a city that stands still counts the pictures) */;
       if (this.crowdHour < 0) this.crowdHour = env.hour; const gap = by(env.hour, this.crowdHour), slow = dt / 50; this.crowdHour = (this.crowdHour + (Math.abs(gap) < slow ? gap : Math.sign(gap) * slow) + 24) % 24;
       if (this.started && Math.abs(gap) > 0.7 && (Math.abs(step) > 0.7 || this.even > 0.35)) { this.onChange?.(); this.started = false; }
     }

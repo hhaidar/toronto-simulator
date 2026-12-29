@@ -73,7 +73,8 @@ export class Director {
   private settleTemperature(k: number): void {
     const e = this.env, base = S[e.season].temp + this.cur.dT + 4.5 * Math.cos(((e.hour - 15) / 24) * Math.PI * 2) - 1.5; e.temperature += (base - e.temperature) * k;
   }
-  setHour(h: number): void { this.env.hour = ((h % 24) + 24) % 24; }
+  /** The sun is there at once, also while time stands still. */
+  setHour(h: number): void { this.env.hour = ((h % 24) + 24) % 24; deriveEnv(this.env); }
   /** What evenings look like: one character for all of them, or whatever the day brings. Asked for chance once more, the days are dealt anew until this evening is another one. */
   setMood(m: Mood | 'auto'): void {
     const e = this.env; if (m !== 'auto') { e.mood = m; return; }

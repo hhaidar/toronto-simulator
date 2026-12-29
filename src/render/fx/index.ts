@@ -137,7 +137,7 @@ export class WeatherFx {
   /** Where steam rises: manholes, street grates, rooftop and wall vents. Only the nearest ones are drawn. */
   setVents(p: Vent[]): void { this.vents = p; this.ventClock = 0; }
 
-  update(env: EnvState, dt: number, cam: FxCamera): void {
+  update(env: EnvState, dt: number, cam: FxCamera, /** seconds for the visitor, however slowly time goes in the city */ real = dt): void {
     const step = Math.min(Math.max(dt, 0), 0.1), h = (this.time = (this.time + step) % LOOP);
     // how fast the camera moves decides which way streaks lean; ignore teleports
     if (step > 1e-4) {
@@ -167,7 +167,7 @@ export class WeatherFx {
     const r = env.rain > 0.005 ? env.rain : 0, s = env.snow > 0.005 ? env.snow : 0;
     n(this.rain, r * MAX_RAIN * (0.45 + 0.55 * r)); n(this.splash, r * MAX_SPLASH * (0.5 + 0.5 * r)); n(this.snow, s * MAX_SNOW * (0.4 + 0.6 * s));
     this.veil.instancingCount = r + s > 0 || (env.snowCover > 0.1 && env.wind > 8) ? 1 : 0;
-    this.pickVents(cam, step);
+    this.pickVents(cam, real);
   }
 
   destroy(): void { for (const m of this.mats) m.destroy(); this.ventBuffer.destroy(); this.smokeBuffer.destroy(); }
