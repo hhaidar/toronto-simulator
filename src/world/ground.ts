@@ -7,6 +7,7 @@ import { HALVES, halfAt, texelOf } from '../shared/halves.ts';
 import earcut from 'earcut';
 import { lastBanks, lastReach } from './valley-bank.ts';
 import { CURB_H, LAKE_Y, WORLD, worldGrid } from '../shared/geo-ref.ts';
+import { pavedBy } from '../shared/southing.ts';
 import { LAND_CELL, landPieces, riseAt } from '../shared/rise.ts';
 import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, banked, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving, girdered } from '../shared/rail.ts';
 import { bends, trackless } from '../shared/rail-bends.ts';
@@ -72,7 +73,7 @@ class MeshOut {
 function paving(poly: Poly): [number, number] {
   const p = poly.outer, n = p.length / 2; let x = 0, z = 0, best = 0, a = 0;
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2]! - p[i * 2]!, dz = p[j * 2 + 1]! - p[i * 2 + 1]!, l = Math.hypot(dx, dz); x += p[i * 2]! / n; z += p[i * 2 + 1]! / n; if (l > best) { best = l; a = Math.atan2(dz, dx); } }
-  a -= Math.round(a / (Math.PI / 2)) * (Math.PI / 2); const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  a -= Math.round(a / (Math.PI / 2)) * (Math.PI / 2); const h = poly.lot ?? pavedBy(p);
   if (!DOWNTOWN || z < -1460) return [h < 0.5 ? 2 : h < 0.8 ? 0 : 1, a]; if (Math.abs(x - 356) < 60 && Math.abs(z + 950) < 60) return [5, 0]; if (z > 770) return [x > -1200 && x < -1000 ? 6 : h < 0.7 ? 3 : 1, a]; if (x > -230 && x < 120 && z > -800 && z < -540) return [2, a]; if (x > -170 && x < 340 && z > -430 && z < 170) return [1, a]; if (x > 430 && z > -360 && z < 430) return [h < 0.8 ? 4 : 0, a];
   return [h < 0.5 ? 0 : h < 0.72 ? 2 : h < 0.88 ? 1 : 4, a];
 }
@@ -596,9 +597,10 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const kerbBy = (x: number, z: number): { d: number; ux: number; uz: number } | null => { let d = 2.6, best = -1; for (const ox of [-3, 3]) for (const oz of [-3, 3]) for (const i of near.get(key(x + ox, z + oz)) ?? []) { const ax = kerb[i]!, az = kerb[i + 1]!, ex = kerb[i + 2]! - ax, ez = kerb[i + 3]! - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), q = Math.hypot(x - ax - ex * t, z - az - ez * t); if (q < d) { d = q; best = i; } } if (best < 0) return null; const ex = kerb[best + 2]! - kerb[best]!, ez = kerb[best + 3]! - kerb[best + 1]!, l = Math.hypot(ex, ez), out = (z - kerb[best + 1]!) * ex - (x - kerb[best]!) * ez > 0; return { d: out ? d : -d, ux: ex / l, uz: ez / l }; }; // (less than nothing on the road)
   for (const [x, z] of s.trees) if (treeBed(x, z)) { const r = treeBed(x, z); if (r > 0.35 && paved(x, z)) mark(x - r, z, 1, 0, r * 2, r, MARK_TREE, 0, 0, 0, 1 + (((x * 7.3) % 1) + 1) / 2.1); } // (a seed above 1: round, with broken stone, as wide as the strip beside the trail allows)
   else if (!byTub(x, z)) {
-    const c = kerbBy(x, z), half = Math.min(0.7 + 0.12 * Math.floor(R() * 3), c ? c.d - KERB_STONE : 9), long = Math.max(half, 0.7) * (R() < 0.3 ? 1.6 : 1), turn = R() < 0.5, [ux, uz] = c ? [c.ux, c.uz] : turn ? [1, 0] : [0, 1]; if (half < 0.42) continue;
+    const c = kerbBy(x, z), free = c ? c.d - KERB_STONE : 9, half = Math.min(0.7 + 0.12 * Math.floor(R() * 3), free), long = Math.max(half, 0.7) * (R() < 0.3 ? 1.6 : 1), turn = R() < 0.5, [ux, uz] = c ? [c.ux, c.uz] : turn ? [1, 0] : [0, 1]; if (free < -0.1) continue;
+    if (half < 0.42) { const B = 0.55, X = x - uz * (B - free), Z = z + ux * (B - free); if ([-1, 1].every((o) => paved(X + ux * o * 0.8, Z + uz * o * 0.8)) && paved(X - uz * B, Z + ux * B)) mark(X - ux * 0.75, Z - uz * 0.75, ux, uz, 1.5, B, MARK_TREE, 0, 0, 0, 0.6 + 0.39 * ((((x * 7.3) % 1) + 1) % 1)); continue; } // (right at the kerb: its bed reaches farther on the other side, and nothing is planted in it)
     const by = (a: number, b: number): boolean => { const px = x + ux * a - uz * b, pz = z + uz * a + ux * b; return paved(px, pz) || (c !== null && kindAt(px, pz) === K.Road); }; // (inside the kerb a square of road in the coarse map is still pavement)
-    if ((paved(x, z) || c) && [-1, 1].every((o) => by(o * (long + 0.2), 0) && by(0, o * (half + 0.2)))) mark(x - ux * long, z - uz * long, ux, uz, long * 2, half, MARK_TREE);
+    if (paved(x, z) || c) for (const [l, h] of [[long, half], [Math.min(long, 0.7), Math.min(half, 0.7)], [Math.min(long, 0.6), Math.min(half, 0.55)]] as const) if ([-1, 1].every((o) => by(o * (l + 0.2), 0) && by(0, o * (h + 0.2)))) { mark(x - ux * l, z - uz * l, ux, uz, l * 2, h, MARK_TREE); break; } // (where there is no room for a large one, a smaller one will do)
   }
   const plates = new Map<number, number[][]>(); // by place, 8 m apart: the plates of one corner are of one cast, and where two crossings meet and theirs overlap, one lies on the other
   for (const c of s.walkEdges) {

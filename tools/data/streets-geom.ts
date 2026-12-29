@@ -52,11 +52,18 @@ export const dropSmall = (a: Paths, outer: number, hole = outer): Paths => a.fil
 
 /** Split into polygons with holes, wound as the schema wants (outer: negative shoelace = CCW from above). */
 export function toPolys(a: Paths, minArea = 0.05): Poly[] {
-  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : BAND ? halved(p, minArea) : mend(p, minArea)));
+  return treePolys(a, minArea).flatMap((p) => (sound(p) ? [p] : BAND ? halved(p, minArea) : healed(p, minArea)));
+}
+const sizeOf = (q: Poly): number => Math.abs(shoelace(q.outer)) - (q.holes ?? []).reduce((s, h) => s + Math.abs(shoelace(h)), 0), kept = (l: Poly[], all: number): boolean => l.reduce((s, q) => s + sizeOf(q), 0) > all - 0.4 - all * 1e-4;
+/** One hairline crossing among two hundred thousand points is no reason to leave out a whole quarter's streets (the north of the city lost all its lanes that way): where mending as a whole does not help, a square of a few centimetres is laid over every crossing. */
+function healed(p: Poly, minArea: number): Poly[] {
+  const m = mend(p, minArea), all = sizeOf(p); if (kept(m, all)) return m; let s = polySet([[p.outer, ...(p.holes ?? [])]]);
+  for (let n = 0; n < 40; n++) { const l = treePolys(s, minArea), at = l.flatMap((q) => [q.outer, ...(q.holes ?? [])].flatMap((r) => { const c = selfCross(r); return c ? [c] : []; })), r = 0.03 + 0.01 * (n >> 2); if (!at.length) { if (l.every(sound)) return l; break; } s = union(s, ...at.map(([x, z]) => rect(x - r, z - r, x + r, z + r))); }
+  const l = halved(p, minArea); if (!kept(l, all)) console.warn(`  ${(all - l.reduce((n, q) => n + sizeOf(q), 0)).toFixed(1)} m² around ${p.outer[0]!.toFixed(0)}, ${p.outer[1]!.toFixed(0)} cannot be mended and are left out`); return l;
 }
 /** What cannot be mended as a whole (gardens around a hundred houses, say) is cut in two, and again, rather than left out. */
 function halved(p: Poly, minArea: number): Poly[] {
-  const size = (q: Poly): number => Math.abs(shoelace(q.outer)) - (q.holes ?? []).reduce((s, h) => s + Math.abs(shoelace(h)), 0), m = mend(p, minArea), all = size(p); if (m.reduce((s, q) => s + size(q), 0) > all - 0.4 - all * 1e-4) return m;
+  const m = mend(p, minArea); if (kept(m, sizeOf(p))) return m;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < p.outer.length; i += 2) { x0 = Math.min(x0, p.outer[i]!); x1 = Math.max(x1, p.outer[i]!); z0 = Math.min(z0, p.outer[i + 1]!); z1 = Math.max(z1, p.outer[i + 1]!); } if (Math.max(x1 - x0, z1 - z0) < 3) return m;
   const s = polySet([[p.outer, ...(p.holes ?? [])]]), x = Math.round((x0 + x1) / 2), z = Math.round((z0 + z1) / 2), wide = x1 - x0 > z1 - z0; return [rect(x0 - 1, z0 - 1, wide ? x : x1 + 1, wide ? z1 + 1 : z), rect(wide ? x : x0 - 1, wide ? z0 - 1 : z, x1 + 1, z1 + 1)].flatMap((r) => toPolys(inter(s, r), minArea));
 }
@@ -111,7 +118,7 @@ function ring(p: Path64, outer: boolean): Line {
   }
   return shoelace(r) < 0 === outer ? r : reverse(r);
 }
-/** Do two edges of the ring properly cross? Sweep over x keeps this fast for rings with thousands of points. */
+/** Do two edges of the ring properly cross, and where? Sweep over x keeps this fast for rings with thousands of points. */
 export function selfCross(r: number[]): [number, number] | null {
   const n = r.length / 2, seg = Array.from({ length: n }, (_, i) => { const j = (i + 1) % n, x0 = r[i * 2]!, x1 = r[j * 2]!; return { i, lo: Math.min(x0, x1), hi: Math.max(x0, x1) }; }).sort((a, b) => a.lo - b.lo);
   const side = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
@@ -124,7 +131,7 @@ export function selfCross(r: number[]): [number, number] | null {
       const k = q.i * 2, l = ((q.i + 1) % n) * 2;
       const a = side(r[i]!, r[i + 1]!, r[j]!, r[j + 1]!, r[k]!, r[k + 1]!), b = side(r[i]!, r[i + 1]!, r[j]!, r[j + 1]!, r[l]!, r[l + 1]!);
       const c = side(r[k]!, r[k + 1]!, r[l]!, r[l + 1]!, r[i]!, r[i + 1]!), d = side(r[k]!, r[k + 1]!, r[l]!, r[l + 1]!, r[j]!, r[j + 1]!);
-      if (a * b < -1e-9 && c * d < -1e-9) return [r[i]!, r[i + 1]!];
+      if (a * b < -1e-9 && c * d < -1e-9) { const t = a / (a - b); return [r[k]! + (r[l]! - r[k]!) * t, r[k + 1]! + (r[l + 1]! - r[k + 1]!) * t]; }
     }
     live.push(s);
   }

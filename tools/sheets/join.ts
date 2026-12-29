@@ -15,6 +15,7 @@ import type { ParkingFile } from '../../src/shared/parking-types.ts';
 import type { PatiosFile } from '../../src/shared/patios-types.ts';
 import { frontOf, shopSeed, shopType } from '../../src/shared/shops.ts';
 import { drawn, movable, Waiting, wallsOf } from './numbers.ts';
+import { pavedBy } from '../../src/shared/southing.ts';
 import { SHEET, SHEETS } from '../../src/shared/sheets.ts';
 import { LANDMARKS } from '../../src/models/landmarks/index.ts';
 import { ringArea } from '../../src/models/landmarks/kit.ts';
@@ -43,6 +44,29 @@ const SEAMS: readonly Seam[] = [
   /** Just behind the pavement of Bridgman Avenue: up to here the northern half has everything, car parks and signs too, and every street goes on in the older map. In the east the line lies in the ravine beyond Mount Pleasant Road. */
   { name: 'Bridgman Avenue', z: C.pieces[0]![1] + 0.5, from: C.pieces[1]![0], to: C.pieces[1]![2] + 50, end: C.pieces[0]![1] - 60, older: true, both: async <T>(name: string): Promise<[T, T]> => [await read<T>('city', name), await moved<T>('queenspark', name)] },
 ];
+/** What kind of tree it is, how tall and how wide, is drawn by lot where nobody has written it down, and every bake draws anew: a tree that the older map knows stays what it is there. */
+type Tree = [x: number, z: number, height: number, crown: number, kind: number];
+function asBefore(trees: readonly Tree[], before: readonly Tree[], what: string): Tree[] {
+  const R = 2.2, at = (x: number, z: number): string => `${Math.floor(x / R)},${Math.floor(z / R)}`, known = new Map<string, number[]>(); before.forEach(([x, z], i) => { const k = at(x, z), l = known.get(k); if (l) l.push(i); else known.set(k, [i]); });
+  const pairs: [d: number, tree: number, older: number][] = []; trees.forEach(([x, z], t) => { if (z > SHEETS.downtown.minZ) return; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of known.get(at(x + i * R, z + j * R)) ?? []) { const d = Math.hypot(before[o]![0] - x, before[o]![1] - z); if (d < R) pairs.push([d, t, o]); } });
+  const out = trees.map((t): Tree => [...t]), taken = new Set<number>(), done = new Set<number>(); let other = 0; for (const [, t, o] of pairs.sort((a, b) => a[0] - b[0])) { if (taken.has(o) || done.has(t)) continue; taken.add(o); done.add(t); const [, , h, c, kind] = before[o]!; if (out[t]![4] !== kind) other++; out[t]!.splice(2, 3, h, c, kind); }
+  console.log(`  ${done.size} trees ${what} are what they are on the older map, ${other} would have been of another kind`); return out;
+}
+/** How a house is dressed depends on its height with everything on its roof, and one bake tells more of that than another: a house that the older map knows, and as high, wears what it wears there. */
+function dressedAsBefore(houses: BuildingsFile['buildings'], before: BuildingsFile['buildings']): void {
+  type House = BuildingsFile['buildings'][number]; const main = (l: House[]): House => l.reduce((a, b) => (Number(b.y0 < 0.5) - Number(a.y0 < 0.5) || Math.abs(ringArea(b.outer)) - Math.abs(ringArea(a.outer))) > 0 ? b : a), by = (l: readonly House[]): Map<string, House[]> => { const m = new Map<string, House[]>(); for (const b of l) if (b.osm && Math.max(...b.outer.filter((_, i) => i & 1)) < SHEETS.downtown.minZ) { const q = m.get(b.osm); if (q) q.push(b); else m.set(b.osm, [b]); } return m; };
+  const old = by(before), like = (a: House, b: House): boolean => a.style === b.style && `${a.wall}` === `${b.wall}`; let n = 0; for (const [id, l] of by(houses)) {
+    const o = old.get(id); if (!o) continue; const m = main(l), p = main(o), was = { ...m }; if (like(m, p) || Math.abs(m.y1 - p.y1) > 0.6 || Math.abs(m.y0 - p.y0) > 0.1) continue; n++;
+    for (const b of l) { if (b !== m && !like(b, was)) continue; const { style, wall, glass, trim, bayW, balcony, use } = p, high = b.y1 - b.y0; Object.assign(b, { style, wall, glass, trim, bayW, balcony: b.balcony || b === m ? balcony : 0, use }); for (const k of ['skin', 'coat'] as const) if (p[k]) Object.assign(b, { [k]: p[k] }); else delete b[k]; if (Math.abs(b.y1 - p.y1) < 0.6 && Math.abs(b.y0 - p.y0) < 0.1) { b.floorH = p.floorH; b.groundH = p.groundH; } else { const g = b.y0 > 0.5 ? b.groundH : Math.min(p.groundH, high), f = Math.round((high - g) / p.floorH); b.floorH = f > 0 ? r2((high - g) / f) : p.floorH; b.groundH = r2(g); } }
+  } console.log(`  ${n} houses are dressed as on the older map`);
+}
+/** The paving of a square is drawn from the last decimal of its place, which it loses when it is cut or measured anew: so it gets the number written down that the map it was first shown on gives it. */
+interface Paved { q: number[]; lot: number } const edgesOf = (o: readonly number[]): number[] => { const x = o.filter((_, i) => !(i & 1)), z = o.filter((_, i) => i & 1); return [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)]; };
+async function pavings(S: StreetsFile, N: StreetsFile, older?: boolean): Promise<Paved[]> {
+  if (!older) return S.plaza.map((p) => ({ q: edgesOf(p.outer), lot: pavedBy(p.outer) })); const own = (JSON.parse(await Bun.file(join(DATA, 'queenspark/streets.json')).text()) as StreetsFile).plaza;
+  return [...N.plaza.map((p, i): Paved => ({ q: edgesOf(p.outer), lot: pavedBy(own[i]!.outer) })).filter((p) => p.q[1]! < SHEETS.downtown.minZ), ...S.plaza.flatMap((p) => (p.lot === undefined ? [] : [{ q: edgesOf(p.outer), lot: p.lot }]))];
+}
+function pavedAsBefore(plaza: readonly Poly[], known: readonly Paved[]): Poly[] { let n = 0; const out = plaza.map((p) => { const q = edgesOf(p.outer), k = known.find((o) => o.q.every((v, i) => Math.abs(v - q[i]!) < 0.6)); if (!k) return p; n++; return { ...p, lot: Math.round(k.lot * 1e4) / 1e4 }; }); console.log(`  ${n} of ${plaza.length} squares keep their paving`); return out; }
 for (const seam of SEAMS) await along(seam);
 
 async function along({ name: called, z: Z, from: X0, to: X1, end: LAST, older, both }: Seam): Promise<void> {
@@ -131,9 +155,9 @@ const lampOf = H.map((s) => new Int32Array(s.lamps.length).fill(-1)) as [Int32Ar
 const signals = H.flatMap((s, h) => s.signals.filter((q) => mine(h, ...at(s, q[3]))).map((q) => { const o = q.slice() as typeof q; o[3] = nodeOf[h]![q[3]]!; o[4] = edgeOf[h]![q[4]]!; if (o[3] < 0 || o[4] < 0) throw new Error(`a signal at ${q[0]}, ${q[1]} has lost its street`); return o; }));
 const two = (k: string): [Poly[], Poly[]] => [S[k] as Poly[], N[k] as Poly[]], MIN: Record<string, number> = { road: 1, sidewalk: 0.02, plaza: 1, grass: 1, lot: 1, lake: 10, pool: 1, boardwalk: 1, sand: 4, sites: 20 };
 const paint = S.deckPaint || N.deckPaint ? { lines: pick(S.deckPaint?.lines, N.deckPaint?.lines, (l) => [middle(l, 3, 4), middle(l, 3, 6)]), marks: pick(S.deckPaint?.marks, N.deckPaint?.marks, spotOf) } : undefined;
-const streets = {
-  ...S, nodes, edges, walkNodes, walkEdges, ...Object.fromEntries(Object.entries(MIN).map(([k, m]) => [k, surfaces(...two(k), m)])), decks: pick(S.decks, N.decks, (d) => mid(d.poly.outer)) /* (a viaduct changes hands between two of its pieces) */, markings: H.flatMap((s, h) => s.markings.flatMap((m) => marks(h, m))),
-  tram: lines(S.tram, N.tram), rail: lines(S.rail, N.rail), low: [...(S.low ?? []), ...(N.low ?? [])], trees: pick(S.trees, N.trees, (q) => [q[0], q[1]]), lamps, signals, furniture: pick(S.furniture, N.furniture, (q) => [q[1], q[2]]), stops: pick(S.stops, N.stops, (q) => [q.x, q.z]).map((q) => (/ at /.test(q.name) ? q : { ...q, name: H.flatMap((s) => s.stops).find((o) => / at /.test(o.name) && o.kind === q.kind && Math.hypot(o.x - q.x, o.z - q.z) < 3)?.name ?? q.name })), // (at its rim a map does not always know the street across)
+const paved = await pavings(S, N, older), streets = {
+  ...S, nodes, edges, walkNodes, walkEdges, ...Object.fromEntries(Object.entries(MIN).map(([k, m]) => [k, k === 'plaza' ? pavedAsBefore(surfaces(...two(k), m), paved) : surfaces(...two(k), m)])), decks: pick(S.decks, N.decks, (d) => mid(d.poly.outer)) /* (a viaduct changes hands between two of its pieces) */, markings: H.flatMap((s, h) => s.markings.flatMap((m) => marks(h, m))),
+  tram: lines(S.tram, N.tram), rail: lines(S.rail, N.rail), low: [...(S.low ?? []), ...(N.low ?? [])], trees: older ? asBefore(pick(S.trees, N.trees, (q) => [q[0], q[1]]), N.trees, 'along the streets') : pick(S.trees, N.trees, (q) => [q[0], q[1]]), lamps, signals, furniture: pick(S.furniture, N.furniture, (q) => [q[1], q[2]]), stops: pick(S.stops, N.stops, (q) => [q.x, q.z]).map((q) => (/ at /.test(q.name) ? q : { ...q, name: H.flatMap((s) => s.stops).find((o) => / at /.test(o.name) && o.kind === q.kind && Math.hypot(o.x - q.x, o.z - q.z) < 3)?.name ?? q.name })), // (at its rim a map does not always know the street across)
  
   exits: pick(S.exits, N.exits, (q) => [q[0], q[1]]), flags: pick(S.flags, N.flags, (q) => [q[0], q[1]]), stalls: pick(S.stalls, N.stalls, (q) => [q[0], q[1]]), trails: [...((S.trails ?? []) as number[][]), ...((N.trails ?? []) as number[][])],
   bents: [...(S.bents ?? []), ...(N.bents ?? [])], barriers: [...(S.barriers ?? []), ...(N.barriers ?? [])], masts: [...(S.masts ?? []), ...(N.masts ?? [])], ...(paint ? { deckPaint: paint } : {}),
@@ -143,7 +167,7 @@ await put('streets.json', streets);
 
 // ---------------------------------------------------------------------------------------------------------- houses, shops and their signs
 type House = BuildingsFile['buildings'][number]; const roomIn = (b: House): number => Math.abs(ringArea(b.outer)) * (b.y1 - b.y0), around = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
-const [bs, bn] = await both<BuildingsFile>('buildings.json'), B = [bs, bn] as const, houseOf = B.map((f) => new Int32Array(f.buildings.length).fill(-1)) as [Int32Array, Int32Array], buildings: BuildingsFile['buildings'] = [];
+const [bs, bn] = await both<BuildingsFile>('buildings.json'), B = [bs, bn] as const; if (older) dressedAsBefore(bs.buildings, bn.buildings); const houseOf = B.map((f) => new Int32Array(f.buildings.length).fill(-1)) as [Int32Array, Int32Array], buildings: BuildingsFile['buildings'] = [];
 /** What a half knows of a house, all its parts together: how much room it takes, and how far it reaches. */
 const whole = B.map((f) => { const m = new Map<string, { v: number; q: Box }>(); for (const b of f.buildings) { const k = b.osm ?? ''; if (!k) continue; const o = box(b.outer), w = m.get(k); if (!w) m.set(k, { v: roomIn(b), q: o }); else { w.v += roomIn(b); w.q = around(w.q, o); } } return m; });
 /** Which half has this house: the one on whose side it stands. One that stands on both comes whole from the half that knows more of it, for the data of either end a little way beyond the seam. */
@@ -171,23 +195,41 @@ let odd = 0; bs.buildings.forEach((b, i) => { if (has[0][i]) { houseOf[0][i] = b
 if (odd) console.warn(`  no house beyond has as many walls as ${odd} on this side that are gone: the numbers after them have moved`); bn.buildings.forEach((b, i) => { if (has[1][i] && houseOf[1][i]! < 0) { houseOf[1][i] = buildings.length; buildings.push(b); } });
 const shopOf = B.map((f) => new Int32Array(f.shops.length).fill(-1)) as [Int32Array, Int32Array], shops: BuildingsFile['shops'] = []; B.forEach((f, h) => f.shops.forEach((s, i) => { const b = houseOf[h]![s.b]!; if (b >= 0) { shopOf[h]![i] = shops.length; shops.push(drawn({ ...s, b }, shopSeed(s))); } }));
 const further: readonly [number[], number[]] = [[], []]; // (centimetres by which the wall of a shop begins earlier here than there)
-{ // Where a map of its own knows a shop too, on the same wall and as wide, it looks as it does there: same lot, same sign. Up to the edge of downtown that is downtown, even if the house comes from beyond; north of it the older map.
-  const h = older ? 1 : 0, from = B[h], at = (f: BuildingsFile, s: ShopRec) => { const F = frontOf(f.buildings[s.b]!, s); return { ...F, house: f.buildings[s.b]! }; }, known = new Map<string, number[]>(); shops.forEach((s, k) => { const l = known.get(s.name); if (l) l.push(k); else known.set(s.name, [k]); }); let alike = 0;
-  from.shops.forEach((s, i) => {
-    if (shopOf[h][i]! >= 0) return; const p = at(from, s); if (p.z > SHEETS.downtown.minZ === !!older) return; const k = (older ? (known.get(s.name) ?? []) : shops.flatMap((o, k) => (s.name.startsWith(o.name) ? [k] : []))).find((k) => { const o = shops[k]!, q = at({ ...bs, buildings }, o); return Math.hypot(q.x - p.x, q.z - p.z) < 3 && Math.abs(q.width - p.width) < 0.15 && Math.abs(q.tx * p.tz - q.tz * p.tx) < 0.03 && q.tx * p.tx + q.tz * p.tz > 0 && shopType(o) === shopType(s) && Math.abs(q.house.y0 - p.house.y0) < 0.02 && Math.abs((q.house.groundH ?? 0) - (p.house.groundH ?? 0)) < 0.02; }); if (k === undefined) return;
-    const was = shopOf[1 - h]!.indexOf(k); if (was < 0) return; const { seed: _, ...o } = shops[k]!; shops[k] = drawn({ ...o, name: s.name }, shopSeed(s)); shopOf[1 - h]![was] = -1; shopOf[h][i] = k; further[h][i] = Math.round((o.u0 - s.u0) * 100); alike++;
-  }); console.log(`  ${alike} shops look as ${older ? 'on the older map' : 'downtown, though their house comes from beyond'}`);
-  // A shop with a name that only the older map knows comes along if its place in the wall is still free.
-  const plain = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), here = older ? shops.map((s) => ({ s, n: plain(s.name), ...at({ ...bs, buildings }, s) })) : [], came: string[] = [];
-  if (older) bn.shops.forEach((s, i) => {
-    if (!s.real || shopOf[1][i]! >= 0) return; const p = at(bn, s), n = plain(s.name), w = s.u1 - s.u0; if (p.z > SHEETS.downtown.minZ + 60 || here.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 60 && (o.n === n || (n.length > 4 && o.n.length > 4 && (o.n.includes(n) || n.includes(o.n)))))) return;
-    buildings.some((b, k) => { // the same wall: in one line with the old one, and long enough
-      const r = b.outer, c = r.length / 2; if (b.y0 > 0.02 || Math.abs((b.groundH ?? 0) - (p.house.groundH ?? 0)) > 1.5 || /church|chapel|cathedral|synagogue|temple|mosque/i.test(b.name ?? '')) return false; const q = box(r); if (p.x < q[0] - 1 || p.x > q[2] + 1 || p.z < q[1] - 1 || p.z > q[3] + 1) return false;
+{
+  const h = older ? 1 : 0, from = B[h], at = (f: BuildingsFile, s: ShopRec) => { const F = frontOf(f.buildings[s.b]!, s); return { ...F, house: f.buildings[s.b]! }; }, spot = (s: ShopRec) => at({ ...bs, buildings }, s), gone = new Set<number>();
+  const plain = (t: string): string => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), told = (l: string[]): string => `${l.slice(0, 12).join(', ')}${l.length > 12 ? ' …' : ''}`, EDGE = 0.08, GIVE = 0.35;
+  /** Where a shop of the older map would stand here, if `may` agrees: a wall in one line with its old one and long enough, by a hand's breadth or two. */
+  type Place = [house: number, wall: number, u0: number, u1: number]; const placeOf = (s: ShopRec, may: (...q: Place) => boolean = () => true): Place | undefined => {
+    const p = at(bn, s), w = s.u1 - s.u0, cm = (v: number): number => Math.round(v * 100) / 100; for (let k = 0; k < buildings.length; k++) {
+      const b = buildings[k]!, r = b.outer, c = r.length / 2; if (b.y0 > 0.02 || Math.abs((b.groundH ?? 0) - (p.house.groundH ?? 0)) > 1.5 || (b.osm !== p.house.osm && /church|chapel|cathedral|synagogue|temple|mosque/i.test(b.name ?? ''))) continue; const q = box(r); if (p.x < q[0] - 1 || p.x > q[2] + 1 || p.z < q[1] - 1 || p.z > q[3] + 1) continue;
       for (let e = 0; e < c; e++) { const j = (e + 1) % c, x0 = r[e * 2]!, z0 = r[e * 2 + 1]!, l = Math.hypot(r[j * 2]! - x0, r[j * 2 + 1]! - z0) || 1, tx = (r[j * 2]! - x0) / l, tz = (r[j * 2 + 1]! - z0) / l, u = (p.x - x0) * tx + (p.z - z0) * tz; if (tx * p.tx + tz * p.tz < 0.999 || Math.abs((p.x - x0) * tz - (p.z - z0) * tx) > 0.5) continue;
-        const u0 = Math.round((u - w / 2) * 100) / 100, u1 = Math.round((u0 + w) * 100) / 100; if (u0 < 0.1 || u1 > l - 0.1 || shops.some((o) => o.b === k && o.e === e && o.u0 < u1 + 0.05 && o.u1 > u0 - 0.05)) continue;
-        shopOf[1][i] = shops.length; further[1][i] = Math.round((u0 - s.u0) * 100); shops.push(drawn({ ...s, b: k, e, u0, u1 }, shopSeed(s))); came.push(`${s.name} (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`); return true; }
-      return false; });
-  }); if (came.length) console.log(`  ${came.length} shops from the older map in places that are free: ${came.join(', ')}`);
+        let u0 = u - w / 2, u1 = u + w / 2; if (u0 < EDGE - GIVE || u1 > l - EDGE + GIVE || w > l - 2 * EDGE + GIVE) continue; if (u0 < EDGE) { u1 += EDGE - u0; u0 = EDGE; } if (u1 > l - EDGE) { u0 = Math.max(EDGE, u0 - (u1 - l + EDGE)); u1 = l - EDGE; } if (may(k, e, cm(u0), cm(u1))) return [k, e, cm(u0), cm(u1)]; } }
+    return undefined;
+  };
+  const over = ([k, e, u0, u1]: Place, by: number): number[] => shops.flatMap((o, n) => (!gone.has(n) && o.b === k && o.e === e && o.u0 < u1 - by && o.u1 > u0 + by ? [n] : []));
+  const settle = (i: number, [b, e, u0, u1]: Place): void => { const s = bn.shops[i]!; shopOf[1][i] = shops.length; further[1][i] = Math.round((u0 + u1 - s.u0 - s.u1) * 50); shops.push(drawn({ ...s, b, e, u0, u1 }, shopSeed(s))); };
+  if (older) { // A shop of the older map stands in its old place wherever that wall is still there, and what this side has put there makes way: mostly it is the same shop, some metres along the wall. But nobody makes way who would then be nowhere, and nobody downtown.
+    const South = SHEETS.downtown.minZ, ours = new Set(shopOf[0].filter((k) => k >= 0)), all = [...ours].map((k) => ({ k, n: plain(shops[k]!.name), p: spot(shops[k]!) })), here = all.filter((o) => o.p.z <= South), south = all.filter((o) => o.p.z > South);
+    const wanted = bn.shops.flatMap((s, i) => { const p = at(bn, s), n = plain(s.name); return s.real && shopOf[1][i]! < 0 && p.z <= South && !south.some((o) => o.n === n && Math.hypot(o.p.x - p.x, o.p.z - p.z) < 15) ? [{ i, s, n, p, place: placeOf(s) }] : []; });
+    const twin = new Map(wanted.map((q) => [q.i, here.filter((o) => o.n === q.n && Math.hypot(o.p.x - q.p.x, o.p.z - q.p.z) < 60).map((o) => o.k)])), stays = new Set([...south.map((o) => o.k), ...wanted.filter((q) => !q.place).flatMap((q) => twin.get(q.i)!)]); let take = wanted.filter((q) => q.place);
+    for (let n = -1; n !== take.length; ) { n = take.length; take = take.filter((q) => { if (over(q.place!, 0.1).every((k) => !stays.has(k) || twin.get(q.i)!.includes(k))) return true; for (const k of twin.get(q.i)!) stays.add(k); return false; }); }
+    const lost: string[] = []; for (const q of take) { for (const k of over(q.place!, 0.1)) if (ours.has(k)) { gone.add(k); if (shops[k]!.real) lost.push(shops[k]!.name); } for (const k of twin.get(q.i)!) gone.add(k); } for (const q of take) settle(q.i, q.place!);
+    const still = new Set(shops.flatMap((o, k) => (gone.has(k) ? [] : [plain(o.name)]))), away = [...new Set(lost)].filter((n) => !still.has(plain(n))); console.log(`  ${take.length} of ${wanted.length} shops of the older map stand in their old place; ${away.length} of this side have made way for them${away.length ? `: ${told(away)}` : ''}`);
+  }
+  // Where a map of its own knows a shop too, on the same wall and as wide, it looks as it does there: same lot, same sign. Up to the edge of downtown that is downtown, even if the house comes from beyond; north of it the older map.
+  const known = new Map<string, number[]>(); shops.forEach((s, k) => { if (gone.has(k)) return; const l = known.get(s.name); if (l) l.push(k); else known.set(s.name, [k]); }); let alike = 0;
+  from.shops.forEach((s, i) => {
+    if (shopOf[h][i]! >= 0) return; const p = at(from, s); if (p.z > SHEETS.downtown.minZ === !!older) return; const k = (older ? (known.get(s.name) ?? []) : shops.flatMap((o, k) => (s.name.startsWith(o.name) ? [k] : []))).find((k) => { const o = shops[k]!, q = spot(o); return Math.hypot(q.x - p.x, q.z - p.z) < 3 && Math.abs(q.width - p.width) < 0.15 && Math.abs(q.tx * p.tz - q.tz * p.tx) < 0.03 && q.tx * p.tx + q.tz * p.tz > 0 && shopType(o) === shopType(s) && Math.abs(q.house.y0 - p.house.y0) < 0.02 && Math.abs((q.house.groundH ?? 0) - (p.house.groundH ?? 0)) < 0.02; }); if (k === undefined) return;
+    const was = shopOf[1 - h]!.indexOf(k); if (was < 0) return; const { seed: _, ...o } = shops[k]!; shops[k] = drawn({ ...o, name: s.name }, shopSeed(s)); shopOf[1 - h]![was] = -1; shopOf[h][i] = k; further[h][i] = Math.round((o.u0 - s.u0) * 100); alike++;
+  }); console.log(`  ${alike} shops look as ${older ? 'on the older map, a little beside their old place' : 'downtown, though their house comes from beyond'}`);
+  if (older) { // A shop with a name that only the older map knows comes along if its place in the wall is free, across the edge of downtown as well.
+    const here = shops.flatMap((s, k) => (gone.has(k) ? [] : [{ n: plain(s.name), ...spot(s) }])), came: string[] = [];
+    bn.shops.forEach((s, i) => {
+      if (!s.real || shopOf[1][i]! >= 0) return; const p = at(bn, s), n = plain(s.name); if (p.z > SHEETS.downtown.minZ + 60 || here.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 60 && (o.n === n || (n.length > 4 && o.n.length > 4 && (o.n.includes(n) || n.includes(o.n)))))) return;
+      const place = placeOf(s, (...q) => !over(q, -0.05).length); if (place) { settle(i, place); came.push(`${s.name} (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`); }
+    }); if (came.length) console.log(`  ${came.length} shops from the older map in places that are free: ${came.join(', ')}`);
+    if (gone.size) { let n = 0; const to = shops.map((_, k) => (gone.has(k) ? -1 : n++)); for (const l of shopOf) l.forEach((k, i) => { if (k >= 0) l[i] = to[k]!; }); shops.splice(0, shops.length, ...shops.filter((_, k) => !gone.has(k))); }
+  }
 }
 const city: BuildingsFile = { ...bs, buildings, shops, first: bs.first ?? bs.buildings.length }; console.log(`houses: ${buildings.length} (${doubled} of those beyond are known on this side as others, ${more} are known to the farther half only), ${shops.length} shops`); await put('buildings.json', city);
 
@@ -253,8 +295,8 @@ for (const f of ['metro.json', 'art.json', 'murals.json', 'market-art.json']) aw
 await Bun.write(join(OUT, 'yards.bin'), Bun.file(join(DATA, 'yards.bin'))); await Bun.write(join(OUT, 'yards-1.bin'), Bun.file(join(DATA, 'yards-1.bin')));
 { // the squares of the northern half without the ground beyond the second seam, and that as a square of its own
   const [, [x0, z0, x1]] = C.pieces, { z, end, to } = SEAMS[1]!, there = union(rect(x0, z0 - 60, to, z), rect(x0 - 60, z0 - 60, x1 + 60, end)), inThere = (x: number, y: number): boolean => y < z && ((x > x0 && x < to) || y < end);
-  const squares = [2, 3].map(async (k) => { const b = await Bun.file(join(DATA, 'north', k > 2 ? 'yards-1.bin' : 'yards.bin')).arrayBuffer(), v = new DataView(b), [x, y] = [v.getFloat32(4, true), v.getFloat32(8, true)]; return { k, y: unpackYards(b), beyond: false, square: { x0: x, x1: x, z0: y, z1: y } }; }); // (counted from the same middle, so that nothing is rounded twice)
-  for (const { k, y, beyond, square } of [...(await Promise.all(squares)), { k: 4, y: await movedYards('queenspark', 'yards.bin'), beyond: true, square: { x0, x1, z0, z1: z } }]) {
+  const squares = [2, 3].map(async (k) => { const b = await Bun.file(join(DATA, 'north', k > 2 ? 'yards-1.bin' : 'yards.bin')).arrayBuffer(), v = new DataView(b), [x, y] = [v.getFloat32(4, true), v.getFloat32(8, true)]; return { k, y: unpackYards(b), beyond: false, square: { x0: x, x1: x, z0: y, z1: y } }; }), before = await movedYards('queenspark', 'yards.bin'); // (counted from the same middle, so that nothing is rounded twice)
+  for (const { k, y, beyond, square } of [...(await Promise.all(squares)), { k: 4, y: before, beyond: true, square: { x0, x1, z0, z1: z } }]) { if (!beyond) y.trees = asBefore(y.trees, before.trees, `in the gardens of square ${k}`);
     const own = (x: number, q: number): boolean => inThere(x, q) === beyond, [grass, lot, paved, sand, gravel] = [y.grass, y.lot, y.paved, y.sand, y.gravel].map((l) => (beyond ? inter : diff)(polysToSet(l), there)) as [Paths, Paths, Paths, Paths, Paths];
     const bytes = pack({ grass, lot, paved, sand, gravel }, { things: y.things.filter((t) => own(t[1], t[2])), stalls: y.stalls.filter((t) => own(t[0], t[1])), lines: y.lines.filter((t) => own(t[0], t[1])), trees: y.trees.filter((t) => own(t[0], t[1])) }, square); await Bun.write(join(OUT, `yards-${k}.bin`), bytes); console.log(`yards-${k}.bin: ${(bytes.length / 1e6).toFixed(2)} MB`);
   }

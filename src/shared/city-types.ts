@@ -131,7 +131,7 @@ export interface RoadEdge {
   elev?: number[];
 }
 
-export interface Poly { outer: number[]; holes?: number[][] }
+export interface Poly { outer: number[]; holes?: number[][]; /** of a square: which paving it gets, 0 to 1, if not by its place (pavedBy in southing.ts) */ lot?: number }
 /** Ground between the houses. */
 export interface Yards { /** front gardens, back yards, beds */ grass: Poly[]; /** asphalt that cars get to */ lot: Poly[]; /** forecourts and courtyards with stones of their own */ paved: Poly[]; /** playgrounds */ sand: Poly[]; /** building sites, cleared land, dog runs */ gravel: Poly[];
   /** Tubs, benches and play equipment, as in StreetsFile.furniture. */ things: [string, number, number, number][]; /** Places of parked cars in the asphalt yards, as in StreetsFile.stalls. */ stalls: [number, number, number, number][]; /** White lines of car parks and ball courts: x, z of both ends. */ lines: [number, number, number, number][];
