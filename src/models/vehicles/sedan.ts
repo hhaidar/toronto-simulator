@@ -57,7 +57,7 @@ function nose(b: Body, p: Patch, side: Side): void {
     // corner pockets: a deep upright slot that leads the air round the wheel, with a slim fog lamp across its foot
     p.region({ poly: F([[0.7, 0.3], [0.79, 0.312], [0.842, 0.35], [0.852, 0.46], [0.852, 0.55], [0.835, 0.562], [0.81, 0.5], [0.78, 0.41], [0.71, 0.365]]), mat: VM.trim, inset: 0.034, wall: VM.gloss });
     p.region({ poly: F([[0.722, 0.32], [0.785, 0.33], [0.8, 0.345], [0.785, 0.356], [0.722, 0.346]]), mat: VM.lens, inset: 0.02, wall: VM.gap });
-  }
+  } else if (b.lod === 1) p.region({ poly: F([[0.71, 0.305], [0.835, 0.335], [0.848, 0.55], [0.765, 0.39]]), mat: VM.trim });
   // headlamp: swept band wrapping the corner
   const u0 = s.ux(0.505, 0.72), u1 = s.uz(-1.76, 0.82);
   const at = lamp(b, p, side, {
@@ -72,7 +72,7 @@ function nose(b: Body, p: Patch, side: Side): void {
 function tail(b: Body, p: Patch, side: Side): void {
   const { lod, s } = b, near = lod === 0, R = (l: V2[]) => b.rear(l), cy = (u: number) => b.crestU(u);
   if (near) brim(b, p, false, true, 0.72, [0.02]);
-  rounds(b, p, true, 1.8, near ? [0.448, 0.54, 0.56, 0.698, 0.722, 0.752] : [0.7, 0.75]);
+  rounds(b, p, true, 1.8, near ? [0.448, 0.54, 0.56, 0.698, 0.722, 0.752] : b.paint === VM.paint ? [0.7, 0.75] : [0.725]);
   if (near) {
     // black lower valance, set back a little, with a finned diffuser, corner slots, reflectors, exhaust finishers
     p.region({ poly: R([[0.84, 0.1], [0.835, 0.3], [0.76, 0.335], [0.66, 0.43], [0.3, 0.436], [-0.08, 0.436], [-0.08, 0.1]]), mat: VM.trim, inset: 0.012, wall: VM.gap });
@@ -127,7 +127,7 @@ export const sedan = (lod: number): Geo => saloon(lod).g;
 
 /** City cab: orange with green hood and boot lid, as the local fleets wear it, and a lit sign on the roof. */
 const TAXI_LOOK: Look = {
-  ...SEDAN_LOOK, paint: { body: VM.orange, hood: VM.teal, trunk: VM.teal }, window: { ...SEDAN_LOOK.window!, trim: VM.gloss }, pitch: 0.3, pitchTop: 0.3, upper: 0.08, rows: [0.1, 0.4, 0.75],
+  ...SEDAN_LOOK, paint: { body: VM.orange, hood: VM.teal, trunk: VM.teal }, window: { ...SEDAN_LOOK.window!, trim: VM.gloss }, spare: true, span: 0.3, pitch: 0.42, pitchTop: 0.42, upper: 0.08, rows: [0.1, 0.4, 0.75],
   belt(b, p, side) {
     SEDAN_LOOK.belt!(b, p, side);
     if (b.lod) return;
