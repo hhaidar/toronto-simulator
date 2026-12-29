@@ -76,7 +76,7 @@ function nose(b: Body, p: Patch, side: Side, plain = false): void {
 function tail(b: Body, p: Patch, side: Side, plain = false): void {
   const { lod, s } = b, near = lod === 0, R = (l: V2[]) => b.rear(l);
   if (lod < 2) skirt(b, p, s.uz(1.7, 0.4), s.uEnd + 0.06, (u) => 0.46 + 0.092 * ramp(s.uEnd - 1.02, s.uEnd - 0.72, u));
-  if (lod < 2) { rounds(b, p, true, 1.74, near ? [0.585, 0.732, 0.752, 0.785] : plain ? [] : [0.735, 0.785]); for (const y of near ? [1.045, 1.07, 1.515, 1.55, 1.6] : plain ? [1.58] : [1.515, 1.58]) p.line(R([[-0.08, y], [0.25, y - 0.002], [0.5, y - 0.01]])); }
+  if (lod < 2) { rounds(b, p, true, 1.74, near ? [0.585, 0.732, 0.752, 0.785] : plain ? [] : [0.735, 0.785]); for (const y of near ? [1.045, 1.07] : plain ? [1.58] : [1.58]) p.line(R([[-0.08, y], [0.25, y - 0.002], [0.5, y - 0.01]])); if (near || !plain) rounds(b, p, true, 1.93, near ? [1.515, 1.55, 1.6] : [1.515]); }
   // tailgate glass under the spoiler
   const g: V2[] = [[-0.08, 1.212], [0.4, 1.21], [0.64, 1.222], [0.665, 1.26], [0.6, 1.46], [0.56, 1.496], [0.3, 1.503], [-0.08, 1.505]];
   if (near) { p.region({ poly: R(g), mat: VM.gloss }); p.region({ poly: R([[-0.08, 1.232], [0.4, 1.23], [0.61, 1.242], [0.63, 1.27], [0.575, 1.445], [0.54, 1.472], [0.3, 1.48], [-0.08, 1.482]]), mat: VM.glass }); }

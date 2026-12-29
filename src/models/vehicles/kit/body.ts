@@ -472,7 +472,7 @@ function over(k: Look, b: Body, g: Geo, side: Side): void {
   // the roof panel in clean strips along the car: left to themselves the triangles reach from its edge far across, and the crown shows them in every reflection
   if (near && !k.rim) for (const q of [0.54, 0.8]) p.line(cols.filter((z) => z > f + 0.04 && z < (r ?? zb - 0.12) - 0.04).map((z) => [b.crestX(z) * q, z] as V2));
   if (k.ditch && near) {
-    const z1 = r !== undefined ? r - 0.02 : zb - 0.03, n = 9;
+    let z1 = r !== undefined ? r - 0.02 : zb - 0.03; const n = 9; while (r === undefined && z1 > 0.5 && b.crestX(z1 - 0.04) - b.crestX(z1) > 0.011) z1 -= 0.02; // (where the edge of the roof turns inwards, the joint ends)
     p.region({ poly: ribbon(Array.from({ length: n + 1 }, (_, i) => { const z = mix(f + 0.02, z1, i / n); return [b.crestX(z) - (sc?.pillar ?? 0.06) * 0.86, z] as V2; }), 0.012), mat: VM.trim });
   }
   k.over?.(b, p, side);
