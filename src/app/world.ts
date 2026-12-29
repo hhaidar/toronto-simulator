@@ -82,6 +82,7 @@ import { FarTraffic } from '../world/fartraffic.ts';
 import type { Far } from '../sim/far.ts';
 import type { Parked } from '../sim/parked.ts';
 import type { Berths } from '../sim/berths.ts';
+import type { Traffic } from '../sim/traffic.ts';
 import type { Takeover } from '../sim/takeover.ts';
 import { Fleet, umbrellaModel, Umbrellas } from './living.ts';
 import { Riders } from './riders.ts';
@@ -386,7 +387,7 @@ export class World {
   /** Everybody who drives beyond the streets around the camera. */ farTraffic: FarTraffic | null = null;
   /** Where the street is dug up, see app/works.ts. */ private works: WorksView | null = null;
   private visits!: Visits; private wintry!: Seasonal; fair: Fair | null = null; private flags: Flags | null = null; private farTrees: FarTrees | null = null; private leafFall: LeafFall | null = null; private trucks: Trucks | null = null; private stands: Stands | null = null; private serving: Serving | null = null; private parcels: Parcels | null = null; private luggage: Luggage | null = null; private groceries: Groceries | null = null; /** Those who look up at the board of the station. */ private readonly readers = new Uint32Array(8); private litter: Litter | null = null; private spare: Spare | null = null; private tickets: Tickets | null = null; chopper: NewsChopper | null = null; private doorways: Doorways | null = null; private pastimes: Pastimes | null = null;
-  /** Animals and plants, see app/nature.ts. */ nature!: Nature; /** The bin with the raccoon, and what makes its eyes shine. */ private den: DenView | null = null; private busking: BuskerThings | null = null; private shine!: Shine;
+  /** Animals and plants, see app/nature.ts. */ nature!: Nature; /** The bin with the raccoon, and what makes its eyes shine. */ private den: DenView | null = null; private busking: BuskerThings | null = null; shine!: Shine;
   /** What runs below the street, see app/metro.ts. */ metro: Metro | null = null;
   private signalTimer = 0; private night = 0; /** Rare encounters, see world/encounters.ts. */ encounters: Encounters | null = null;
 
@@ -443,7 +444,7 @@ export class World {
 /** The part of CitySim the world uses. */
 export interface SimLike {
   /** Does nobody see that place? From `near` metres on, from `far` in any case. */ readonly ctx: { hidden(x: number, z: number, near: number, far: number): boolean };
-  /** Traffic beyond the streets around the camera. */ readonly far?: Far; /** Who is parked. */ readonly parked: Pick<Parked, 'count' | 'x' | 'z' | 'yaw' | 'type' | 'bar' | 'n' | 'shown'>; /** What the visitor drives. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Pick<Takeover, 'solid' | 'can' | 'hail' | 'calls' | 'loosen' | 'forget'>; relieve(id: number): Own | null; /** The visitor has just bumped into this one. */ offend(id: number): void;
+  /** Traffic beyond the streets around the camera. */ readonly far?: Far; /** And on them. */ readonly traffic: Pick<Traffic, 'going'>; /** Who is parked. */ readonly parked: Pick<Parked, 'count' | 'x' | 'z' | 'yaw' | 'type' | 'bar' | 'n' | 'shown'>; /** What the visitor drives. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Pick<Takeover, 'solid' | 'can' | 'hail' | 'calls' | 'loosen' | 'forget'>; relieve(id: number): Own | null; /** The visitor has just bumped into this one. */ offend(id: number): void;
   prepare(cam: { x: number; y: number; z: number; yaw: number; pitch: number }, env: EnvState): Promise<void>;
   readonly vehicles: VehicleState; readonly peds: PedState; readonly events: { kind: string; x: number; z: number }[];
   signalAt(node: number, edge: number): 0 | 1 | 2 | 3; walkAt(node: number, edge: number): 0 | 1 | 2;

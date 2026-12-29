@@ -66,6 +66,8 @@ export class Player {
     this.vx = this.vz = this.vy = 0; this.feet = there > -Infinity ? there : this.col.floor(x, z, Math.max(0, this.col.ground(x, z)), STEP); /* where the pavement is open: the floor down there */ this.air = this.inside = false; this.y = this.feet; this.on = this.up = null; this.mx = this.mz = this.lost = 0;
   }
 
+  /** Looks there at once, from where one is. */
+  look(yaw: number, pitch: number): void { this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; }
   /** Put the walker somewhere exact; they go on looking where they look. */
   set(x: number, feet: number, z: number): void { this.x = x; this.y = this.feet = feet; this.z = z; this.vx = this.vy = this.vz = this.mx = this.mz = 0; this.on = this.up = null; this.air = this.inside = false; }
   /** Moves the walker a little, also inside a vehicle. */

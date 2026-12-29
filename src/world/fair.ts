@@ -59,7 +59,7 @@ function wall(solid: readonly Solid[]): Relief {
 interface Run { m: Mover; x: number; y: number; z: number; yaw: number; first: number[]; count: number[] }
 
 export class Fair {
-  private things: Objects | null = null; private state: 0 | 1 | 2 = 0; private up = false; private open = true; private view: PedState | null = null; private hour = 12;
+  private things: Objects | null = null; private state: 0 | 1 | 2 = 0; private work: Promise<void> = Promise.resolve(); private up = false; private open = true; private view: PedState | null = null; private hour = 12;
   private readonly lamps: number[][] = []; private near: number[][] = []; private from = [1e9, 1e9]; private still: Stander[] = []; private lanes: Lane[] = []; private reach = PEOPLE; private readonly walls: [[number, number], [number, number]];
   /** What is carried or pushed: slot, lane, number of the group, place in the lane. */ private readonly gear: [slot: number, lane: Lane, g: number, k: number][] = []; private readonly spot: number[] = [0, 0, 0]; /** Groups who are here as people in this frame. */ private readonly here = new Set<number>();
   /** Groups in the distance: slot, lane or nobody's, number, place in the lane. */ private readonly far: [slot: number, lane: Lane | null, g: number, k: number][] = []; private turn = -1; private farAt = -1e9; private seenLast = true;
@@ -81,10 +81,12 @@ export class Fair {
 
   update(env: EnvState, cam: { x: number; y: number; z: number }, planes: Float32Array, lodScale: number, cascades: { x: number; z: number; r: number }[]): void {
     const up = fairStands(env), d = outside(cam.x, cam.z), last = env.day === FAIR_DAYS[1]; this.hour = env.hour; if (up !== this.up) { this.up = up; this.collider.stow(...this.walls, !up); const f = this.main.floats; for (const [slot, y] of this.stops()) { f[slot * 16 + 1] = f[slot * 16 + 5] = up ? -60 : y; this.main.poke(slot); } }
-    if (up && !this.state && d < BUILD) { this.state = 1; void this.build(); } const o = this.things; if (!o) return;
+    if (up && d < BUILD) void this.ready(); const o = this.things; if (!o) return;
     const open = env.hour >= 9.9 && env.hour < (last ? 21.2 : 24); if (open !== this.open) { this.open = open; const f = o.floats; for (let i = 0; i < this.slots; i++) { f[i * 16 + 14] = open ? 0.05 + 0.9 * pick(i * 0.37) : SHUT; o.poke(i); } }
     const seen = up && d < DRAW; if (!seen && !this.seenLast) return; this.seenLast = seen; if (seen && d < 620) this.move(env.time, cam); if (seen) { this.throng(env, cam); this.taken(env, cam); } o.update(seen ? cam : AWAY, planes, lodScale, cascades);
   }
+  /** Puts it up if it is not there yet; done when everything stands. Whoever comes on foot is slower than that, and whoever comes in one jump had better wait for it. */
+  ready(): Promise<void> { if (!this.state) { this.state = 1; this.work = this.build(); } return this.work; }
   /** The models come from a worker, one after the other, and join the list here a few at a time, so that nobody walking up to the fair notices. */
   private async build(): Promise<void> {
     const o = new Objects(this.device, this.r, this.w, this.tex), made = new Map<string, PackedGeo[]>(), t0 = (k: Kind | Mover): number[] => [LEAN ? k.lod * 0.7 : k.lod];

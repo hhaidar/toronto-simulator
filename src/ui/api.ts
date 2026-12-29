@@ -69,20 +69,22 @@ export interface HudState {
 }
 
 /** What the screen under the tilde key can put on the street. */
-export interface Ride { id: string; name: string; type: number; bike?: 'share' | 'ebike'; /** It comes in more than one colour. */ painted: boolean }
+export interface Ride { id: string; name: string; /** Short, for under a picture. */ label: string; type: number; bike?: 'share' | 'ebike'; /** It comes in more than one colour. */ painted: boolean }
+/** A colour to ask for: `any`, or one of ten; `look` is what a swatch of it looks like, as CSS. */ export interface Paint { id: string; look: string }
 /** One of the special events: a scene that a walk through the city meets once in a while, if at all. */
 export interface Show { id: string; name: string; text: string; where: string }
 /** How that went, in words for whoever asked. */
 export interface Said { ok: boolean; text: string }
 /** Behind the scenes of the city. Everything can be listed from the start, but nothing happens before the city stands. */
 export interface StageApi {
-  readonly rides: readonly Ride[]; readonly paints: readonly string[];
-  /** The colour that one of them really has when it is asked for in that one, as CSS; '' where chance decides, or its livery does. */ colour(ride: string, paint: string): string;
+  readonly rides: readonly Ride[]; readonly paints: readonly Paint[];
+  /** The colour in which one of them will really come when it is asked for in that one, as CSS; in `any` the one that chance has dealt already. '' before the city stands. */ colour(ride: string, paint: string): string;
   /** Puts one in front of the visitor, or with `drive` puts them at its wheel. */ ride(id: string, paint: string, drive: boolean): Said;
   /** How many of those stand about, without the one somebody drives. */ readonly out: number; clear(): Said;
+  /** How traffic goes around here right now: km/h on average, the share of those that stand, and how many there are. */ readonly flow: { kmh: number; still: number; cars: number };
   /** Those that can happen on this part of the map, on this device. */ readonly shows: readonly Show[];
   /** Goes to where it happens, at an hour and in weather for it, and lets it begin. */ show(id: string): Promise<Said>;
-  /** Name of the place that `back` leads to, or ''. */ readonly way: string; back(): Said;
+  /** Name of the place that `back` leads to, or ''. */ readonly way: string; back(): Said; /** The visit begins: whoever has just arrived has been nowhere else yet. */ begin(): void;
   /** The address of this spot, at this hour and in this weather. */ link(): string;
 }
 

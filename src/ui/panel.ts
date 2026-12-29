@@ -1,5 +1,5 @@
 /**
- * The menu, on one card that stands where the card of the map stands. At the top what one can do: walk, fly, take the tour, open the map, take a photo, hide the HUD, look up the controls.
+ * The menu, on one card that stands where the card of the map stands. At the top what one can do: walk, fly, take the tour, open the map, take a photo, hide the HUD, look up the controls, go behind the scenes.
  * Below it two pages: the time and the weather, and the settings. Every thing has one place. Before the walk only the two pages are there, beside the card that asks where to start.
  */
 import { DEVICE } from '../shared/device.ts';
@@ -10,12 +10,12 @@ import { made } from './made.ts';
 import { degrees, WEATHER_LABEL } from './format.ts';
 import { ICON, MODE_ICON, WEATHER_ICON } from './icons.ts';
 import { padSwitches } from './padhands.ts';
+import { field, group, pick, type Press, seg, shutter, toggle, walk } from './parts.ts';
 import { full } from './phone.ts';
 import { recall, remember } from './visit.ts';
 import { TimeBar } from './timebar.ts';
 
-export interface PanelActions { close(): void; map(): void; photo(): void; hide(): void; help(): void; mini(on: boolean): void; /** The small counter in the corner. */ fps(on: boolean): void; /** Walk, fly or go on tour: at once, the menu gets out of the way. */ move(m: MoveMode): void }
-/** What the menu wants to know about a key. A controller has no real ones. */ export type Press = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat'>;
+export interface PanelActions { close(): void; /** Behind the scenes, see stage.ts. */ stage(): void; map(): void; photo(): void; hide(): void; help(): void; mini(on: boolean): void; /** The small counter in the corner. */ fps(on: boolean): void; /** Walk, fly or go on tour: at once, the menu gets out of the way. */ move(m: MoveMode): void }
 /** The two pages, in this order. */ export type Page = 'world' | 'settings';
 const PAGES: readonly [Page, string][] = [['world', 'Time & weather'], ['settings', 'Settings']];
 
@@ -27,14 +27,7 @@ const QUALITY: readonly [QualityId, string, string][] = [['auto', 'Auto', 'As go
 const RAYS: readonly [RtFeature, string, string][] = [['reflections', 'Reflections', 'In glass, water and wet streets'], ['shadows', 'Shadows', 'Sharp shadows of the sun'], ['gi', 'Global illumination', 'Light that walls and streets throw back'], ['volumetrics', 'Sun rays', 'Beams of light in haze and fog']];
 /** Before and after the sunset, in hours: in between a colour chosen for the evening can be seen. */ const DUSK = [1, 0.7] as const;
 
-const seg = (label: string, kids: Node[], cls = '') => el('div', `th-seg ${cls}`, { role: 'group', 'aria-label': label }, ...kids);
-const pick = (label: string, fn: () => void, title: string | null = null, ...kids: Node[]) => { const b = el('button', '', { type: 'button', 'aria-pressed': 'false', title }, ...kids, label); b.addEventListener('click', fn); return b; };
-/** A setting with its name above it, and at the right what it says now. */ const field = (label: string, control: Node, now: Node | null = null) => el('div', 'th-field', null, el('div', 'th-label', null, el('span', '', null, label), now), control);
 const MANY: readonly ['people' | 'vehicles', string][] = [['people', 'People'], ['vehicles', 'Vehicles']];
-/** Settings that belong together. */ const group = (label: string, ...kids: Node[]) => el('section', 'th-group', { role: 'group', 'aria-label': label }, el('h2', '', null, label), ...kids);
-function toggle(label: string, fn: (on: boolean) => void, note = ''): HTMLButtonElement {
-  const b = el('button', 'th-switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label }, el('span', '', null, label, note ? el('small', '', null, note) : null), el('i')); b.addEventListener('click', () => fn(b.getAttribute('aria-checked') !== 'true')); return b;
-}
 
 function motionControls(gyro: HudState['touch']['gyro']) {
   const notes = {
@@ -88,8 +81,9 @@ export class Panel {
     // what one can do
     this.modes = MODES.map(([m, t, k, long]) => { const b = pick(t, () => act.move(m), k ? `${long} (${k})` : long, svg(MODE_ICON[m])); if (k) b.setAttribute('aria-keyshortcuts', k); return b; });
     const tile = (k: string, t: string, fn: () => void, icon: string, touch = '') => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon, touch && 'k-keys'), touch && svg(touch, 'k-touch'), el('span', '', null, t), el('kbd', 'k-keys', { 'aria-hidden': 'true' }, k)); b.addEventListener('click', fn); return b; };
-    const shut = el('button', 'th-plain th-shut', { type: 'button', 'aria-keyshortcuts': 'Tab' }, 'Close', el('kbd', 'k-keys', { 'aria-hidden': 'true' }, 'Tab')); shut.addEventListener('click', () => act.close());
-    const quick = el('div', 'th-quick', null, seg('Getting around', this.modes, 'th-modes'), el('div', 'th-acts', null, tile('M', 'Map', () => act.map(), ICON.map), tile('P', 'Photo', () => act.photo(), ICON.photo), tile('H', 'Hide HUD', () => act.hide(), ICON.hide), tile('?', 'Controls', () => act.help(), ICON.keys, ICON.stick)));
+    const shut = shutter('Tab', () => act.close());
+    const wings = el('button', 'th-to-stage', { type: 'button', 'aria-keyshortcuts': '~' }, svg(ICON.stage), el('span', '', null, el('b', '', null, 'Backstage'), el('small', '', null, 'Vehicles, events, gridlock')), el('kbd', 'k-keys', { 'aria-hidden': 'true' }, '~')); wings.addEventListener('click', () => act.stage());
+    const quick = el('div', 'th-quick', null, seg('Getting around', this.modes, 'th-modes'), el('div', 'th-acts', null, tile('M', 'Map', () => act.map(), ICON.map), tile('P', 'Photo', () => act.photo(), ICON.photo), tile('H', 'Hide HUD', () => act.hide(), ICON.hide), tile('?', 'Controls', () => act.help(), ICON.keys, ICON.stick)), wings);
 
     // time and weather
     this.time = new TimeBar(api);
@@ -151,18 +145,10 @@ export class Panel {
 
   /** Arrow keys walk between the controls by where they are on the screen; Space presses. Returns true when a control used the key. */
   key(e: Press): boolean {
-    const a = document.activeElement as HTMLElement | null, dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    const a = document.activeElement, dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (a === this.time.slider && this.time.key(e)) return true;
     if (a === this.volume && dx) { this.api.setVolume(Math.max(0, Math.min(1, this.api.state.volume + dx * 0.05))); this.stale = true; return true; }
     const j = dx ? this.crowd.findIndex((c) => c === a) : -1; if (j >= 0) { const [k] = MANY[j]!, C = this.api.state.crowd; this.api.setCrowd(k, Math.max(0, Math.min(C.most, C[k] + dx * 0.1))); this.stale = true; return true; }
-    if (e.key === ' ' && a instanceof HTMLButtonElement && this.root.contains(a)) { if (!e.repeat) a.click(); return true; }
-    if (!dx && !dy) return false; if (!a || !this.root.contains(a)) { this.first(); return true; }
-    const from = a.getBoundingClientRect(), slider = a === this.time.slider, fx = slider ? this.time.x : from.left + from.width / 2, fy = from.top + from.height / 2; let best: HTMLElement | null = null, cost = Infinity;
-    for (const c of this.root.querySelectorAll<HTMLElement>('button,input')) {
-      if (c === a || c.closest('[inert]')) continue; const r = c.getBoundingClientRect(); if (!r.width) continue;
-      const X = c === this.time.slider ? this.time.x : Math.max(r.left, Math.min(r.right, fx)), Y = r.top + r.height / 2, ahead = dx ? (dx > 0 ? r.left - from.right : from.left - r.right) + 2 : dy * (Y - fy), side = dx ? Math.abs(Y - fy) : Math.abs(X - fx);
-      if (ahead <= (dx ? -2 : 6) || (dx && side > Math.max(r.height, from.height) * 0.75)) continue; const k = ahead + side * (dx ? 3.2 : 0.6); if (k < cost) { cost = k; best = c; }
-    }
-    best?.focus(); best?.scrollIntoView({ block: 'nearest' }); return true;
+    return walk(this.root, e, () => this.first(), (c) => (c === this.time.slider ? this.time.x : null));
   }
 }

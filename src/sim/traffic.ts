@@ -862,6 +862,11 @@ export class Traffic {
     const c = this.ctx; if (this.tram[v]! >= 0) { if (c.clock > this.hooted) this.hoot(v); return; } if (this.sore[v]! > 0 && c.clock - this.hurt[v]! < 3.5) { this.sore[v] = Math.max(this.sore[v]!, 8); return; }
     this.sore[v] = 11 + 15 * (1 - this.care[v]!); this.hurt[v] = c.clock; this.rage[v] = 0; if (this.type[v] === VT.Cyclist) { c.ring(this.x[v]!, this.z[v]!, 0); return; } this.honks[v] = 2 + ((this.id[v]! >>> 3) % 3); this.horn[v] = c.clock + 0.12 + 0.3 * this.care[v]!;
   }
+  /** How traffic goes within `r` metres of a place, streetcars and bikes left out: km/h on average, the share of those that stand, and how many there are. */
+  going(x: number, z: number, r: number): { kmh: number; still: number; cars: number } {
+    let sum = 0, still = 0, cars = 0; for (let v = 0; v < this.hi; v++) { if (!this.alive[v] || this.tram[v]! >= 0 || this.type[v] === VT.Cyclist || Math.hypot(this.fx[v]! - x, this.fz[v]! - z) > r) continue; cars++; sum += this.vel[v]!; if (this.vel[v]! < 0.3) still++; }
+    return cars ? { kmh: (sum / cars) * 3.6, still: still / cars, cars } : { kmh: 0, still: 0, cars: 0 };
+  }
   /** Headlights that flash: three times, right after it happened. */ flashes(v: number): boolean { if (this.sore[v]! <= 0 || this.type[v] === VT.Cyclist) return false; const t = this.ctx.clock - this.hurt[v]! - 0.25; return t > 0 && t < 1.05 && (t / 0.35) % 1 < 0.5; }
   /** Who still resents them: a burst of honks now and then while they are in front. */
   private sulk(v: number, dt: number): void {

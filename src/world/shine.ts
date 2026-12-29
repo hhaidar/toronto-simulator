@@ -10,6 +10,16 @@ export class Shine {
   /** Once per frame, before `at`. */
   set(cars: Float32Array, count: number, night: number): void { this.cars = cars; this.count = count; this.night = night; }
 
+  /** How bright the lamps of the street make a place, whichever way it faces. */
+  lit(x: number, y: number, z: number): number {
+    const L = this.lamps, i = Math.floor(x / CELL), j = Math.floor(z / CELL); let sum = 0;
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const k of this.cells.get(a * 4096 + b) ?? []) {
+      const o = k * WORDS, dx = L[o]! - x, dy = L[o + 1]! - y, dz = L[o + 2]! - z, r = L[o + 3]!, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r * r) continue; const w = 1 - (d2 / (r * r)) ** 2, cone = L[o + 7]!; let e = ((w * w) / (d2 + 0.6)) * (0.35 * L[o + 4]! + 0.55 * L[o + 5]! + 0.1 * L[o + 6]!);
+      if (cone > -0.99) { const t = Math.min(1, Math.max(0, (-(dx * L[o + 8]! + dy * L[o + 9]! + dz * L[o + 10]!) / (Math.sqrt(d2) + 1e-4) - cone) / 0.35)); e *= t * t * (3 - 2 * t); } sum += e;
+    }
+    return sum / Math.PI;
+  }
+
   /** For eyes at a place that look along (fx, fz), seen by the camera. */
   at(x: number, y: number, z: number, fx: number, fz: number, cam: { x: number; y: number; z: number }): number {
     const vx = cam.x - x, vy = cam.y - y, vz = cam.z - z, d = Math.hypot(vx, vy, vz); if (this.night < 0.03 || d > 45 || d < 0.01) return 0;

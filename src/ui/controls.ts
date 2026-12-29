@@ -9,13 +9,13 @@ type Line = [keys: string[], what: string];
 /** Only where there is one. */ const LIFT = 'Take the elevator, when you stand at one';
 const KEYS: [string, Line[]][] = [
   ['Moving', [[['W', 'A', 'S', 'D'], 'Walk. The arrow keys do the same'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Space'], 'Jump, or climb a car, a bench, a planter'], [['F'], 'Fly, and land again'], [['E', 'Q'], 'Up and down while flying'], [['E'], LIFT], [['T'], 'Take the tour, or leave it']]],
-  ['The city', [[['M'], 'Map of the city, to see where you are or go elsewhere'], [['/'], 'Search the map'], [['1', '–', '9'], 'Straight to a well-known place'], [['Tab'], 'Menu: time, weather and settings'], [['[', ']'], 'Earlier, later. Hold to keep going'], [['R'], 'More rain, or snow in winter']]],
+  ['The city', [[['M'], 'Map of the city, to see where you are or go elsewhere'], [['/'], 'Search the map'], [['1', '–', '9'], 'Straight to a well-known place'], [['Tab'], 'Menu: time, weather and settings'], [['~'], 'Backstage: vehicles, special events, gridlock'], [['[', ']'], 'Earlier, later. Hold to keep going'], [['R'], 'More rain, or snow in winter']]],
   ['The screen', [[['P'], 'Take a photo'], [['H'], 'Hide the HUD, or bring it back'], [['Esc'], 'Let go of the mouse, or close what is open'], [['?'], 'This list']]],
 ];
 const TOUCH: [string, [icon: string, what: string][]][] = [
   ['Moving', [[ICON.stick, 'The stick at the bottom left walks. Push it past the rim to run'], [ICON.look, 'Drag anywhere else to look around. A flick turns further'], [ICON.jump, 'Jump'], [ICON.climb, 'Turns blue when there is something to climb: a car, a bench, a planter'], [ICON.leap, 'Get down again'], [ICON.lift, LIFT]]],
   ['Gyroscope', [[ICON.look, 'Turn on Gyroscope in Settings to look around by moving your phone. Tilt it like a steering wheel to steer'], [ICON.recenter, 'Level the view or set the steering straight']]],
-  ['The city', [[ICON.map, 'Tap the compass for the map of the whole city, and go anywhere'], [ICON.pinch, 'Two fingers zoom the map'], [ICON.menu, 'Time, weather and settings'], [MODE_ICON.fly, 'Fly, from the menu. Two arrows go up and down'], [MODE_ICON.tour, 'Lean back and take the tour, from the menu']]],
+  ['The city', [[ICON.map, 'Tap the compass for the map of the whole city, and go anywhere'], [ICON.pinch, 'Two fingers zoom the map'], [ICON.menu, 'Time, weather and settings'], [ICON.stage, 'Backstage, from the menu: vehicles, special events, gridlock'], [MODE_ICON.fly, 'Fly, from the menu. Two arrows go up and down'], [MODE_ICON.tour, 'Lean back and take the tour, from the menu']]],
 ];
 /** Only a page on the home screen of an iPhone gets rid of the bars of the browser. */
 const HOME = 'On an iPhone, Share and then Add to Home Screen gives the city the whole screen.';

@@ -2,12 +2,12 @@
  * The interface over the city. Before the walk it is one screen: the plan of the city with a card on it that asks where to begin (atlas.ts). It needs no engine and
  * stands there at once; `openStart` puts it up, `createHud` joins it to the running city. During the walk there are two objects made of the same enamel, with the same distance to
  * the edges and one lower edge: a street SIGN that says where and when you are, and a small MAP. Whatever is asked for comes on top of them: the map (M), the menu with the time, the
- * weather and the settings (Tab), the list of controls (?). They are eggshell by day and sign-blue by night, and get out of the way as soon as nothing is changing.
+ * weather and the settings (Tab), what goes on behind the scenes (~, stage.ts), the list of controls (?). They are eggshell by day and sign-blue by night, and get out of the way as soon as nothing is changing.
  *
  * Fingers get smaller things in the four corners instead: thumbs.ts and compass.ts.
  * With a controller in use a strip at the bottom shows its buttons; see padhands.ts, which works everything through `remote`.
  *
- * Keys: every shortcut lives here (Tab Esc M H P ? / F T R [ ] 1-9). Movement (W A S D, arrows, Shift, Space, E, Q) belongs to the app
+ * Keys: every shortcut lives here (Tab ~ Esc M H P ? / F T R [ ] 1-9). Movement (W A S D, arrows, Shift, Space, E, Q) belongs to the app
  * and is never held back: no event is ever stopped. When a focused control has used an arrow or Space, the event
  * still arrives, with `defaultPrevented` set, so the app can choose to ignore it.
  */
@@ -29,11 +29,13 @@ import type { Target } from './gazetteer.ts';
 import css from './hud.css' with { type: 'text' };
 import { ICON } from './icons.ts';
 import { PadHands, type PadHooks } from './padhands.ts';
-import { Panel, type Page, type Press } from './panel.ts';
+import { Panel, type Page } from './panel.ts';
+import type { Press } from './parts.ts';
 import { fetchParks } from './parks.ts';
 import { answerBack, buzz, full, fullAtOnce, stayAwake } from './phone.ts';
 import { pocketNotice } from './pocket.ts';
 import { Sign } from './sign.ts';
+import { Stage } from './stage.ts';
 import { failedPage, unsupportedPage } from './start.ts';
 import { Thumbs } from './thumbs.ts';
 import { keepVisit, recall, remember } from './visit.ts';
@@ -41,7 +43,7 @@ import { keepVisit, recall, remember } from './visit.ts';
 export type { HudMapData } from './citymap.ts';
 export interface Hud { /** Call once per rendered frame. */ frame(): void; /** Nothing without WebGPU. */ readonly remote: Remote | null }
 
-/** What lies over the street: nothing, the menu, the map, the list of controls. */ export type Over = 'none' | 'panel' | 'map' | 'help';
+/** What lies over the street: nothing, the menu, what is behind the scenes, the map, the list of controls. */ export type Over = 'none' | 'panel' | 'stage' | 'map' | 'help';
 /** The whole interface for whoever has no keys, no mouse and no fingers on it: a game controller. The names stay, whatever becomes of the rest; padhands.ts needs those of `PadHooks`. */
 export interface Remote extends PadHooks {
   /** What is open, whether the walk has begun, whether the HUD is hidden. */ now(): { over: Over; inside: boolean; hidden: boolean };
@@ -111,7 +113,7 @@ class Interface implements Hud {
   private readonly gauge = new Gauge(); private readonly dial = new Dial(); /** What fingers get instead of the two. */ private readonly compass = new Compass(() => this.go('map'));
   readonly atlas: Atlas;
   private readonly controls: Controls;
-  private panel!: Panel;
+  private panel!: Panel; private stage!: Stage; /** To be said on the street as soon as it is free again. */ private due = '';
   private thumbs!: Thumbs; private pads!: PadHands;
   /** What stands on the picture, and what comes over it. */ private readonly street = el('div', 'th-layer-street'); private readonly upper = el('div', 'th-layer-upper');
   /** The note about the end of the map has been shown. */ private atEdge = false;
@@ -152,9 +154,10 @@ class Interface implements Hud {
   /** From here on there is a city to talk to. */
   connect(api: SimApi): void {
     this.api = api; const { signal } = this.off, on = { signal }, back = () => this.go('none');
-    this.panel = new Panel(api, { close: back, map: () => this.go('map'), photo: () => { this.go('none'); api.setPhoto(true); }, hide: () => { this.go('none'); this.hide(true); }, help: () => this.go('help'), mini: (v) => this.setMini(v), fps: (v) => { this.fCount.set(v); this.panel.setCount(v); remember('to.fps', v ? '1' : '0'); }, move: (m) => { this.go('none', m !== 'tour'); if (m !== api.state.mode) api.setMode(m); } });
+    this.stage = new Stage(api, { close: back, leave: (t) => { this.go('none'); this.due = t; }, tell: (t) => { this.due = t; }, map: () => this.go('map'), sky: () => this.go('panel', true, 'world'), travel: (to) => { if ('stand' in to) this.travel(to); else if (api.places.includes(to)) this.travel(to.id); else api.cross(to.sheet!, to); }, names: this.atlas });
+    this.panel = new Panel(api, { close: back, stage: () => this.go('stage'), map: () => this.go('map'), photo: () => { this.go('none'); api.setPhoto(true); }, hide: () => { this.go('none'); this.hide(true); }, help: () => this.go('help'), mini: (v) => this.setMini(v), fps: (v) => { this.fCount.set(v); this.panel.setCount(v); remember('to.fps', v ? '1' : '0'); }, move: (m) => { this.go('none', m !== 'tour'); if (m !== api.state.mode) api.setMode(m); } });
     this.thumbs = new Thumbs(api, { menu: () => { if (this.fHidden.value) this.hide(false); this.go(this.over === 'none' ? 'panel' : 'none'); }, shoot: () => this.shoot() });
-    const scrim = el('div', 'th-scrim'); scrim.addEventListener('click', back); this.street.insertBefore(this.thumbs.root, this.bar); this.upper.append(scrim, this.panel.root); this.host.insertBefore(this.thumbs.menu, this.tell); this.panel.setMini(this.mini); this.panel.setCount(this.fCount.value);
+    const scrim = el('div', 'th-scrim'); scrim.addEventListener('click', back); this.street.insertBefore(this.thumbs.root, this.bar); this.upper.append(scrim, this.panel.root, this.stage.root); this.host.insertBefore(this.thumbs.menu, this.tell); this.panel.setMini(this.mini); this.panel.setCount(this.fCount.value);
     this.pads = new PadHands(this.host, api, this.remote);
     // for a mouse that is free the small map is the way to the large one, and the sign with the hour and the weather the way to changing them
     this.dial.root.addEventListener('click', () => this.go('map')); this.sign.root.addEventListener('click', () => this.go('panel', true, 'world'));
@@ -191,7 +194,7 @@ class Interface implements Hud {
       if (this.fNight.value ? env.night < 0.42 : env.night > 0.58) this.night(!this.fNight.value); if (this.over === 'map') this.atlas.frame(dt, s, false);
     }
     if (this.sweep && now - this.sweepAt > 260) this.api.setHour((env.hour + this.sweep * dt * 2.6 + 24) % 24);
-    this.watch(s, now, dt);
+    this.watch(s, now, dt); if (this.due && this.over === 'none') { this.say(this.due, now, 1800 + this.due.length * 45); this.due = ''; }
     const visible = this.inside && !this.photo && !this.fHidden.value, street = visible && this.over === 'none';
     s.touch.gyro.play(touch && this.inside && !this.photo && this.over === 'none' ? s.mode : null);
     this.gauge.frame(s, dt, street); if (visible) {
@@ -201,7 +204,7 @@ class Interface implements Hud {
       if (this.fCount.value && now > this.ratedAt) { this.ratedAt = now + 500; this.rate.set(String(Math.round(s.fps))); }
     }
     if (touch && this.inside) { this.thumbs.frame(s, dt); this.stay(); }
-    if (this.over === 'panel') this.panel.frame(s, now);
+    if (this.over === 'panel') this.panel.frame(s, now); else if (this.over === 'stage') this.stage.frame(s, now);
     // a mouse that is free finds buttons at the top; the first moments show them too, with their keys. And after a moment a word on how to look around again
     const bare = this.bare, loose = street && !s.locked && !bare; this.fLoose.set(loose || (street && !bare && now - this.enteredAt < 9000));
     if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (!s.prompt && now - this.freeSince > 700 && now > this.hintUntil) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
@@ -235,7 +238,7 @@ class Interface implements Hud {
     // someone turned the clock without the panel: say what time it is now
     if (this.hour >= 0) {
       let d = Math.abs(env.hour - this.hour - (s.clockRate * dt) / 3600); if (d > 12) d = 24 - d;
-      if (d > 0.02 + s.clockRate * 0.00008 && this.inside && now - this.enteredAt > 1500) { this.wake(now); if (this.over === 'none') { this.write(clockText(m)); this.hintUntil = now + 1500; } }
+      if (d > 0.02 + s.clockRate * 0.00008 && this.inside && now - this.enteredAt > 1500) { this.wake(now); if (this.over === 'none' && !this.stage.coming && !this.due) { this.write(clockText(m)); this.hintUntil = now + 1500; } }
     }
     this.hour = env.hour;
     if (s.mode !== this.mode) {
@@ -279,17 +282,17 @@ class Interface implements Hud {
     if (this.inside) return; if (this.over !== 'none') this.go('none');
     this.inside = this.resized = true; this.enteredAt = this.freeSince = performance.now(); // (what fingers use has a size from now on)
     this.fIn.set(true); this.bar.inert = false; this.atlas.leave(); this.wake(this.enteredAt, LINGER + 2500); this.walks(this.api.state);
-    if (!already) this.api.enter(); if (this.fTouch.value && fullAtOnce()) full.set(true);
+    this.api.stage.begin(); if (!already) this.api.enter(); if (this.fTouch.value && fullAtOnce()) full.set(true);
     (document.activeElement as HTMLElement | null)?.blur(); for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', '#0b0f14');
   }
 
   private go(next: Over, lock = true, page?: Page): void {
-    if (!this.inside && next === 'map') next = 'none'; // it is there already
+    if (!this.inside && (next === 'map' || next === 'stage')) next = 'none'; // the one is there already, and for the other there has to be a city
     const prev = this.over; if (prev === next && next === 'panel' && page) this.panel.turn(page); if (prev === next || (!this.joined && next === 'panel')) return;
     this.over = next; this.openedAt = performance.now();
     if (prev === 'none' && document.pointerLockElement) document.exitPointerLock();
     this.controls.show(next === 'help', this.fTouch.value ? 1 : this.bare ? 2 : 0); this.fOver.set(next !== 'none'); this.host.dataset.over = next; this.bar.inert = next !== 'none' || !this.inside; if (!this.joined) return;
-    this.panel.show(next === 'panel', page); if (this.inside) { this.atlas.show(next === 'map'); this.thumbs.opened(next !== 'none'); }
+    if (next !== 'panel') this.panel.show(false); this.stage.show(next === 'stage'); if (next === 'panel') this.panel.show(true, page); /* what closes gives the focus back before anything takes it */ if (this.inside) { this.atlas.show(next === 'map'); this.thumbs.opened(next !== 'none'); }
     if (next === 'none' && this.inside) {
       (document.activeElement as HTMLElement | null)?.blur();
       this.freeSince = this.openedAt; this.wake(this.openedAt, 3500);
@@ -311,8 +314,8 @@ class Interface implements Hud {
   // --- for a controller ---------------------------------------------------------------------------------------------
   readonly remote: Remote = {
     now: () => ({ over: this.over, inside: this.inside, hidden: this.fHidden.value }), go: (to, page) => this.go(to, true, page), press: (key) => this.key(new KeyboardEvent('keydown', { key })),
-    key: (e) => { const o = this.over, a = e.key === 'Enter' ? { key: ' ', shiftKey: e.shiftKey, repeat: e.repeat } : e; if (o === 'panel') return this.panel.key(a); if (o === 'map' || (!this.inside && o === 'none')) return this.atlas.key(new KeyboardEvent('keydown', { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat })); return false; },
-    walk: (key) => { if (this.over === 'panel') this.panel.key({ key, shiftKey: false, repeat: false }); }, page: (d) => { if (this.over === 'panel') this.panel.page(d); }, enter: () => { if (!this.inside) this.atlas.begin(); },
+    key: (e) => { const o = this.over, a = e.key === 'Enter' ? { key: ' ', shiftKey: e.shiftKey, repeat: e.repeat } : e; if (o === 'panel') return this.panel.key(a); if (o === 'stage') return this.stage.key(a); if (o === 'map' || (!this.inside && o === 'none')) return this.atlas.key(new KeyboardEvent('keydown', { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat })); return false; },
+    walk: (key) => { const e = { key, shiftKey: false, repeat: false }; if (this.over === 'panel') this.panel.key(e); else if (this.over === 'stage') this.stage.key(e); }, page: (d) => { if (this.over === 'panel') this.panel.page(d); else if (this.over === 'stage') this.stage.page(d); }, enter: () => { if (!this.inside) this.atlas.begin(); },
     map: { move: (dx, dy, k) => this.atlas.hand.move(dx, dy, k), aim: () => this.atlas.hand.aim(), press: () => this.atlas.hand.press(), step: (d) => this.atlas.hand.step(d), any: () => this.atlas.hand.any() }, set: () => this.atlas.set,
     photo: (on) => { if (!this.inside || on === this.photo) return; if (on) this.go('none', false); this.api.setPhoto(on); }, shoot: () => { if (this.photo) this.shoot(); }, hide: (on) => { if (on) this.go('none'); this.hide(on); },
     sheet: { step: (d) => this.controls.hand.step(d), scroll: (dy) => this.controls.hand.scroll(dy) },
@@ -321,26 +324,27 @@ class Interface implements Hud {
 
   // --- keys ---------------------------------------------------------------------------------------------------------
   private key(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.metaKey || e.altKey || this.atlas.typing) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, /** the key left of the 1, whatever is printed on it */ tilde = e.code === 'Backquote' || k === '`' || k === '~' || k === '§';
+    if (e.ctrlKey || e.metaKey || e.altKey || ((this.atlas.typing || this.stage?.typing) && !tilde)) return;
     if (!this.inside) {
       if (k === '?') { this.go(this.over === 'help' ? 'none' : 'help'); return; } if (this.over !== 'none') { if (k === 'Escape' || (k === 'Tab' && this.over === 'panel')) { e.preventDefault(); this.go('none'); } else if (this.over === 'panel' && this.panel.key(e)) e.preventDefault(); return; }
       if (this.atlas.key(e)) { e.preventDefault(); return; } if (/^Key[WASD]$/.test(e.code) && !e.repeat && this.joined && this.api.state.ready) this.enter(); return; // whoever starts walking is inside
     }
-    const s = this.api.state; if ((this.over === 'panel' && this.panel.key(e)) || (this.over === 'map' && this.atlas.key(e))) { e.preventDefault(); return; }
+    const s = this.api.state; if ((this.over === 'panel' && this.panel.key(e)) || (this.over === 'stage' && this.stage.key(e)) || (this.over === 'map' && !tilde && this.atlas.key(e))) { e.preventDefault(); return; }
 
     // the clock: a tap moves a quarter of an hour, holding sweeps
     const turn = e.code === 'BracketLeft' || k === '[' ? -1 : e.code === 'BracketRight' || k === ']' ? 1 : 0;
     if (turn) { if (!e.repeat) { this.sweep = turn; this.sweepAt = performance.now(); this.api.setHour((s.env.hour + turn * 0.25 + 24) % 24); } return; }
 
-    if (this.photo && (k === 'Tab' || k === 'm' || k === '/' || k === '?')) this.api.setPhoto(false); // whoever asks for the map while framing a picture gets the map
+    if (this.photo && (tilde || k === 'Tab' || k === 'm' || k === '/' || k === '?')) this.api.setPhoto(false); // whoever asks for the map while framing a picture gets the map
     if (k === 'Tab') {
       if (this.over === 'map' || this.over === 'help') return; // walks from one thing to the next
       e.preventDefault(); if (e.repeat) return;
       if (this.fHidden.value) this.hide(false);
-      this.go(this.over === 'none' ? 'panel' : 'none');
+      this.go(this.over === 'panel' ? 'none' : 'panel');
       return;
     }
+    if (tilde) { e.preventDefault(); if (e.repeat) return; if (this.fHidden.value) this.hide(false); this.go(this.over === 'stage' ? 'none' : 'stage'); return; }
     if (e.repeat) return;
     if (/^Digit[1-9]$/.test(e.code) || /^[1-9]$/.test(k)) {
       const place = this.api.places[Number(/[1-9]/.exec(e.code)?.[0] ?? k) - 1];

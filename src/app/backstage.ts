@@ -5,10 +5,9 @@
  */
 import { ENCOUNTER_PLACES, type EncounterPlace } from '../shared/encounter-places.ts';
 import { Season } from '../shared/env.ts';
-import type { Hue } from '../shared/paint.ts';
-import { pickOf, PURRARI_SHARE } from '../shared/paint.ts';
+import { PURRARI_SHARE } from '../shared/paint.ts';
 import { SHEET } from '../shared/sheets.ts';
-import type { Ride, Said, Show, StageApi } from '../ui/api.ts';
+import type { Paint, Ride, Said, Show, StageApi } from '../ui/api.ts';
 import type { Ground } from '../sim/berths.ts';
 import { ikea } from '../sim/darwin.ts';
 import type { Own } from '../sim/own.ts';
@@ -28,55 +27,61 @@ const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1), one = (name
 /** `livery`: the one colour it comes in, or the main one of its livery. */
 const RIDES: readonly (Ride & { livery?: string })[] = [
   ...[VT.Sedan, VT.Hatch, VT.TallHatch, VT.Suv].map((type) => car(type)), car(VT.Chauffeur, '#1b1c1f'), car(VT.Pickup), car(VT.Electric), car(VT.Crossover), car(VT.Fastback), car(VT.SuperGt), car(VT.Supercar),
-  { id: 'purrari', name: 'Purrari', type: VT.Supercar, painted: false, livery: '#45c9f7' }, car(VT.Van), car(VT.BoxTruck), car(VT.Taxi, '#e8752a'), car(VT.Bus, '#c8202f'), car(VT.Police, '#5a5c61'), car(VT.Ambulance, '#f1f1ee'), car(VT.FireEngine, '#b3202a'),
-  { id: 'share', name: cap(BIKES.share.name), type: VT.Cyclist, bike: 'share', painted: false, livery: '#1f2023' }, { id: 'ebike', name: cap(BIKES.ebike.name), type: VT.Cyclist, bike: 'ebike', painted: false, livery: '#1f2023' },
+  { id: 'purrari', name: 'Purrari', label: 'Purrari', type: VT.Supercar, painted: false, livery: '#45c9f7' }, car(VT.Van), car(VT.BoxTruck), car(VT.Taxi, '#e8752a'), car(VT.Bus, '#c8202f'), car(VT.Police, '#5a5c61'), car(VT.Ambulance, '#f1f1ee'), car(VT.FireEngine, '#b3202a'),
+  { id: 'share', name: cap(BIKES.share.name), label: 'Bike Share', type: VT.Cyclist, bike: 'share', painted: false, livery: '#1f2023' }, { id: 'ebike', name: cap(BIKES.ebike.name), label: 'E-bike', type: VT.Cyclist, bike: 'ebike', painted: false, livery: '#1f2023' },
 ];
-function car(type: number, livery?: string): Ride & { livery?: string } { const name = CARS[type]!.name; return { id: name.replace(/ /g, '-'), name: cap(name), type, painted: !livery, livery }; }
+function car(type: number, livery?: string): Ride & { livery?: string } { const name = CARS[type]!.name; return { id: name.replace(/ /g, '-'), name: cap(name), label: cap(name.replace(/^electric (?!sedan)/, '')), type, painted: !livery, livery }; }
 /** What it is called in the middle of a sentence. */ const called = (r: Ride): string => (r.bike ? BIKES[r.bike].name : r.id === 'purrari' ? r.name : CARS[r.type]!.name);
-/** Colours to ask for, `any` first: the shades that one takes for the same colour from across the street. */
-const PAINTS: readonly ('any' | Hue)[] = ['any', 'white', 'silver', 'grey', 'black', 'red', 'orange', 'yellow', 'green', 'blue', 'brown'];
+/** Colours to ask for. Of the 64 shades in which a vehicle comes, the one that looks most like it is taken. */
+const PAINTS: readonly Paint[] = [{ id: 'any', look: '' }, { id: 'white', look: '#f3f3ef' }, { id: 'silver', look: '#a3a7ac' }, { id: 'grey', look: '#6c7075' }, { id: 'black', look: '#17191c' }, { id: 'red', look: '#b3202a' }, { id: 'orange', look: '#db651e' }, { id: 'yellow', look: '#e5b41f' }, { id: 'green', look: '#2f6b3f' }, { id: 'blue', look: '#2c5a9c' }, { id: 'brown', look: '#6b4a33' }];
 const rgb = (c: number): [number, number, number] => [c & 255, (c >> 8) & 255, (c >> 16) & 255];
-/** How unlike two colours look, roughly: the eye sees green best. */
-const unlike = (a: number, b: number): number => { const [r, g, u] = rgb(a), [R, G, U] = rgb(b), m = (r + R) / 512; return (2 + m) * (r - R) ** 2 + 4 * (g - G) ** 2 + (3 - m) * (u - U) ** 2; };
+/** The three numbers of a colour in other words: its place on the colour circle in degrees, how strong it is (black and white 0), how light. */
+const seenAs = (c: number): { hue: number; strong: number; light: number } => { const [r, g, u] = rgb(c).map((v) => v / 255) as [number, number, number], top = Math.max(r, g, u), d = top - Math.min(r, g, u); return { hue: !d ? 0 : top === r ? (((g - u) / d) * 60 + 360) % 360 : top === g ? ((u - r) / d + 2) * 60 : ((r - g) / d + 4) * 60, strong: d / (top + 0.06), light: top }; };
+/** How unlike what is asked for a paint is. A dark green is still a green, and a dark blue is no black: for a colour its place on the circle counts most, for black, grey and white that there is no colour in it. */
+const unlike = (paint: number, asked: number): number => { const p = seenAs(paint), q = seenAs(asked), d = Math.abs(p.hue - q.hue), light = Math.abs(p.light - q.light); return q.strong > 0.3 ? Math.min(d, 360 - d) / 20 + 1.2 * light + 13 * Math.max(0, 0.3 - p.strong) : 3 * p.strong + 2 * light; };
 
 // ------------------------------------------------------------------------------------------------------------------ events
 type Act = EncounterPlace['act'];
 interface Scene extends Show { /** Is there such a thing here, on this part of the map and this device? */ here(b: Backstage): boolean; go(b: Backstage): Promise<Said> }
 const meets = (act: Act) => (b: Backstage): boolean => b.stageOf(act).length > 0;
 const SCENES: readonly Scene[] = [
-  { id: 'star', name: 'The star leaves', text: 'Out of a side door: guards, a black car, and everybody wants a picture.', where: 'A side door downtown', here: meets('star'), go: (b) => b.meet('star', 'Watch the door.') },
-  { id: 'premier', name: 'The premier leaves', text: 'An appointment is over. Officers wait at the door, a car at the kerb.', where: SHEET.id === 'queenspark' ? 'The Legislature' : 'Downtown', here: meets('premier'), go: (b) => b.meet('premier', 'Watch the door.') },
-  { id: 'mayor', name: 'The mayor shakes hands', text: 'Hello here, a picture there, and on to the next one.', where: 'City Hall', here: meets('mayor'), go: (b) => b.meet('mayor', 'Everybody gets a handshake.') },
-  { id: 'strong', name: 'The strong man', text: 'Push-ups on the square while people stop and clap along.', where: 'Yonge and Dundas', here: meets('strong'), go: (b) => b.meet('strong', 'Count along.') },
+  { id: 'star', name: 'The star leaves', text: 'Guards, a black car and a crowd with phones.', where: 'A side door downtown', here: meets('star'), go: (b) => b.meet('star', 'Watch the door.') },
+  { id: 'premier', name: 'The premier leaves', text: 'Officers at the door, a car at the kerb.', where: SHEET.id === 'queenspark' ? 'The Legislature' : 'Downtown', here: meets('premier'), go: (b) => b.meet('premier', 'Watch the door.') },
+  { id: 'mayor', name: 'The mayor shakes hands', text: 'A handshake here, a picture there.', where: 'City Hall', here: meets('mayor'), go: (b) => b.meet('mayor', 'Everybody gets a handshake.') },
+  { id: 'strong', name: 'The strong man', text: 'Push-ups on the square, and people clap along.', where: 'Yonge and Dundas', here: meets('strong'), go: (b) => b.meet('strong', 'Count along.') },
   { id: 'chair', name: 'The falling chair', text: 'It comes from the 45th floor. Nobody gets hurt.', where: 'York and Lake Shore', here: meets('chair'), go: (b) => b.meet('chair', 'Look up.') },
   { id: 'darwin', name: 'Darwin at IKEA', text: 'A small shopper in a good coat waits outside.', where: 'IKEA', here: (b) => !!b.shop, go: (b) => b.darwin() },
-  { id: 'dk', name: 'DK on his steps', text: 'Sits there with a cold drink and watches the street.', where: '257 Adelaide St W', here: () => SHEET.id === 'downtown', go: (b) => b.dk() },
-  { id: 'raccoon', name: 'A raccoon in the garbage', text: 'Lifts the lid with its head and looks who is coming.', where: 'The nearest bin, after dark', here: (b) => !!b.den?.bins.length, go: (b) => b.raccoon() },
-  { id: 'fair', name: 'The Ex is in town', text: 'Rides, lights and food stands, on a day in late August.', where: 'Exhibition Place', here: () => PLACES.some((p) => p.fair), go: (b) => b.fair() },
-  { id: 'helicopter', name: 'The news helicopter', text: 'Comes to circle above the worst traffic near you.', where: 'Above you', here: (b) => !!b.sim.world?.chopper, go: (b) => b.helicopter() },
+  { id: 'dk', name: 'DK on his steps', text: 'A cold drink and a good view of the street.', where: '257 Adelaide St W', here: () => SHEET.id === 'downtown', go: (b) => b.dk() },
+  { id: 'raccoon', name: 'A raccoon in the garbage', text: 'Lifts the lid and looks who is coming.', where: 'After dark', here: (b) => !!b.den?.bins.length, go: (b) => b.raccoon() },
+  { id: 'fair', name: 'The Ex is in town', text: 'Rides, lights and food stands in late August.', where: 'Exhibition Place', here: () => PLACES.some((p) => p.fair), go: (b) => b.fair() },
+  { id: 'helicopter', name: 'The news helicopter', text: 'Comes to circle above the worst traffic.', where: 'Above you', here: (b) => !!b.sim.world?.chopper, go: (b) => b.helicopter() },
 ];
 
-/** Metres: how far away from a scene somebody stands to see all of it, best first. */ const AWAY: Record<Act, readonly number[]> = { star: [9, 11, 7.5, 13, 16], premier: [9, 11, 7.5, 13, 16], mayor: [7, 8.5, 6, 10.5], strong: [7, 8.5, 6, 10.5], chair: [22, 26, 19, 30, 36] };
-/** How high up what one looks at is, m; for the chair high enough to have the sky in the picture. */ const EYES: Record<Act, number> = { star: 1.5, premier: 1.5, mayor: 1.4, strong: 0.8, chair: 9 };
+/** Metres: how far away from a scene somebody stands to see all of it, best first. */ const AWAY: Record<Exclude<Act, 'chair'>, readonly number[]> = { star: [9, 11, 7.5, 13, 16], premier: [9, 11, 7.5, 13, 16], mayor: [7, 8.5, 6, 10.5], strong: [7, 8.5, 6, 10.5] };
+/** How high up what one looks at is, m. */ const EYES: Record<Exclude<Act, 'chair'>, number> = { star: 1.5, premier: 1.5, mayor: 1.4, strong: 0.8 };
+/** And how high the eyes of the visitor are. */ const EYE = 1.65;
 /** Hours between the change of the clock and the time at which nobody would come any more, or not yet. */ const SOON = 0.25, LATE = 0.75;
+/** So far around somebody one counts how traffic goes, m. */ const NEAR = 300;
 /** So many places are tried before it is said that nothing comes of it. */ const TRIES = 3;
-/** Seconds that the helicopter has been on its way already: somebody waits for it. */ const AHEAD = 45;
+/** Light at a bin under a street lamp: where it is darker nobody would see what sits in there. */ const BRIGHT = 0.1;
+/** Seconds that the helicopter has been on its way already when it shows nowhere: somebody waits for it. */ const AHEAD = 45;
 
 /** Where one was before a jump. */ interface Stop { name: string; visit: Visit; /** An event has changed the hour or the weather since: they come back too. */ sky: boolean }
 interface Look { x: number; z: number; yaw: number; pitch: number }
 
 export class Backstage implements StageApi {
-  readonly rides = RIDES; readonly paints = PAINTS; private readonly mine = new Set<number>(); private readonly trail: Stop[] = []; private busy = false; /** Places where a scene has been already, by its name: next time it is another one. */ private readonly been = new Map<string, number[]>();
+  readonly rides = RIDES; readonly paints = PAINTS; private readonly mine = new Set<number>(); /** The colour that comes next of what comes in any. */ private readonly dealt = new Map<string, number>(); private readonly trail: Stop[] = []; private busy = false; /** Places where a scene has been already, by its name: next time it is another one. */ private readonly been = new Map<string, number[]>();
   constructor(readonly sim: Simulation) {}
   private get ready(): boolean { return !!this.sim.world && !!this.sim.player; }
 
   // --- vehicles
-  private pickIn(type: number, paint: string): number {
-    const P = this.sim.world.fleet.palettes[type]!, n = type === VT.Supercar ? 64 - PURRARI_SHARE * 64 : type === VT.Police ? 63 : 64; if (paint === 'any') return Math.floor(Math.random() * n);
-    const want = this.sim.world.fleet.palettes[VT.Sedan]![Math.floor(pickOf(paint as Hue) * 64)]!; let best = 0, b = Infinity; for (let i = 0; i < n; i++) { const d = unlike(P[i]!, want); if (d < b) { b = d; best = i; } } return best;
+  /** Which of its 64 shades is meant. Where chance decides it has done so already, so that one sees what will come. */
+  private pickIn(r: Ride, paint: string): number {
+    const P = this.sim.world.fleet.palettes[r.type]!, n = r.type === VT.Supercar ? 64 - PURRARI_SHARE * 64 : r.type === VT.Police ? 63 : 64; if (paint === 'any') { const d = this.dealt.get(r.id) ?? Math.floor(Math.random() * n); this.dealt.set(r.id, d); return d; }
+    const h = PAINTS.find((q) => q.id === paint)?.look ?? '#808080', want = parseInt(h.slice(5, 7) + h.slice(3, 5) + h.slice(1, 3), 16); let best = 0, b = Infinity; for (let i = 0; i < n; i++) { const d = unlike(P[i]!, want); if (d < b) { b = d; best = i; } } return best;
   }
-  private tint(r: Ride, paint: string): number { return r.bike ? (r.bike === 'share' ? 0.25 : 0.75) : r.id === 'purrari' ? 1 - PURRARI_SHARE / 2 : (this.pickIn(r.type, r.painted ? paint : 'any') + 0.5) / 64; }
-  colour(id: string, paint: string): string { const r = RIDES.find((q) => q.id === id); if (!r?.painted) return r?.livery ?? ''; if (paint === 'any' || !this.sim.world?.fleet) return ''; return `rgb(${rgb(this.sim.world.fleet.palettes[r.type]![this.pickIn(r.type, paint)]!).join(' ')})`; }
+  private tint(r: Ride, paint: string): number { return r.bike ? (r.bike === 'share' ? 0.25 : 0.75) : r.id === 'purrari' ? 1 - PURRARI_SHARE / 2 : (this.pickIn(r, r.painted ? paint : 'any') + 0.5) / 64; }
+  colour(id: string, paint: string): string { const r = RIDES.find((q) => q.id === id); if (!r?.painted) return r?.livery ?? ''; const P = this.sim.world?.fleet?.palettes[r.type]; return P ? `rgb(${rgb(P[this.pickIn(r, paint)]!).join(' ')})` : ''; }
 
   private readonly ground: Ground = {
     solid: (x, z, r, y) => this.sim.world.collider.bars(x, z, r, y), level: (x, z, y) => this.sim.world.collider.level(x, z, y),
@@ -84,7 +89,7 @@ export class Backstage implements StageApi {
     barred: (x, z) => { const k = this.sim.world.collider.surface(x, z); return k === K.Track || k === K.Ballast || k === K.Pool || k === K.Quay || k === K.Outer || k === K.Retain; },
   };
   ride(id: string, paint: string, drive: boolean): Said {
-    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); return drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint));
+    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); const said = drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint)); if (said.ok && paint === 'any') this.dealt.delete(id); return said;
   }
   /** In front of the visitor, where they can see it. */
   private front(r: Ride, tint: number): Said {
@@ -112,10 +117,12 @@ export class Backstage implements StageApi {
     for (let t = 0; t < 260; t += 1.5) { const top = h(x + s * t, z + c * t); if (top < 2.5) { at = t; if (t >= far) break; } else if (at >= 0 && top > y * (1 - t / Math.max(far, 1))) break; }
     at = Math.max(0, at); return [x + s * at, z + c * at];
   }
+  get flow(): { kmh: number; still: number; cars: number } { const s = this.sim; return s.world?.sim?.traffic.going(s.state.x, s.state.z, NEAR) ?? { kmh: 0, still: 0, cars: 0 }; }
   get out(): number { let n = 0; for (const o of this.sim.world?.sim?.own.list ?? []) if (this.mine.has(o.id) && !o.driven) n++; return n; }
   clear(): Said { const own = this.sim.world?.sim?.own; let n = 0; if (own) for (let i = own.list.length - 1; i >= 0; i--) { const o = own.list[i]!; if (this.mine.has(o.id) && !o.driven) { own.drop(i); this.mine.delete(o.id); n++; } } return n ? yes(n > 1 ? `${n} vehicles gone` : 'Gone') : no('There is none of yours.'); }
 
   // --- the way back
+  begin(): void { this.trail.length = 0; }
   /** Called before every jump to another place. */
   note(sky = false): void { const s = this.sim; if (!this.ready) return; this.trail.push({ name: s.state.nearby || s.state.street || 'where you were', visit: seen(s), sky }); if (this.trail.length > 20) this.trail.shift(); }
   get way(): string { return this.trail.at(-1)?.name ?? ''; }
@@ -152,35 +159,42 @@ export class Backstage implements StageApi {
   /** The hour itself if it can begin then, or the nearest one. */
   private fitting(p: EncounterPlace, hour: number): number { const a = p.from + SOON, b = p.till - LATE; return hour >= p.from && hour <= b ? hour : Math.abs(wrap(a - hour)) < Math.abs(wrap(b - hour)) ? a : b; }
   /** In front of whoever it is about, on open ground, out of the way of the door and of the car. */
-  private view(p: EncounterPlace): Look | null { const ways: (readonly [number, number])[] = []; for (const q of [p.door, p.car, p.steps?.down[0]]) if (q) ways.push([q[0]!, q[1]!]); return this.stand(p.x, p.z, p.yaw, EYES[p.act], AWAY[p.act], ways); }
+  private view(p: EncounterPlace): Look | null { if (p.act === 'chair') return this.across(p); const ways: (readonly [number, number])[] = []; for (const q of [p.door, p.car, p.steps?.down[0]]) if (q) ways.push([q[0]!, q[1]!]); return this.stand(p.x, p.z, p.yaw, EYES[p.act], AWAY[p.act], ways); }
+  /** Something falls from high up: from over there one sees it against the sky, and the pavement on which it lands is at the lower edge of the picture. */
+  private across({ x, z, view }: EncounterPlace): Look | null { const [X, Z] = view ?? [x, z + 30], r = Math.hypot(X - x, Z - z), half = ((this.sim.engine.camera.camera?.fov ?? 62) * Math.PI) / 360; return this.sim.stands(X, Z) ? { x: X, z: Z, yaw: Math.atan2(X - x, Z - z), pitch: half - Math.atan2(EYE, r) - 0.1 } : null; }
   private stand(x: number, z: number, yaw: number, high: number, away: readonly number[], ways: readonly (readonly [number, number])[] = []): Look | null {
     const s = this.sim, C = s.world.collider, h = s.world.heightAt; let best: Look | null = null, b = Infinity;
     for (const [n, r] of away.entries()) for (let k = 0; k < 13; k++) {
       const a = ((k + 1) >> 1) * (k & 1 ? 1 : -1) * 0.26, X = x - Math.sin(yaw + a) * r, Z = z - Math.cos(yaw + a) * r; let cost = n * 0.8 + Math.abs(a) * 1.6; if (cost >= b || !s.stands(X, Z) || ways.some(([u, v]) => aside(X, Z, x, z, u, v) < 3.2)) continue;
       const steps = Math.ceil(r / 0.4); for (let i = 1; i < steps - 2 && cost < b; i++) { const t = i / steps, u = X + (x - X) * t, v = Z + (z - Z) * t; if (h(u, v) > 2.4) cost = Infinity; else if (C.blocked(u, v, 0.1)) cost += 0.7; } /* (over a bench one sees, through a tree a little) */
-      if (cost < b) { b = cost; best = { x: X, z: Z, yaw: Math.atan2(X - x, Z - z), pitch: Math.atan2(high - 1.65, r) }; }
+      if (cost < b) { b = cost; best = { x: X, z: Z, yaw: Math.atan2(X - x, Z - z), pitch: Math.atan2(high - EYE, r) }; }
     }
     return best;
   }
   async darwin(): Promise<Said> { const f = this.shop!, s = this.sim; this.note(); s.world.sim!.wild!.callDarwin(); s.go({ x: f.door.x + 3.8 * f.nx + 0.65 * f.tx, z: f.door.z + 3.8 * f.nz + 0.65 * f.tz, yaw: Math.atan2(f.nx, f.nz), pitch: -0.455 }); return yes('Look down.'); }
   async dk(): Promise<Said> { const at = this.stand(DK_AT.x, DK_AT.z, DK_AT.yaw, 0.9, [6.5, 5.5, 8, 10, 13]); if (!at) return no('Nobody came this time. Try it again.'); this.note(); this.sim.world.dk.here = true; this.sim.go(at); return yes('He has all day.'); }
   async raccoon(): Promise<Said> {
-    const s = this.sim, d = this.den!, X = s.state.x, Z = s.state.z, last = this.been.get('raccoon') ?? [], l = d.bins.map((b, i) => ({ b, i, far: Math.hypot(b.x - X, b.z - Z) + (last.includes(i) ? 1e5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 60);
+    const s = this.sim, d = this.den!, X = s.state.x, Z = s.state.z, last = this.been.get('raccoon') ?? [], l = d.bins.map((b, i) => ({ b, i, far: Math.hypot(b.x - X, b.z - Z) + 900 * Math.max(0, 1 - s.world.shine.lit(b.x, b.y + 0.9, b.z) / BRIGHT) + (last.includes(i) ? 1e5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 60);
     for (const { b, i } of l) {
       const at = this.stand(b.x, b.z, b.yaw, 1, [5.5, 4.8, 6.5]); if (!at) continue; this.been.set('raccoon', [...last, i].slice(-12)); this.note(true); if (s.director.clearUp()) s.world.renderer.cut(); if (s.director.env.night < 0.5) s.setHour(22); s.go(at);
       await this.frames(3); d.summon(b.x, b.z); return yes('Keep still. It is shy.'); // (the jump has emptied all bins)
     }
     return no('No bin near here that one could look at.');
   }
-  async fair(): Promise<Said> { this.note(true); this.sim.go(PLACES.find((p) => p.fair)!); return yes('Walk in, everything is open.'); }
+  async fair(): Promise<Said> { const s = this.sim; await Promise.race([s.world.fair?.ready(), new Promise((done) => setTimeout(done, 12_000))]); this.note(true); s.go(PLACES.find((p) => p.fair)!); return yes('Walk in, everything is open.'); }
   async helicopter(): Promise<Said> {
     const s = this.sim, d = s.director, c = s.world.chopper!; if (s.deep()) return no('No sky down here. Try it up on the street.'); if (NewsChopper.grounded(d.env)) { d.clearUp(); if (NewsChopper.grounded(d.env)) d.setWeather('fair', true); s.moved(); }
-    if (!c.call(s.state, d.env.time, s.world.sim?.vehicles ?? null, undefined, AHEAD)) return no('It is here already. Look up.'); await this.frames(3); const n = c.now; if (!n) return yes('It is on its way. Listen.');
-    const way = Math.round(Math.atan2(n.x - s.state.x, -(n.z - s.state.z)) / (Math.PI / 4)); return yes(`It comes from the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][(way + 8) % 8]}.`);
+    const { x: X, y: Y, z: Z } = s.state, p = s.player, cars = s.world.sim?.vehicles ?? null, h = s.world.heightAt, turned = (u: number, v: number): number => { const a = Math.atan2(X - u, Z - v) - p.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
+    // over the roofs it must come, near enough to be made out, and best where one looks already
+    const at = c.show(s.state, d.env.time, cars, (q) => { const dx = q.x - X, dy = q.y - Y, dz = q.z - Z, l = Math.hypot(dx, dz), far = Math.hypot(l, dy); if (far > 750 || dy > 1.5 * l) return 0; for (let t = 4; t < l; t += 5) if (h(X + (dx * t) / l, Z + (dz * t) / l) > Y + (dy * t) / l) return 0; return (260 / Math.max(260, far)) * (1.15 - Math.abs(turned(q.x, q.z)) / Math.PI); });
+    if (at) { if (p.mode === 'tour' || s.drive.own) return yes(`Look up, to the ${side(at.x - X, at.z - Z)}.`); p.look(p.yaw + turned(at.x, at.z), Math.min(0.9, Math.atan2(at.y - Y, Math.hypot(at.x - X, at.z - Z)) - 0.1)); s.moved(); return yes('There, over the roofs.'); }
+    if (!c.call(s.state, d.env.time, cars, undefined, AHEAD)) return no('It is here already. Look up.'); await this.frames(3); const n = c.now; if (!n) return yes('It is on its way. Listen.');
+    return yes(`It comes from the ${side(n.x - X, n.z - Z)}.`);
   }
   /** Until so many pictures later: then the city has noticed what has changed. */
   private frames(n: number): Promise<void> { return new Promise((done) => { const until = this.sim.frames + n, wait = (): void => { if (this.sim.frames >= until) done(); else requestAnimationFrame(wait); }; wait(); }); }
 }
+/** Where something lies that is so far east and south. */ const side = (dx: number, dz: number): string => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]!;
 /** Hours from -12 to 12. */ const wrap = (h: number): number => ((((h + 12) % 24) + 24) % 24) - 12;
 /** Metres from a point to the way from a to b. */
 function aside(x: number, z: number, ax: number, az: number, bx: number, bz: number): number { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); }
