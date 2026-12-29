@@ -240,8 +240,8 @@ export function mount(g: Geo, w: Geo, x: number, y: number, z: number, side: 1 |
 }
 
 /** Door mirror for the right side at p (inner end); mirror the result for the left. */
-export function mirror(g: Geo, p: V3, size: V3, shell: number, blink: number, lod: number): void {
-  const [w, h, d] = size, c: V3 = [p[0] + w * 0.5 + 0.02, p[1] + h * 0.46, p[2]], seg = lod ? 6 : 20;
+export function mirror(g: Geo, p: V3, size: V3, shell: number, blink: number, lod: number, round = 20): void {
+  const [w, h, d] = size, c: V3 = [p[0] + w * 0.5 + 0.02, p[1] + h * 0.46, p[2]], seg = lod ? 6 : round;
   const ring = (dz: number, s: number, e: number, ox = 0): Ring => ({ c: [c[0] + ox, c[1], c[2] + dz], r: [w * 0.5 * s, h * 0.5 * s], e });
   // nose cap → rear lip → black bezel turning inwards
   const rings = lod

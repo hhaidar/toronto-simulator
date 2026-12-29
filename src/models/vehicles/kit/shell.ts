@@ -15,6 +15,7 @@ export interface ShellDef {
   /** z of the tail at (x, y). */ rear(x: number, y: number): number;
   /** Plan corner extents [inboard, lengthwise] at height y. */ cornerF(y: number): V2; cornerR(y: number): V2;
   /** Side-to-top edge extents [inboard, down]. */ edge(z: number): V2;
+  /** The boot lid overhangs what is below it. */ lip?: boolean;
   /** Blend exponents: 2 = circular, > 2 = softer lead-in. */ pPlan?: number; pEdge?: number;
   /** Centres of the projection fans at the corners. */ fan: { x: number; zf: number; zr: number; rf: number; rr: number };
 }
@@ -97,6 +98,8 @@ export class Shell {
   /** Point of the upper surfaces at plan position (x, z). */
   over(x: number, z: number): Hit {
     const y = this.d.top(Math.abs(x), z);
+    // under the lip of a boot lid the usual start would be behind the car, and the bumper be taken for the lid
+    if (this.d.lip && z > this.zm && this.F(x, y - 0.35, z) > 0 && this.F(x, y - 0.06, z) < 0) return this.done(this.cast([x, y - 0.06, z], [0, 1, 0], 0.16));
     return this.done(this.cast([x, y - 0.35, z], [0, 1, 0], 0.45));
   }
   /** Mesh seam where side turns into top: the 45° point of the section at u. */

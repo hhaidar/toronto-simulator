@@ -111,7 +111,7 @@ export function wheels(b: Body, g: Geo, f: WheelStyle, r: WheelStyle = f, trackR
 
 export interface Trimmings {
   body: number; reg: string;
-  mirror: { z: number; y: number; size: V3; mat?: number };
+  mirror: { z: number; y: number; size: V3; mat?: number; /** corners round its housing, near level */ round?: number };
   /** Handle positions along z, height above the crease, material. */ handles: { z: number[]; up: number; len?: number; mat?: number };
   /** Plate heights on nose and tail. */ plateF: number; plateR: number; /** Depth of the rear recess; 1 = no plate here (box bodies carry their own). */ sink?: number;
   /** Wipers: [foot of the arm, end of the blade] along the lower edge of the glass, first the driver's, which rests above the other one; parked at screen line z0. `blade` lengths in metres, if not BLADE. */ wipers?: { z0: number; bow: number; x: V2[]; blade?: V2 };
@@ -170,7 +170,7 @@ export function trimmings(b: Body, g: Geo, k: Trimmings): void {
   if (lod === 2) return;
   const m = s.flank(k.mirror.z, k.mirror.y), f = s.face(0, k.plateF), r = s.face(0, k.plateR, true);
   pair(g, (q, side) => {
-    if (FINE.on && !lod) mirrorFine(q, [m.p[0], k.mirror.y, k.mirror.z], k.mirror.size, k.mirror.mat ?? k.body, blink(side)); else mirror(q, [m.p[0], k.mirror.y, k.mirror.z], k.mirror.size, k.mirror.mat ?? k.body, blink(side), lod);
+    if (FINE.on && !lod) mirrorFine(q, [m.p[0], k.mirror.y, k.mirror.z], k.mirror.size, k.mirror.mat ?? k.body, blink(side)); else mirror(q, [m.p[0], k.mirror.y, k.mirror.z], k.mirror.size, k.mirror.mat ?? k.body, blink(side), lod, k.mirror.round);
     for (const z of k.handles.z) if (FINE.on && !lod) handleFine(q, b, z, k.handles.up, k.handles.len ?? 0.2, k.handles.mat ?? k.body, side < 0 && z === k.handles.z[0]); else { const h = s.flank(z, b.cs.creaseY(z) + k.handles.up); handle(q, h.p, h.n, k.handles.len ?? 0.2, k.handles.mat ?? k.body, lod); }
   });
   plate(g, [0, k.plateF, f.p[2] - 0.012], [0, 0, -1], k.reg, lod);
