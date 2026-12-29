@@ -1,14 +1,15 @@
 /**
  * The low and small things before houses: paths, garden walls, short steps, flat door stones, numbers, mailboxes, mats and flower pots.
- * Put together in tiles, so that a whole street of them is a handful of draw calls. Runs in the extras worker.
+ * Put together in tiles, so that a whole street of them is a handful of draw calls. Runs in workers/gardens.ts.
  */
-import { Geo, rng, type V2 } from '../core/geo.ts';
+import { type Geo, rng, type V2 } from '../core/geo.ts';
 import { defineMaterial } from '../core/materials.ts';
 import { Kit, type Lod } from '../models/props/kit.ts';
 import { text } from '../models/props/lettering.ts';
 import { PART, RISE, TREAD, type HomesFile } from './homes-types.ts';
 
-export interface HomeTile { x: number; z: number; lods: Geo[] }
+type Row = [kind: number, x: number, y: number, z: number, yaw: number, a?: number, b?: number, c?: number, tint?: number];
+/** What stands in a tile. */ export interface Plot { x: number; z: number; list: Row[] }
 const TILE = 64; // see HOME_LODS
 
 const D = {
@@ -59,13 +60,17 @@ const BUILD: Record<number, Part> = {
   },
 };
 
-/** Tile after tile: whoever takes one packs it before the next is built, for as they are built all of them together are a quarter of a gigabyte. */
-export function* buildHomes(h: HomesFile): Generator<HomeTile> {
-  type Row = [number, number, number, number, number, number?, number?, number?, number?]; const spot = (v: number) => Math.floor(v / TILE), tiles = new Map<string, Row[]>();
-  for (const p of h.parts as Row[]) { if (!BUILD[p[0]]) continue; const key = `${spot(p[1])},${spot(p[3])}`, l = tiles.get(key); if (l) l.push(p); else tiles.set(key, [p]); }
-  for (const list of tiles.values()) {
-    const X = (spot(list[0]![1]) + 0.5) * TILE, Z = (spot(list[0]![3]) + 0.5) * TILE, kits = ([0, 1, 2] as Lod[]).map((l) => new Kit(l));
-    for (const [kind, x, y, z, yaw, a = 0, b = 0, c = 0, tint = 0] of list) { const s = Math.sin(x * 12.9 + z * 78.2) * 43758.5, seed = s - Math.floor(s); for (const k of kits) k.move(x - X, y, z - Z, (q) => BUILD[kind]!(q, a, b, c, tint, seed), yaw); }
-    yield { x: X, z: Z, lods: kits.map((k) => k.g) };
-  }
+/** Sorts everything into tiles. Afterwards all materials are known that any of them will need: the page fixes its table before anybody sees anything. */
+export function plotsOf(h: HomesFile): Plot[] {
+  const spot = (v: number): number => Math.floor(v / TILE), tiles = new Map<string, Plot>(), tried = new Set<string>();
+  for (const p of h.parts as Row[]) {
+    const [kind, x, , z, , , , c = 0, tint = 0] = p; if (!BUILD[kind]) continue; const i = spot(x), k = spot(z), key = `${i},${k}`, t = tiles.get(key); if (t) t.list.push(p); else tiles.set(key, { x: (i + 0.5) * TILE, z: (k + 0.5) * TILE, list: [p] });
+    const look = `${kind} ${c} ${tint}`; if (!tried.has(look)) { tried.add(look); for (const seed of [0.2, 0.5, 0.8]) for (const l of [0, 1, 2] as const) BUILD[kind]!(new Kit(l), 1, 1, c, tint, seed); }
+  } return [...tiles.values()];
+}
+/** How far a tile reaches around its middle, from which height to which: enough for all that is in it. */
+export function boundsOf({ x: X, z: Z, list }: Plot): [r: number, lo: number, hi: number] { let r = 0, lo = Infinity, hi = -Infinity; for (const [, x, y, z, , a = 0, b = 0] of list) { r = Math.max(r, Math.hypot(x - X, z - Z) + Math.min(60, a) + 1.2); lo = Math.min(lo, y - 0.4); hi = Math.max(hi, y + Math.min(4, b) + 1.8); } return [r, lo, hi]; }
+/** Puts a tile together the way it looks from near by (0), from across the street or from the next corner. */
+export function grow({ x: X, z: Z, list }: Plot, lod: Lod): Geo {
+  const k = new Kit(lod); for (const [kind, x, y, z, yaw, a = 0, b = 0, c = 0, tint = 0] of list) { const s = Math.sin(x * 12.9 + z * 78.2) * 43758.5, seed = s - Math.floor(s); k.move(x - X, y, z - Z, (q) => BUILD[kind]!(q, a, b, c, tint, seed), yaw); } return k.g;
 }

@@ -24,7 +24,8 @@ import { OWN_FRONTS } from '../shared/eateries.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import { ART_PAGE, DOWNTOWN } from '../shared/sheets.ts';
 import { inRing } from './rings.ts';
-import type { EarlyExtras, ExtrasPart, PackedModels, PackedThings } from '../workers/extras.ts';
+import type { EarlyExtras, PackedThings } from '../workers/extras.ts';
+import { Gardens } from './gardens.ts';
 import { Beads, crownSpots, GAY, hang, limbSpots, snowflake, WARM, type Stand } from './beads.ts';
 import type { ArtFile, ExtrasFile, MuralsFile } from './extras-types.ts';
 import { DEN_SLOTS, DenView } from './den.ts';
@@ -49,7 +50,7 @@ import { buildMatTable } from './mats.ts';
 /** What is still being made while the page goes on. */
 /** The paintings of Kensington Market have a page of their own. */
 interface Market { file: MuralsFile; art: ArtFile; page: pc.Texture }
-interface Rest { things: Promise<PackedThings | null>; gardens: Promise<PackedModels | null>; art: Promise<[ArtFile | null, pc.Texture | null] | null>; market: Promise<Market | null>; dirt: Promise<pc.Texture | null> }
+interface Rest { things: Promise<PackedThings | null>; gardens: Promise<Gardens | null>; art: Promise<[ArtFile | null, pc.Texture | null] | null>; market: Promise<Market | null>; dirt: Promise<pc.Texture | null> }
 async function loadMarket(pack: Promise<Packer>, late: Late): Promise<Market | null> {
   if (!DOWNTOWN) return null;
   const json = async <T>(p: string): Promise<T | null> => { const a = await ask(at(p)); return a.ok ? ((await a.json()) as T) : null; };
@@ -62,15 +63,15 @@ export interface ExtrasHost { objects: Objects; collider: { circle(x: number, z:
 /** Fixed lights that fit into the renderer's list beside the 96 of moving cars. */
 const LIGHT_SLOTS = MAX_LIGHTS - 96;
 
-const run = <T extends PackedModels>(part: ExtrasPart, early?: (e: EarlyExtras) => void): Promise<T> => inTurn(() => new Promise<T>((ok, fail) => {
+const run = (early: (e: EarlyExtras) => void): Promise<PackedThings> => inTurn(() => new Promise((ok, fail) => {
   const w = hire(at('/workers/extras.js'), { type: 'module' }), end = () => w.terminate();
-  w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: T; error?: string }>) => { if (data.early) { early?.(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
-  w.onerror = (e) => { end(); fail(new Error(`${part} worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, part, land: LEAN ? LAND_PHONE : LAND_PATH });
+  w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: PackedThings; error?: string }>) => { if (data.early) { early(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
+  w.onerror = (e) => { end(); fail(new Error(`things worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, land: LEAN ? LAND_PHONE : LAND_PATH });
 }));
 const without = (what: string) => (err: unknown): null => { console.warn(`${what} left out:`, err); return null; };
 /** Takes over what a worker built, with its materials. */
-const take = <T extends PackedModels>(p: T | null): T | null => { if (p) { adopt([...p.models, ...p.tiles].flatMap((m) => m.lods as PackedGeo[]), p.mats); p.failed.forEach((f) => console.warn('left out:', f)); } return p; };
-/** Phones do that at once and put the tiles away. */ const away = <T extends PackedModels>(p: T): T => { if (LEAN) stow(take(p)!.tiles); return p; }, known = <T extends PackedModels>(p: T | null): T | null => (LEAN ? p : take(p));
+const take = (p: PackedThings | null): PackedThings | null => { if (p) { adopt([...p.models, ...p.tiles].flatMap((m) => m.lods as PackedGeo[]), p.mats); p.failed.forEach((f) => console.warn('left out:', f)); } return p; };
+/** Phones do that at once and put the tiles away. */ const away = (p: PackedThings): PackedThings => { if (LEAN) stow(take(p)!.tiles); return p; }, known = (p: PackedThings | null): PackedThings | null => (LEAN ? p : take(p));
 const tone = (s: number, k: number): number => { const v = Math.sin(s * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v); };
 
 /** Colours that a thing comes in; one of them is chosen by its seed. Everything else gets a colour of its own. */
@@ -99,8 +100,8 @@ export class Extras {
 
   /** Starts right away and is done as soon as it is known what stands where; `place` waits for the rest. Null when there is nothing to show. */
   static async load(pack: Promise<Packer>, late: Late): Promise<Extras | null> {
-    const gardens = run('gardens').then(away).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: [`/textures/${ART_PAGE}.webp`], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
-    return new Promise((ok) => { const things: Promise<PackedThings | null> = run<PackedThings>('things', (early) => ok(new Extras(early, { things, gardens, art, market, dirt }))).then(away).catch((err: unknown) => { ok(null); return without('wires, bins and the like were')(err); }); });
+    const gardens = inTurn(() => Gardens.open()).catch(without('gardens were')), art = Promise.all([ask(at('/data/art.json')).then((r) => (r.ok ? (r.json() as Promise<ArtFile>) : null)), late.texture(pack, { name: 'art', paths: [`/textures/${ART_PAGE}.webp`], wrap: true, aniso: 16 })]).catch(without('posters were')), market = loadMarket(pack, late).catch(without('paintings of the market were')), dirt = late.texture(pack, { name: 'grime', paths: ['/textures/grime.webp'], aniso: 8 }).catch(without('street dirt was'));
+    return new Promise((ok) => { const things: Promise<PackedThings | null> = run((early) => ok(new Extras(early, { things, gardens, art, market, dirt }))).then(away).catch((err: unknown) => { ok(null); return without('wires, bins and the like were')(err); }); });
   }
 
   /** x, z, … of everything that stands on the ground, for whoever looks for room there. */
@@ -124,11 +125,11 @@ export class Extras {
 
   /** Puts everything in place, as soon as the workers are done. Call before Objects.reserve(). False if the things could not be built, wooden poles among them. */
   async place(w: ExtrasHost, r: Renderer, wb: WorldBuffers, homes: HomesFile | null): Promise<boolean> {
-    const rest = this.rest!, art = await rest.art, market = await rest.market, dirt = await rest.dirt; let things = known(await rest.things), gardens = known(await rest.gardens); this.rest = null; await turn();
+    const rest = this.rest!, art = await rest.art, market = await rest.market, dirt = await rest.dirt; let things = known(await rest.things), gardens = await rest.gardens; this.rest = null; await turn();
     const table = new Uint8Array(buildMatTable()); if (table.length <= wb.mats.byteSize) upload(wb.mats, table); // the same buffer with more rows filled, so nobody has to be told, and nothing waits
     else { console.error(`${table.length / 48} materials do not fit into the table, see MAT_ROWS: wires, bins, gardens and the like were left out`); things = gardens = null; }
     const { file } = this, { device } = r, obj = w.objects, ids = new Map<string, { model: number; solid: number; shape: Relief | null }>();
-    for (const m of [...(things?.models ?? []), ...(gardens?.models ?? [])]) { await turn(); const model = obj.addModel(`extra.${m.id}`, m.lods, { lodDist: m.lodDist, maxDist: m.maxDist, shadow: NO_SHADOW.test(m.id) ? 0 : m.id.startsWith('fence_') ? 45 : 110 }); if (Knocked.knows(m.id)) w.knocked?.learn(m.id, m.lods[Math.min(1, m.lods.length - 1)]!); ids.set(m.id, { model, solid: m.solid, shape: m.solid && climbable(m.id) ? reliefOf(m.lods[Math.min(1, m.lods.length - 1)]!) : null }); this.mine.push(model); if (/^(patio_|qw_umbrella$|qw_table$)/.test(m.id)) this.summer.push(model); if (file.winter[m.id] && !file.things[m.id]) this.winter.push(model); }
+    for (const m of things?.models ?? []) { await turn(); const model = obj.addModel(`extra.${m.id}`, m.lods, { lodDist: m.lodDist, maxDist: m.maxDist, shadow: NO_SHADOW.test(m.id) ? 0 : m.id.startsWith('fence_') ? 45 : 110 }); if (Knocked.knows(m.id)) w.knocked?.learn(m.id, m.lods[Math.min(1, m.lods.length - 1)]!); ids.set(m.id, { model, solid: m.solid, shape: m.solid && climbable(m.id) ? reliefOf(m.lods[Math.min(1, m.lods.length - 1)]!) : null }); this.mine.push(model); if (/^(patio_|qw_umbrella$|qw_table$)/.test(m.id)) this.summer.push(model); if (file.winter[m.id] && !file.things[m.id]) this.winter.push(model); }
     const put = (id: string, x: number, y: number, z: number, yaw: number, size = 1, seed = 0.5, dyed?: number): number => {
       const m = ids.get(id); if (!m) return -1; const own = COLOURS[id], c = [0, 1, 2].map((k) => Math.round(255 * (0.3 + 0.6 * tone(seed, k)))), tint = dyed ?? (own ? packed(own[Math.floor(tone(seed, 7) * own.length)]!) : c[0]! | (c[1]! << 8) | (c[2]! << 16));
       const from = w.collider.mark(), slot = obj.place(m.model, { x, y, z, yaw, sx: size, seed, tint: tint >>> 0 }); if (m.solid && y < 2 && !(file.winter[id] && !file.things[id])) { if (m.shape) w.collider.block(m.shape, x, y, z, yaw, size); else w.collider.circle(x, z, m.solid * size); if (Knocked.knows(id)) w.knocked?.add(id, m.model, slot, m.shape ? 0 : m.solid * size, from, w.collider.mark()); } return slot;
@@ -137,7 +138,7 @@ export class Extras {
     for (const [x, z, yaw, v] of file.poles) put(`wooden_${v}`, x, CURB_H, z, yaw, 1, tone(x, 5));
     for (const [id, x, y, z, yaw, size, seed, tint] of this.places()) { const pause = turn(); if (pause) await pause; if (id === 'busker_spot') { this.music(ids.get(id), w.collider, x, y, z, yaw); continue; } const slot = put(id, x, y, z, yaw, size, this.dark.has(`${x},${z}`) ? 0.005 : seed, tint); if (slot >= 0 && size === 1 && ROOMY.includes(id)) { this.bins.push({ x, y, z, yaw, kind: id as Bin['kind'] }); this.binSlots.push(slot); } } // (a lamp with a seed under 0.012 is broken)
     for (const t of things?.tiles ?? []) await turn(), obj.place(obj.addModel('support', t.lods, SUPPORT_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); // (always there: they hold the houses up)
-    await turn(); if (homes && gardens) { placeHomes(homes, (id) => ids.get(id)?.model, obj, this.dark); homeSolids(homes, w.collider); for (const t of gardens.tiles) { await turn(); const m = obj.addModel('yard', t.lods, HOME_LODS); this.mine.push(m); obj.place(m, { x: t.x, y: 0, z: t.z, yaw: 0 }); } }
+    await turn(); if (homes && things) { placeHomes(homes, (id) => ids.get(id)?.model, obj, this.dark); homeSolids(homes, w.collider); for (const t of gardens ?? []) { await turn(); const m = obj.addModel('yard', t.lods, HOME_LODS); this.mine.push(m); obj.place(m, { x: t.x, y: 0, z: t.z, yaw: 0 }); } }
     for (const [id, x, y, z, yaw, pitch, sx] of things?.holds ?? []) { const m = ids.get(id); if (m) obj.place(m.model, { x, y, z, yaw, pitch, sx }); }
     if (things) this.lines = new Lines(device, r.frame.buffer, wb.lampMap, things.strands); await turn(); await this.lights(w, device, r); await turn();
     await turn(); const marks = dirt && things ? this.soil(things.grime, w, wb, art?.[0] ?? null) : null; if (art?.[0] && art[1]) this.sheets = await addPrints(device, r, wb, w.city.walls, market ? withOld(file, market.file) : file, art[0], art[1], marks);
