@@ -10,5 +10,8 @@
   },
   // toronto.haidar647.workers.dev, and the domain; Cloudflare makes its DNS entry and certificate on the first deploy
   "workers_dev": true,
+  // every other branch gets an address of its own on workers.dev. The block has to be there for that, even with nothing in it
+  "preview_urls": true,
+  "previews": {},
   "routes": [{ "pattern": "toronto.formandelement.com", "custom_domain": true }]
 }
