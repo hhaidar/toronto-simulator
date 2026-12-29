@@ -113,6 +113,8 @@ export class Driving {
     let x = p.x, z = p.z; for (const t of [0, -7, 7, -14, 14, -21, 21]) if (!taken(p.x - sn * t, p.z - c * t)) { x = p.x - sn * t; z = p.z - c * t; break; }
     const yaw = p.yaw; this.seat = r.seat; this.enter({ name: r.name, bike: !!r.bike, kind: r.bike, type: r.type, take: () => s.own.add(r.type, x, C.level(x, z, p.feet), z, yaw, r.tint) }); this.left = 0; this.door = 0; if (this.own) (this.own as Own).flags = 0; this.knocks.length = 0; this.city.cut();
   }
+  /** Straight into the seat of one that stands there, without the steps to its door. */
+  board(o: Own): void { const bike = o.type === VT.Cyclist, kind: BikeKind | undefined = bike ? (o.tint < 0.5 ? 'share' : 'ebike') : undefined; this.enter({ name: kind ? BIKES[kind].name : carName(o.type, o.tint), bike, kind, type: o.type, take: () => o }); this.left = 0; this.door = 0; if (this.own) this.own.flags = 0; this.knocks.length = 0; this.city.cut(); }
   /** Circles all around the outline that stand for it when it meets something. */
   private frame(length: number, width: number): void {
     const r = (this.r = Math.min(0.5, width * 0.27)), hl = length / 2 - r, hw = width / 2 - r, n = Math.ceil((2 * hl) / 0.95), out: number[] = []; for (let i = 0; i <= n; i++) { const a = -hl + (2 * hl * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;

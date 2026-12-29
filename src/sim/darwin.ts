@@ -39,7 +39,7 @@ export class Darwin {
   private readonly range: number;
 
   constructor(private readonly s: WildState, private readonly i: number, private readonly c: Surroundings,
-    private readonly front: Front, private readonly folk: Walkers, private readonly seed: number, private readonly force: boolean) {
+    private readonly front: Front, private readonly folk: Walkers, private readonly seed: number, /** He is there whatever the day says: somebody has asked for him. */ public force: boolean) {
     this.rnd = new Rand(seed ^ 0x1209);
     this.range = Math.min(4.5, front.width * 0.4);
   }

@@ -6,6 +6,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { FairDays } from './fairdays.ts';
 import { atOnce, inTurns } from '../shared/breathe.ts';
 import type { EnvState } from '../shared/env.ts';
+import { Berths } from './berths.ts';
 import { Buses } from './buses.ts';
 import { Ctx } from './ctx.ts';
 import { Deliveries } from './deliver.ts';
@@ -62,7 +63,7 @@ export class CitySim {
   /** One-shot happenings since the last update. */ readonly events: SimEvent[];
   // parts, public for tests and debugging
   readonly ctx: Ctx; readonly net: Net; readonly sig: Signals; readonly traffic: Traffic; readonly flow: Flow; /** Everybody who drives beyond the streets around the camera. */ readonly far: Far; readonly patrol: Patrol; readonly yields: Yield; readonly trams: Trams; readonly trains: Trains; readonly buses: Buses; readonly jams: Jams; readonly kerb: Kerb | null; readonly loads: Deliveries | null; readonly fares: Fares | null; /** Shop doors that stand open for somebody, and people who go in and out. */ readonly entries: Entries | null; readonly visits: Visits | null; /** People in the hall of the station. */ readonly hall: GreatHall; /** Those who wait for a train behind it. */ readonly platforms: Platforms; /** Lines and crowds outside clubs. */ readonly nights: Nights | null; /** What dogs leave behind. */ readonly heaps: Heaps; readonly parked: Parked; readonly trail: Trail; readonly walk: Walk; readonly folk: Peds; /** Works in the street. */ readonly works: Works | null; readonly wild: Wildlife;
-  /** What the visitor drives, and what they left somewhere. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Takeover;
+  /** What the visitor drives, and what they left somewhere. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Takeover; /** Room for a vehicle that they ask for. */ readonly berths: Berths;
   private started = false; private refill = true;
   /** The hour the people outside belong to, the hour of the last frame, and for how long the clock has run evenly. */ private crowdHour = -1; private lastHour = -1; private even = 0; /** Called before everybody is exchanged because the clock was moved. */ onChange: (() => void) | null = null; private lastX = 0; private lastZ = 0;
   /** Blankets on the grass (RUG in spare.ts), and whether somebody is on one. */ get rugs(): Float32Array { return this.folk.posts.rugs; } onRug(k: number): boolean { return this.folk.held(this.rugs[k * RUG.size + 5]!, this.rugs[k * RUG.size + 6]!); }
@@ -93,7 +94,7 @@ export class CitySim {
     this.net = parts.net; this.sig = parts.sig; this.ctx = ctx; this.events = ctx.events; this.traffic = traffic; this.far = parts.far; this.flow = parts.flow; this.trams = parts.trams; this.buses = parts.buses; this.jams = parts.jams; this.kerb = parts.kerb; this.parked = parts.parked; this.trains = parts.trains; this.walk = parts.walk; this.works = parts.works; this.folk = parts.folk;
     this.entries = parts.entries; this.loads = parts.loads; this.fares = parts.fares; this.visits = parts.visits; this.nights = parts.nights; this.stalls = parts.stalls; this.eateries = parts.eateries; this.hall = parts.hall; this.platforms = parts.platforms; this.wild = parts.wild; this.heaps = parts.heaps; this.yields = parts.yields; this.patrol = parts.patrol; this.trail = parts.trail;
     this.own = new Owned(ctx, parts.parked); traffic.own = this.own; parts.folk.own = this.own; parts.trail.own = this.own;
-    this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb);
+    this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb); this.berths = new Berths(traffic, parts.flow, this.own, this.vehicles, this.peds);
     traffic.onExit = (v) => { if (traffic.tram[v]! >= 0) this.trams.exit(v); else this.flow.remove(v); };
     ctx.clock = 1000 + (opts.seed % 97) * 7; this.fair = new FairDays(streets, traffic.side, parts.walk);
   }

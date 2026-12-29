@@ -2,7 +2,7 @@
  * Entry point.
  *
  * URL switches, mostly for testing: ?place=<id> (metro.<station>.<track>: on a platform) or ?x&z&yaw&pitch[&y][&level] (y flies, level is a floor below the street), ?hour, ?weather, ?season, ?day (of the year), ?weekday (0 Sunday to 6 Saturday; left out, it is what it is in Toronto), ?date (2027-03-29: decides about the weekday, traffic jams and works in the street), ?mood (golden, hazy, burning, violet: the evening sky),
- * ?clock (sim seconds per second), ?mode, ?ui=0 (no interface, enter at once), ?scale (fixed internal resolution), ?view (debug view 1..8), ?look, ?debug, ?darwin=1 (the IKEA encounter).
+ * ?clock (sim seconds per second), ?mode, ?ui=0 (no interface, enter at once), ?scale (fixed internal resolution), ?view (debug view 1..8), ?look, ?debug, ?darwin=1 (the IKEA encounter), ?gridlock=1 (The Toronto Experience; 0: without it, whatever was chosen last time).
  */
 import { building, comeBack, cutOff, sendAway, startAnew, untilThen } from './app/again.ts';
 import { createEngine, NoWebGpu, sight } from './app/engine.ts';
@@ -57,6 +57,7 @@ async function boot(): Promise<void> {
   const weather = oneOf('weather', WEATHER_KINDS); if (weather) d.setWeather(weather, true); if (q.has('hour')) d.setHour(num('hour', 17)); if (q.has('clock')) d.clockRate = num('clock', 60); if (back) { d.setSeason(back.season); d.setWeather(back.weather, true); if (back.auto) d.setWeather('auto'); d.setHour(back.hour); d.clockRate = back.clock ?? d.clockRate; Object.assign(d.env, { day: back.day ?? d.env.day, date: back.date ?? d.env.date, mood: back.mood, draw: back.draw }); }
   else if (q.has('day')) d.env.day = num('day', d.env.day); else if (!['season', 'hour', 'weather', 'clock', 'ui'].some((k) => q.has(k))) d.anyDay(); if (!back && q.has('weekday')) d.env.date = lastOne(num('weekday', 2)); if (!back && q.has('date')) d.env.date = Math.floor(Date.parse(q.get('date')!) / 864e5) || d.env.date; d.env.mood = oneOf('mood', MOODS) ?? d.env.mood; d.settle();
   const quality = oneOf<QualityId>('quality', ['auto', 'performance', 'balanced', 'ultra']); if (quality) sim.setQuality(quality);
+  sim.state.gridlock = back?.gridlock ?? (q.has('gridlock') ? q.get('gridlock') !== '0' : sim.state.gridlock); // (a link does not change what is chosen for the next visit)
   if (q.has('scale')) sim.fixedScale = num('scale', 0.67); // before the first frame, or the ladder acts while nobody looks
   await moving(sim.load(start, (fraction, label) => {
     if (pocket) building(label);

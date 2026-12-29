@@ -63,6 +63,6 @@ export class ChairFall implements Scene {
   /** It lies still: whoever comes by may stop, and that was to be heard, so some turn round for it. */
   private lie(x: number, z: number): void { this.told = 'lies'; this.time = 0; this.crowd.want = 4 + this.r.int(4); this.crowd.reach = 48; this.crowd.turn = -1; this.crowd.follow(x, z, this.place.yaw, 1); }
   /** The chair stays (knocked.ts) until nobody looks. */
-  private end(): void { if (this.over) return; this.over = true; this.crowd.close(); }
+  end(): void { if (this.over) return; this.over = true; this.crowd.close(); }
   draw(): void {}
 }

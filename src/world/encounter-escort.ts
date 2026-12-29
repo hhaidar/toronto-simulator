@@ -198,7 +198,7 @@ export class Escort implements Scene {
   private home(g: Part, n: number, dt: number): void { const F = this.t.folk, E = this.t.entries!; g.see = null; if (n) { return; } if (g.t !== -1) { if (!E.free(this.door, false)) return; E.start(F, g.i, this.door, false); g.t = -1; g.clock = 0; this.stage = 0; this.wait = 40; } g.clock += dt; this.stage = E.lead(F, g.i, this.door, false, this.stage, 0); if (this.stage > 1 || g.clock > 25) { F.dismiss(g.i); g.i = -1; this.guards.splice(0, 1); } }
   /** Up the steps and in, each a moment after the other. */
   private up(g: Part, n: number, dt: number): void { const F = this.t.folk, st = this.place.steps!; g.see = null; if (!g.stairs) { if (this.clock < 0.6 + n * 2.4) return; g.stairs = new Way(F, g.i, [...st.out, ...st.down].reverse(), 1.25); g.clock = 0; } if (g.stairs.step(g.i) || (g.clock += dt) > 60) { F.dismiss(g.i); g.i = -1; } }
-  private end(): void {
+  end(): void {
     if (this.over) return; this.over = true; this.crowd.close(); const F = this.t.folk, K = this.K; for (const p of [this.figure, this.room, ...this.guards]) { const i = p && p.i >= 0 ? F.find(p.id, p.at) : -1; if (i >= 0) F.dismiss(i); } this.guards.length = 0;
     const v = K.find(this.car.id); if (v >= 0) { this.leaf(v, false); if (K.doing[v] !== KERB.Go) { K.doing[v] = KERB.Go; K.t[v] = 2; } }
   }

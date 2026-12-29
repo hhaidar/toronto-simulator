@@ -62,6 +62,8 @@ export class Wildlife {
     const front = ikea(city);
     if (front) this.darwin = new Darwin(this.state, OWN + 1, this.c, front, folk, seed, force);
   }
+  /** Sends him out, whatever the day says. False where there is no IKEA. */
+  callDarwin(): boolean { if (this.darwin) this.darwin.force = true; return !!this.darwin; }
 
   /** Finds out where everybody lives. It takes a quarter of a second. */
   *lay(s: StreetsFile, solid: readonly number[][], seed: number): Generator<undefined, void> {

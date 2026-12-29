@@ -27,6 +27,7 @@ export interface Scene {
   readonly name: string; readonly over: boolean; readonly crowd: Audience; readonly show: Show; /** Ground on which nobody else steps now: round whoever it is about and round the guards. Without it: round everybody in `cast`. */ readonly rooms?: readonly Room[]; /** Metres from the walker to where it happens. */ readonly near: number; /** Whether it counts as met, if the scene knows that better than the time that the walker was near. */ readonly counts?: boolean;
   /** People of a certain look. */ readonly cast: readonly (readonly [id: number, look: Look])[];
   /** After the simulation's step. */ step(dt: number, eye: Eye, wet: boolean, motions: Motions): void;
+  /** It is over, whatever goes on: whoever it is about is gone, the others go their way. */ end(): void;
   /** After the crowd has been placed. */ draw(): void;
 }
 /** Nobody comes or goes nearer than this, even behind the walker's back; further away than FAR nobody can be made out. */ export const NEAR = 45, FAR = 235;

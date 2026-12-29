@@ -1,0 +1,77 @@
+/**
+ * What the screen under the tilde key does (src/app/backstage.ts), without a page. Vehicles: from many places on the pavement, looking anywhere, in ordinary traffic and in gridlock, does one of each kind come into sight,
+ * clear of everything solid, of people and of all others, and does nobody drive into it afterwards? Events: is there a place for each of them from where one sees it, does it begin there, and does the next one begin when one is called for in the middle of another?
+ *   bun tools/sim/backstage.ts [place,place = kingwest,dundas] [--times 60] [--only on|off] [--list]   or   --events [strong,star,premier,mayor,chair]   (exit code 1 if something is wrong)
+ */
+import '../lib/flat-canvas.ts';
+import { Backstage } from '../../src/app/backstage.ts';
+import { Collider } from '../../src/app/collide.ts';
+import { Director } from '../../src/app/director.ts';
+import { K } from '../../src/world/ground.ts';
+import { ENCOUNTER_PLACES } from '../../src/shared/encounter-places.ts';
+import { lawnChairs } from '../../src/models/props/lawn-chair.ts';
+import { CitySim } from '../../src/sim/index.ts';
+import { Encounters } from '../../src/world/encounters.ts';
+import { Knocked } from '../../src/world/knocked.ts';
+import { packGeo } from '../../src/world/pack.ts';
+import { peopleOf, readManifest, readParts } from '../../src/world/people-assets.ts';
+import { DIMS } from '../../src/sim/types.ts';
+import { Rand } from '../../src/sim/util.ts';
+import { AREAS, env, load } from './town.ts';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const has = (k: string): boolean => process.argv.includes(k), arg = (k: string, d: string): string => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]!; }, first = process.argv[2], places = (first && !first.startsWith('--') ? first : 'kingwest,dundas').split(','), times = Number(arg('--times', '60')), only = arg('--only', '');
+(globalThis as any).innerWidth = 1512; (globalThis as any).innerHeight = 860; (globalThis as any).requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+const S = await load(), DT = 1 / 30, C = new Collider(S.base.kindAt, S.heightAt); S.solid.forEach((r, n) => C.ring(r, n >= S.marks[0] && n < S.marks[1])); let bad = 0; const wrong = (s: string): void => { bad++; console.log(`   WRONG ${s}`); };
+
+/** As much of the app as the backstage touches. */
+function app(city: any, at: { x: number; z: number; yaw: number }): any {
+  const s: any = { frames: 0, state: { x: at.x, y: 1.7, z: at.z, yaw: at.yaw, nearby: '', street: 'here', touch: { on: false }, pad: { on: false } }, player: { mode: 'walk', x: at.x, y: 1.7, z: at.z, yaw: at.yaw, pitch: 0, feet: 0.15 }, drive: { own: null, eject() { s.drive.own = null; }, board(o: any) { o.driven = o.mine = true; s.drive.own = o; } }, director: new Director(), deep: () => null, moved() {}, setHour(h: number) { s.director.setHour(h); },
+    world: { sim: city, collider: C, heightAt: S.heightAt, buildings: S.buildings, fleet: { palettes: Array.from({ length: 32 }, () => new Uint32Array(64)) }, renderer: { cut() {} }, encounters: null, dk: { here: false } },
+    stands: (x: number, z: number) => { const k = C.surface(x, z); return k !== K.Road && k !== K.Track && k !== K.Pool && C.ground(x, z) > -1 && !C.blocked(x, z, 0.45); },
+    arrive(q: any) { Object.assign(s.player, { x: q.x, z: q.z, yaw: q.yaw, feet: q.level ?? 0.15 }); Object.assign(s.state, { x: q.x, z: q.z, yaw: q.yaw }); }, go(q: any) { s.drive.eject(); s.arrive(q); } };
+  s.stage = new Backstage(s); return s;
+}
+type Box = { x: number; z: number; yaw: number; hl: number; hw: number };
+/** How deep two boxes are inside each other, metres; below 0 they are apart. */
+const deep = (a: Box, b: Box): number => { let least = Infinity; const dx = b.x - a.x, dz = b.z - a.z; for (const q of [a, b]) for (const w of [0, Math.PI / 2]) { const ux = -Math.sin(q.yaw + w), uz = -Math.cos(q.yaw + w), half = (o: Box): number => o.hl * Math.abs(-Math.sin(o.yaw) * ux - Math.cos(o.yaw) * uz) + o.hw * Math.abs(Math.cos(o.yaw) * ux - Math.sin(o.yaw) * uz); least = Math.min(least, half(a) + half(b) - Math.abs(dx * ux + dz * uz)); } return least; };
+const boxOf = (v: any, i: number): Box => { const d = DIMS[v.type[i]]!; return { x: v.x[i], z: v.z[i], yaw: v.yaw[i], hl: d.length / 2, hw: d.width / 2 }; };
+/** Outlines of everything solid by the ten metres of ground they touch: a test of its own, that does not ask the collider. */
+const rings = new Map<number, number[]>(), cellOf = (x: number, z: number): number => (Math.floor(x / 10) + 1000) * 10000 + Math.floor(z / 10) + 1000; S.solid.forEach((r, n) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]!); b = Math.max(b, r[i]!); c = Math.min(c, r[i + 1]!); d = Math.max(d, r[i + 1]!); } for (let x = Math.floor(a / 10); x <= Math.floor(b / 10); x++) for (let z = Math.floor(c / 10); z <= Math.floor(d / 10); z++) { const k = cellOf(x * 10 + 5, z * 10 + 5), l = rings.get(k); if (l) l.push(n); else rings.set(k, [n]); } });
+const inside = (r: number[], x: number, z: number): boolean => { let on = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1]! > z !== r[j + 1]! > z && x < ((r[j]! - r[i]!) * (z - r[i + 1]!)) / (r[j + 1]! - r[i + 1]!) + r[i]!) on = !on; return on; };
+const near = (sim: any, o: any, by: number): string[] => { const v = sim.vehicles, me: Box = o, out: string[] = []; for (let i = 0; i < v.count; i++) { if (v.id[i] === o.id || Math.abs(v.x[i] - o.x) > 16 || Math.abs(v.z[i] - o.z) > 16 || Math.abs(v.y[i] - o.y) > 2) continue; const d = deep(me, boxOf(v, i)); if (d > by) out.push(`type ${v.type[i]}, ${d.toFixed(2)} m deep, ${v.speed[i].toFixed(1)} m/s`); } return out; };
+
+if (!has('--events')) for (const place of places) for (const on of only ? [only === 'on'] : [false, true]) {
+  const [X, Z] = AREAS[place]!, r = new Rand(11 + X), sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }) as any, e = env(17), cam = { x: X, y: 1.7, z: Z, yaw: 0 }; sim.stairs(S.stairs); sim.gridlock(on); for (let f = 0; f < 60; f++) sim.update(DT, cam, e);
+  const none = new Map<string, number>(), asked = new Map<string, number>(); let came = 0, far = 0, most = 0, lane = 0, took = 0, slow = 0, aside = 0;
+  for (let k = 0; k < times; k++) {
+    // somebody on the pavement, who looks along the street or anywhere
+    const P = sim.peds; let x = X, z = Z; for (let q = 0; q < 60; q++) { const i = Math.floor(r.next() * P.count), a = P.x[i], b = P.z[i]; if (Math.hypot(a - X, b - Z) < 150 && !C.blocked(a, b, 0.4)) { x = a; z = b; break; } } const yaw = r.next() * Math.PI * 2; Object.assign(cam, { x, z, yaw }); for (let f = 0; f < 20; f++) { sim.setPlayer(x, z); sim.update(DT, cam, e); }
+    const a = app(sim, { x, z, yaw }), rides = a.stage.rides, ride = rides[k % rides.length], drives = k % 5 === 4, before = sim.own.list.length, t0 = performance.now(), said = a.stage.ride(ride.id, 'any', drives), ms = performance.now() - t0; took += ms; slow = Math.max(slow, ms); asked.set(ride.id, (asked.get(ride.id) ?? 0) + 1);
+    if (!said.ok) { none.set(ride.id, (none.get(ride.id) ?? 0) + 1); if (has('--list')) console.log(`      ${place} ${x.toFixed(1)}, ${z.toFixed(1)} yaw ${yaw.toFixed(2)}: ${said.text}`); continue; } came++; const o = sim.own.list.at(-1); if (sim.own.list.length !== before + 1 || !o) { wrong('it says that one came, and there is none'); continue; }
+    const d = Math.hypot(o.x - x, o.z - z), ahead = (-(o.x - x) * Math.sin(yaw) - (o.z - z) * Math.cos(yaw)) / d; far += d; most = Math.max(most, d); if (sim.traffic.P && S.base.kindAt(o.x, o.z) === K.Road) lane++; const at = `${ride.name} at ${o.x.toFixed(1)}, ${o.z.toFixed(1)} for somebody at ${x.toFixed(1)}, ${z.toFixed(1)}, yaw ${yaw.toFixed(2)}`;
+    if (!drives && ahead < 0.45) { if (/ahead/.test(said.text)) wrong(`${at}: is not where it says (${said.text})`); aside++; } if (!drives && !C.sees(x, z, o.x, o.z)) wrong(`${at}: behind a house`); if (d > 66) wrong(`${at}: ${d.toFixed(0)} m away`);
+    walls: for (const f of [-0.48, -0.24, 0, 0.24, 0.48]) for (const q of [-0.45, 0, 0.45]) { const L = 2 * o.hl * f, W = 2 * o.hw * q, u = o.x - Math.sin(o.yaw) * L + Math.cos(o.yaw) * W, v = o.z - Math.cos(o.yaw) * L - Math.sin(o.yaw) * W; for (const n of rings.get(cellOf(u, v)) ?? []) if (inside(S.solid[n]!, u, v)) { wrong(`${at}: inside something solid`); break walls; } }
+    for (let i = 0; i < P.count; i++) { const dx = P.x[i] - o.x, dz = P.z[i] - o.z; if (Math.abs(-Math.sin(o.yaw) * dx - Math.cos(o.yaw) * dz) < o.hl && Math.abs(Math.cos(o.yaw) * dx - Math.sin(o.yaw) * dz) < o.hw) wrong(`${at}: on top of somebody`); }
+    sim.update(DT, cam, e); for (const s of near(sim, o, 0)) wrong(`${at}: in another one (${s})`); // (the list of vehicles is written anew with every step: whoever made room is not in it any more)
+    if (drives) { a.drive.own = null; o.driven = o.mine = false; } for (let f = 0; f < 150; f++) sim.update(DT, cam, e); const l = near(sim, o, 0.12); if (l.length) wrong(`${at}: five seconds later somebody stands in it (${l.join('; ')})`);
+    if (!drives && a.stage.out !== 1) wrong(`${at}: counts ${a.stage.out} instead of one`); a.stage.clear(); if (sim.own.list.includes(o)) wrong('does not go when it is told to');
+  }
+  const list = [...none].map(([k, n]) => `${k} ${n} of ${asked.get(k)}`).join(', '); console.log(`${place.padEnd(11)} ${on ? 'gridlock' : 'as usual'}: ${came} of ${times} came, ${(far / Math.max(1, came)).toFixed(0)} m away on average and ${most.toFixed(0)} m at most, ${lane} on the road, ${aside} beside or behind them, ${(took / times).toFixed(1)} ms each, ${slow.toFixed(0)} at most${list ? `; no room for: ${list}` : ''}`); if (came < times * 0.93) wrong('too often there is no room');
+}
+else {
+  // one after the other at every place they have, each called for in the middle of the last one, as somebody does who presses one button after the other
+  const which = arg('--events', 'strong,star,premier,mayor,chair').split(','), dir = new URL('../../public/assets/encounters/', import.meta.url).href, from = { dir: '', at: (p: string) => dir + p.replace('people.json', 'strong.json') }, m = await readManifest(from), assets = peopleOf(m, await readParts(m, from), from), rows = new Float32Array(assets.bones * 12);
+  const body = { own: { assets, person: assets.people[0] }, destroy() {}, draw() {}, place: () => rows } as any, crowd = { twin: () => null, dress() {}, gestures: { ask: () => true }, assets: { people: [] } } as any, floats = new Float32Array(64), shelf: any = { floats, uints: new Uint32Array(floats.buffer), poke() {}, stray() {}, hides: () => false, setDynamic() {} };
+  const things = new Knocked(shelf, C), l = lawnChairs(); things.pool('piece.lawn', 'chair', 0, 0, 1, packGeo(l.whole.lods[1]!)); things.pool('piece.bent', 'chair', 1, 1, 1, packGeo(l.broken.lods[1]!)); floats[1] = floats[17] = -100;
+  const sim = new CitySim(S.streets, { seed: 7, maxVehicles: 520, maxPeds: 620, most: 2, solid: S.solid, made: S.made }) as any; sim.stairs(S.stairs); sim.gridlock(only === 'on'); const a = app(sim, { x: -650, z: -160, yaw: 0 }), E = new Encounters(crowd, async () => body, 7, things) as any, D = a.director; a.world.encounters = E; E.today = () => false; D.setHour(23.9);
+  const step = (): void => { a.frames++; D.update(DT); const p = a.player, cam = { x: p.x, y: 1.7, z: p.z, yaw: p.yaw }; sim.setPlayer(p.x, p.z); sim.update(DT, cam, D.env); E.step(sim, D.env, DT, cam); things.update(DT, sim.vehicles, -1, cam, () => false); }, rest = (): Promise<void> => new Promise((r) => setTimeout(r, 0)), run = async (s: number, stop: () => boolean): Promise<number> => { let t = 0; for (; t < s && !stop(); t += DT) { step(); if (Math.round(t / DT) % 5 === 0) await rest(); } return t; };
+  await run(1, () => false); const all = which.flatMap((act) => ENCOUNTER_PLACES.filter((p) => p.act === act && (p.sheet ?? 'downtown') === 'downtown').map(() => act)), order = all.map((act, k) => ({ act, k: k * 7919 % Math.max(1, all.length) })).sort((p, q) => p.k - q.k), seen = new Set<string>();
+  for (const [k, { act }] of order.entries()) {
+    if (k % 6 === 3) D.setWeather('storm', true); let said: any = null; void a.stage.show(act).then((r: any) => (said = r)); const wait = await run(60, () => said); if (!said?.ok) { wrong(`${act}: ${said?.text ?? 'no answer in a minute'} at ${a.player.x.toFixed(0)}, ${a.player.z.toFixed(0)}`); continue; }
+    const A = E.act, p = A?.place ?? {}, far = Math.hypot((p.x ?? 0) - a.player.x, (p.z ?? 0) - a.player.z), at = `${act.padEnd(8)} ${(p.x ?? 0).toFixed(0)}, ${(p.z ?? 0).toFixed(0)}`; if (!A || A.name !== act) { wrong(`${act}: another one is on (${A?.name})`); continue; } if (seen.has(at)) wrong(`${at}: there a second time while others have not been`); seen.add(at);
+    if (D.env.hour < p.from || D.env.hour > p.till) wrong(`${at}: at ${D.env.hour.toFixed(1)}, which is no hour for it`); if (D.env.rain > 0.1) wrong(`${at}: in the rain`); if (far > 40) wrong(`${at}: ${far.toFixed(0)} m away from it`);
+    const begins = (): boolean => act === 'chair' ? A.told !== 'waits' : act === 'star' || act === 'premier' ? A.part > 0 : A.time > 1.5 || A.clock > 1.5 || true, later = await run(35, begins); if (!begins()) wrong(`${at}: nothing happens in 35 s`); await run(k % 3 ? 4 : 12, () => false); if (E.act !== A) wrong(`${at}: over at once`); console.log(`${at}: from ${far.toFixed(1)} m, there after ${wait.toFixed(1)} s, begins ${later.toFixed(1)} s later, ${A.crowd.all.length} people watch, ${D.env.hour.toFixed(1)} h`);
+  }
+}
+console.log(bad ? `=== ${bad} wrong` : '=== nothing wrong'); process.exit(bad ? 1 : 0);

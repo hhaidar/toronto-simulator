@@ -81,6 +81,7 @@ import { socketGrip } from '../world/people-assets.ts';
 import { FarTraffic } from '../world/fartraffic.ts';
 import type { Far } from '../sim/far.ts';
 import type { Parked } from '../sim/parked.ts';
+import type { Berths } from '../sim/berths.ts';
 import type { Takeover } from '../sim/takeover.ts';
 import { Fleet, umbrellaModel, Umbrellas } from './living.ts';
 import { Riders } from './riders.ts';
@@ -377,7 +378,7 @@ export class World {
     return best;
   }
 
-  patios: Patios | null = null; readonly roofBars = new RoofBars(); /** On the steps of 257 Adelaide Street West. */ private readonly dk = new DK(); /** Below the Gardiner. */ private readonly skaters = new BentwayPeople(() => this.crowd?.tilt ?? null); /** City Hall, Lake Devo. */ private readonly rinks = new RinkPeople(() => this.crowd?.tilt ?? null);
+  patios: Patios | null = null; readonly roofBars = new RoofBars(); /** On the steps of 257 Adelaide Street West. */ readonly dk = new DK(); /** Below the Gardiner. */ private readonly skaters = new BentwayPeople(() => this.crowd?.tilt ?? null); /** City Hall, Lake Devo. */ private readonly rinks = new RinkPeople(() => this.crowd?.tilt ?? null);
   setSeason(s: number): void { if (s === this.season) return; this.season = s; for (const q of this.seasonal) this.objects.setHidden(q.model, s === Season.Winter && !q.evergreen); this.crowd?.redress(); this.extras?.season(s); this.parking?.season(s === Season.Winter); }
 
   /** Large pictures that come after the first view. */ readonly late = new Late();
@@ -447,7 +448,7 @@ export interface SimLike {
   readonly vehicles: VehicleState; readonly peds: PedState; readonly events: { kind: string; x: number; z: number }[];
   signalAt(node: number, edge: number): 0 | 1 | 2 | 3; walkAt(node: number, edge: number): 0 | 1 | 2;
   update(dt: number, cam: { x: number; y: number; z: number; yaw: number }, env: EnvState): void; setPlayer(x: number, z: number, high?: boolean): void;
-  /** Shop doors that stand open for somebody. */ readonly entries?: Entries | null; /** Hot dog carts and who works and buys there. */ readonly stalls?: Stalls; /** Well-known places to eat, their lines and guests. */ readonly eateries?: Eateries; readonly works?: Works | null; /** Animals, among them the raccoon in a bin. */ readonly wild: { readonly den: Den } | null;
+  /** Shop doors that stand open for somebody. */ readonly entries?: Entries | null; /** Hot dog carts and who works and buys there. */ readonly stalls?: Stalls; /** Well-known places to eat, their lines and guests. */ readonly eateries?: Eateries; readonly works?: Works | null; /** Animals, among them the raccoon in a bin. */ readonly wild: { readonly den: Den; /** False where there is no IKEA. */ callDarwin(): boolean } | null;
   /** Blankets on the grass, see RUG in sim/spare.ts. */ readonly rugs: Float32Array; onRug(k: number): boolean;
   /** Bridges under which the streetcars' wire hangs lower. */ lowWires(low: readonly (readonly number[])[]): void;
   /** What a car has knocked over and lies in people's way: x, z, radius, height of each. */ strew(list: readonly number[]): void; /** Chairs that were knocked over, or stand again. */ seats(x: number, z: number, r: number, gone: boolean): void;
@@ -456,6 +457,7 @@ export interface SimLike {
   /** Who is angry at the way the visitor drives. */ readonly scolding?: readonly { id: number; at: [number, number, number] }[];
   /** Who waves goodbye outside a club. */ readonly nights?: { avoid(things: readonly (readonly number[])[]): void; readonly waves: readonly { id: number; at: [number, number, number]; t: number }[] } | null; /** What dogs leave behind. */ readonly heaps?: Heaps;
   /** How many are out, see CitySim.dose. */ dose(busy: number, folks: number, cars: number, people: number, now: boolean): void;
+  /** The Toronto Experience, see sim/gridlock.ts. Everybody outside is exchanged at once. */ gridlock(on: boolean): void; /** Where a vehicle may stand that comes out of nothing. */ readonly berths: Pick<Berths, 'put'>;
   /** Who stays out of bars, see wardrobe.ts. */ abstains: ((id: number) => boolean) | null;
   /** Called when the clock was moved and everybody outside is about to be exchanged. */ onChange: (() => void) | null;
 }

@@ -1,0 +1,102 @@
+/**
+ * Room for a vehicle that comes out of nothing, because the visitor has asked for one (app/backstage.ts): in the lane next to where they look, the way that lane goes, or where there is no
+ * street near, side on upon open ground. Clear of walls and furniture, of people, and of everybody with wheels, those included who could not brake in time. Where every lane is full, whoever
+ * of the traffic stands in the best place goes, and the new one is there instead.
+ */
+import type { Flow } from './flow.ts';
+import { F, LANE } from './lanes.ts';
+import { between, type Own, type Owned } from './own.ts';
+import type { Traffic } from './traffic.ts';
+import { DIMS, VFLAG, VT, type PedState, type VehicleState } from './types.ts';
+import { hypot } from './util.ts';
+
+/** What the page knows about the ground. */
+export interface Ground {
+  /** Is anything solid within r of a point, for something that stands at that height? */ solid(x: number, z: number, r: number, y: number): boolean;
+  /** Height of the ground there. */ level(x: number, z: number, y: number): number;
+  /** Is it a place where nothing may be left: rails, a pool? */ barred(x: number, z: number): boolean;
+  /** Is it within the walls of something? `solid` only knows the walls themselves. */ inside(x: number, z: number): boolean;
+  /** Does one see that spot from the other one? */ sees(ax: number, az: number, bx: number, bz: number): boolean;
+}
+export interface Wanted {
+  type: number; /** Near here, at about that height. */ x: number; y: number; z: number; /** The way it points where no lane says so. */ yaw: number;
+  /** Who looks, and which way: it comes where they see it, and leaves them so many metres. */ me: { x: number; z: number; yaw: number; gap: number } | null;
+  /** Exactly here, if there is room: it takes the place of another one, */ here?: { x: number; y: number; z: number; yaw: number } | null; /** which is this one, and does not count. */ but?: number;
+}
+interface Berth { x: number; y: number; z: number; yaw: number; pitch: number; cost: number; /** on no lane */ off?: true }
+
+/** Metres of air to the next vehicle, to people. */ const AIR = 0.4, FOLK = 0.4;
+/** Metres from the wish: as near as that a free lane is best, then one where somebody makes room, then open ground, and after that a lane anywhere in sight. */ const NEAR = 15, SWAP = 13, SIGHT = 60;
+/** What it is worth to stay clear of a crosswalk and of streetcar tracks, in metres. */ const ZEBRA = 12, TRACKS = 4;
+/** Nobody who drives faster than this vanishes in front of somebody, m/s; and never more of them at a time. */ const SLOW = 4, FEW = 4;
+/** What the visitor asked for stays longer than a car that they have merely left somewhere (STAY in own.ts), seconds. */ const LONGER = 600;
+
+export class Berths {
+  /** Who would have to go. */ private readonly out: number[] = [];
+  constructor(private readonly tr: Traffic, private readonly flow: Flow, private readonly own: Owned, private readonly cars: VehicleState, private readonly folk: PedState) {}
+
+  /** Puts one there and hands it over, or null: there is no room for it anywhere near. */
+  put(w: Wanted, g: Ground, tint: number, back: (() => void) | null = null): Own | null {
+    const b = this.find(w, g); if (!b) return null; const t = this.tr;
+    for (const id of this.out) { const v = this.slot(id); if (v < 0) continue; if (t.moor[v]) t.unmoor(v); this.flow.remove(v); }
+    const o = this.own.add(w.type, b.x, b.y, b.z, b.yaw, tint, back); o.pitch = b.pitch; o.driven = o.mine = false; o.flags = VFLAG.Empty; o.left = -LONGER; return o;
+  }
+
+  private find(w: Wanted, g: Ground): Berth | null {
+    const from = w.me ?? w, seen = (b: Berth): boolean => b.off ? !this.within(w, b, g) && g.sees(from.x, from.z, b.x, b.z) : !w.me || g.sees(from.x, from.z, b.x, b.z), free = (b: Berth): boolean => this.clear(w, b, g, false) && seen(b), swap = (b: Berth): boolean => this.clear(w, b, g, true) && seen(b), first = (l: readonly Berth[], far: number, ok: (b: Berth) => boolean): Berth | null => { for (const b of l) { if (b.cost > far) break; if (ok(b)) return b; } return null; };
+    if (w.here && free({ ...w.here, pitch: 0, cost: 0 })) return { ...w.here, pitch: 0, cost: 0 };
+    const lanes = this.lanes(w), bike = w.type === VT.Cyclist, open = (): Berth | null => first(this.open(w, g), Infinity, free);
+    return (bike ? open() : null) ?? first(lanes, NEAR, free) ?? first(lanes, SWAP, swap) ?? (bike ? null : open()) ?? first(lanes, SIGHT, free) ?? first(lanes, SIGHT, swap);
+  }
+
+  /** Every place on a lane that is in sight, the best first. */
+  private lanes(w: Wanted): Berth[] {
+    const t = this.tr, n = t.net, P = t.P, d = DIMS[w.type]!, hl = d.length / 2, bike = w.type === VT.Cyclist, out: Berth[] = [], M = w.me;
+    for (let e = 0; e < n.n; e++) {
+      const f = n.flag[e]!, L = n.len[e]!; if (n.kind[e] !== LANE || f & (F.Rail | F.Trap) || (!bike && f & F.Bike) || L < d.length + 1 || t.shutAt[e]! > 0 || hypot(n.cx[e]! - w.x, n.cz[e]! - w.z) > n.cr[e]! + SIGHT) continue;
+      for (let s = hl + 0.5; s <= L - hl - 0.5; s += 1.2) {
+        t.sample(e, s); const x = P[0]!, y = P[1]!, z = P[2]!, yaw = Math.atan2(-P[3]!, -P[4]!), far = hypot(x - w.x, z - w.z); if (far > SIGHT || Math.abs(y - w.y) > 2.5) continue;
+        if (M && !inView(M, x, z)) continue;
+        let cost = far + (f & F.Tram ? TRACKS : 0) + (bike && !(f & F.Bike) ? 3 : 0) + (M ? 0 : 2 * (1 - Math.cos(yaw - w.yaw))); for (let k = n.xhS[e]!; k < n.xhS[e + 1]!; k++) if (n.xh0[k]! < s + hl && n.xh1[k]! > s - hl) { cost += ZEBRA; break; }
+        t.sample(e, s + d.wheelbase / 2); const front = P[1]!; t.sample(e, s - d.wheelbase / 2); out.push({ x, y, z, yaw, pitch: Math.atan2(front - P[1]!, d.wheelbase), cost });
+      }
+    }
+    return out.sort((a, b) => a.cost - b.cost);
+  }
+
+  /** Places on level ground: in front of whoever looks, side on, so that they see all of it, or round the spot and pointing the way they look. */
+  private open(w: Wanted, g: Ground): Berth[] {
+    const out: Berth[] = [], M = w.me, d = DIMS[w.type]!; let yaw = w.yaw;
+    const add = (x: number, z: number, cost: number): void => {
+      if (g.barred(x, z)) return; const y = g.level(x, z, w.y), s = Math.sin(yaw), c = Math.cos(yaw); if (Math.abs(y - w.y) > 2.5) return;
+      for (const f of [-0.5, 0, 0.5]) for (const r of [-0.5, 0.5]) { const px = x - s * f * d.length + c * r * d.width, pz = z - c * f * d.length - s * r * d.width; if (Math.abs(g.level(px, pz, w.y) - y) > 0.07 || g.barred(px, pz)) return; } // (not with one wheel on the kerb)
+      out.push({ x, y, z, yaw, pitch: 0, cost, off: true });
+    };
+    if (M) { yaw = M.yaw + Math.PI / 2; for (let r = M.gap + d.width / 2; r < 20; r += 0.8) for (const a of [0, -0.16, 0.16, -0.32, 0.32, -0.48, 0.48]) add(M.x - Math.sin(M.yaw + a) * r, M.z - Math.cos(M.yaw + a) * r, r + 6 * Math.abs(a)); }
+    else for (const q of [0, Math.PI / 2]) { yaw = w.yaw + q; for (let i = 0; i < 90; i++) { const r = 0.9 * Math.sqrt(i), a = i * 2.39996; add(w.x + Math.cos(a) * r, w.z + Math.sin(a) * r, r + q); } }
+    return out.sort((a, b) => a.cost - b.cost);
+  }
+
+  /** Is there nobody and nothing? With `swap` those of the traffic may stand there who can go: they are in `out` then. */
+  private clear(w: Wanted, b: Berth, g: Ground, swap: boolean): boolean {
+    const d = DIMS[w.type]!, hl = d.length / 2, hw = d.width / 2, s = Math.sin(b.yaw), c = Math.cos(b.yaw), v = this.cars, p = this.folk, M = w.me; this.out.length = 0;
+    if (M && between(b.x, b.z, b.yaw, hl, hw, M.x, M.z, b.yaw, 0, 0) < M.gap) return false;
+    const apart = (o: { x: number; z: number; yaw: number; type: number; speed: number }): number => { const e = DIMS[o.type]!, V = Math.abs(o.speed), on = V > 0.4 ? V * 0.6 + (V * V) / 7 : 0, way = o.speed < 0 ? -1 : 1; return between(b.x, b.z, b.yaw, hl, hw, o.x - Math.sin(o.yaw) * (on / 2) * way, o.z - Math.cos(o.yaw) * (on / 2) * way, o.yaw, (e.length + on) / 2, e.width / 2); };
+    for (const o of this.own.list) if (o.id !== w.but && Math.abs(o.y - b.y) < 2.5 && Math.abs(o.x - b.x) < 60 && apart(o) < AIR) return false;
+    for (let i = 0; i < v.count; i++) {
+      if (v.id[i] === w.but || Math.abs(v.x[i]! - b.x) > 60 || Math.abs(v.z[i]! - b.z) > 60 || Math.abs(v.y[i]! - b.y) > 2.5 || apart({ x: v.x[i]!, z: v.z[i]!, yaw: v.yaw[i]!, type: v.type[i]!, speed: v.speed[i]! }) >= AIR) continue;
+      if (!swap || Math.abs(v.speed[i]!) > SLOW || !this.goes(v.id[i]!) || this.out.length >= FEW) return false; this.out.push(v.id[i]!);
+    }
+    for (let i = 0; i < p.count; i++) { const dx = p.x[i]! - b.x, dz = p.z[i]! - b.z; if (Math.abs(-s * dx - c * dz) < hl + FOLK && Math.abs(c * dx - s * dz) < hw + FOLK && Math.abs(p.y[i]! - b.y) < 2) return false; }
+    for (let n = Math.max(1, Math.ceil((2 * (hl - hw)) / 0.8)), i = 0; i <= n; i++) { const f = -(hl - hw) + (2 * (hl - hw) * i) / n; if (g.solid(b.x - s * f, b.z - c * f, hw, b.y)) return false; }
+    for (const f of [-1, 1]) for (const r of [-1, 1]) { const F_ = f * (hl - 0.12), R = r * (hw - 0.12); if (g.solid(b.x - s * F_ + c * R, b.z - c * F_ - s * R, 0.12, b.y)) return false; }
+    return true;
+  }
+  /** Is any part of it inside the walls of something? */
+  private within(w: Wanted, b: Berth, g: Ground): boolean { const d = DIMS[w.type]!, s = Math.sin(b.yaw), c = Math.cos(b.yaw); for (const f of [0, -0.5, 0.5, -0.25, 0.25]) for (const r of [0, -0.5, 0.5]) if (g.inside(b.x - s * f * d.length + c * r * d.width, b.z - c * f * d.length - s * r * d.width)) return true; return false; }
+  private slot(id: number): number { const t = this.tr; for (let v = 0; v < t.hi; v++) if (t.alive[v] && t.id[v] === id) return v; return -1; }
+  /** An ordinary car or truck in a lane, that nothing else depends on. */
+  private goes(id: number): boolean { const t = this.tr, v = this.slot(id); return v >= 0 && t.tram[v]! < 0 && t.type[v] !== VT.Cyclist && v !== t.urgent && v !== t.held && !t.warn[v] && !t.duo[v] && t.host[v]! < 0 && t.guest[v]! < 0; }
+}
+/** In front of them, no further to the side than the picture is wide. */
+const inView = (m: { x: number; z: number; yaw: number }, x: number, z: number): boolean => { const dx = x - m.x, dz = z - m.z, s = Math.sin(m.yaw), c = Math.cos(m.yaw), ahead = -s * dx - c * dz; return ahead > 1.5 && Math.abs(c * dx - s * dz) < ahead * 0.85 + 1; };

@@ -96,6 +96,6 @@ export class Mayor implements Scene {
   private away(dt: number): void { const seen = (soon: boolean): boolean => [this.man, this.aide].some((q) => q && q.i >= 0 && !this.gone(q.x, q.z, soon)); this.unseen = !seen(true) ? this.unseen + dt : !seen(false) ? this.unseen + dt / 8 /* round the corner, but close by */ : 0; if (this.unseen > 5) this.end(); }
   /** Out of sight and far enough away to be left out: at once, or after a while as for anybody on foot. */
   private gone(x: number, z: number, soon: boolean): boolean { const c = this.t.ctx; return c.hidden(x, z, NEAR, FAR) || (!soon && c.hidden(x, z, 24, 190)); }
-  private end(): void { if (this.over) return; this.over = true; this.crowd.close(); for (const q of [this.man, this.aide]) { if (!q) continue; const F = this.t.folk, j = F.find(q.id, q.at); if (j < 0 || (this.told === 'leaves' && !this.gone(F.x[j]!, F.z[j]!, false))) continue; /* one has gone in somewhere: the other one walks on like anybody else */ F.dismiss(j); } }
+  end(): void { if (this.over) return; this.over = true; this.crowd.close(); for (const q of [this.man, this.aide]) { if (!q) continue; const F = this.t.folk, j = F.find(q.id, q.at); if (j < 0 || (this.told === 'leaves' && !this.gone(F.x[j]!, F.z[j]!, false))) continue; /* one has gone in somewhere: the other one walks on like anybody else */ F.dismiss(j); } }
   draw(): void {}
 }

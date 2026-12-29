@@ -56,6 +56,11 @@ export class Director {
     if (isRainy(k) && this.env.season === Season.Winter) this.setSeason(Season.Spring);
     this.pick(k); if (now) this.jump();
   }
+  /** Nobody stands about in the rain: where it is wet or will be in a moment, it is a fair day from now on, and none of the next minutes brings another shower. False: it was dry anyway. */
+  clearUp(): boolean {
+    this.left = Math.max(this.left, 260); const e = this.env; if (!isRainy(this.weather) && this.weather !== 'blizzard' && e.rain < 0.1 && e.storm < 0.45) return false;
+    const auto = this.auto; this.setWeather('fair', true); this.auto = auto; return true;
+  }
   private pick(k: WeatherKind): void { this.weather = k; }
   /** Settle everything immediately, including water and snow on the ground. */
   jump(): void {

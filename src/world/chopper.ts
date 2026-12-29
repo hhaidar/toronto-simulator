@@ -130,8 +130,9 @@ export class NewsChopper {
     const n = new Map<number, [number, number, number]>(); if (v) for (let i = 0; i < v.count; i++) { if (v.id[i]! >= 0x80000000 || Math.abs(v.speed[i]!) > 2 || Math.hypot(v.x[i]! - x, v.z[i]! - z) > 260) continue; const k = Math.floor(v.x[i]! / 70) * 4096 + Math.floor(v.z[i]! / 70), q = n.get(k) ?? [0, 0, 0]; q[0]++; q[1] += v.x[i]!; q[2] += v.z[i]!; n.set(k, q); }
     let b: [number, number, number] = [5, x * 5, z * 5]; for (const q of n.values()) if (q[0] > b[0]) b = q; return [b[1] / b[0], b[2] / b[0]];
   }
-  /** Sends one now. */
-  call(cam: { x: number; z: number }, time: number, cars: Cars | null, seed = Math.floor(time)): void { this.make(); const [x, z] = this.busiest(cars, cam.x, cam.z); this.way = NewsChopper.plan((this.high ??= this.tops()), x, z, seed); this.t0 = time; this.seen = false; }
+  /** Sends one now; `on`: it has been on its way for so many seconds already. False: there is one near already. */
+  call(cam: { x: number; z: number }, time: number, cars: Cars | null, seed = Math.floor(time), on = 0): boolean { if (this.now && Math.hypot(this.now.x - cam.x, this.now.z - cam.z) < 1200) return false; this.make(); const [x, z] = this.busiest(cars, cam.x, cam.z); this.way = NewsChopper.plan((this.high ??= this.tops()), x, z, seed); this.t0 = time - on; this.seen = false; return true; }
+  /** Would it stay on the ground in this weather? */ static readonly grounded = grounded;
 
   update(env: EnvState, cam: { x: number; y: number; z: number }, cars: Cars | null): void {
     const t = (this.t = env.time), k = Math.floor(t / SPAN); if (k !== this.span) { this.span = k; const R = rng(k * 131 + 17); R(); this.due = R() < likely(env.hour) ? (k + 0.12 + 0.5 * R()) * SPAN : -1; }
