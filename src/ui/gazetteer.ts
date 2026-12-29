@@ -5,6 +5,7 @@
  */
 import type { BuildingsFile, RoadClass, RoadEdge, ShopKind, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { DOWNTOWN, EAST_X, SHEET, SHEETS } from '../shared/sheets.ts';
 import { aloft, type Place, type Stand } from './api.ts';
 import { shortStreet } from './format.ts';
 import type { Named } from './citymap.ts';
@@ -61,13 +62,15 @@ const TALL: Record<string, number> = { traffic_post: 0.12, street_sign_pole: 0.1
 /** Metres of footpaths that hang together, at least, where somebody may be set down. */ const NET = 400;
 /** Cells of the skyline, metres. */
 const C = 4;
+/** The parts of the joined map, each with its own towers: 0 downtown, 1 the north, 2 the east. Any other map is one part. */
+const part = (x: number, z: number): 0 | 1 | 2 => (!DOWNTOWN ? 0 : SHEET.parts && x > EAST_X ? 2 : z < SHEETS.downtown.minZ ? 1 : 0);
 export class Gazetteer {
   readonly entries: Entry[] = []; /** All words said about each of the places. */ private told: string[][] = [];
   private readonly houses: House[] = []; private readonly corners: Corner[] = []; private readonly shops: Shop[] = [];
   private readonly walk: Float32Array; private readonly walkKind: Uint8Array; private readonly walkLength: Float64Array;
   private readonly walkBins = new Bins(24); private readonly roadBins = new Bins(40); private readonly houseBins = new Bins(48); private readonly shopBins = new Bins(32);
-  /** Height of the roofs in decimetres, and which building it is, plus one. */ private readonly tall: Uint16Array; private readonly whose: Int32Array; private readonly w = Math.ceil(WORLD.sizeX / C); private readonly h = Math.ceil(WORLD.sizeZ / C);
-  /** Where the towers are. */ private readonly core: [number, number] = [0, 0];
+  /** Height of the roofs in decimetres, and which building it is, plus one, in blocks of 64 × 64 cells: two thirds of the whole map have no house on them and take no room. */ private readonly tall: (Uint16Array | undefined)[]; private readonly whose: (Uint16Array | Int32Array | undefined)[]; private readonly w = Math.ceil(WORLD.sizeX / C); private readonly h = Math.ceil(WORLD.sizeZ / C); private readonly row = (this.w + 63) >> 6;
+  /** Where the towers are: downtown, in the north, in the east. */ private readonly core: readonly [x: number, z: number, weight: number][] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   private readonly houseOf = new Map<number, number>();
 
   constructor(private readonly s: StreetsFile, private readonly b: BuildingsFile, readonly places: readonly Place[], private readonly parks: readonly Park[] = []) {
@@ -92,15 +95,15 @@ export class Gazetteer {
     for (const l of pairs.values()) for (const q of l) this.corners.push({ name: q.signs.join(' & '), long: q.long, signs: q.signs, x: q.x / q.n, z: q.z / q.n, r: q.r, rank: q.rank });
 
     // roofs as seen from above, coarse: whether one looks down a street or into a wall
-    this.tall = new Uint16Array(this.w * this.h); this.whose = new Int32Array(this.w * this.h); let cw = 0;
+    const blocks = this.row * ((this.h + 63) >> 6), Whose = b.buildings.length < 65535 ? Uint16Array : Int32Array; this.tall = new Array<undefined>(blocks).fill(undefined); this.whose = new Array<undefined>(blocks).fill(undefined);
     b.buildings.forEach((q, i) => {
       const r = q.outer; if (r.length < 6) return; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]!); x1 = Math.max(x1, r[k]!); z0 = Math.min(z0, r[k + 1]!); z1 = Math.max(z1, r[k + 1]!); }
-      if (q.y0 < 9) this.houseBins.add(x0, z0, x1, z1, i); if (q.y1 > 110) { const k = (q.y1 - 90) * (x1 - x0) * (z1 - z0); this.core[0] += ((x0 + x1) / 2) * k; this.core[1] += ((z0 + z1) / 2) * k; cw += k; }
+      if (q.y0 < 9) this.houseBins.add(x0, z0, x1, z1, i); if (q.y1 > 110) { const k = (q.y1 - 90) * (x1 - x0) * (z1 - z0), x = (x0 + x1) / 2, z = (z0 + z1) / 2, o = this.core[part(x, z)]!; o[0] += x * k; o[1] += z * k; o[2] += k; }
       const h = clamp(Math.round(q.y1 * 10), 0, 65535); for (let j = Math.max(0, Math.floor((z0 - WORLD.minZ) / C)); j <= Math.min(this.h - 1, Math.floor((z1 - WORLD.minZ) / C)); j++) {
         const z = WORLD.minZ + (j + 0.5) * C, cut: number[] = []; for (let k = 0, n = r.length, o = n - 2; k < n; o = k, k += 2) { const a = r[k + 1]!, c = r[o + 1]!; if (a > z !== c > z) cut.push(((r[o]! - r[k]!) * (z - a)) / (c - a) + r[k]!); } cut.sort((a, c) => a - c);
-        for (let k = 0; k + 1 < cut.length; k += 2) for (let c = Math.max(0, Math.ceil((cut[k]! - WORLD.minX) / C - 0.5)); c <= Math.min(this.w - 1, Math.floor((cut[k + 1]! - WORLD.minX) / C - 0.5)); c++) { const o = c + j * this.w; if (h > this.tall[o]!) { this.tall[o] = h; this.whose[o] = i + 1; } }
+        for (let k = 0; k + 1 < cut.length; k += 2) for (let c = Math.max(0, Math.ceil((cut[k]! - WORLD.minX) / C - 0.5)); c <= Math.min(this.w - 1, Math.floor((cut[k + 1]! - WORLD.minX) / C - 0.5)); c++) { const n = (c >> 6) + (j >> 6) * this.row, o = (c & 63) + (j & 63) * 64, t = (this.tall[n] ??= new Uint16Array(4096)); if (h > t[o]!) { t[o] = h; (this.whose[n] ??= new Whose(4096))[o] = i + 1; } }
       }
-    }); if (cw) { this.core[0] /= cw; this.core[1] /= cw; }
+    }); for (const o of this.core) if (o[2]) { o[0] /= o[2]; o[1] /= o[2]; }
 
     // buildings with a name; one that stands in several pieces is still one
     // (but a grocer has several houses in the city, each with a name on the map)
@@ -243,16 +246,16 @@ export class Gazetteer {
     }
     return [];
   }
-  private high(x: number, z: number): number { const i = Math.floor((x - WORLD.minX) / C), k = Math.floor((z - WORLD.minZ) / C); return i < 0 || k < 0 || i >= this.w || k >= this.h ? 0 : this.tall[i + k * this.w]! / 10; }
+  private high(x: number, z: number): number { const i = Math.floor((x - WORLD.minX) / C), k = Math.floor((z - WORLD.minZ) / C); return i < 0 || k < 0 || i >= this.w || k >= this.h ? 0 : (this.tall[(i >> 6) + (k >> 6) * this.row]?.[(i & 63) + (k & 63) * 64] ?? 0) / 10; }
   private inHouse(x: number, z: number): boolean { for (const i of this.houseBins.near(x, z, 1)) { const q = this.b.buildings[i]!; if (q.y0 < 2.6 && within(q.outer, x, z) && !q.holes?.some((h) => within(h, x, z))) return true; } return false; }
   /** How far one sees at the height of the eyes, metres. */
   private free(x: number, z: number, hx: number, hz: number, far = 460): number { for (let t = 8; t < far; t += 4) if (this.high(x + hx * t, z + hz * t) > 2.6) return t; return far; }
   /** Nothing but the building itself in the way. */
-  private sees(x: number, z: number, to: House): boolean { const D = Math.hypot(to.x - x, to.z - z), hx = (to.x - x) / D, hz = (to.z - z) / D; for (let t = 4; t < D; t += 3) { const X = x + hx * t, Z = z + hz * t; if (this.high(X, Z) < 3) continue; const i = Math.floor((X - WORLD.minX) / C), k = Math.floor((Z - WORLD.minZ) / C), o = this.whose[i + k * this.w]! - 1; return to.parts.includes(o); } return true; }
+  private sees(x: number, z: number, to: House): boolean { const D = Math.hypot(to.x - x, to.z - z), hx = (to.x - x) / D, hz = (to.z - z) / D; for (let t = 4; t < D; t += 3) { const X = x + hx * t, Z = z + hz * t; if (this.high(X, Z) < 3) continue; const i = Math.floor((X - WORLD.minX) / C), k = Math.floor((Z - WORLD.minZ) / C), o = (this.whose[(i >> 6) + (k >> 6) * this.row]?.[(i & 63) + (k & 63) * 64] ?? 0) - 1; return to.parts.includes(o); } return true; }
 
   /** Down the street: across the next corner rather than away from it, where one sees farthest, and towards the towers when both ways are the same. */
   private look(n: { x: number; z: number; dx: number; dz: number; kind: number }, ring?: readonly number[]): Stand {
-    const stand: Stand = { x: n.x, z: n.z, yaw: 0, pitch: 0.05 }, r = this.road(n.x, n.z, 16), cx = this.core[0] - n.x, cz = this.core[1] - n.z, cl = Math.hypot(cx, cz) || 1;
+    const stand: Stand = { x: n.x, z: n.z, yaw: 0, pitch: 0.05 }, r = this.road(n.x, n.z, 16), to = this.core[part(n.x, n.z)]!, cx = to[0] - n.x, cz = to[1] - n.z, cl = Math.hypot(cx, cz) || 1;
     if (n.kind === PATH) { // in a square or a park: at a sight, if there is one
       let best: Place | null = null, d = 190; for (const p of this.places) { if (!p.pin) continue; const D = Math.hypot(p.pin[0] - n.x, p.pin[1] - n.z), h = this.house(p.pin[0], p.pin[1]); if (D < d && D > 22 && (!h || this.sees(n.x, n.z, h))) { d = D; best = p; } } if (best) { const h = this.house(best.pin![0], best.pin![1])?.high ?? 12; stand.yaw = yawTo(best.pin![0] - n.x, best.pin![1] - n.z); stand.pitch = clamp(Math.atan2(h * 0.5 - 1.7, d), 0.03, 0.34); return stand; }
       if (!r || r.d > 4) { // no street to look along: to where it is open, over the park rather than out of it, along the path rather than across

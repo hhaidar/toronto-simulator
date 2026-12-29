@@ -4,7 +4,7 @@
  * place where it may stand; if another one is there or has reserved it, it waits. So no two ever meet, and none waits where it is in the way of others. Others rest in the yard west of Spadina Avenue.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { WORLD } from '../shared/geo-ref.ts';
+import { inCore } from '../shared/core.ts';
 import { RAIL_TOP, bedAt } from '../shared/rail.ts';
 import { farBed, farNorth } from '../shared/rail-bends.ts';
 import type { Ctx } from './ctx.ts';
@@ -136,9 +136,9 @@ export class Trains {
   private bed(q: number, s: number): number { const r = this.routes[q]!, i = clamp(Math.floor(s), 0, r.n - 2), t = clamp(s - i, 0, 1); return (farNorth(this.P[0]!, this.P[1]!) ? farBed(this.P[0]!, this.P[1]!) : bedAt(this.P[0]!, this.P[1]!)) + r.up[i]! + (r.up[i + 1]! - r.up[i]!) * t; }
 
   // ---- what of it is drawn
-  /** Nothing but open ground and railway between the camera and a point? */
+  /** Nothing but open ground and railway between the camera and a point? (Beyond the modelled part nothing is known to be in the way.) */
   private clear(x: number, z: number): boolean {
-    const c = this.ctx, d = hypot(x - c.x, z - c.z), n = Math.floor(d / 6), ex = (x - c.x) / n, ez = (z - c.z) / n; let shut = 0; for (let i = 1; i < n; i++) { const px = c.x + ex * i; if (px > WORLD.maxX || px < WORLD.minX || this.open.at(px, c.z + ez * i)) shut = 0; else if (++shut >= 10) return false; } return true;
+    const c = this.ctx, d = hypot(x - c.x, z - c.z), n = Math.floor(d / 6), ex = (x - c.x) / n, ez = (z - c.z) / n; let shut = 0; for (let i = 1; i < n; i++) { const px = c.x + ex * i, pz = c.z + ez * i; if (this.open.at(px, pz) || !inCore(px, pz)) shut = 0; else if (++shut >= 10) return false; } return true;
   }
   /** Is a train worth drawing? Always from above and from beside the tracks, else when it is near or there is an open view of it. Decided for whole trains; one that was in sight stays for a while. */
   private visible(t: Train, beside: boolean): boolean {
