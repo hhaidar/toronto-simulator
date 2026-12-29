@@ -310,7 +310,7 @@ function furnish(g: Ground, k: Known, d: ReturnType<typeof doorsOf>, s: StreetsF
 /** Playgrounds that a landmark furnishes itself: the beds in the yards of the Canoe Landing Campus. */
 const FURNISHED: readonly (readonly [number, number])[] = downtown([[-1350.4, 507.5], [-1316, 478]]);
 /** The lists of polygons in as few bytes as unpackYards can read. */
-function pack(y: Ground, e: Furnished, q: Square): Uint8Array {
+export function pack(y: Omit<Ground, 'green'>, e: Furnished, q: Square): Uint8Array {
   const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, out = new DataView(new ArrayBuffer(1 << 24)); let o = 12; out.setUint32(0, YARD_MARK, true); out.setFloat32(4, cx, true); out.setFloat32(8, cz, true);
   const grid = (r: Line): number[] => { const p: number[] = []; for (let i = 0; i < r.length; i += 2) { const x = Math.round((r[i]! - cx) * YARD_UNIT), z = Math.round((r[i + 1]! - cz) * YARD_UNIT), n = p.length; if (n && p[n - 2] === x && p[n - 1] === z) continue; if (n > 3 && (p[n - 2]! - p[n - 4]!) * (z - p[n - 1]!) === (p[n - 1]! - p[n - 3]!) * (x - p[n - 2]!) && (x - p[n - 2]!) * (p[n - 2]! - p[n - 4]!) + (z - p[n - 1]!) * (p[n - 1]! - p[n - 3]!) > 0) p.length -= 2; p.push(x, z); } while (p.length > 2 && p[0] === p[p.length - 2] && p[1] === p[p.length - 1]) p.length -= 2; return p; };
   for (const set of [y.grass, y.lot, y.paved, y.sand, y.gravel]) {

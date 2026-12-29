@@ -37,7 +37,7 @@ const road = boxed(streets.road), house = boxed([...ground, ...solids]), grass =
 
 const out: ParkingFile = { version: 1, attribution: 'Parking © OpenStreetMap contributors (ODbL)', stalls: [], marks: [], things: [], garages: [] };
 const line = (x0: number, z0: number, x1: number, z1: number, w = 0.1): void => void out.marks.push({ t: 0, p: [r2(x0), r2(z0), r2(x1), r2(z1)], w, y: CURB_H });
-const blot = (x: number, z: number, a: number, len: number, w: number): void => void out.marks.push({ t: 15 as MarkingRec['t'], p: [r2(x - (Math.cos(a) * len) / 2), r2(z - (Math.sin(a) * len) / 2), r2(x + (Math.cos(a) * len) / 2), r2(z + (Math.sin(a) * len) / 2)], w: r2(w), y: CURB_H });
+const blot = (x: number, z: number, a: number, len: number, w: number): void => void out.marks.push({ t: 15, p: [r2(x - (Math.cos(a) * len) / 2), r2(z - (Math.sin(a) * len) / 2), r2(x + (Math.cos(a) * len) / 2), r2(z + (Math.sin(a) * len) / 2)], w: r2(w), y: CURB_H });
 
 // ---- surface lots ----
 const SW = 2.6, SL = 5.6, AISLE = 6, MOD = SL * 2 + AISLE;

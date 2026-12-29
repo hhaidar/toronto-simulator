@@ -5,7 +5,7 @@
  *
  * All of this changes what it is given: the files have just been read, and nobody else has them.
  */
-import type { BuildingsFile, MarkingRec, Poly, StreetsFile } from './city-types.ts';
+import { type BuildingsFile, isPlaces, type MarkingRec, type Poly, type StreetsFile } from './city-types.ts';
 import type { ParkingFile } from './parking-types.ts';
 import type { PatiosFile } from './patios-types.ts';
 import { SHEET } from './sheets.ts';
@@ -21,7 +21,7 @@ const run = (r: number[], from = 0, size = 2, zi = size > 2 ? 2 : 1): number[] =
 /** Moves the place of every record of a list. */
 const spots = <T extends readonly unknown[]>(l: T[] | undefined, xi = 0, zi = 1): T[] => { for (const q of (l ?? []) as unknown as number[][]) { q[xi]! += DX; q[zi]! += DZ; } return l ?? []; };
 const poly = (p: Poly): void => { run(p.outer); if (p.holes) for (const h of p.holes) run(h); };
-const mark = (m: MarkingRec): void => { if (m.t < 4) run(m.p); else { m.p[0]! += DX; m.p[1]! += DZ; } };
+const mark = (m: MarkingRec): void => { if (isPlaces(m)) run(m.p); else { m.p[0]! += DX; m.p[1]! += DZ; } };
 /** Hangs one list onto the other, which may be a hundred thousand long. */
 const add = <T>(a: T[] | undefined, b: readonly T[] | undefined): T[] => { const l = a ?? []; for (const q of b ?? []) l.push(q); return l; };
 const byName = (a: Record<string, number[][]>, b: Record<string, number[][]>, xi = 0, zi = 2): Record<string, number[][]> => { for (const k in b) a[k] = add(a[k], spots(b[k]!, xi, zi)); return a; };

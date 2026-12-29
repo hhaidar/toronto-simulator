@@ -29,8 +29,8 @@ export function addYards(s: StreetsFile, y: Yards | undefined): void {
   if (!y) return; const was = s.yards; if (was) { was.grass.push(...y.grass); was.lot.push(...y.lot); was.paved.push(...y.paved); was.sand.push(...y.sand); was.gravel.push(...y.gravel); was.things.push(...y.things); was.stalls.push(...y.stalls); was.lines.push(...y.lines); was.trees.push(...y.trees); } else s.yards = y;
   s.trees.push(...y.trees); s.furniture.push(...y.things); (s.stalls ??= []).push(...y.stalls); for (const p of y.lines) s.markings.push({ t: 0, p, w: 0.1, y: CURB_H + 0.003 });
 }
-/** How many files the ground between the houses of this sheet has, one for each square from east to west; the whole city has those of its two halves, downtown's first. None in the Don Valley: there tools/valley/lawns.ts puts it into streets.json. */
-export const yardsOf = (s: Sheet): string[] => Array.from({ length: s.id === 'valley' ? 0 : s.id === 'city' || s.id === 'toronto' ? 4 : Math.max(1, Math.round((s.maxX - s.minX) / (s.maxZ - s.minZ))) }, (_, k) => yardFile(k));
+/** How many files the ground between the houses of this sheet has, one for each square from east to west; the whole city has those of its two halves, downtown's first, and one for what lies beyond the railway in the north. None in the Don Valley: there tools/valley/lawns.ts puts it into streets.json. */
+export const yardsOf = (s: Sheet): string[] => Array.from({ length: s.id === 'valley' ? 0 : s.id === 'city' || s.id === 'toronto' ? 5 : Math.max(1, Math.round((s.maxX - s.minX) / (s.maxZ - s.minZ))) }, (_, k) => yardFile(k));
 export const ALL_YARDS: readonly string[] = yardsOf(SHEET);
 /** All of them. */
 export const fetchAllYards = (): Promise<(Yards | undefined)[]> => Promise.all(ALL_YARDS.map((_, k) => fetchYards(k)));

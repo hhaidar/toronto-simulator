@@ -40,7 +40,7 @@ export class Ctx {
     for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) if (!EAST || !inValley(p.outer[0]!, p.outer[1]!)) m.fill(p);
     m.grow(3); if (!EAST) { m.tight(); return; }
     // Where the map has both, everything is marked that nobody can look through.
-    const c = PIECES[0]!; m.turn(c.minX - 60, c.minZ - 60, EAST_X, c.maxZ + 60); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); m.tight(); this.clear = false;
+    m.turn(PIECES.filter((p) => !p.band).map((p) => [p.minX - 60, p.minZ - 60, Math.min(EAST_X, p.maxX + 60), p.maxZ + 60] as const)); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); m.tight(); this.clear = false;
   }
 
   begin(dt: number, cam: SimCamera, env: EnvState): void {

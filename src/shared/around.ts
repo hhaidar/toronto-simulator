@@ -67,7 +67,7 @@ export const AROUNDS: Record<SheetId, Around> = {
 /** Of the sheet that is loaded. */
 export const AROUND = AROUNDS[SHEET.id as SheetId];
 /** Where the tracks and motorways of the square end and those around it take over. Downtown they leave in the west and in the east only. */
-export const WAYS_RIM: Frame = EAST ? [WAYS_END.west, -Infinity, SHEETS.city.maxX + 240, Infinity] : [WAYS_END.west, DOWNTOWN ? -Infinity : WORLD.minZ - 240, WAYS_END.east, DOWNTOWN ? Infinity : WORLD.maxZ + 240];
+export const WAYS_RIM: readonly number[] = EAST || SHEET.pieces ? [WAYS_END.west, -Infinity, SHEETS.city.maxX + 240, Infinity, ...SHEETS.city.pieces.slice(1).flatMap((p) => [p[0] - 240, -Infinity, p[2] + 240, Infinity])] : [WAYS_END.west, DOWNTOWN ? -Infinity : WORLD.minZ - 240, WAYS_END.east, DOWNTOWN ? Infinity : WORLD.maxZ + 240];
 
 /** Edges of a map. */
 export const edges = ([x0, z0, cell, w, h]: Field): Frame => [x0, z0, x0 + cell * w, z0 + cell * h];

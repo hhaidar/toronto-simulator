@@ -162,12 +162,12 @@ export class Mask {
       }
     }
   }
-  /** Turns it round between x0 and x1, z0 and z1, and empties it everywhere else. */
-  turn(x0: number, z0: number, x1: number, z1: number): void {
-    const c = this.cell, W = this.w, line = new Int32Array(W), a = Math.max(0, Math.round((x0 - this.x0) / c)), b = Math.min(this.n, Math.round((x1 - this.x0) / c)), from = Math.round((z0 - this.z0) / c), to = Math.round((z1 - this.z0) / c); for (let i = a; i < b; i++) line[i >> 5] = line[i >> 5]! | (1 << (i & 31));
+  /** Turns it round inside these boxes, and empties it everywhere else. */
+  turn(boxes: readonly (readonly [x0: number, z0: number, x1: number, z1: number])[]): void {
+    const c = this.cell, W = this.w, all = boxes.map(([x0, z0, x1, z1]) => { const line = new Int32Array(W), a = Math.max(0, Math.round((x0 - this.x0) / c)), b = Math.min(this.n, Math.round((x1 - this.x0) / c)); for (let i = a; i < b; i++) line[i >> 5] = line[i >> 5]! | (1 << (i & 31)); return { line, from: Math.round((z0 - this.z0) / c), to: Math.round((z1 - this.z0) / c) }; });
     for (let q = 0; q < this.of.length; q++) {
-      const m = line[q % W]!, j = Math.floor(q / W) * 32; if (!m || j + 31 < from || j >= to) { this.of[q] = 0; continue; } if (m === -1 && j >= from && j + 31 < to && this.of[q]! < 2) { this.of[q] = 1 - this.of[q]!; continue; }
-      const o = this.own(q); for (let l = 0; l < 32; l++) this.bits[o + l] = j + l >= from && j + l < to ? ~this.bits[o + l]! & m : 0;
+      const i = q % W, j = Math.floor(q / W) * 32, here = all.filter((r) => r.line[i] && j + 31 >= r.from && j < r.to); if (!here.length) { this.of[q] = 0; continue; } if (this.of[q]! < 2 && here.some((r) => r.line[i] === -1 && j >= r.from && j + 31 < r.to)) { this.of[q] = 1 - this.of[q]!; continue; }
+      const o = this.own(q); for (let l = 0; l < 32; l++) { let m = 0; for (const r of here) if (j + l >= r.from && j + l < r.to) m |= r.line[i]!; this.bits[o + l] = ~this.bits[o + l]! & m; }
     }
   }
   /** Grow by `cells` in both axes (square structuring element). */

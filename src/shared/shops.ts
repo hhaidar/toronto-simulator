@@ -70,7 +70,7 @@ const BY_KIND: Record<ShopKind, ShopType[]> = {
 const fnv = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const mixed = (h: number): number => { h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); return (h ^ (h >>> 16)) >>> 0; };
 /** Steady random number of a shop; the same wherever it is asked for. */
-export const shopSeed = (s: ShopRec): number => mixed(fnv(s.name) ^ Math.imul((s.own ?? s.b) + 1, 73856093) ^ Math.imul(s.e + 1, 19349663) ^ Math.imul(Math.round(s.u0 * 10) + 1, 83492791));
+export const shopSeed = (s: ShopRec): number => s.seed ?? mixed(fnv(s.name) ^ Math.imul((s.own ?? s.b) + 1, 73856093) ^ Math.imul(s.e + 1, 19349663) ^ Math.imul(Math.round(s.u0 * 10) + 1, 83492791));
 /** 0..1, a different one for every `salt`. */
 export const shopRand = (seed: number, salt: number): number => mixed(seed + Math.imul(salt + 1, 0x9e3779b9)) / 4294967296;
 

@@ -1,21 +1,21 @@
 /**
- * How far the modelled part of the sheet reaches. On most sheets that is the whole rectangle; a sheet along a road has a band inside its rectangle (`band` in sheets.ts), and what lies outside of
- * that is drawn like everything around a sheet: a painted plan, plain houses, single trees. A sheet that is put together from others (`parts`) is modelled wherever one of them is. Whoever asks
+ * How far the modelled part of the sheet reaches. On most sheets that is the whole rectangle; a sheet along a road has a band inside its rectangle (`band` in sheets.ts), the city consists of two rectangles (`pieces`), and what lies outside
+ * of that is drawn like everything around a sheet: a painted plan, plain houses, single trees. A sheet that is put together from others (`parts`) is modelled wherever one of them is. Whoever asks
  * for the edge of the city asks here.
  */
 import { SHEET, SHEETS, type Sheet } from './sheets.ts';
 
-/** One map as it lies on this one: its rectangle, and its band with the bounds of each line, so that far ones cost nothing. */
+/** One map as it lies on this one, or one rectangle of it: its edges, and its band with the bounds of each line, so that far ones cost nothing. */
 export interface Piece { minX: number; minZ: number; maxX: number; maxZ: number; band: { line: readonly number[]; half: number; box: readonly [number, number, number, number] }[] | null }
-function piece(s: Sheet, dx = 0, dz = 0): Piece {
+function pieces(s: Sheet, dx = 0, dz = 0): Piece[] {
   const band = s.band?.map(({ line, half }) => {
     const l = line.map((v, i) => v + (i & 1 ? dz : dx)); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]!); b = Math.min(b, l[i + 1]!); c = Math.max(c, l[i]!); d = Math.max(d, l[i + 1]!); }
     return { line: l, half, box: [a - half, b - half, c + half, d + half] as const };
   }) ?? null;
-  return { minX: s.minX + dx, minZ: s.minZ - (s.north ?? 0) + dz, maxX: s.maxX + dx, maxZ: s.maxZ + dz, band };
+  return s.pieces?.map(([a, b, c, d]) => ({ minX: a + dx, minZ: b + dz, maxX: c + dx, maxZ: d + dz, band: null })) ?? [{ minX: s.minX + dx, minZ: s.minZ - (s.north ?? 0) + dz, maxX: s.maxX + dx, maxZ: s.maxZ + dz, band }];
 }
 /** All of them, as another thread can take them too. */
-export const PIECES: readonly Piece[] = SHEET.parts ? SHEET.parts.map((p) => piece(SHEETS[p.of], p.dx, p.dz)) : [piece(SHEET)];
+export const PIECES: readonly Piece[] = SHEET.parts ? SHEET.parts.flatMap((p) => pieces(SHEETS[p.of], p.dx, p.dz)) : pieces(SHEET);
 /** Whether less than the whole rectangle is modelled. */
 export const BAND = PIECES.length > 1 || PIECES[0]!.band !== null;
 

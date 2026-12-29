@@ -13,9 +13,10 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BuildingsFile, MarkingRec, Poly, RoadEdge, StreetsFile } from '../../src/shared/city-types.ts';
+import { type BuildingsFile, isPlaces, type MarkingRec, type Poly, type RoadEdge, type StreetsFile } from '../../src/shared/city-types.ts';
 import type { ParkingFile } from '../../src/shared/parking-types.ts';
 import { behindSeam, EARLY, EAST_X, SHEETS } from '../../src/shared/sheets.ts';
+import { shopSeed } from '../../src/shared/shops.ts';
 import { packThicket, readThicket } from '../../src/shared/thicket.ts';
 import { type ExtrasFile, lampsKey } from '../../src/world/extras-types.ts';
 import type { FencesFile } from '../../src/world/fences-types.ts';
@@ -23,6 +24,7 @@ import type { HomesFile } from '../../src/world/homes-types.ts';
 import type { RoadSignsFile } from '../../src/world/roadsigns-types.ts';
 import { shopStamp, type SignsFile } from '../../src/world/signs.ts';
 import { buffer, diff, dropSmall, inter, polysToSet, r2, rect, toPolys, union, type Line, type Paths } from '../data/streets-geom.ts';
+import { drawn, movable, Waiting, wallsOf } from './numbers.ts';
 
 const DATA = join(import.meta.dir, '../../public/data'), OUT = join(DATA, 'toronto/east'), { dx: DX, dz: DZ } = SHEETS.toronto.parts[1]!, V = SHEETS.valley;
 const read = async <T>(p: string): Promise<T> => (await Bun.file(join(DATA, p)).json()) as T, put = async (p: string, v: unknown): Promise<void> => { const t = JSON.stringify(v); await Bun.write(join(DATA, p), t); console.log(`${p}: ${(t.length / 1e6).toFixed(2)} MB`); }; mkdirSync(OUT, { recursive: true });
@@ -110,7 +112,7 @@ const [gx0, gz0, gx1, gz1] = box(GROUND.flatMap((p) => p.flatMap((q) => [q.x / 1
 /** South of the lanes the City's survey of the deck downtown has the pavement on which the next ramp comes in; the valley's begins without it, so it runs out before the seam. */
 const TAPER: Paths = union(polysToSet([{ outer: [EARLY.x - 110, 404.4, EARLY.x, 400.62, EARLY.x + 1, 400.62, EARLY.x + 1, 405.2, EARLY.x - 110, 405.2] }]));
 const paint = (l: readonly number[][] | undefined, own: (x: number, z: number) => boolean, head = 4): number[][] => (l ?? []).flatMap((q) => pieces(q.slice(head), own, 3, 2).map((p) => [...q.slice(0, head), ...p.map(r3)]));
-const marks = (l: readonly MarkingRec[] | undefined, own: (x: number, z: number) => boolean): MarkingRec[] => (l ?? []).flatMap((m): MarkingRec[] => { if (m.t < 2) return pieces(m.p, own).map((p) => ({ ...m, p: p.map(r2) })); const [a, b, c, d] = m.t < 4 ? box(m.p) : [m.p[0]!, m.p[1]!, m.p[0]!, m.p[1]!]; return own((a + c) / 2, (b + d) / 2) ? [m] : []; });
+const marks = (l: readonly MarkingRec[] | undefined, own: (x: number, z: number) => boolean): MarkingRec[] => (l ?? []).flatMap((m): MarkingRec[] => { if (m.t < 2) return pieces(m.p, own).map((p) => ({ ...m, p: p.map(r2) })); const [a, b, c, d] = isPlaces(m) ? box(m.p) : [m.p[0]!, m.p[1]!, m.p[0]!, m.p[1]!]; return own((a + c) / 2, (b + d) / 2) ? [m] : []; });
 const at = <T extends readonly any[]>(l: readonly T[] | undefined, own: (x: number, z: number) => boolean, xi = 0, zi = 1): T[] => (l ?? []).filter((q) => own(q[xi], q[zi]));
 {
   const node = (i: number | undefined): number => (i === undefined || i < 0 ? -1 : west.nodeOf[i]!), edge = (i: number | undefined): number => (i === undefined || i < 0 ? -1 : west.edgeOf[i]!);
@@ -126,16 +128,24 @@ const at = <T extends readonly any[]>(l: readonly T[] | undefined, own: (x: numb
 // ---------------------------------------------------------------------------------------------------------- houses of the valley, and what is fixed to them
 const cb = await read<BuildingsFile>('city/buildings.json'), eb = await read<BuildingsFile & Record<string, unknown>>('valley/buildings.json');
 for (const b of eb.buildings) { shift(b.outer); b.holes?.forEach((h) => shift(h)); if (b.crest) shift(b.crest, 3, 0, 2); }
-const theirs = cb.buildings.map((b) => ({ b, q: box(b.outer) })).filter(({ q }) => q[2] > EAST_X - 140), stays: number[][] = [], houseOf = new Int32Array(eb.buildings.length).fill(-1), houses: BuildingsFile['buildings'] = [];
+const theirs = cb.buildings.map((b) => ({ b, q: box(b.outer) })).filter(({ q }) => q[2] > EAST_X - 140), stays: number[][] = [], houseOf = new Int32Array(eb.buildings.length).fill(-1), houses: BuildingsFile['buildings'] = [], here = new Uint8Array(eb.buildings.length);
 const whole = new Map<string, number[]>(); for (const b of eb.buildings) { const q = box(b.outer), k = b.osm ?? '', o = whole.get(k); if (!k) continue; if (!o) whole.set(k, [...q]); else { o[0] = Math.min(o[0]!, q[0]); o[1] = Math.min(o[1]!, q[1]); o[2] = Math.max(o[2]!, q[2]); o[3] = Math.max(o[3]!, q[3]); } }
 eb.buildings.forEach((b, i) => { // the parts of one house stay together; one that stands across the seam is the valley's if the city has left it out
   const own = box(b.outer), q = whole.get(b.osm ?? '') ?? own; if (q[2]! <= EAST_X) return;
   if (q[0]! < EAST_X) { const size = (own[2] - own[0]) * (own[3] - own[1]); if (theirs.some(({ q: o, b: c }) => c.y0 < b.y1 && b.y0 < c.y1 && Math.max(0, Math.min(o[2], own[2]) - Math.max(o[0], own[0])) * Math.max(0, Math.min(o[3], own[3]) - Math.max(o[1], own[1])) > 0.35 * size)) return; stays.push([q[0]! - 3, q[1]! - 3, q[2]! + 3, q[3]! + 3]); }
-  houseOf[i] = houses.length; houses.push(b);
+  here[i] = 1;
 });
+{ // all others keep their numbers (numbers.ts): where a house has gone, one from the end of the list with as many walls takes its place, and so on, until only the last ones are left
+  const free = movable(eb.buildings), waiting = new Waiting(eb.buildings, eb.buildings.flatMap((b, i) => (here[i] && free(b) ? [i] : [])), wallsOf), gone = new Uint8Array(here.length); let last = -1, moved = 0;
+  for (let i = 0; i < here.length; i++) {
+    if (here[i] && !gone[i]) { houseOf[i] = houses.length; houses.push(eb.buildings[i]!); continue; } const w = wallsOf(eb.buildings[i]!); let k = waiting.like(w); if (k <= i && !here[i]) k = waiting.almost(Number(w), (q) => q > i);
+    if (k > i) { gone[k] = 1; houseOf[k] = houses.length; houses.push(eb.buildings[k]!); moved++; } else if (last < 0) last = houses.length;
+  }
+  console.log(`  ${moved} houses have taken the numbers of others, ${last < 0 ? 0 : houses.length - last} at the end of the list have moved up`);
+}
 /** Does a thing belong to the valley's half? What stands at a house that reaches over the seam goes with it. */
 const mine = (x: number, z: number): boolean => x > EAST_X || stays.some((q) => x > q[0]! && x < q[2]! && z > q[1]! && z < q[3]!), plain = (x: number, _z: number): boolean => x > EAST_X;
-const shopOf = new Int32Array(eb.shops.length).fill(-1), shops: BuildingsFile['shops'] = []; eb.shops.forEach((s, i) => { const b = houseOf[s.b]!; if (b >= 0) { shopOf[i] = shops.length; shops.push({ ...s, b }); } });
+const shopOf = new Int32Array(eb.shops.length).fill(-1), shops: BuildingsFile['shops'] = []; eb.shops.forEach((s, i) => { const b = houseOf[s.b]!; if (b >= 0) { shopOf[i] = shops.length; shops.push(drawn({ ...s, b }, shopSeed(s))); } });
 for (const b of houses) { back(b.outer); b.holes?.forEach((h) => back(h)); if (b.crest) back(b.crest, 3, 0, 2, 0, r3); }
 const built: BuildingsFile = { ...eb, buildings: houses, shops }; console.log(`houses: ${houses.length} of ${eb.buildings.length}, ${stays.length} pieces of houses across the seam; ${shops.length} shops`); await put('toronto/east/buildings.json', built);
 
@@ -154,9 +164,9 @@ const lampOf = new Int32Array(E.lamps.length).fill(-1), lamps: StreetsFile['lamp
   S.nodes = east.nodes.map((n) => ({ ...n, x: r2(n.x - DX), z: r2(n.z - DZ) })); S.edges = east.edges.map((e) => ({ ...e, pts: back(e.pts) }));
   const line = (p: number[], size: number, zi: number, yi: number, own = isEast): number[][] => pieces(shift(p.slice(), size, 0, zi, yi), own, size, zi).map((q) => back(q.map(r3), size, 0, zi));
   S.decks = E.decks.flatMap((d) => { const p = polys(d.poly), b = box(p.outer); return away(b) ? [] : (over(b) ? toPolys(dropSmall(half(polysToSet([p])), 1), 1) : [p]).map((poly) => ({ ...d, poly: home(poly) })); });
-  for (const m of E.markings) if (m.t < 4) shift(m.p); else [m.p[0], m.p[1]] = moved(m.p[0]!, m.p[1]!) as [number, number]; S.markings = marks(E.markings, isEast).map((m) => ({ ...m, p: m.t < 4 ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] }));
+  for (const m of E.markings) if (isPlaces(m)) shift(m.p); else [m.p[0], m.p[1]] = moved(m.p[0]!, m.p[1]!) as [number, number]; S.markings = marks(E.markings, isEast).map((m) => ({ ...m, p: isPlaces(m) ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] }));
   const high = (l: number[][] | undefined, head: number): number[][] => (l ?? []).flatMap((q) => line(q.slice(head), 3, 2, 1).map((p) => [...q.slice(0, head), ...p]));
-  for (const m of E.deckPaint?.marks ?? []) for (let i = 0; i < (m.t < 4 ? m.p.length : 2); i += 2) [m.p[i], m.p[i + 1]] = moved(m.p[i]!, m.p[i + 1]!, m.y ?? HIGH) as [number, number]; S.deckPaint = { lines: high(E.deckPaint?.lines, 4), marks: marks(E.deckPaint?.marks, isEast).map((m) => ({ ...m, p: m.t < 4 ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] })) }; S.barriers = high(E.barriers, 0);
+  for (const m of E.deckPaint?.marks ?? []) for (let i = 0; i < (isPlaces(m) ? m.p.length : 2); i += 2) [m.p[i], m.p[i + 1]] = moved(m.p[i]!, m.p[i + 1]!, m.y ?? HIGH) as [number, number]; S.deckPaint = { lines: high(E.deckPaint?.lines, 4), marks: marks(E.deckPaint?.marks, isEast).map((m) => ({ ...m, p: isPlaces(m) ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] })) }; S.barriers = high(E.barriers, 0);
   S.guards = (E.guards ?? []).flatMap((g) => { const p = shift(g.slice(1), 4, 0, 2, 1), l = pieces(p, isEast, 4, 2), code = g[0]!; return l.map((q) => { const same = (i: number, k: number): boolean => Math.hypot(q[i]! - p[k]!, q[i + 2]! - p[k + 2]!) < 1e-6, a = same(0, 0) ? (code & 3) + (code & 16) : 1, b = same(q.length - 4, p.length - 4) ? (code & 12) + (code & 32) : 4; return [l.length === 1 && a === (code & 3) + (code & 16) && b === (code & 12) + (code & 32) ? code : a + b, ...back(q.map(r3), 4, 0, 2)]; }); });
   S.pads = (E.pads ?? []).filter((t) => isEast((t[0]! + t[3]! + t[6]!) / 3 + DX, (t[2]! + t[5]! + t[8]!) / 3 + DZ)); S.supports = spots(E.supports, 0, 1, isEast, r3, 4); S.masts = spots(E.masts, 0, 2, isEast, r3, 1); S.gantries = spots(E.gantries, 0, 1, isEast, r3, 6); S.boards = spots(E.boards, 0, 2, isEast, r3, 1); S.barrels = spots(E.barrels, 0, 2, isEast, r3, 1); S.exits = spots(E.exits, 0, 1, isEast);
   S.tracks = (E.tracks ?? []).filter((t: { pts: number[] }) => box(t.pts)[0] + DX > EAST_X); S.power = E.power; S.tram = (E.tram ?? []).filter((t) => box(t)[0] + DX > EAST_X); S.trails = (E.trails ?? []).filter((t: number[]) => box(t)[0] + DX > EAST_X);
@@ -173,7 +183,7 @@ const byName = (o: Record<string, number[][]>, own = mine): Record<string, numbe
   if (x.wooden.length || x.poles.length || x.lines.length || x.drops.length) console.warn('  wooden poles in the valley: nobody has told this tool what to do with them');
   await put('toronto/east/extras.json', { ...x, lamps: lampsKey(lamps), wires: x.wires.flatMap((q) => (box(q.slice(3).filter((_, i) => i % 3 !== 1))[0] + DX > EAST_X ? [q] : [])), things: byName(x.things), winter: byName(x.winter), walls, floors: spots(x.floors), prints: x.prints.flatMap((q) => (wallOf[q[1]!]! < 0 ? [] : [[pic(q[0]!), wallOf[q[1]!]!, ...q.slice(2)]])), papers: spots(x.papers, 2, 4, mine, r3).map((q) => [pic(q[0]!), ...q.slice(1)]), vents: spots(x.vents, 0, 2), litTrees: spots(x.litTrees), flakes: spots(x.flakes, 0, 2), festoons: x.festoons.filter((q) => q[0]! + DX > EAST_X), people: { rink: [], benches: [], buskers: [] } }); }
 { const h = await read<HomesFile>('valley/homes.json'); await put('toronto/east/homes.json', { ...h, models: byName(h.models), props: byName(h.props), fences: rings(h.fences, 2), parts: spots(h.parts, 1, 3, mine, r3), beds: rings(h.beds, 2), hedges: rings(h.hedges, 2), plants: spots(h.plants, 1, 3), yards: rings(h.yards) } satisfies HomesFile); }
-{ const p = await read<ParkingFile>('valley/parking.json'); for (const m of p.marks) if (m.t < 4) shift(m.p); else [m.p[0], m.p[1]] = moved(m.p[0]!, m.p[1]!) as [number, number]; await put('toronto/east/parking.json', { ...p, stalls: spots(p.stalls, 0, 1, plain), marks: marks(p.marks, plain).map((m) => ({ ...m, p: m.t < 4 ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] })), things: spots(p.things, 1, 2, plain), garages: p.garages.filter((g) => box(g.ring)[0] + DX > EAST_X) } satisfies ParkingFile); }
+{ const p = await read<ParkingFile>('valley/parking.json'); for (const m of p.marks) if (isPlaces(m)) shift(m.p); else [m.p[0], m.p[1]] = moved(m.p[0]!, m.p[1]!) as [number, number]; await put('toronto/east/parking.json', { ...p, stalls: spots(p.stalls, 0, 1, plain), marks: marks(p.marks, plain).map((m) => ({ ...m, p: isPlaces(m) ? back(m.p) : [r2(m.p[0]! - DX), r2(m.p[1]! - DZ), ...m.p.slice(2)] })), things: spots(p.things, 1, 2, plain), garages: p.garages.filter((g) => box(g.ring)[0] + DX > EAST_X) } satisfies ParkingFile); }
 { const q = await read<FencesFile>('valley/fences.json'), ends = (l: number[][], a: number, b: number, c: number, d: number): number[][] => l.flatMap((was) => { const o = was.slice(); [o[a], o[b]] = moved(o[a]!, o[b]!) as [number, number]; [o[c], o[d]] = moved(o[c]!, o[d]!) as [number, number]; if (!mine((o[a]! + o[c]!) / 2, (o[b]! + o[d]!) / 2)) return []; for (const i of [a, c]) o[i] = r2(o[i]! - DX); for (const i of [b, d]) o[i] = r2(o[i]! - DZ); return [o]; });
   await put('toronto/east/fences.json', { ...q, runs: ends(q.runs, 2, 4, 5, 7), solids: ends(q.solids, 2, 3, 4, 5), hedges: ends(q.hedges, 0, 1, 2, 3) } satisfies FencesFile); }
 // (parks, patios, woods, footholds and the subway of the valley lie nowhere near the seam: they are read as they are, `UNCUT` in src/shared/at.ts)

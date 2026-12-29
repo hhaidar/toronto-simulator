@@ -11,8 +11,10 @@ import { SIDE } from '../../shared/valley-side.ts';
 export const LAND_Y = 0.16;
 /** The street data is complete up to this far outside the square; downtown's own map has used that up in the north. */
 const RIM = 60; export const HOLE = [WORLD.minX - RIM, (SHEET.id === 'downtown' ? SHEET.minZ : WORLD.minZ) - RIM, WORLD.maxX + RIM, WORLD.maxZ + RIM];
-/** The edge in the north where one can walk right up to it: from x to x, at z. */
-const UPTO: readonly [number, number, number] | null = EAST ? [PIECES[0]!.minX - RIM, PIECES[0]!.maxX + RIM, PIECES[0]!.minZ - RIM] : SHEET.north ? [HOLE[0]!, HOLE[2]!, HOLE[1]!] : null;
+/** The edges in the north where one can walk right up to it: from x to x, at z. Where the next rectangle of the city begins there is none. */
+const UPTO: readonly (readonly [number, number, number])[] = !EAST && !SHEET.pieces ? (SHEET.north ? [[HOLE[0]!, HOLE[2]!, HOLE[1]!]] : []) : PIECES.filter((p) => !p.band).flatMap((p, _, all) => {
+  const z = p.minZ - RIM; let runs: [number, number][] = [[p.minX - RIM, p.maxX + RIM]]; for (const q of all) if (q !== p && q.minZ - RIM < z && q.maxZ + RIM > z) runs = runs.flatMap(([a, b]): [number, number][] => ([[a, Math.min(b, q.minX - RIM)], [Math.max(a, q.maxX + RIM), b]] as [number, number][]).filter(([c, d]) => d > c)); return runs.map(([a, b]) => [a, b, z] as const);
+});
 
 /** public/data/harbour.json; lengths in decimetres. */
 export interface HarbourFile {
@@ -79,7 +81,7 @@ function ground(file: HarbourFile): { v: Float32Array; idx: Uint32Array } {
     }
   }
   // where one can walk right up to it, the step from the streets up to this ground: it shows what lies behind
-  if (UPTO) { const b = v.length / 5, [x0, x1, z] = UPTO, n = Math.ceil((x1 - x0) / 40); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; v.push(x, -0.12, z, 0, 0, x, LAND_Y + 0.004, z, 0, 0); if (i) { const k = b + i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } } }
+  for (const [x0, x1, z] of UPTO) { const b = v.length / 5, n = Math.ceil((x1 - x0) / 40); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; v.push(x, -0.12, z, 0, 0, x, LAND_Y + 0.004, z, 0, 0); if (i) { const k = b + i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } } }
   return { v: new Float32Array(v), idx: new Uint32Array(idx) };
 }
 

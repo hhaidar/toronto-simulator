@@ -10,7 +10,7 @@ import { AROUND, edges } from '../../src/shared/around.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { WAYS_END, WORLD } from '../../src/shared/geo-ref.ts';
 import { GATE_X } from '../../src/shared/rail.ts';
-import { DOWNTOWN, EAST as WHOLE, EAST_X, SHEETS } from '../../src/shared/sheets.ts';
+import { DOWNTOWN, EAST as WHOLE, EAST_X, SHEET, SHEETS } from '../../src/shared/sheets.ts';
 import { V_BOX } from '../../src/shared/valley.ts';
 import { bakedJson } from '../lib/read.ts';
 import { readOsm, type Tags } from './harbour-osm.ts';
@@ -24,8 +24,8 @@ const ROOT = join(import.meta.dir, '../..'), BOX = edges(AROUND.plan);
 /** Where the streets of the square end, west and east. */
 const { west: WEST, east: EAST } = WAYS_END, RIM = [WORLD.minX - 60, WORLD.maxX + 60] as const;
 /** On the map of the whole city: what the city draws itself, with the ends of its viaducts, and what the valley does. Its tracks along the lake begin only at TRACKS: up to there they come from here. */
-const CITY = [WEST, SHEETS.city.minZ - 60 - FAR_REACH, SHEETS.city.maxX + 240, SHEETS.city.maxZ + FAR_REACH] as const, VALE = [V_BOX.minX, V_BOX.minZ - FAR_REACH, V_BOX.maxX + 240, V_BOX.maxZ + FAR_REACH] as const, TRACKS = 1763;
-const inside = (b: readonly number[], x: number, z: number): boolean => x > b[0]! && x < b[2]! && z > b[1]! && z < b[3]!, inCity = (x: number, z: number): boolean => inside(CITY, x, z), inEast = (x: number, z: number): boolean => inside(VALE, x, z);
+const CITY = SHEETS.city.pieces.map(([a, b, c, d], i) => [a - 240, b - FAR_REACH, c + 240, (i ? SHEETS.city.pieces[0][1] : d) + FAR_REACH] as const), VALE = [V_BOX.minX, V_BOX.minZ - FAR_REACH, V_BOX.maxX + 240, V_BOX.maxZ + FAR_REACH] as const, TRACKS = 1763;
+const inside = (b: readonly number[], x: number, z: number): boolean => x > b[0]! && x < b[2]! && z > b[1]! && z < b[3]!, inCity = (x: number, z: number): boolean => CITY.some((b) => inside(b, x, z)), inEast = (x: number, z: number): boolean => inside(VALE, x, z);
 /** Where the strip of the valley is narrow its railways leave it and come back: what lies between runs beside the river, far below the land around it, and is not shown. */ const DEEP = [[2080, -3380, 2180, -3080], [6560, -5760, 6900, -5400]] as const;
 /** Heights of the two viaducts, how steeply they may come down, and what counts as a street that needs room below. */
 const RAIL_Y = 5.5, ROAD_Y = 9, GROUND = 0, STREET = /^(primary|secondary|tertiary|residential|unclassified)$/;
@@ -40,8 +40,8 @@ const corridor = (z: number) => DOWNTOWN && z > 100 && z < 460, key = (x: number
 
 /** Cuts away what the square shows itself; the cut ends are moved onto the ends of the square's own lines. */
 function outer(kind: 'rail' | 'road', ends: [number, number, number?][]): Line[] {
-  const out: Line[] = [], NORTH = WORLD.minZ - (kind === 'rail' ? FAR_REACH : 300), SOUTH = WORLD.maxZ + FAR_REACH, own = WHOLE ? (x: number, z: number) => inCity(x, z) || (inEast(x, z) && (kind === 'road' || (!(x < TRACKS && corridor(z)) && (beyond(x, z) < 26 || DEEP.some((b) => inside(b, x, z)))))) : (x: number, z: number) => x > WEST && x < EAST && z > NORTH && z < SOUTH; // (of the railway everything: the square has all of its tracks, in the corridor along the lake and on the Weston line)
-  const cut = new Set<P>(), edge = WHOLE ? [WEST, CITY[2], VALE[0], VALE[2], TRACKS] : [WEST, EAST], rows = WHOLE ? [CITY[1], CITY[3], VALE[1], VALE[3]] : [NORTH, SOUTH];
+  const out: Line[] = [], NORTH = WORLD.minZ - (kind === 'rail' ? FAR_REACH : 300), SOUTH = WORLD.maxZ + FAR_REACH, own = WHOLE ? (x: number, z: number) => inCity(x, z) || (inEast(x, z) && (kind === 'road' || (!(x < TRACKS && corridor(z)) && (beyond(x, z) < 26 || DEEP.some((b) => inside(b, x, z)))))) : SHEET.pieces ? inCity : (x: number, z: number) => x > WEST && x < EAST && z > NORTH && z < SOUTH; // (of the railway everything: the square has all of its tracks, in the corridor along the lake and on the Weston line)
+  const cut = new Set<P>(), east = WHOLE ? [VALE] : [], both = WHOLE || SHEET.pieces, edge = both ? [...[...CITY, ...east].flatMap((b) => [b[0], b[2]]), TRACKS] : [WEST, EAST], rows = both ? [...CITY, ...east].flatMap((b) => [b[1], b[3]]) : [NORTH, SOUTH];
   for (const was of osm.ways) {
     if (kind === 'rail' ? was.tags.railway !== 'rail' || (WHOLE && was.tags.service === 'yard' && was.pts[0]! > TRACKS && was.pts[0]! < 2600) : !/^motorway/.test(was.tags.highway ?? '')) continue; const w = WHOLE ? { tags: was.tags, pts: fine(was.pts) } : was;
     const lanes = kind === 'rail' ? 0 : Math.max(1, Math.min(6, Number(w.tags.lanes) || (w.tags.highway === 'motorway' ? 3 : 1))); let run: P[] = [];

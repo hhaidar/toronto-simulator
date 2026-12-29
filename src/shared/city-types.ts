@@ -88,6 +88,8 @@ export interface ShopRec {
   b: number; e: number;
   /** Number of that building in the list of its own part, if it is counted on (shared/joined.ts): the look of a shop is drawn by lot from it. */
   own?: number;
+  /** The lot itself (`shopSeed`), if it was drawn on another map than this one: there the shop was fitted out, and its sign painted for it (tools/sheets/join.ts). */
+  seed?: number;
   /** Extent along that edge in metres from its first vertex. */
   u0: number; u1: number;
   /** True when this is a real, mapped business; false for filler units. */
@@ -147,14 +149,17 @@ export interface WalkEdge {
 
 /** Painted markings, already laid out. All coordinates world metres at road level. */
 export interface MarkingRec {
-  /** 0 = white line, 1 = yellow line, 2 = white filled quad (crosswalk bar, stop line), 3 = green bike-lane panel, 4 = arrow straight, 5 = arrow left, 6 = arrow right, 7 = bike symbol. */
-  t: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /** 0 = white line, 1 = yellow line, 2 = white filled quad (crosswalk bar, stop line), 3 = green bike-lane panel, 4 = arrow straight, 5 = arrow left, 6 = arrow right, 7 = bike symbol, 15 = what the cars left in a car park (a line too). */
+  t: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 15;
   /** Lines: polyline [x,z,…]. Quads: 4 corners CCW from above. Symbols: [x, z, dirX, dirZ] pointing with travel. */
   p: number[];
   /** Lines only: width in metres (default 0.12) and dash [on, off] (omitted = solid). */
   w?: number; dash?: [number, number];
   /** Height of the ground it lies on, if that is not the carriageway (car parks stand at kerb height). */ y?: number;
 }
+
+/** Is all of `p` places? Of the others only the first two numbers are one, and the next two say where they point: whoever moves or cuts paint has to ask this. */
+export const isPlaces = (m: Pick<MarkingRec, 't'>): boolean => m.t < 4 || m.t === 15;
 
 export const TreeSpecies = { Maple: 0, Oak: 1, HoneyLocust: 2, Linden: 3, Elm: 4, Pine: 5, Spruce: 6, Birch: 7 } as const;
 

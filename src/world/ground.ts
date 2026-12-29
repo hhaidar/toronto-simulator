@@ -2,6 +2,7 @@
  * Streets, sidewalks, kerbs, parks, quays and elevated decks as meshes; road centrelines as a lookup grid for the ground
  * shader; painted markings as instanced quads; and the coarse maps ray-traced light uses to know what the ground looks like.
  */
+import { outside } from '../shared/core.ts';
 import { HALVES, halfAt, texelOf } from '../shared/halves.ts';
 import earcut from 'earcut';
 import { lastBanks, lastReach } from './valley-bank.ts';
@@ -276,7 +277,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   });
   if (s.yards) { const { grass, lot, paved, sand, gravel } = s.yards; flat(besides(grass), CURB_H + 0.003, K.Grass); flat(besides(lot), CURB_H + 0.002, K.Lot); flat(besides(paved), CURB_H + 0.002, K.Plaza); for (const [l, y, coarse] of [[sand, 0.004, 0], [gravel, 0.003, 1]] as const) for (const p of l) { const up = terrace(p, 0.001); if (up || level(p)) heap(p, CURB_H + y, coarse, up); } } /* first: what lies below them need not be painted */ flat(dug(s.sidewalk), CURB_H, K.Walk); flat(dug(s.plaza), CURB_H, K.Plaza); flat(s.grass, CURB_H, K.Grass); for (const p of s.sand ?? []) heap(p, CURB_H + 0.02, 0, terrace(p, 0.01)); if (DOWNTOWN) bentway();
   for (const outer of pits) triangulate({ outer }, true, (ax, az, bx, bz, cx, cz) => rasterTri(height, ax, CURB_H, az, bx, CURB_H, bz, cx, CURB_H, cz)); // the coarse map of heights knows nothing of them, so that nobody sinks in beside the edge
-  const whole = (p: Poly) => p.outer.every((v, i) => (i & 1 ? v > WORLD.minZ - 59.9 && v < WORLD.maxZ + 59.9 : v > WORLD.minX - 59.9 && v < WORLD.maxX + 59.9)); // a pool cut in half by the end of the data becomes a lawn
+  const whole = (p: Poly) => { for (let i = 0; i < p.outer.length; i += 2) if (outside(p.outer[i]!, p.outer[i + 1]!) >= 59.9) return false; return true; }; // a pool cut in half by the end of the data becomes a lawn
   flat(s.lot, CURB_H, K.Lot); flat(s.boardwalk, CURB_H, K.Board); flat(s.pool.filter(whole), CURB_H + 0.02, K.Pool); flat(s.pool.filter((p) => !whole(p)), CURB_H, K.Grass);
   for (const [c, q] of squares) { // the surface of hilly ground, for rays
     if (q.area > 1.96 * c.side * c.side) for (const t of c.slabs) laidOn(facing(t, q.turn), t, q.y, q.kind, 'ray'); else for (const { p, t, y, kind } of q.parts) laidOn(p, t, y, kind, 'ray');
@@ -539,7 +540,7 @@ export function buildGround(s: StreetsFile, prims: PrimList, height: Float32Arra
   const mark = (x: number, z: number, dx: number, dz: number, len: number, half: number, kind: number, on = 0, off = 0, phase = 0, seed = R(), up = kind >= 10 ? CURB_H : 0) => mk.push([x, z, dx, dz, len, half, up + 0.004 + (kind >= 8 ? 0.002 : 0) + (mk.length % 8) * 0.0002, kind, on, off, phase, seed]); // (each a hair above the one before: where two lie on each other, the upper one shows instead of both by turns)
   for (const q of s.deckPaint ? [...s.markings, ...s.deckPaint.marks] : s.markings) {
     const p = q.p;
-    if (q.t === 0 || q.t === 1 || (q.t as number) === 15) {
+    if (q.t === 0 || q.t === 1 || q.t === 15) {
       let ph = 0; const sd = R(), stripe = (o: number, seed: number): void => { ph = 0; for (let i = 2; i < p.length; i += 2) { const dx = p[i]! - p[i - 2]!, dz = p[i + 1]! - p[i - 1]!, L = Math.hypot(dx, dz); if (L < 0.02) continue; mark(p[i - 2]! - (dz / L) * o, p[i - 1]! + (dx / L) * o, dx / L, dz / L, L, (q.w ?? 0.12) / 2, q.t, q.dash?.[0] ?? 0, q.dash?.[1] ?? 0, ph, seed, q.y ?? 0); ph += L; } };
       stripe(0, sd); const old = (sd * 91.7) % 1; if (old < 0.14 && !q.y) stripe((0.15 + old) * (old < 0.07 ? 1 : -1), GHOST); // what is left of an older line that was not hit again when they painted anew
     } else if (q.t === 2 || q.t === 3) {
