@@ -23,6 +23,9 @@ export const readyAt = (path: string): string => path.replace(/^\/ready\/([^/]+)
 /** Lanes and footpaths, which the build lays out for the whole map at once (sim/ways.ts); null while developing. */
 export const WAYS: string | null = READY && FILES['ready/ways'] ? `f/ready/ways/${FILES['ready/ways']}/ways.bin` : null;
 
+/** Folder of the streets, which the build puts in order for the whole map at once (world/ready-streets.ts); null while developing. */
+export const STREETS: string | null = READY && FILES['ready/streets'] ? `f/ready/streets/${FILES['ready/streets']}/` : null;
+
 /** Folder of the signs, which the build hangs up for the whole map at once (world/ready-signs.ts); null while developing. */
 export const SIGNS: string | null = READY && FILES['ready/signs'] ? `f/ready/signs/${FILES['ready/signs']}/` : null;
 

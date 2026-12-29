@@ -6,7 +6,7 @@ import { atOnce } from '../shared/breathe.ts';
 import { footFit, type FootFit } from './foot-fit.ts';
 import { earFit, hatFit } from './hat-fit.ts';
 import * as pc from 'playcanvas';
-import { poseAt, socketGrip, type PeopleAssets, type PersonModel } from './people-assets.ts';
+import { poseAt, socketGrip, type PeopleAssets, type PeopleLod, type PersonModel } from './people-assets.ts';
 import { Arms, type Poser } from './arms.ts';
 import { Gestures } from './gestures.ts';
 import { markEyes, type Eyes } from './eyes.ts';
@@ -41,6 +41,7 @@ const LOD_DIST = [9, 26, 62];
 /** Nobody draws at a cigarette without a break: after one loop of the clip the hand stays beside the face, where the loop begins and ends, for the rest of `every` seconds. */
 const drag = (t: number, long: number, every: number): number => { const q = t % every; return q < long ? q / long : 1 + 0.1 * Math.sin((q - long) / (every - long) * Math.PI * 2 * Math.max(1, Math.round((every - long) / 6))); };
 
+/** One corner of a body, 32 bytes. */ const CORNER = [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_UINT8, asInt: true }, { semantic: pc.SEMANTIC_ATTR11, components: 4, type: pc.TYPE_UINT8, normalize: true }];
 export class Crowd {
   readonly prePass: pc.FramePass;
   private peds: pc.StorageBuffer; private vis: pc.StorageBuffer; private pal: [pc.StorageBuffer, pc.StorageBuffer];
@@ -80,22 +81,26 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
     this.mat = wgslMaterial('Crowd', crowdSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aJoint: pc.SEMANTIC_ATTR10, aWeight: pc.SEMANTIC_ATTR11 }, cull: pc.CULLFACE_NONE });
     const bind: Record<string, any> = { frame: r.frame.buffer, peds: this.peds, pedVis: this.vis, peopleTex: this.pictures, bones, bldgs: w.bldgs, walls: w.walls, shops: w.shops, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, palette: this.pal[0], palettePrev: this.pal[1], wearTex: A.wardrobe!.tex, paintTex: A.wardrobe!.paint };
     for (const k in bind) this.mat.setParameter(k, bind[k]);
-    this.bodies = new Bodies(device, A, this.mat); if (now) atOnce(this.embody(r));
+    this.bodies = new Bodies(device, A, this.mat, CORNER); if (now) atOnce(this.embody(r));
   }
   /** Bodies and clothes of everybody, for the graphics chip. */
   *embody(r: Renderer): Generator<undefined, void> {
     for (const [motion, at] of this.moves.splice(0)) { upload(this.anim, motion, at * 16); yield; }
-    for (const [person, p] of this.assets.people.entries()) for (const [lod, l] of p.lods.entries()) {
-      yield;
-      const n = l.vertexCount, buf = new ArrayBuffer(n * 32), F = new Float32Array(buf), I = new Int8Array(buf), U = new Uint8Array(buf);
-      for (let i = 0; i < n; i++) {
-        F.set(l.positions.subarray(i * 3, i * 3 + 3), i * 8); for (let k = 0; k < 3; k++) I[i * 32 + 12 + k] = Math.round(l.normals[i * 3 + k]! * 127);
-        F[i * 8 + 4] = l.uvs[i * 2]!; F[i * 8 + 5] = l.uvs[i * 2 + 1]!; for (let k = 0; k < 4; k++) { U[i * 32 + 24 + k] = l.joints[i * 4 + k]!; U[i * 32 + 28 + k] = l.weights[i * 4 + k]!; }
-      }
-      if (!lod) { const e = markEyes(l, buf); if (e) this.eyes.set(p, e); } // for blinking; further away than the first level nobody sees it
-      (this.meshes[person] ??= []).push(this.bodies.add(buf, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_UINT8, asInt: true }, { semantic: pc.SEMANTIC_ATTR11, components: 4, type: pc.TYPE_UINT8, normalize: true }], n, l.indices));
-    }
+    for (const [person, p] of this.assets.people.entries()) { const own: pc.Mesh[] = (this.meshes[person] = []); for (let lod = p.lods.length - 1; lod >= 0; lod--) { yield; own[lod] = !lod && p.late ? own[1]! : this.body(person, lod, p.lods[lod]!); } }
     yield; const views = this.bodies.finish().views; [r.folk, ...r.shadowLayers].forEach((l, i) => l.addMeshInstances(views[i]!, true));
+  }
+  private body(person: number, lod: number, l: PeopleLod): pc.Mesh {
+    const n = l.vertexCount, buf = new ArrayBuffer(n * 32), F = new Float32Array(buf), I = new Int8Array(buf), U = new Uint8Array(buf);
+    for (let i = 0; i < n; i++) {
+      F.set(l.positions.subarray(i * 3, i * 3 + 3), i * 8); for (let k = 0; k < 3; k++) I[i * 32 + 12 + k] = Math.round(l.normals[i * 3 + k]! * 127);
+      F[i * 8 + 4] = l.uvs[i * 2]!; F[i * 8 + 5] = l.uvs[i * 2 + 1]!; for (let k = 0; k < 4; k++) { U[i * 32 + 24 + k] = l.joints[i * 4 + k]!; U[i * 32 + 28 + k] = l.weights[i * 4 + k]!; }
+    }
+    if (!lod) { const p = this.assets.people[person]!, e = markEyes(l, buf); if (e) this.eyes.set(p, e); } // for blinking; further away than the first level nobody sees it
+    return this.bodies.put(person, lod, buf, l.indices);
+  }
+  /** The finest shapes are here, by the number of the person: they take the place of those that stood in for them. */
+  *refine(finest: readonly (readonly [person: number, shape: PeopleLod])[]): Generator<undefined, void> {
+    for (const [person, l] of finest) { yield; const p = this.assets.people[person]!; if (!p.late) continue; this.meshes[person]![0] = this.body(person, 0, l); p.lods[0] = l; p.late = undefined; if (this.bare) this.strip(p); }
   }
 
   /** The pose of everybody in this frame and in the one before: three rows for every bone of every slot. */ get skins(): [pc.StorageBuffer, pc.StorageBuffer] { return [this.pal[this.flip]!, this.pal[1 - this.flip]!]; } private lodScale = 1; private eye = { x: 0, y: 0, z: 0 };
@@ -107,9 +112,9 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
   /** Somebody who was not here in the last frame? */ isNew(slot: number): boolean { const w = this.from[slot]!; return w !== slot && !(w >= 0 && this.id0[w] === this.lastId[slot]); }
   /** Does the right hand of a slot hang down, empty? */ handFree(slot: number): boolean { return this.idle[this.curClip[slot]!]! && !this.arms.palm(this.lastId[slot]!, 1, [0, 0, 0]); } /** Arms that reach for something. */ get hands(): Arms { return this.arms; }
   /** Lets go of the bodies, which the graphics chip has. What stays: where shoulders, elbows and hands are to be found in the finest of them, see arms.ts. */
-  unload(): void {
-    const f = new Float32Array(0), b = new Uint8Array(0), i = new Uint32Array(0); for (const p of this.assets.people) p.lods.forEach((l, k) => Object.assign(l, { normals: f, uvs: f, indices: i, ...(k ? { positions: f, joints: b, weights: b } : { joints: l.joints.slice(), weights: l.weights.slice() }) }));
-  }
+  unload(): void { this.bare = true; for (const p of this.assets.people) this.strip(p); }
+  private bare = false;
+  private strip(p: PersonModel): void { const f = new Float32Array(0), b = new Uint8Array(0), i = new Uint32Array(0), first = p.lods[0]!; for (const l of new Set(p.lods)) Object.assign(l, { normals: f, uvs: f, indices: i, ...(l === first ? { joints: l.joints.slice(), weights: l.weights.slice() } : { positions: f, joints: b, weights: b }) }); }
 
   /** Tools that people hold in this frame, see arms.ts. */ get grips(): Arms['grips'] { return this.arms.grips; }
   /** What is being carried now, and where to ask for where it stood, see arms.ts. */ get parcels(): Arms['boxes'] { return this.arms.boxes; } set stood(ask: Arms['stood']) { this.arms.stood = ask; }

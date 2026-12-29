@@ -19,7 +19,7 @@ import { soon } from '../render/ahead.ts';
 import { Late, whereabouts } from '../render/late.ts';
 import type { Cards } from '../render/cards.ts';
 import { passed } from '../shared/steps.ts';
-import { PLANTED, raysOf, SIGNS } from '../world/ready.ts';
+import { PLANTED, raysOf, SIGNS, STREETS } from '../world/ready.ts';
 import { waterSeen } from '../render/water/index.ts';
 import { Packer } from '../render/bc.ts';
 import { Renderer, type WorldBuffers } from '../render/renderer.ts';
@@ -134,7 +134,9 @@ import { LeafFall } from '../world/leaffall.ts';
 import { at } from '../shared/at.ts';
 import { lineFree } from '../shared/line.ts';
 import { alive } from '../shared/pulse.ts';
-import { fetchLines } from '../shared/lines.ts';
+import { fetchLines, fetchPacked } from '../shared/lines.ts';
+import { standLevel } from '../shared/level.ts';
+import type { Areas, ReadyStreets } from '../world/ready-streets.ts';
 import { aside, breathe, each, inTurns, rest } from '../shared/breathe.ts';
 import { heavyThings } from '../shared/room.ts';
 import type { Engine } from './engine.ts';
@@ -170,8 +172,11 @@ const json = async <T>(url: string): Promise<T> => { const r = await ask(at(url)
 const rgb8 = (c: readonly number[]) => (Math.round(c[0]! * 255) | (Math.round(c[1]! * 255) << 8) | (Math.round(c[2]! * 255) << 16)) >>> 0;
 
 /** The baked map, fetched once and shared with the HUD. */
-export type CityFiles = Promise<{ buildings: BuildingsFile; streets: StreetsFile }>;
-export const fetchCity = async (): CityFiles => { const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets }; };
+export type CityFiles = Promise<{ buildings: BuildingsFile; streets: StreetsFile; /** what the streets lack that only the map of the city shows */ areas?: () => Promise<Areas> }>;
+export const fetchCity = async (): CityFiles => {
+  if (STREETS) { const url = (name: string): string => new URL(`${STREETS}${name}.bin`, document.baseURI).href, [buildings, streets] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchPacked<ReadyStreets>(url('base')), fetchLand(LAND_PATH).catch(() => null).then(setLand)]); standLevel(buildings.buildings); return { buildings, streets, areas: () => fetchPacked<Areas>(url('areas')) }; }
+  const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets };
+};
 
 /** Metres within which a car of usual length has to be there in its finest shape: that is drawn up to 16 metres away, and it may come nearer before the others are there. */ const BESIDE = 40;
 /** Vehicles that are solid for somebody on foot. */
@@ -343,7 +348,7 @@ export class World {
     if (DEVICE === 'phone') await step(0.9, 'Starting street life');
  passed('objects');    const people = await peopleP; if (people) {
       const { pictures } = people; await rest(); people.a.wardrobe = wardrobe(pack, people.a, people.wear); await rest();
-      this.crowd = new Crowd(device, r, wb, people.a, pictures, World.MAX_PEDS + SEATS + BELOW, (winter, out) => (out & 63) > 40 ? people.a.people.map((p) => crewWeight(p.name, p.tags, winter, out & 63)) : suited(people.a.people, out, winter).map((w, k) => ((out === WHO.Rider || out === WHO.Officer) && !socketGrip(people.a.people[k]!, 'helmet') ? 0 : w)), false); await inTurns(this.crowd.embody(r)); r.prePasses.push(this.crowd.prePass); obj.giving = this.crowd.giving; await rest(); this.crowd.dusting.cover(this.buildings.buildings, streets); if (!LEAN) this.encounters = new Encounters(this.crowd, (id) => EncounterBody.fetch(device, r, wb, pack, id), mod.SEED, this.knocked);
+      this.crowd = new Crowd(device, r, wb, people.a, pictures, World.MAX_PEDS + SEATS + BELOW, (winter, out) => (out & 63) > 40 ? people.a.people.map((p) => crewWeight(p.name, p.tags, winter, out & 63)) : suited(people.a.people, out, winter).map((w, k) => ((out === WHO.Rider || out === WHO.Officer) && !socketGrip(people.a.people[k]!, 'helmet') ? 0 : w)), false); await inTurns(this.crowd.embody(r)); { const { crowd } = this; void here.then(people.finest).then((l) => inTurns(crowd.refine(l))).then(() => passed('finest')).catch((err: unknown) => console.warn('people keep their second shape up close:', err)); } r.prePasses.push(this.crowd.prePass); obj.giving = this.crowd.giving; await rest(); this.crowd.dusting.cover(this.buildings.buildings, streets); if (!LEAN) this.encounters = new Encounters(this.crowd, (id) => EncounterBody.fetch(device, r, wb, pack, id), mod.SEED, this.knocked);
       await rest(); if (this.rooms.near.roomA) { const { anim, meshes, base } = this.crowd; this.guests = new Guests(device, r.frame.buffer, { assets: people.a, anim, meshes, base, pictures }, this.rooms, this.city.shops, this.city.lobbies, records.buffer, () => r.images.depth); this.guests.onTexture = guestsTo; this.guests.solids = this.solids = new Solids(device, r.frame.buffer, this.rooms, this.city.shops, this.city.lobbies, records.buffer, pack); this.solids.free = () => this.late.idle; r.prePasses.push(this.guests.pass); }
       this.parcels = new Parcels(obj, parcel, parcelSlots);
       this.headphones = new Headphones(obj, phones, phoneSlots, LEAN ? 8 : HEADPHONES); this.skates = new Skates(obj, skates, skateSlots, LEAN ? 24 : SKATES); this.cups = new Cups(obj, cup, cupSlots); this.umbrellas = new Umbrellas(obj, umbrella, umbrellaSlots, World.MAX_UMBRELLAS);

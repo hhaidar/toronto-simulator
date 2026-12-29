@@ -11,7 +11,8 @@ import { at, pageIs } from '../shared/at.ts';
 import { type LandFile, setLand } from '../shared/rise.ts';
 import { WINTER } from '../shared/bentway-ground.ts';
 import { DOWNTOWN, LAND_FINE } from '../shared/sheets.ts';
-import { fetchLines } from '../shared/lines.ts';
+import { fetchLines, fetchPacked } from '../shared/lines.ts';
+import type { ReadyStreets } from '../world/ready-streets.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
 import { CURB_H } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
@@ -39,8 +40,10 @@ function pack(names: Iterable<string>, tiles: Iterable<{ x: number; z: number; l
   for (const t of tiles) out.tiles.push({ x: t.x, z: t.z, lods: t.lods.map(packGeo) }); return out;
 }
 
-async function things(land: string): Promise<PackedThings> {
-  const [file, homes, streets, high] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchHomes(), fetchLines<StreetsFile>('/data/streets.json'), LAND_FINE ? fetchLand(land).catch(() => null) : null]); setLand(high); // (dirt and tubs on the terraces of a park, see shared/canoe-ground.ts)
+/** `ready`: where the streets lie that the build has put in order. What stands in yards comes last in their lists, and is left as it is here. */
+const streetsFrom = async (ready: string | null): Promise<StreetsFile> => { if (!ready) return fetchLines<StreetsFile>('/data/streets.json'); const s = await fetchPacked<ReadyStreets>(ready); s.furniture.length = s.own.furniture; if (s.stalls) s.stalls.length = s.own.stalls; return s; };
+async function things(land: string, ready: string | null): Promise<PackedThings> {
+  const [file, homes, streets, high] = await Promise.all([fetchLines<ExtrasFile>('/data/extras.json'), fetchHomes(), streetsFrom(ready), LAND_FINE ? fetchLand(land).catch(() => null) : null]); setLand(high); // (dirt and tubs on the terraces of a park, see shared/canoe-ground.ts)
   if (file.lamps !== ((streets as Tied).lampKeys ?? lampsKey(streets.lamps))) throw new Error('extras.json was made for other street lamps, run: bun tools/data/extras.ts');
   clearThings(file);
   // every tub gets its filling of cut spruce
@@ -51,7 +54,7 @@ async function things(land: string): Promise<PackedThings> {
   return { ...pack(names, buildSupports(streets)), holds, strands, grime: layGrime(file, streets).pack() };
 }
 
-const scope = self as unknown as { onmessage: (e: MessageEvent<{ page: string; land: string }>) => void; postMessage(m: { early: EarlyExtras } | { value: PackedThings } | { error: string }, t?: Transferable[]): void };
+const scope = self as unknown as { onmessage: (e: MessageEvent<{ page: string; land: string; streets: string | null }>) => void; postMessage(m: { early: EarlyExtras } | { value: PackedThings } | { error: string }, t?: Transferable[]): void };
 scope.onmessage = async (e) => {
-  pageIs(e.data.page); try { const value = await things(e.data.land); scope.postMessage({ value }, [value.strands.data, value.grime.buffer, ...[...value.models, ...value.tiles].flatMap((m) => (m.lods as PackedGeo[]).flatMap(buffersOf))]); } catch (err) { scope.postMessage({ error: String((err as Error)?.stack ?? err) }); }
+  pageIs(e.data.page); try { const value = await things(e.data.land, e.data.streets); scope.postMessage({ value }, [value.strands.data, value.grime.buffer, ...[...value.models, ...value.tiles].flatMap((m) => (m.lods as PackedGeo[]).flatMap(buffersOf))]); } catch (err) { scope.postMessage({ error: String((err as Error)?.stack ?? err) }); }
 };

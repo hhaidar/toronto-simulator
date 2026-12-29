@@ -14,6 +14,10 @@ export async function fetchLines<T>(path: string, folder?: string): Promise<T> {
   const join = folder === undefined ? joiner(path) : null; if (!join) return one<T>(path, folder); const [a, b] = await Promise.all(SHEET.parts!.map((p) => one<unknown>(path, p.folder))); return join(a, b) as T;
 }
 async function one<T>(path: string, folder?: string): Promise<T> {
-  const small = packedOf(path, folder), r = await ask(small ?? at(path, folder)); if (!r.ok || !r.body) throw new Error(`${path}: HTTP ${r.status}`); if (!small) return (await r.json()) as T;
+  const small = packedOf(path, folder); if (small) return fetchPacked<T>(small); const r = await ask(at(path, folder)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return (await r.json()) as T;
+}
+/** One that the build has packed, by its address. */
+export async function fetchPacked<T>(url: string): Promise<T> {
+  const r = await ask(url); if (!r.ok || !r.body) throw new Error(`${url}: HTTP ${r.status}`);
   const work = openColumns<T>(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); return typeof document === 'undefined' ? atOnce(work) : inTurns(work);
 }

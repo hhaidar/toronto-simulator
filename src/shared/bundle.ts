@@ -11,7 +11,7 @@ import { FILES } from './files.ts';
 /** What is in which, by the path of the file. The pages of signs and paintings go alone: they change with the map, and the whole city has its signs on cards (world/ready-signs.ts). */
 const KINDS = {
   plain: /^textures\/(nature\/coat_\d+|grime|screens|flags)\.webp$|^assets\/people\/wear\.webp$/, small: /^small\/(?!textures\/(signs|upstairs|art)[^/]*$)/,
-  women: /^assets\/people\/f\d+\.bin$/, men: /^assets\/people\/m\d+\.bin$/, others: /^assets\/people\/(?![fm]\d+\.)[^/]+\.bin$/,
+  women: /^assets\/people\/f\d+\.bin$/, men: /^assets\/people\/m\d+\.bin$/, others: /^assets\/people\/(?![fm]\d+\.)[^/]+\.bin$/, finest: /^assets\/people\/fine\/[^/]+\.bin$/,
 } as const;
 export type Bundle = keyof typeof KINDS;
 export const BUNDLES = Object.keys(KINDS) as Bundle[], nameOf = (b: Bundle): string => `bundle/${b}.bin`, belongs = (b: Bundle, file: string): boolean => KINDS[b].test(file);

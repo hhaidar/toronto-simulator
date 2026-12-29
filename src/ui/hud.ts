@@ -177,7 +177,7 @@ class Interface implements Hud {
   private async load(map: HudMapData | Promise<HudMapData>): Promise<void> {
     try {
       const plan = fetchAround(); void Promise.all([plan, fontsReady]).then(([a]) => { if (a && !CityMap.made) { this.atlas.setOutline(CityMap.outline(a)); if (!this.inside) this.frame(); } }).catch(() => {});
-      const parks = fetchParks(), [m] = await Promise.all([map, fontsReady]), have = await Promise.race([parks, Promise.resolve(null)]); // a few kilobytes, there long before the streets; if not, their names come later
+      const parks = fetchParks(), [some] = await Promise.all([map, fontsReady]), more = await some.areas?.(), m: HudMapData = more ? { ...some, streets: { ...some.streets, ...more, yards: { ...more.yards, things: [], stalls: [], lines: [], trees: [] } } } : some, have = await Promise.race([parks, Promise.resolve(null)]); // a few kilobytes, there long before the streets; if not, their names come later
       const credit = creditLine(`${m.streets.attribution} ${m.buildings.attribution}`); this.controls.setCredit(credit); this.atlas.setCredit(credit);
       const city = await CityMap.build(m, true, await plan); await aside(); this.atlas.setMap(city, m, have ?? []); if (!have) void parks.then((l) => this.atlas.setParks(l)); if (!this.inside) this.frame(); this.dial.setMap(city);
     } catch (err) { console.warn('[hud] the map data could not be read', err); this.atlas.setLost(); this.dial.setMini(false); }

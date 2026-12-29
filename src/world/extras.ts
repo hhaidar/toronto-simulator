@@ -18,6 +18,7 @@ import { LAND_PATH, LAND_PHONE } from '../shared/rise.ts';
 import { Season } from '../shared/env.ts';
 import { CURB_H, WORLD } from '../shared/geo-ref.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
+import { STREETS } from './ready.ts';
 import { ROOMY, type Bin } from '../sim/den.ts';
 import { MAX_LIGHTS } from './lights.ts';
 import { OWN_FRONTS } from '../shared/eateries.ts';
@@ -64,9 +65,9 @@ export interface ExtrasHost { objects: Objects; collider: { circle(x: number, z:
 const LIGHT_SLOTS = MAX_LIGHTS - 96;
 
 const run = (early: (e: EarlyExtras) => void): Promise<PackedThings> => inTurn(() => new Promise((ok, fail) => {
-  const w = hire(at('/workers/extras.js'), { type: 'module' }), end = () => w.terminate();
+  const w = hire(at('/workers/extras.js'), { type: 'module' }), streets = STREETS && new URL(`${STREETS}base.bin`, document.baseURI).href, end = () => w.terminate();
   w.onmessage = ({ data }: MessageEvent<{ early?: EarlyExtras; value?: PackedThings; error?: string }>) => { if (data.early) { early(data.early); return; } end(); if (data.value) ok(data.value); else fail(new Error(data.error)); };
-  w.onerror = (e) => { end(); fail(new Error(`things worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, land: LEAN ? LAND_PHONE : LAND_PATH });
+  w.onerror = (e) => { end(); fail(new Error(`things worker: ${e.message}`)); }; w.postMessage({ page: document.baseURI, land: LEAN ? LAND_PHONE : LAND_PATH, streets });
 }));
 const without = (what: string) => (err: unknown): null => { console.warn(`${what} left out:`, err); return null; };
 /** Takes over what a worker built, with its materials. */

@@ -45,12 +45,13 @@ import { ask } from '../shared/ask.ts';
 import { LEAN } from '../shared/device.ts';
 import { bend, type Figure, type Joints } from './figures.ts';
 import { finer, relax, supple } from './finer.ts';
-import { DENSE, openPerson } from './people-pack.ts';
+import { DENSE, openPerson, type Moves } from './people-pack.ts';
 
 export interface PeopleLod { vertexCount: number; indexCount: number; positions: Float32Array; normals: Float32Array; uvs: Float32Array; joints: Uint8Array /*4*/; weights: Uint8Array /*4, sum 255*/; indices: Uint32Array }
 export interface PeopleClip { name: string; frames: number; fps: number; loop: boolean; /** metres travelled per loop, 0 if in place */ stride: number }
 export interface PersonModel {
   id: string; name: string; height: number; lods: PeopleLod[]; /** layer in the texture arrays */ layer: number;
+  /** Size of the finest shape while it is still on its way. Until then the next one stands in its place, as the same object: what is measured on `lods[0]` has to be kept with that object. */ late?: { vertices: number; indices: number };
   /** clip c, frame f, bone b → 8 numbers at ((clipOffset[c] + f) * bones + b) * 8: turn as a quaternion (x, y, z, w; 32767 = 1), shift (x, y, z; 32767 = MOTION_REACH metres), bind-inverse
    *  included in both, then 32767, or 0 for what is folded away. `poseAt` makes a matrix of them, on the GPU `boneAt` in bones.wgsl. Blend the matrices, never these. */ motion: Int16Array;
   /** All of it as 12 floats per bone (3x4 row-major skinning matrix), three times as large and made on first use: for tools. */ readonly matrices: Float32Array;
@@ -150,7 +151,7 @@ export function poseAt(motion: Int16Array, i: number, out: Float32Array, at = 0)
 }
 
 /** Works out turn and shift of every bone of one person, frame by frame, from local rotations. */
-function bakeMotion(m: PeopleManifest, p: PersonRecord, root: Uint16Array, rot: Uint16Array, frames: number, clipOffset: number[]): Int16Array {
+function bakeMotion(m: PeopleManifest, p: PersonRecord, root: Uint16Array, turns: Float32Array, frames: number, clipOffset: readonly number[]): Int16Array {
   const B = m.boneNames.length, nodes = B + 1, out = new Int16Array(frames * B * 8), R = 32767 / MOTION_REACH, par = m.parents, bind = p.bind;
   // constant per node: offset from the parent in the parent's bind frame
   const off = new Float64Array(nodes * 3);
@@ -163,12 +164,11 @@ function bakeMotion(m: PeopleManifest, p: PersonRecord, root: Uint16Array, rot: 
   }
   const hidden = new Uint8Array(frames);
   if (m.phoneBone >= 0) m.clips.forEach((c, i) => { if (!c.phone) hidden.fill(1, clipOffset[i]!, clipOffset[i]! + c.frames); });
-  const W = new Float64Array(nodes * 7), q = new Float64Array(4);
+  const W = new Float64Array(nodes * 7);
   for (let f = 0; f < frames; f++) {
     for (let n = 0; n < nodes; n++) {
-      unpackQuat(rot, (f * nodes + n) * 3, q);
-      const o = n * 7;
-      let x = q[0]!, y = q[1]!, z = q[2]!, w = q[3]!;
+      const o = n * 7, s = (f * nodes + n) * 4;
+      let x = turns[s]!, y = turns[s + 1]!, z = turns[s + 2]!, w = turns[s + 3]!;
       if (n === 0) for (let k = 0; k < 3; k++) W[k] = p.rootMin[k]! + (p.rootMax[k]! - p.rootMin[k]!) * (root[f * 3 + k]! / 65535);
       else {
         const a = par[n]! * 7, ax = W[a + 3]!, ay = W[a + 4]!, az = W[a + 5]!, aw = W[a + 6]!;
@@ -197,18 +197,27 @@ function bakeMotion(m: PeopleManifest, p: PersonRecord, root: Uint16Array, rot: 
   return out;
 }
 
-/** The large parts of a person, which a worker can prepare and hand over. */
-export interface PersonParts { lods: PeopleLod[]; motion: Int16Array }
+/** The large parts of a person, which a worker can prepare and hand over. Shapes that were not asked for are missing. */
+export interface PersonParts { lods: (PeopleLod | undefined)[]; motion: Int16Array }
+/** The shapes, and which of them come first, with the movements. The finest are a third of everything and follow after the first picture. */ const ALL = [0, 1, 2]; export const FIRST = [1, 2], FINEST = [0];
+/** Where a finished build keeps the finest shapes. */ export const FINE = 'fine/';
 
-async function decodePerson(m: PeopleManifest, p: PersonRecord, file: ArrayBuffer): Promise<PersonParts> {
-  const clipOffset: number[] = [];
-  let frames = 0;
-  if (!p.moves) for (const c of m.clips) { clipOffset.push(frames); frames += c.frames; }
-  const nodes = m.boneNames.length + 1, L = personLayout(p.lods, frames, nodes);
-  const h = new Uint8Array(file, 0, 2); let buf = file; if (h[0] === 0x1f && h[1] === 0x8b) { const b = await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); buf = new DataView(b).getUint32(0, true) === DENSE ? openPerson(b, L, p.lods, frames, nodes, new Set(clipOffset)) : unsqueeze(b, L, frames, nodes); }
-  if (buf.byteLength !== L.size) throw new Error(`people: ${p.bin} is ${buf.byteLength} bytes, expected ${L.size}`);
-  const lods = p.lods.map((l, k): PeopleLod => {
-    const s = L.meshes[k]!, n = l.vertices;
+/** Where the clips lie, for whoever has movements of their own. */
+export function movesOf(m: PeopleManifest, p: PersonRecord): Moves | null { if (p.moves) return null; let frames = 0; const clips = m.clips.map((c) => { const at = frames; frames += c.frames; return { at, n: c.frames, loop: c.loop }; }); return { frames, nodes: m.boneNames.length + 1, clips }; }
+async function decodePerson(m: PeopleManifest, p: PersonRecord, levels: readonly number[], read: (path: string) => Promise<ArrayBuffer>, split: boolean): Promise<PersonParts> {
+  const moves = movesOf(m, p), frames = moves?.frames ?? 0, nodes = m.boneNames.length + 1, L = personLayout(p.lods, frames, nodes), coarse = levels.some((k) => k > 0), parts: PersonParts = { lods: p.lods.map(() => undefined), motion: new Int16Array(0) };
+  for (const path of split ? [coarse && p.bin, levels.includes(0) && FINE + p.bin] : [p.bin]) {
+    if (!path) continue; const fine = path !== p.bin, file = await read(path), h = new Uint8Array(file, 0, 2); let body = file, turns: Float32Array | null = null;
+    if (h[0] === 0x1f && h[1] === 0x8b) { const b = await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); if (new DataView(b).getUint32(0, true) === DENSE) ({ body, turns } = openPerson(b, L, p.lods, fine ? FINEST : FIRST, fine ? null : moves)); else body = unsqueeze(b, L, frames, nodes); }
+    if (body.byteLength !== (split ? L.rotations : L.size)) throw new Error(`people: ${path} is ${body.byteLength} bytes, expected ${L.size}`);
+    for (const k of levels) if (!split || fine === !k) parts.lods[k] = shapeOf(body, L.meshes[k]!, p.lods[k]!);
+    if (moves && coarse && !fine) parts.motion = bakeMotion(m, p, new Uint16Array(body, L.root, frames * 3), turns ?? turnsOf(new Uint16Array(body, L.rotations, frames * nodes * 3)), frames, moves.clips.map((c) => c.at));
+  }
+  return parts;
+}
+const turnsOf = (rot: Uint16Array): Float32Array => { const out = new Float32Array((rot.length / 3) * 4), q = new Float64Array(4); for (let i = 0; i < rot.length; i += 3) { unpackQuat(rot, i, q); out.set(q, (i / 3) * 4); } return out; };
+function shapeOf(buf: ArrayBuffer, s: ReturnType<typeof personLayout>['meshes'][number], l: PersonRecord['lods'][number]): PeopleLod {
+    const n = l.vertices;
     const qp = new Uint16Array(buf, s.positions, n * 3), qn = new Int8Array(buf, s.normals, n * 3), qu = new Uint16Array(buf, s.uvs, n * 2);
     const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), uvs = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
@@ -222,17 +231,16 @@ async function decodePerson(m: PeopleManifest, p: PersonRecord, file: ArrayBuffe
       joints: new Uint8Array(buf, s.joints, n * 4), weights: new Uint8Array(buf, s.weights, n * 4),
       indices: Uint32Array.from(new Uint16Array(buf, s.indices, l.indices)),
     };
-  });
-  return { lods, motion: p.moves ? new Int16Array(0) : bakeMotion(m, p, new Uint16Array(buf, L.root, frames * 3), new Uint16Array(buf, L.rotations, frames * nodes * 3), frames, clipOffset) };
 }
 /** Moves corners towards the middle of trunk or leg, see `tuck` in PersonRecord. */
 function tucked(parts: PersonParts, p: PersonRecord): PersonParts {
-  p.tuck?.forEach((list, k) => { const P = parts.lods[k]!.positions; for (let i = 0; i < list.length; i += 2) { const [nx, nz] = outwards(P, list[i]!, p.height), v = list[i]! * 3, d = list[i + 1]! * 1e-3; P[v]! -= nx * d; P[v + 2]! -= nz * d; } }); return parts;
+  p.tuck?.forEach((list, k) => { const P = parts.lods[k]?.positions; if (P) for (let i = 0; i < list.length; i += 2) { const [nx, nz] = outwards(P, list[i]!, p.height), v = list[i]! * 3, d = list[i + 1]! * 1e-3; P[v]! -= nx * d; P[v + 2]! -= nz * d; } }); return parts;
 }
 /** Gives the head the features of `face`, on copies: others may be made of the same body. */
 function featured(m: PeopleManifest, parts: PersonParts, p: PersonRecord): PersonParts {
   if (!p.face?.length) return parts; const F = p.face, isHead = m.boneNames.map((n) => n === 'head' || n === 'jaw'), low = Math.min(...F.map((q) => q[1]! - 2.6 * q[3]!));
   return { motion: parts.motion, lods: parts.lods.map((l) => {
+    if (!l) return l;
     const P = l.positions.slice(), N = l.normals.slice();
     for (let v = 0; v < l.vertexCount; v++) {
       const o = v * 3, x = l.positions[o]!, y = l.positions[o + 1]!, z = l.positions[o + 2]!; if (y < low) continue; let on = 0; for (let k = 0; k < 4; k++) if (isHead[l.joints[v * 4 + k]!]) on += l.weights[v * 4 + k]! / 255; if (on < 0.02) continue;
@@ -250,17 +258,18 @@ export function outwards(P: Float32Array, v: number, height: number): [number, n
 /** Somebody with the figure of `p`, made of the body of the one they are like. */
 function another(m: PeopleManifest, p: PersonRecord, { lods }: PersonParts): PersonParts {
   const o = m.people.find((q) => q.id === p.like)!, J: Joints = {}, k = p.times ?? 1; ['root', ...m.boneNames].forEach((n, i) => { J[n] = [o.bind[i * 7]!, o.bind[i * 7 + 1]!, o.bind[i * 7 + 2]!]; });
-  const b = bend(J, m.boneNames, p.figure ?? {}); return { motion: new Int16Array(0), lods: lods.map((l, lod) => { const { positions, normals } = b.skin(l); for (let i = 0; i < positions.length; i++) positions[i]! *= k; const mine = { ...l, positions, normals }; if (!p.figure?.finer || lod > 1) return mine;
+  const b = bend(J, m.boneNames, p.figure ?? {}); return { motion: new Int16Array(0), lods: lods.map((l, lod) => { if (!l) return l; const { positions, normals } = b.skin(l); for (let i = 0; i < positions.length; i++) positions[i]! *= k; const mine = { ...l, positions, normals }; if (!p.figure?.finer || lod > 1) return mine;
     const flat = m.boneNames.indexOf('phone'), once = finer(mine, (x, y, _, i) => (y < 1.36 || Math.abs(x) > 0.19) && l.joints[i * 4] !== flat); /* (a phone has no curves) */ const ramp = (a: number, c: number, y: number): number => Math.max(0, Math.min(1, (y - a) / (c - a))); // the legs: shins and seat even, knees and thighs a little
     const cloth = relax(lod ? once : finer(once, (x, y) => (y < 1 && Math.abs(x) < 0.3) || (y > 0.96 && y < 1.44)), (x, y) => (Math.abs(x) > 0.235 ? ramp(1.07, 1.12, y) : ramp(0.97, 1.02, y)) * (1 - ramp(1.3, 1.4, y)), lod ? 6 : 24, true); // the hoodie: no rolls
     const front = relax(cloth, (x, y) => ramp(0.98, 1.04, y) * (1 - ramp(1.36, 1.44, y)) * (1 - ramp(0.17, 0.25, Math.abs(x))), lod ? 8 : 36); // it hangs straight down from the chest, with no ledge below it
     const elbow = J.forearmR!, sleeves = supple(front, (x, y, z) => 1 - ramp(0.07, 0.13, Math.hypot(Math.abs(x) - Math.abs(elbow[0]!), y - elbow[1]!, z - elbow[2]!)), lod ? 4 : 14);
     return relax(sleeves, (x, y) => (Math.abs(x) < 0.3 ? ramp(0.1, 0.115, y) * (1 - ramp(0.22, 0.34, y)) + (0.18 + 0.5 * ramp(0.7, 0.82, y)) * ramp(0.22, 0.34, y) * (1 - ramp(0.9, 0.97, y)) : 0), lod ? 5 : 16); }) };
 }
-function modelOf(m: PeopleManifest, p: PersonRecord, layer: number, { lods, motion }: PersonParts): PersonModel {
+function modelOf(m: PeopleManifest, p: PersonRecord, layer: number, { lods: came, motion }: PersonParts): PersonModel {
+  const lods = came.map((l, k) => l ?? came[k + 1]!), late = came[0] ? undefined : { vertices: p.lods[0]!.vertices, indices: p.lods[0]!.indices };
   const clipOffset: number[] = []; let frames = 0; for (const c of m.clips) { clipOffset.push(frames); frames += c.frames; }
   let all: Float32Array | undefined; const n = frames * m.boneNames.length;
-  return { id: p.id, name: p.name, height: p.height, lods, layer, motion, bind: p.bind, clipOffset, tags: p.tags, get matrices() { if (!all) { all = new Float32Array(n * 12); for (let i = 0; i < n; i++) poseAt(motion, i, all, i * 12); } return all; } };
+  return { id: p.id, name: p.name, height: p.height, lods, late, layer, motion, bind: p.bind, clipOffset, tags: p.tags, get matrices() { if (!all) { all = new Float32Array(n * 12); for (let i = 0; i < n; i++) poseAt(motion, i, all, i * 12); } return all; } };
 }
 
 const grips = new WeakMap<PersonModel, Record<string, Float32Array>>();
@@ -277,7 +286,7 @@ async function get(url: string): Promise<Response> {
 }
 
 /** Where the files are: the folder, and what makes an address of a path. */
-export interface PeoplePlace { dir: string; at(path: string): string; /** The file, if it comes in a bundle (shared/bundle.ts). */ bundled?(path: string): Promise<Blob | null> }
+export interface PeoplePlace { dir: string; at(path: string): string; /** The file, if it comes in a bundle (shared/bundle.ts). */ bundled?(path: string): Promise<Blob | null>; /** The finest shapes are files of their own. */ split?: boolean }
 /** Who there is. */
 export const readManifest = async ({ dir, at }: PeoplePlace): Promise<PeopleManifest> => few(complete((await (await get(at(`${dir}people.json`))).json()) as PeopleManifest));
 /** Phones have room for fewer figures: some of every kind, chosen so that many share the movements of somebody else in the list. Clothes still come in all colours. */
@@ -289,9 +298,12 @@ function few(m: PeopleManifest): PeopleManifest {
 export function complete(m: PeopleManifest): PeopleManifest {
   const by = new Map(m.people.map((p) => [p.id, p])); for (const p of m.people) { const o = p.like && p.moves ? by.get(p.like) : undefined, d = p.moves ? by.get(p.moves) : undefined; if (o) Object.assign(p, { name: p.name ?? o.name, bin: o.bin, image: p.image ?? o.image, lods: o.lods }); if (d) Object.assign(p, { bind: d.bind, rootMin: d.rootMin, rootMax: d.rootMax, grips: { ...d.grips, helmet: undefined, ...p.grips } }); if (d && !p.grips.helmet) delete p.grips.helmet; } return m;
 }
-/** Fetches and decodes everybody's shape and movements: a third of a second of work, for a worker. */
-export async function readParts(m: PeopleManifest, { dir, at, bundled }: PeoplePlace): Promise<PersonParts[]> {
-  const own = new Map(await Promise.all(m.people.filter((p) => !(p.like && p.moves)).map(async (p) => [p.id, await decodePerson(m, p, await ((await bundled?.(dir + p.bin)) ?? (await get(at(dir + p.bin)))).arrayBuffer())] as const))); return m.people.map((p) => featured(m, tucked(own.get(p.id) ?? another(m, p, own.get(p.like!)!), p), p));
+/** Whose finest shape cannot wait, because nobody knows its size before it is made: whoever gets more triangles than the one they are like, and that one. */
+export const whole = (m: PeopleManifest, p: PersonRecord): boolean => m.people.some((q) => q.figure?.finer && (q === p || q.like === p.id));
+/** Fetches and decodes shapes and movements, a third of a second of work, for a worker. `who`: places in the list; whoever is like somebody else has to come together with them. */
+export async function readParts(m: PeopleManifest, { dir, at, bundled, split = false }: PeoplePlace, levels: readonly number[] = ALL, who: readonly number[] = m.people.map((_, i) => i)): Promise<PersonParts[]> {
+  const read = async (path: string): Promise<ArrayBuffer> => ((await bundled?.(dir + path)) ?? (await get(at(dir + path)))).arrayBuffer(), people = who.map((i) => m.people[i]!), of = (p: PersonRecord): readonly number[] => (levels[0] && whole(m, p) ? ALL : levels);
+  const own = new Map(await Promise.all(people.filter((p) => !(p.like && p.moves)).map(async (p) => [p.id, await decodePerson(m, p, of(p), read, split)] as const))); return people.map((p) => featured(m, tucked(own.get(p.id) ?? another(m, p, own.get(p.like!)!), p), p));
 }
 /** Bodies of the same person share a picture. */
 export const picturesOf = (m: PeopleManifest): string[] => [...new Set(m.people.map((p) => p.image))];

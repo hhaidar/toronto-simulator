@@ -2,6 +2,7 @@
  * Footpaths of the valley laid anew: public/data/valley/streets.json gets those of a fresh bake of the streets and keeps everything else, which has been worked on by hand and by other tools since. Every neighbourhood has
  * its own net, also those from which no way on foot leads to the others (Don Mills, Flemingdon Park, Wynford, the foot of Carlaw and Leslie).
  *   SHEET=valley bun tools/data/streets.ts --out <file>     SHEET=valley bun tools/valley/paths.ts <file>     bun tools/sheets/bake.ts toronto
+ * That bake also writes public/data/valley/rise.json, without the woods and trimmings that come later (tools/valley/woods.ts, trim.ts): put the old one back with git before anything else is run.
  */
 import type { BuildingsFile, StreetsFile, WalkEdge } from '../../src/shared/city-types.ts';
 import { diff, Field, offset, polysToSet, resample, toPolys } from '../data/streets-geom.ts';

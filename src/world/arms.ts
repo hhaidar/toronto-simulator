@@ -3,7 +3,7 @@
  * shoulder and elbow are turned just so far that the palm arrives where it should be, and skin.wgsl applies that to the bones of the arm.
  */
 import type * as pc from 'playcanvas';
-import { poseAt, socketGrip, type PeopleAssets, type PersonModel } from './people-assets.ts';
+import { poseAt, socketGrip, type PeopleAssets, type PeopleLod, type PersonModel } from './people-assets.ts';
 import { storage, upload } from '../render/gpu.ts';
 import { PARCELS } from '../sim/types.ts';
 
@@ -37,7 +37,7 @@ interface Hold { /** 0 hangs … 1 holds. */ w: number; /** Aim of the palm in t
 
 export class Arms {
   /** One vec4 per slot: number of the left and of the right arm, 0 for one that does as the clip says; how far somebody bows, in radians, and the height of their hips. After them the arms. */ readonly buffer: pc.StorageBuffer;
-  private readonly data: Float32Array; private readonly known = new Map<PersonModel, [Joints, Joints]>(); /** By twice the id of the person, plus 1 for the right arm. */ private readonly holds = new Map<number, Hold>(); private frame = 0; private used = false;
+  private readonly data: Float32Array; private readonly known = new WeakMap<PeopleLod, [Joints, Joints]>(); /** By twice the id of the person, plus 1 for the right arm. */ private readonly holds = new Map<number, Hold>(); private frame = 0; private used = false;
   private readonly m = new Float32Array(12); private readonly S: V3 = [0, 0, 0]; private readonly E: V3 = [0, 0, 0]; private readonly P: V3 = [0, 0, 0]; private readonly reaches = new Float64Array(8);
   /** Parcels being carried now: whose, which kind, and place, yaw and pitch; and their colour, which app/parcels.ts knows. */ readonly boxes = { n: 0, id: new Uint32Array(BOXES), kind: new Uint8Array(BOXES), at: new Float32Array(BOXES * 5), tint: new Uint32Array(BOXES) };
   /** Tools in people's hands, filled anew before every frame (app/works.ts): how far their back is bent, radians, and where the palms of the left and the right hand belong in the world (NaN = that hand does as the clip says). */ readonly grips = new Map<number, { bow: number; at: Float64Array; twist: number }>();
@@ -57,15 +57,15 @@ export class Arms {
     return [(b[0]! * (h4 * h8 - h5 * h7) - h1 * (b[1]! * h8 - h5 * b[2]!) + h2 * (b[1]! * h7 - h4 * b[2]!)) / D, (h0 * (b[1]! * h8 - h5 * b[2]!) - b[0]! * (h3 * h8 - h5 * h6) + h2 * (h3 * b[2]! - b[1]! * h6)) / D, (h0 * (h4 * b[2]! - b[1]! * h7) - h1 * (h3 * b[2]! - b[1]! * h6) + b[0]! * (h3 * h7 - h4 * h6)) / D];
   }
   private joints(p: PersonModel): [Joints, Joints] {
-    let j = this.known.get(p); if (j) return j; const of = (side: 0 | 1): Joints => { const h = this.hand(side), g = socketGrip(p, side ? 'handR' : 'handL') ?? socketGrip(p, side ? 'rightHand' : 'leftHand')!; const palm: V3 = [g[3]!, g[7]!, g[11]!], knuckle: [V3, V3] = [this.joint(p, h + 3, h), this.joint(p, h + 5, h)], middle: [V3, V3] = [this.joint(p, h + 4), this.joint(p, h + 6)]; // (thumb, index, the others: two bones each)
+    let j = this.known.get(p.lods[0]!); if (j) return j; const of = (side: 0 | 1): Joints => { const h = this.hand(side), g = socketGrip(p, side ? 'handR' : 'handL') ?? socketGrip(p, side ? 'rightHand' : 'leftHand')!; const palm: V3 = [g[3]!, g[7]!, g[11]!], knuckle: [V3, V3] = [this.joint(p, h + 3, h), this.joint(p, h + 5, h)], middle: [V3, V3] = [this.joint(p, h + 4), this.joint(p, h + 6)]; // (thumb, index, the others: two bones each)
       const a = unit(sub(knuckle[1], knuckle[0])), f = sub(middle[1], knuckle[1]), d = (s: number) => len(sub(along(knuckle[1], apply(spin(a, s * Math.SQRT1_2, Math.SQRT1_2), f), 1.6), palm)); return { shoulder: this.joint(p, h - 2), elbow: this.joint(p, h - 1), palm, knuckle, middle, bend: d(1) < d(-1) ? 1 : -1 }; };
-    this.known.set(p, (j = [of(0), of(1)])); return j;
+    this.known.set(p.lods[0]!, (j = [of(0), of(1)])); return j;
   }
-  private readonly gaps = new Map<PersonModel, Float32Array>();
+  private readonly gaps = new WeakMap<PeopleLod, Float32Array>();
   /** Where a cigarette sits in the right hand, between the first two fingers just past their middle joint, as a grip in the space of `gapBone`: -Z points out of the back of the hand, where it burns. */
   gap(p: PersonModel): Float32Array {
-    let g = this.gaps.get(p); if (g) return g; const j = this.joints(p)[1], a = unit(sub(j.knuckle[1], j.knuckle[0])), f = unit(sub(j.middle[0], j.knuckle[0])), n = unit([a[1] * f[2] - a[2] * f[1], a[2] * f[0] - a[0] * f[2], a[0] * f[1] - a[1] * f[0]]), c = along(along(j.middle[0], sub(j.middle[1], j.middle[0]), 0.25), f, 0.018), k = j.bend; // (the other three fingers are one bone, whose joint is that of the ring finger)
-    this.gaps.set(p, (g = Float32Array.of(a[0], f[0], k * n[0], c[0], a[1], f[1], k * n[1], c[1], a[2], f[2], k * n[2], c[2]))); return g;
+    let g = this.gaps.get(p.lods[0]!); if (g) return g; const j = this.joints(p)[1], a = unit(sub(j.knuckle[1], j.knuckle[0])), f = unit(sub(j.middle[0], j.knuckle[0])), n = unit([a[1] * f[2] - a[2] * f[1], a[2] * f[0] - a[0] * f[2], a[0] * f[1] - a[1] * f[0]]), c = along(along(j.middle[0], sub(j.middle[1], j.middle[0]), 0.25), f, 0.018), k = j.bend; // (the other three fingers are one bone, whose joint is that of the ring finger)
+    this.gaps.set(p.lods[0]!, (g = Float32Array.of(a[0], f[0], k * n[0], c[0], a[1], f[1], k * n[1], c[1], a[2], f[2], k * n[2], c[2]))); return g;
   }
   get gapBone(): number { return this.hand(1) + 4; }
   /** Shoulder, elbow and palm as they are now. */

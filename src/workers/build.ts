@@ -94,8 +94,8 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
     const [file, land] = await Promise.all([ask(at('/data/harbour.json')).then((r) => { if (!r.ok) throw new Error(`harbour.json: ${r.status}`); return r.json() as Promise<HarbourFile>; }), fetchLand(LAND_PATH)]); if (land) setLand(land);
     const value = landMesh(file); return { value, transfer: [value.v.buffer, value.idx.buffer] };
   },
-  /** Everybody's shape and movements. */
-  async people(m: PeopleManifest) { await turn; const value = await readParts(m, { dir: PEOPLE, at, bundled: unpacked }); return { value, transfer: [...buffersIn(value)] }; },
+  /** Shapes and movements of some people, see readParts. */
+  async people({ m, levels, who, split }: { m: PeopleManifest; levels: readonly number[]; who: readonly number[]; split: boolean }) { await turn; const value = await readParts(m, { dir: PEOPLE, at, bundled: unpacked, split }, levels, who); return { value, transfer: [...buffersIn(value)] }; },
   /** Distances to kerbs and walls. */
   edges([kerbs, walls]: [EdgeRings, EdgeRings]) { const value = edgeMap(kerbs, walls); return { value, transfer: [value.buffer] }; },
   /** Sorts what rays can hit. `f`: the used part of a PrimList. */

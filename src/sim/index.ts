@@ -70,12 +70,12 @@ export class CitySim {
   /** Its parts take some hundred milliseconds together, so they are put together one after the other. */
   private static *parts(streets: StreetsFile, opts: SimOptions) {
     const { seed, made, most = 1 } = opts, many = Math.ceil(opts.maxVehicles * most), road = made?.road ?? new Mask(0.5); if (!made) for (const p of streets.road) road.fill(p);
-    const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road, opts.solid); yield;
+    const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road, opts.solid, made?.sights?.streets); yield;
     const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed, made?.bends); yield;
     const far = new Far(net, sig, ctx, traffic, seed); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
     const trams = new Trams(net, sig, ctx, traffic, routes, Math.min(16, Math.floor((opts.maxVehicles * 0.16) / SECTIONS)), seed); far.dug = traffic.shutTo; trams.far = far; far.table = trams; yield;
     const buses = new Buses(net, ctx, traffic, seed), jams = new Jams(net, ctx, traffic, flow, seed); jams.onLane = (l) => far.call(l); yield; const kerb = made?.bays ? new Kerb(net, ctx, traffic, made.bays, seed) : null; yield; const parked = new Parked(net, ctx, many, seed, made?.bays?.keep, made?.doors); yield;
-    const trains = new Trains(streets, ctx, made?.rails ?? railRoutes({ ...streets, rail: throughRails(streets) }), opts.maxVehicles >= 240 ? 8 : 5, seed); yield;
+    const trains = new Trains(streets, ctx, made?.rails ?? railRoutes({ ...streets, rail: throughRails(streets) }), opts.maxVehicles >= 240 ? 8 : 5, seed, made?.sights?.rails); yield;
     const walk = made?.walk ?? new Walk(streets, net, sig, opts.solid), works = opts.works ? new Works(opts.works, streets, net, walk, ctx, traffic, parked, opts.solid ?? [], made ?? null) : null; jams.works = works; yield; const folk = new Peds(walk, sig, ctx, traffic, trams, Math.ceil(opts.maxPeds * most), seed, made?.posts); yield;
     const entries = made?.doors ? new Entries(made.doors) : null; if (made?.doors) { traffic.side.learn(streets, made.doors); yield; folk.roadway = new Roadway(walk, traffic, kerb, parked); yield; } const loads = kerb && entries ? new Deliveries(kerb, entries, folk, ctx, seed) : null, fares = kerb ? new Fares(kerb, entries, folk, ctx, seed) : null; yield; const visits = entries ? new Visits(entries, folk, ctx, streets, seed) : null; yield;
     const nights = entries && folk.posts.clubs.length ? new Nights(folk.posts.clubs, entries, folk, ctx, seed) : null; yield;

@@ -3,7 +3,7 @@
  * mouth, brow or neck, whoever they are and however they stand or sit. Only numbers: gestures.ts brings them to the graphics chip, tools/people/gestures.ts draws and
  * measures them without one.
  */
-import { poseAt, socketGrip, type PeopleAssets, type PersonModel } from './people-assets.ts';
+import { poseAt, socketGrip, type PeopleAssets, type PeopleLod, type PersonModel } from './people-assets.ts';
 import type { Poser } from './arms.ts';
 import type { Eyes } from './eyes.ts';
 import { BURSTS, bursts, HABIT, type Act } from '../sim/habits.ts';
@@ -45,13 +45,13 @@ interface Half { side: V; nape: V; hair: V[] }
 export interface Body { bind: V[]; k: number; mouth: V; mid: V; eyes: Eyes; brow: V; bridge: V; /** Left and right, both as if they were the right: hair is not the same on both sides. The temple, the back of the neck, the way of a hand through the hair from the forehead to behind the ear. */ half: [Half, Half]; loin: number; /** where the small of the back ends */ back: number; /** as the hand sees it, in the pose of the mesh: how the phone is turned and where its middle is */ phone: { q: Q; at: V }; hand: [Hand, Hand] }
 
 export class Limbs {
-  private readonly bodies = new Map<PersonModel, Body | null>(); private readonly m = new Float32Array(12); private readonly q: Q[] = []; private readonly j: V[] = []; private readonly Q: Q[] = []; private readonly J: V[] = [];
+  private readonly bodies = new WeakMap<PeopleLod, Body | null>(); private readonly m = new Float32Array(12); private readonly q: Q[] = []; private readonly j: V[] = []; private readonly Q: Q[] = []; private readonly J: V[] = [];
   readonly shape: Shape = { spine: 0, side: 0, round: 0, nod: 0, face: 0, tip: 0, jaw: 0, shrug: [0, 0], fore: 0, lids: 0, sway: 0, gaze: { w: 0, yaw: 0, pitch: 0 }, leg: { on: false, knee: [[0, 0, 0], [0, 0, 0]], foot: [[0, 0, 0], [0, 0, 0]] }, arm: [reach(), reach()] };
   constructor(private readonly assets: PeopleAssets, private readonly crowd: Poser, /** where the eyes of each person are */ private readonly eyes: Map<PersonModel, Eyes>) {}
 
   /** Measures somebody, once. */
   body(p: PersonModel): Body | null {
-    let b = this.bodies.get(p); if (b !== undefined) return b; const eyes = this.eyes.get(p); if (!eyes) { this.bodies.set(p, null); return null; }
+    let b = this.bodies.get(p.lods[0]!); if (b !== undefined) return b; const eyes = this.eyes.get(p); if (!eyes) { this.bodies.set(p.lods[0]!, null); return null; }
     const N = this.assets.bones, bind: V[] = Array.from({ length: N }, (_, i) => [p.bind[(i + 1) * 7]!, p.bind[(i + 1) * 7 + 1]!, p.bind[(i + 1) * 7 + 2]!]), l = p.lods[0]!, k = eyes.half / 0.03, mouthY = eyes.y - eyes.half * 2.28;
     // how far head and neck reach from c in the direction d, within a tube that is wide enough for some corners of the mesh
     const out = (c: V, d: V, r: number): number => { for (let q = r; ; q *= 1.4) { let best = 0, many = 0; for (let i = 0; i < l.vertexCount; i++) { const w = l.joints[i * 4]!; if (w < CHEST || w > JAW) continue; const v: V = [l.positions[i * 3]! - c[0], l.positions[i * 3 + 1]! - c[1], l.positions[i * 3 + 2]! - c[2]], t = dot(v, d); if (t > 0.02 && len(add(v, d, -t)) < q) { many++; best = Math.max(best, t); } } if (many > 3 || q > 0.05) return best; } };
@@ -67,7 +67,7 @@ export class Limbs {
     const half = (x: number): Half => { const to = (c: V, d: V, r: number): V => { const v = from(c, [d[0] * x, d[1], d[2]], r); return [v[0] * x, v[1], v[2]]; }; return { side: to(mid, [0.62, 0.72, 0.28], 0.022), nape: to([0, mouthY - 0.02 * k, bind[NECK]![2]], [0.6, 0, 0.8], 0.02), hair: [0, 0.25, 0.5, 0.75, 1].map((g) => to(mid, [0.72 + 0.32 * g, 0.42 - 0.5 * g, -0.6 + g], 0.022)) }; };
     // the phone is drawn along the fingers with its screen out of the palm; how the clip holds it, the clip says
     const right = hand(1), W = ARM[1] + 3, c = Math.max(0, this.assets.clips.findIndex((q) => q.name === 'phone_text')), m = this.m, at = (bone: number, v: V): [Q, V] => { poseAt(p.motion, (p.clipOffset[c]! + 40) * N + bone, m); return [fromRows(m[0]!, m[1]!, m[2]!, m[4]!, m[5]!, m[6]!, m[8]!, m[9]!, m[10]!), [m[0]! * v[0] + m[1]! * v[1] + m[2]! * v[2] + m[3]!, m[4]! * v[0] + m[5]! * v[1] + m[6]! * v[2] + m[7]!, m[8]! * v[0] + m[9]! * v[1] + m[10]! * v[2] + m[11]!]]; }, [hq, hv] = at(W, right.wrist), [pq, pv] = at(PHONE, add(right.grip, right.f, 0.022)), phone = { q: mul(inv(hq), pq), at: add(right.wrist, turn(inv(hq), sub(pv, hv))) };
-    b = { bind, k, eyes, mid, mouth: front(mouthY), brow: front(eyes.y + 0.05 * k), bridge: front(eyes.y + 0.002), half: [half(-1), half(1)], loin: (bind[LOIN]![1] + bind[BACK]![1]) / 2, back: behind((bind[LOIN]![1] + bind[BACK]![1]) / 2), phone, hand: [hand(0), right] }; this.bodies.set(p, b); return b;
+    b = { bind, k, eyes, mid, mouth: front(mouthY), brow: front(eyes.y + 0.05 * k), bridge: front(eyes.y + 0.002), half: [half(-1), half(1)], loin: (bind[LOIN]![1] + bind[BACK]![1]) / 2, back: behind((bind[LOIN]![1] + bind[BACK]![1]) / 2), phone, hand: [hand(0), right] }; this.bodies.set(p.lods[0]!, b); return b;
   }
   private rest(): void { const s = this.shape; Object.assign(s, { spine: 0, side: 0, round: 0, nod: 0, face: 0, tip: 0, jaw: 0, fore: 0, lids: 0, sway: 0 }); s.gaze.w = s.shrug[0] = s.shrug[1] = 0; s.leg.on = false; for (const r of s.arm) { r.w = 0; r.crook = false; r.of = HEAD; r.grip = 0; r.then = null; } }
   /** What the body does at this moment. Everything is said for somebody who uses the right hand. */

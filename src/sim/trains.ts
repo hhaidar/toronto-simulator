@@ -51,6 +51,8 @@ class Train {
   serial = 0; seen = 0; bell = 0; ask = 0; near = 1e9; away = 0;
 }
 
+/** Open ground and the railway itself, as far as anything can be drawn there. */
+export function sightOf(s: StreetsFile, any = true): Mask { const m = new Mask(4); if (any) { for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p); for (const d of s.decks) if (d.kind === 'rail' || d.kind === 'cut') m.fill(d.poly); m.grow(3); } return m.tight(); }
 export class Trains {
   static readonly MAX = 12;
   readonly trains: readonly Train[] = Array.from({ length: Trains.MAX }, () => new Train()); readonly routes: readonly RailRoute[];
@@ -61,7 +63,7 @@ export class Trains {
   /** Open ground and the railway itself, in cells of 4 m: how far one sees a train. */ private readonly open: Mask; private readonly along: Float32Array;
   private made = 1; private look = 0; private readonly rnd: Rand; private readonly P = new Float64Array(2); private readonly order: Train[] = [];
 
-  constructor(s: StreetsFile, readonly ctx: Ctx, routes: readonly Route[], coaches: number, seed: number) {
+  constructor(s: StreetsFile, readonly ctx: Ctx, routes: readonly Route[], coaches: number, seed: number, /** from the build */ open: Mask | null = null) {
     this.routes = routes as readonly RailRoute[]; this.coaches = coaches >= 8 ? [10, 12] : [coaches, coaches]; this.rnd = new Rand(seed ^ 0x7a1); this.rakes = yard(s);
     this.routes.forEach((r, q) => { const g = LINES[r.way]!.group, l = this.of.get(g); if (l) l.push(q); else this.of.set(g, [q]); });
     this.top = this.routes.map((r) => {
@@ -69,7 +71,7 @@ export class Trains {
       for (let k = 0; k < n; k++) { let v = 99; for (let j = Math.max(0, k - len); j <= k; j += 5) v = Math.min(v, limitAt(r.x[j * 4]!)); o[k] = Math.min(v, limitAt(r.x[k * 4]!)); }
       for (let k = n - 2; k >= 0; k--) o[k] = Math.min(o[k]!, Math.sqrt(o[k + 1]! ** 2 + 8 * BRAKE)); return o;
     });
-    const m = (this.open = new Mask(4)), pts: number[] = []; if (this.routes.length) { for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) m.fill(p); for (const d of s.decks) if (d.kind === 'rail' || d.kind === 'cut') m.fill(d.poly); m.grow(3); } m.tight();
+    this.open = open ?? sightOf(s, this.routes.length > 0); const pts: number[] = [];
     for (const r of [this.routes[0], this.routes[7]]) if (r) for (let i = 0; i < r.n; i += 40) pts.push(r.x[i]!, r.z[i]!); this.along = Float32Array.from(pts);
   }
   get count(): number { let n = 0; for (const t of this.trains) if (t.on >= 0) n++; return n; }

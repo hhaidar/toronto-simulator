@@ -27,11 +27,12 @@ export class Ctx {
   /** Player on foot, and whether that is up on the expressway or a ramp. */ px = 1e9; pz = 1e9; playerOn = false; playerHigh = false;
   readonly events: SimEvent[] = [];
   private readonly pool: SimEvent[] = [];
-  /** What one can look through, or in the Don Valley what one cannot. */ private readonly open: Mask; private readonly clear: boolean = true;
+  /** What one can look through, or in the Don Valley what one cannot. */ readonly open: Mask; private readonly clear: boolean = true;
   readonly road: Mask;
 
-  constructor(s: StreetsFile, road: Mask, solid: readonly number[][] = []) {
-    this.road = road; for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 });
+  /** `open`: from the build. */
+  constructor(s: StreetsFile, road: Mask, solid: readonly number[][] = [], open: Mask | null = null) {
+    this.road = road; for (let i = 0; i < 64; i++) this.pool.push({ kind: 'bell', x: 0, z: 0 }); if (open) { this.open = open; this.clear = !VALLEY; return; }
     // Along the parkway there are no blocks, but slopes and woods that nobody has drawn an outline of: only buildings hide anything there.
     if (VALLEY && !EAST && solid.length) { const m = (this.open = new Mask(2)); for (const outer of solid) m.fill({ outer }); m.tight(); this.clear = false; return; }
     // Streets, squares, parks and water are open to view; the inside of a block is assumed to be built up.

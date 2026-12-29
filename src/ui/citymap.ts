@@ -5,6 +5,7 @@
  */
 import { waiting } from '../shared/behind.ts';
 import type { BuildingsFile, Poly, RoadClass, StreetsFile } from '../shared/city-types.ts';
+import type { Areas } from '../world/ready-streets.ts';
 import { PIECES } from '../shared/core.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { VALLEY, valleyNow } from '../shared/valley.ts';
@@ -12,7 +13,7 @@ import { type AroundFile, corners } from './around.ts';
 import { splitStreet } from './format.ts';
 import type { Park } from './parks.ts';
 
-export interface HudMapData { streets: StreetsFile; buildings: BuildingsFile }
+export interface HudMapData { streets: StreetsFile; buildings: BuildingsFile; /** Lawns, squares and yards, if the streets come without them. */ areas?: () => Promise<Areas> }
 
 export interface MapInk {
   /** beyond the sheet */ paper: string; /** Where nothing is modelled: the ground, streets, the expressway, parks, woods, water, rails. */ far: readonly [string, string, string, string, string, string, string]; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;

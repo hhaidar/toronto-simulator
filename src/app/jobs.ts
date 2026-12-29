@@ -8,8 +8,9 @@ import type { LandMesh } from '../render/water/land-mesh.ts';
 import { spent } from '../render/gpu.ts';
 import { late as lateOnes, seenFrom, type Late, whereabouts } from '../render/late.ts';
 import { at, partAt } from '../shared/at.ts';
+import { FILES } from '../shared/files.ts';
 import { type Half, HALVES } from '../shared/halves.ts';
-import { unpacked } from '../shared/bundle.ts';
+import { belongs, unpacked } from '../shared/bundle.ts';
 import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree } from '../shared/line.ts';
 import { hire, inTurn } from '../shared/room.ts';
@@ -37,7 +38,7 @@ import type { MetroStation } from '../shared/metro.ts';
 import { digStation, type DugStation } from '../world/metro-dig.ts';
 import { landNow } from '../shared/rise.ts';
 import { surfaceNames } from '../world/metro-surfaces.ts';
-import { PEOPLE, peopleOf, picturesOf, readManifest, type PeopleAssets, type PersonParts } from '../world/people-assets.ts';
+import { FINE, FINEST, FIRST, PEOPLE, peopleOf, picturesOf, readManifest, whole, type PeopleAssets, type PeopleLod, type PersonParts } from '../world/people-assets.ts';
 
 /** A worker for the whole map, or for one part of it. */
 const workerOf = (path: string, h: Half | null): string => (h?.part ? partAt(path, h.part) : at(path));
@@ -62,10 +63,12 @@ function start<T>(job: string, arg: unknown, transfer: Transferable[], early?: (
 /** Pictures decoded in the background, null where one is missing. */
 export const loadImages = async (urls: string[]): Promise<(ImageBitmap | null)[]> => run('images', await Promise.all(urls.map(async (u) => (await unpacked(u)) ?? at(u))));
 
-/** Everybody, with shapes and movements from one worker and pictures from another. */
-export async function loadEverybody(pack: Promise<Packer>, late: Late): Promise<{ a: PeopleAssets; pictures: Texture; wear: Wear | null }> {
-  const place = { dir: PEOPLE, at }, m = await readManifest(place), [parts, wear, pictures] = await Promise.all([run<PersonParts[]>('people', m), loadWear(PEOPLE, async (u) => (await loadImages([u]))[0]), late.texture(pack, { name: 'people', paths: picturesOf(m).map((i) => PEOPLE + i), wrap: true, aniso: 8, small: true })]);
-  if (!pictures) throw new Error('a picture is missing'); return { a: peopleOf(m, parts, place), pictures, wear };
+/** Everybody, with shapes and movements from three workers and pictures from another. `finest` asks for the finest shapes, which nobody waits for. */
+export async function loadEverybody(pack: Promise<Packer>, late: Late): Promise<{ a: PeopleAssets; pictures: Texture; wear: Wear | null; finest(): Promise<[person: number, shape: PeopleLod][]> }> {
+  const place = { dir: PEOPLE, at }, m = await readManifest(place), all = m.people.map((_, i) => i), split = `${PEOPLE.slice(1)}${FINE}${m.people[0]!.bin}` in FILES, some = async (levels: readonly number[], who: number[]): Promise<(readonly [number, PersonParts])[]> => (await run<PersonParts[]>('people', { m, levels, who, split })).map((q, k) => [who[k]!, q] as const);
+  const groups = LEAN ? [all] : (['women', 'men', 'others'] as const).map((b) => all.filter((i) => belongs(b, PEOPLE.slice(1) + m.people[i]!.bin))).filter((g) => g.length), few = Promise.all(groups.map((g) => some(FIRST, g))).then((l) => l.flat().sort((a, b) => a[0] - b[0]).map((q) => q[1]));
+  const finest = async (): Promise<[number, PeopleLod][]> => (await some(FINEST, all.filter((i) => !whole(m, m.people[i]!)))).map(([i, q]) => [i, q.lods[0]!]), [parts, wear, pictures] = await Promise.all([few, loadWear(PEOPLE, async (u) => (await loadImages([u]))[0]), late.texture(pack, { name: 'people', paths: picturesOf(m).map((i) => PEOPLE + i), wrap: true, aniso: 8, small: true })]);
+  if (!pictures) throw new Error('a picture is missing'); return { a: peopleOf(m, parts, place), pictures, wear, finest };
 }
 
 /** All tree models, grown in the background. Defines their materials, so call `adoptTrees` before the material table is uploaded. */

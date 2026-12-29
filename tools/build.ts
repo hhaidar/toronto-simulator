@@ -38,8 +38,8 @@ for (const f of Object.keys(files).filter((f) => /^data\/.*\.json$/.test(f) && s
   const value = JSON.parse(readFileSync(join(PUB, f), 'utf8')) as unknown, b = packColumns(value), name = `packed/${f.replace(/json$/, 'bin')}`; if (!isDeepStrictEqual(atOnce(openColumns(b)), value)) { console.warn(`${f} is only there as JSON`); continue; }
   const small = gzipSync(b, { level: 9 }); files[name] = mark(small); await Bun.write(join(OUT, marked(name, files[name]!)), small);
 }
-// people a quarter smaller (src/world/people-pack.ts); they are the largest part of what the first picture waits for
-{ const dir = 'assets/people/'; for (const [bin, b] of densePeople(complete(JSON.parse(readFileSync(join(PUB, dir, 'people.json'), 'utf8')) as PeopleManifest), (f) => readFileSync(join(PUB, dir, f)))) { const name = dir + bin; rmSync(join(OUT, marked(name, files[name]!))); files[name] = mark(b); await Bun.write(join(OUT, marked(name, files[name]!)), b); } }
+// people at half the size (src/world/people-pack.ts), the finest shapes on their own
+{ const dir = 'assets/people/'; for (const [bin, b] of densePeople(complete(JSON.parse(readFileSync(join(PUB, dir, 'people.json'), 'utf8')) as PeopleManifest), (f) => readFileSync(join(PUB, dir, f)))) { const name = dir + bin; if (files[name]) rmSync(join(OUT, marked(name, files[name]!))); files[name] = mark(b); await Bun.write(join(OUT, marked(name, files[name]!)), b); } }
 await Promise.all(Object.keys(files).filter((f) => TWICE.test(f)).map(async (f) => { const small = await smallCopy(join(PUB, f), files[f]!), name = `small/${f}`; files[name] = mark(small); await Bun.write(join(OUT, marked(name, files[name]!)), small); }));
 // pages that are asked for in pieces: one mark for all pieces of a page, and behind it, a bit for each, which of them there are (cutOf in src/shared/at.ts)
 for (const f of Object.keys(files).filter((f) => SQUARES.test(f) || ROOMS.test(f)).sort()) {
