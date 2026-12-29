@@ -30,7 +30,7 @@ import css from './hud.css' with { type: 'text' };
 import { ICON } from './icons.ts';
 import { PadHands, type PadHooks } from './padhands.ts';
 import { Panel, type Page } from './panel.ts';
-import type { Press } from './parts.ts';
+import { keyCap, type Press } from './parts.ts';
 import { fetchParks } from './parks.ts';
 import { answerBack, buzz, full, fullAtOnce, stayAwake } from './phone.ts';
 import { pocketNotice } from './pocket.ts';
@@ -60,6 +60,7 @@ export interface Remote extends PadHooks {
 }
 /** How long the sign and dial stay up after something changed, ms. */
 const LINGER = 6000;
+/** On so many visits somebody is told of what is behind the scenes, and after so many seconds on the street. */ const VISITS = 3, QUIET = 6;
 /** Said to a screen reader when one takes off; on the screen it is three key caps with a word each. */ const FLYING = 'Flying. E up, Q down, F land';
 /** What R steps through: more and more rain, or snow in winter, then clear again. */
 const WET: readonly WeatherKind[] = ['clear', 'drizzle', 'rain', 'storm'], WHITE: readonly WeatherKind[] = ['clear', 'flurries', 'snow', 'blizzard'];
@@ -120,23 +121,26 @@ class Interface implements Hud {
   private readonly hint = new Txt(''); private readonly hintBox: HTMLElement; private readonly firstBox = el('div', 'th-toast th-first'); /** What a key does right here. */ private readonly askBox = el('div', 'th-toast th-first th-prompt'); private asked = ''; private readonly bar: HTMLElement; private readonly rate = new Txt(''); private readonly counter = el('div', 'th-fps', { 'aria-hidden': 'true' }, this.rate.node, ' FPS');
   private readonly tell = el('div', 'th-live', { 'aria-live': 'polite' });
   /** Ends every listener on the window. */ private readonly off = new AbortController(); /** Once the walk has begun: remembers where it ends. */ private readonly walks = keepVisit(this.off.signal);
-  private readonly fNight: Flag; private readonly fQuiet: Flag; private readonly fOver: Flag; private readonly fPhoto: Flag; private readonly fHidden: Flag; private readonly fIn: Flag; private readonly fHint: Flag; private readonly fFly: Flag; private readonly fTouch: Flag; private readonly fLoose: Flag; private readonly fFirst: Flag; private readonly fAsk: Flag; private readonly fCount: Flag;
+  private readonly fNight: Flag; private readonly fQuiet: Flag; private readonly fOver: Flag; private readonly fPhoto: Flag; private readonly fHidden: Flag; private readonly fIn: Flag; private readonly fHint: Flag; private readonly fFly: Flag; private readonly fTouch: Flag; private readonly fLoose: Flag; private readonly fFirst: Flag; private readonly fAsk: Flag; private readonly fCount: Flag; private readonly fSlow: Flag;
   private over: Over = 'none'; private inside = false;
   private last = performance.now(); private quietAt = 0; private hintUntil = 0; private openedAt = 0; private freeSince = 0; private modeAt = 0; private enteredAt = 0;
   private resized = true; private em = 15; /** There is room beside the card that asks where to start. */ private wide = false; private mini = true; private ratedAt = 0; private highAt = 0;
   private wasLocked = false; private awake = false; /** Tells the screen that somebody is there. */ private used: (() => void) | null = null; private photo = false; private mode = ''; private weather = ''; private minute = -1; private temp = 999; private hour = -1; private muted = false; private snapped = 0; private dragged = false;
   /** Direction of a held [ or ] and when it was pressed. */ private sweep = 0; private sweepAt = 0;
   /** Somebody who has never walked here: where they stood, and how far they turned, until they have got the hang of it. */ private newcomer = recall('to.walked') !== '1'; private fromX = NaN; private fromZ = 0; private fromYaw = 0;
+  /** While time goes slower or stands still that is written at the top, with the way to change it: nobody should think that the city has got stuck. */ private readonly slow = el('button', 'th-toast th-slow', { type: 'button' }); private readonly pace = new Txt('');
+  /** Somebody who has never been behind the scenes is told how to get there, on three visits at the most. */ private untold = Number(recall('to.stage')) < VISITS; /** Seconds on the street with nothing else to read. */ private strolled = 0;
 
   constructor(private readonly host: HTMLElement, places: readonly Place[], asked: Stand | null, map: HudMapData | Promise<HudMapData>, fov: () => number, beyond: readonly Place[], private atOnce: boolean) {
     const back = () => this.go('none'); this.controls = new Controls(back, places.some((p) => (p as Stand).deck));
     this.atlas = new Atlas(places, { start: () => this.enter(), go: (t) => this.travel(t), close: back, controls: () => this.go('help'), sky: () => this.go('panel', true, 'world'), tell: (t) => { this.atOnce = false; this.tell.textContent = t; }, cross: (area, place) => { if (this.joined) this.api.cross(area, place); else openArea(area, place?.id); } }, asked, fov, beyond);
     this.hintBox = el('div', 'th-hintbox', null, el('div', 'th-toast', null, this.hint.node, el('span', 'th-flykeys', null, ...[['E', 'up'], ['Q', 'down'], ['F', 'land']].map(([k, t]) => el('span', '', null, el('kbd', '', null, k), t))))); this.fFly = new Flag(this.hintBox, 'is-fly');
-    const tool = (icon: string, t: string, k: string, to: Over) => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon), el('span', '', null, t), el('kbd', '', { 'aria-hidden': 'true' }, k)); b.addEventListener('click', (e) => { e.stopPropagation(); this.go(to); }); return b; };
-    this.bar = el('nav', 'th-corner k-keys', { 'aria-label': 'Menu' }, tool(ICON.menu, 'Menu', 'Tab', 'panel'));
-    this.street.append(this.sign.root, this.dial.root, this.compass.root, this.counter, this.bar, this.gauge.root, this.hintBox, this.firstBox, this.askBox); host.append(this.street, this.atlas.root, this.upper, this.controls.root, this.tell, pocketNotice() ?? '');
+    const tool = (icon: string, t: string, k: string, to: Over) => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon), el('span', '', null, t), keyCap(k, k === '~' ? 'is-key' : '')); b.addEventListener('click', (e) => { e.stopPropagation(); this.go(to); }); return b; };
+    this.bar = el('nav', 'th-corner k-keys', { 'aria-label': 'Menu' }, tool(ICON.stage, 'Backstage', '~', 'stage'), tool(ICON.menu, 'Menu', 'Tab', 'panel'));
+    this.slow.append(svg(ICON.stage), this.pace.node, keyCap('~', 'k-keys is-key')); this.slow.addEventListener('click', (e) => { e.stopPropagation(); this.go('stage'); });
+    this.street.append(this.sign.root, this.dial.root, this.compass.root, this.counter, this.bar, this.gauge.root, this.hintBox, this.firstBox, this.askBox, this.slow); host.append(this.street, this.atlas.root, this.upper, this.controls.root, this.tell, pocketNotice() ?? '');
     const flag = (c: string) => new Flag(host, c);
-    this.fNight = flag('is-night'); this.fQuiet = flag('is-quiet'); this.fOver = flag('has-over'); this.fPhoto = flag('is-photo'); this.fHidden = flag('is-hidden'); this.fIn = flag('is-in'); this.fHint = flag('has-hint'); this.fTouch = flag('is-touch'); this.fLoose = flag('is-loose'); this.fFirst = flag('is-first'); this.fAsk = flag('has-prompt'); this.fCount = flag('has-fps'); this.fCount.set(recall('to.fps') === '1');
+    this.fNight = flag('is-night'); this.fQuiet = flag('is-quiet'); this.fOver = flag('has-over'); this.fPhoto = flag('is-photo'); this.fHidden = flag('is-hidden'); this.fIn = flag('is-in'); this.fHint = flag('has-hint'); this.fTouch = flag('is-touch'); this.fLoose = flag('is-loose'); this.fFirst = flag('is-first'); this.fAsk = flag('has-prompt'); this.fCount = flag('has-fps'); this.fSlow = flag('is-slow'); this.fCount.set(recall('to.fps') === '1');
     this.fTouch.set(host.classList.contains('is-touch')); host.classList.toggle('is-new', this.newcomer); this.night(dark()); this.host.dataset.over = 'none'; this.bar.inert = true;
     this.mini = recall('to.minimap') !== '0'; this.dial.setMini(this.mini);
     const { signal } = this.off; window.addEventListener('resize', () => { this.resized = true; }, { signal });
@@ -209,7 +213,8 @@ class Interface implements Hud {
     const bare = this.bare, loose = street && !s.locked && !bare; this.fLoose.set(loose || (street && !bare && now - this.enteredAt < 9000));
     if (!loose || s.mode === 'tour' || (s.drag && this.dragged)) this.freeSince = now; else if (!s.prompt && now - this.freeSince > 700 && now > this.hintUntil) { this.write(s.drag ? 'Drag to look around' : 'Click to look around'); this.hintUntil = now + 400; }
     this.fHint.set(now < this.hintUntil); const free = street && now > this.hintUntil, ask = s.prompt; if (ask && ask !== this.asked) this.offer(s.touch.on ? ask.replace(/: press [A-Z]$/, '') : ask); this.asked = ask; this.fAsk.set(!!ask && free);
-    if (this.newcomer) this.teach(s, free && !ask && now - this.enteredAt > 1100 && s.mode === 'walk');
+    this.fSlow.set(street && s.pace !== 1); if (s.pace !== 1) this.pace.set(s.pace ? (s.pace < 0.4 ? 'Quarter speed' : 'Half speed') : 'Frozen');
+    if (this.newcomer) this.teach(s, free && !ask && now - this.enteredAt > 1100 && s.mode === 'walk'); else if (this.untold) this.mention(s, free && !ask && s.mode === 'walk', dt);
   }
 
   /** What can be done right here: "Skip the ride: press E", with the letter drawn as a key. */
@@ -219,6 +224,12 @@ class Interface implements Hud {
   private teach(s: HudState, show: boolean): void {
     if (show && this.fFirst.set(true)) { const key = (k: string) => el('kbd', '', null, k); this.fromX = s.x; this.fromZ = s.z; this.fromYaw = s.yaw; if (!s.touch.on) this.firstBox.replaceChildren(el('span', 'th-wasd', null, key('W'), key('A'), key('S'), key('D')), ' to walk, ', s.drag ? 'drag to look' : 'mouse to look'); }
     if (!show) { this.fFirst.set(false); return; } const far = Math.hypot(s.x - this.fromX, s.z - this.fromZ), turned = Math.abs(s.yaw - this.fromYaw); if (far > 7 || (far > 2.5 && turned > 0.3)) { this.newcomer = false; this.fFirst.set(false); this.host.classList.remove('is-new'); remember('to.walked', '1'); }
+  }
+  /** A while later, one line about the key left of the 1. It goes by itself, or as soon as somebody has pressed it. A controller has it in its strip. */
+  private mention(s: HudState, show: boolean, dt: number): void {
+    if (show && !s.pad.on) this.strolled += dt; const on = show && !s.pad.on && this.strolled > QUIET;
+    if (on && this.strolled - dt <= QUIET) { remember('to.stage', String(Number(recall('to.stage')) + 1)); if (s.touch.on) this.say('Vehicles, events and gridlock: Backstage, in the menu', performance.now(), 5200); else this.firstBox.replaceChildren(keyCap('~', 'is-key'), ' for vehicles, events and gridlock'); }
+    this.fFirst.set(on && !s.touch.on); if (this.strolled > QUIET + 10) { this.untold = false; this.fFirst.set(false); }
   }
   /** Fingers, or a controller, whose own strip says which button does what: no word about keys then. */ private get bare(): boolean { return this.fTouch.value || (this.joined && this.api.state.pad.on); }
   private stay(): void { if (!this.awake) { this.awake = true; this.used = stayAwake(this.off.signal); } }
@@ -289,7 +300,7 @@ class Interface implements Hud {
   private go(next: Over, lock = true, page?: Page): void {
     if (!this.inside && (next === 'map' || next === 'stage')) next = 'none'; // the one is there already, and for the other there has to be a city
     const prev = this.over; if (prev === next && next === 'panel' && page) this.panel.turn(page); if (prev === next || (!this.joined && next === 'panel')) return;
-    this.over = next; this.openedAt = performance.now();
+    this.over = next; this.openedAt = performance.now(); if (next === 'stage') { this.untold = false; this.fFirst.set(false); remember('to.stage', String(VISITS)); }
     if (prev === 'none' && document.pointerLockElement) document.exitPointerLock();
     this.controls.show(next === 'help', this.fTouch.value ? 1 : this.bare ? 2 : 0); this.fOver.set(next !== 'none'); this.host.dataset.over = next; this.bar.inert = next !== 'none' || !this.inside; if (!this.joined) return;
     if (next !== 'panel') this.panel.show(false); this.stage.show(next === 'stage'); if (next === 'panel') this.panel.show(true, page); /* what closes gives the focus back before anything takes it */ if (this.inside) { this.atlas.show(next === 'map'); this.thumbs.opened(next !== 'none'); }
@@ -324,7 +335,7 @@ class Interface implements Hud {
 
   // --- keys ---------------------------------------------------------------------------------------------------------
   private key(e: KeyboardEvent): void {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, /** the key left of the 1, whatever is printed on it */ tilde = e.code === 'Backquote' || k === '`' || k === '~' || k === '§';
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, /** the key left of the 1, whatever is printed on it. A Mac from Europe calls it by another name, and has that one beside the left Shift key, where one runs */ tilde = (e.code === 'Backquote' && !/^[<>]$/.test(k)) || (e.code === 'IntlBackslash' && /Mac/.test(navigator.userAgent)) || k === '`' || k === '~' || k === '§';
     if (e.ctrlKey || e.metaKey || e.altKey || ((this.atlas.typing || this.stage?.typing) && !tilde)) return;
     if (!this.inside) {
       if (k === '?') { this.go(this.over === 'help' ? 'none' : 'help'); return; } if (this.over !== 'none') { if (k === 'Escape' || (k === 'Tab' && this.over === 'panel')) { e.preventDefault(); this.go('none'); } else if (this.over === 'panel' && this.panel.key(e)) e.preventDefault(); return; }

@@ -10,7 +10,7 @@ import { made } from './made.ts';
 import { degrees, WEATHER_LABEL } from './format.ts';
 import { ICON, MODE_ICON, WEATHER_ICON } from './icons.ts';
 import { padSwitches } from './padhands.ts';
-import { field, group, pick, type Press, seg, shutter, toggle, walk } from './parts.ts';
+import { field, group, keyCap, pick, seg, shutter, toggle, type Press, walk } from './parts.ts';
 import { full } from './phone.ts';
 import { recall, remember } from './visit.ts';
 import { TimeBar } from './timebar.ts';
@@ -82,7 +82,7 @@ export class Panel {
     this.modes = MODES.map(([m, t, k, long]) => { const b = pick(t, () => act.move(m), k ? `${long} (${k})` : long, svg(MODE_ICON[m])); if (k) b.setAttribute('aria-keyshortcuts', k); return b; });
     const tile = (k: string, t: string, fn: () => void, icon: string, touch = '') => { const b = el('button', '', { type: 'button', 'aria-keyshortcuts': k }, svg(icon, touch && 'k-keys'), touch && svg(touch, 'k-touch'), el('span', '', null, t), el('kbd', 'k-keys', { 'aria-hidden': 'true' }, k)); b.addEventListener('click', fn); return b; };
     const shut = shutter('Tab', () => act.close());
-    const wings = el('button', 'th-to-stage', { type: 'button', 'aria-keyshortcuts': '~' }, svg(ICON.stage), el('span', '', null, el('b', '', null, 'Backstage'), el('small', '', null, 'Vehicles, events, gridlock')), el('kbd', 'k-keys', { 'aria-hidden': 'true' }, '~')); wings.addEventListener('click', () => act.stage());
+    const wings = el('button', 'th-to-stage', { type: 'button', 'aria-keyshortcuts': '~' }, svg(ICON.stage), el('span', '', null, el('b', '', null, 'Backstage'), el('small', '', null, 'Vehicles, events, gridlock')), keyCap('~', 'k-keys is-key')); wings.addEventListener('click', () => act.stage());
     const quick = el('div', 'th-quick', null, seg('Getting around', this.modes, 'th-modes'), el('div', 'th-acts', null, tile('M', 'Map', () => act.map(), ICON.map), tile('P', 'Photo', () => act.photo(), ICON.photo), tile('H', 'Hide HUD', () => act.hide(), ICON.hide), tile('?', 'Controls', () => act.help(), ICON.keys, ICON.stick)), wings);
 
     // time and weather

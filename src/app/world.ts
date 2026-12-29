@@ -458,7 +458,7 @@ export interface SimLike {
   /** Who is angry at the way the visitor drives. */ readonly scolding?: readonly { id: number; at: [number, number, number] }[];
   /** Who waves goodbye outside a club. */ readonly nights?: { avoid(things: readonly (readonly number[])[]): void; readonly waves: readonly { id: number; at: [number, number, number]; t: number }[] } | null; /** What dogs leave behind. */ readonly heaps?: Heaps;
   /** How many are out, see CitySim.dose. */ dose(busy: number, folks: number, cars: number, people: number, now: boolean): void;
-  /** The Toronto Experience, see sim/gridlock.ts. Everybody outside is exchanged at once. */ gridlock(on: boolean): void; /** Where a vehicle may stand that comes out of nothing. */ readonly berths: Pick<Berths, 'put'>;
+  /** The Toronto Experience, see sim/gridlock.ts. Everybody outside is exchanged at once. */ gridlock(on: boolean): void; /** Where a vehicle may stand that comes out of nothing. */ readonly berths: Pick<Berths, 'put' | 'street'>;
   /** Who stays out of bars, see wardrobe.ts. */ abstains: ((id: number) => boolean) | null;
   /** Called when the clock was moved and everybody outside is about to be exchanged. */ onChange: (() => void) | null;
 }

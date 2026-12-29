@@ -79,7 +79,7 @@ export interface Said { ok: boolean; text: string }
 export interface StageApi {
   readonly rides: readonly Ride[]; readonly paints: readonly Paint[];
   /** The colour in which one of them will really come when it is asked for in that one, as CSS; in `any` the one that chance has dealt already. '' before the city stands. */ colour(ride: string, paint: string): string;
-  /** Puts one in front of the visitor, or with `drive` puts them at its wheel. */ ride(id: string, paint: string, drive: boolean): Said;
+  /** Puts one in front of the visitor, or with `drive` puts them at its wheel. `covered`: the share of the picture's width, from the left, that a card hides; what would stand behind it, or out of the picture, is looked at. */ ride(id: string, paint: string, drive: boolean, covered?: number): Said;
   /** How many of those stand about, without the one somebody drives. */ readonly out: number; clear(): Said;
   /** How traffic goes around here right now: km/h on average, the share of those that stand, and how many there are. */ readonly flow: { kmh: number; still: number; cars: number };
   /** Those that can happen on this part of the map, on this device. */ readonly shows: readonly Show[];

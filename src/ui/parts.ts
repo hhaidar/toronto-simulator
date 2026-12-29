@@ -1,5 +1,6 @@
 /** What the cards over the street are made of, the menu (panel.ts) and the one behind the scenes (stage.ts): rows of buttons, switches, settings with a name, and the way of the arrow keys between them. */
-import { el } from './dom.ts';
+import { el, svg } from './dom.ts';
+import { ICON } from './icons.ts';
 
 /** What a card wants to know about a key. A controller has no real ones. */ export type Press = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat'>;
 
@@ -7,11 +8,16 @@ export const seg = (label: string, kids: Node[], cls = '') => el('div', `th-seg 
 export const pick = (label: string, fn: () => void, title: string | null = null, ...kids: Node[]) => { const b = el('button', '', { type: 'button', 'aria-pressed': 'false', title }, ...kids, label); b.addEventListener('click', fn); return b; };
 /** A setting with its name above it, and at the right what it says now. */ export const field = (label: string, control: Node, now: Node | null = null) => el('div', 'th-field', null, el('div', 'th-label', null, el('span', '', null, label), now), control);
 /** Settings that belong together. */ export const group = (label: string, ...kids: Node[]) => el('section', 'th-group', { role: 'group', 'aria-label': label }, el('h2', '', null, label), ...kids);
+/** One group in the list of controls. What is behind the scenes stands out there: nobody finds it by chance. */
+export const section = (t: string, lines: HTMLElement): HTMLElement => { const own = t === 'Backstage'; return el('section', own ? 'is-stage' : '', null, el('h3', '', null, ...(own ? [svg(ICON.stage)] : []), t), lines); };
+/** What stands in one column of that list. */ export const stack = (l: HTMLElement[]): HTMLElement => (l.length > 1 ? el('div', 'th-stack', null, ...l) : l[0]!);
 export function toggle(label: string, fn: (on: boolean) => void, note = ''): HTMLButtonElement {
   const b = el('button', 'th-switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label }, el('span', '', null, label, note ? el('small', '', null, note) : null), el('i')); b.addEventListener('click', () => fn(b.getAttribute('aria-checked') !== 'true')); return b;
 }
+/** A key as it is drawn beside what it does; nothing for a screen reader, which has `aria-keyshortcuts`. The one left of the 1 has so small a sign on it that it is drawn larger. */
+export const keyCap = (k: string, cls = ''): HTMLElement => el('kbd', cls, { 'aria-hidden': 'true' }, k === '~' ? el('b', '', null, k) : k);
 /** The way out of a card, at its top right, with the key that does the same. */
-export function shutter(key: string, fn: () => void): HTMLButtonElement { const b = el('button', 'th-plain th-shut', { type: 'button', 'aria-keyshortcuts': key }, 'Close', el('kbd', 'k-keys', { 'aria-hidden': 'true' }, key)); b.addEventListener('click', fn); return b; }
+export function shutter(key: string, fn: () => void): HTMLButtonElement { const b = el('button', 'th-plain th-shut', { type: 'button', 'aria-keyshortcuts': key }, 'Close', keyCap(key, 'k-keys')); b.addEventListener('click', fn); return b; }
 
 /**
  * Arrow keys walk between the controls of a card by where they are on the screen; Space presses. Returns true when it used the key. `first`: takes the focus when nothing has it. `middle`: where a control is

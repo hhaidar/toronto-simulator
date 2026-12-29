@@ -29,6 +29,7 @@ interface Berth { x: number; y: number; z: number; yaw: number; pitch: number; c
 /** Metres from the wish: as near as that a free lane is best, then one where somebody makes room, then open ground, and after that a lane anywhere in sight. */ const NEAR = 15, SWAP = 13, SIGHT = 60;
 /** What it is worth to stay clear of a crosswalk and of streetcar tracks, in metres. */ const ZEBRA = 12, TRACKS = 4;
 /** Nobody who drives faster than this vanishes in front of somebody, m/s; and never more of them at a time. */ const SLOW = 4, FEW = 4;
+/** In a lane as long as this there is room for every vehicle, m. */ const LONG = 24;
 /** What the visitor asked for stays longer than a car that they have merely left somewhere (STAY in own.ts), seconds. */ const LONGER = 600;
 
 export class Berths {
@@ -40,6 +41,16 @@ export class Berths {
     const b = this.find(w, g); if (!b) return null; const t = this.tr;
     for (const id of this.out) { const v = this.slot(id); if (v < 0) continue; if (t.moor[v]) t.unmoor(v); this.flow.remove(v); }
     const o = this.own.add(w.type, b.x, b.y, b.z, b.yaw, tint, back); o.pitch = b.pitch; o.driven = o.mine = false; o.flags = VFLAG.Empty; o.left = -LONGER; return o;
+  }
+
+  /** The nearest street that somebody can drive on, however far away: a place in one of its lanes. No expressway, and not where the world ends. */
+  street(x: number, z: number): { x: number; y: number; z: number } | null {
+    const t = this.tr, n = t.net, P = t.P; let best: { x: number; y: number; z: number } | null = null, near = Infinity;
+    for (let e = 0; e < n.n; e++) {
+      const L = n.len[e]!; if (n.kind[e] !== LANE || n.flag[e]! & (F.Rail | F.Trap | F.Bike | F.Elevated | F.Exit | F.Entry) || L < LONG || t.shutAt[e]! > 0 || hypot(n.cx[e]! - x, n.cz[e]! - z) - n.cr[e]! > near) continue;
+      for (let s = LONG / 2; s <= L - LONG / 2; s += 8) { t.sample(e, s); const d = hypot(P[0]! - x, P[2]! - z); if (d < near) { near = d; best = { x: P[0]!, y: P[1]!, z: P[2]! }; } }
+    }
+    return best;
   }
 
   private find(w: Wanted, g: Ground): Berth | null {

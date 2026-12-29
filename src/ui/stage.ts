@@ -4,7 +4,7 @@
  * What it does is in app/backstage.ts. Whatever belongs to the menu (time, weather, how many are out, quality) stays there.
  *
  * What is chosen can be seen: every vehicle is drawn (ride-pictures.ts) in the colour in which it will come, also where chance decides. The card stays open for those that are put on the street, so that
- * one can ask for a whole row of them, and goes for everything that takes one elsewhere.
+ * one can ask for a whole row of them, and goes for everything that takes one elsewhere. On a phone it hides the street, so there it goes as well: what has come is there to be seen.
  */
 import { toWorld, WORLD } from '../shared/geo-ref.ts';
 import type { HudState, Place, Ride, Said, SimApi } from './api.ts';
@@ -26,19 +26,22 @@ const SIDES: readonly [Side, string][] = [['vehicles', 'Vehicles'], ['events', '
 const PACES: readonly [number, string, string][] = [[1, 'Normal', 'As fast as it always is'], [0.5, 'Half', 'Half as fast'], [0.25, 'Quarter', 'A quarter as fast'], [0, 'Frozen', 'Everything stands still but you']];
 const CALM = 'Realistic traffic: nobody moves';
 /** Longer than this, in ms, and somebody who has asked for an event is told that it is on its way. */ const SOON = 900;
+/** A card that leaves less than this share of the picture's width free leaves nothing to be seen. */ const FREE = 0.4;
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1), count = new Intl.NumberFormat('en-CA');
+/** After the next picture. Where the city has to put everybody on the road anew no picture comes for half a second: whatever somebody has pressed answers before that. */
+const painted = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 /** How wide a picture is, for the widest = 1: a bus is longer than a car and a bike shorter, but not so much that one of them could not be seen. */
 const share = (w: number): number => (w / Math.max(...Object.values(RIDE_PICTURES).map((p) => p[0]))) ** 0.36;
 
 export class Stage {
-  readonly root: HTMLElement; open = false; private side: Side = 'vehicles'; private back: Element | null = null;
+  readonly root: HTMLElement; private readonly menu: HTMLElement; open = false; private side: Side = 'vehicles'; private back: Element | null = null;
   private readonly tabs: HTMLButtonElement[]; private readonly pages: HTMLElement[]; private readonly scroll: HTMLElement; private due = 0; private stale = true;
   private readonly jam: HTMLButtonElement; private readonly going: HTMLElement; private readonly fJam: Flag; private readonly home: HTMLButtonElement; private readonly way = new Txt('');
   // vehicles
   private drives = false; private paint = 'any'; private last: HTMLButtonElement | null = null; private readonly where: HTMLButtonElement[]; private readonly paints: HTMLButtonElement[]; private readonly rides = new Map<Ride, HTMLButtonElement>();
   private readonly said = new Txt(''); /** What a click will do, until there is something to say about the last one. */ private readonly hint: HTMLElement; private readonly fNo: Flag; private readonly away: HTMLButtonElement; private readonly out = new Txt('');
   // events
-  private readonly shows = el('div', 'th-rows'); private readonly more = el('p', 'th-more-shows'); private listed = ''; private shown = ''; /** An event has been called for and is on its way. */ coming = false;
+  private readonly shows = el('div', 'th-rows'); private readonly more = el('p', 'th-more-shows'); private listed = ''; private shown = ''; /** The row that was used last. */ private row: HTMLButtonElement | null = null; /** An event has been called for and is on its way. */ coming = false;
   // places
   private readonly input: HTMLInputElement; private readonly find: HTMLElement; private readonly found = el('div', 'th-rows th-places'); private readonly none = el('p', 'th-nothing', { role: 'status' }); private rows: Found[] = []; /** The names were not there yet when somebody asked. */ private waits = false; private asked: string | null = null;
   // the city
@@ -48,8 +51,8 @@ export class Stage {
   constructor(private readonly api: SimApi, private readonly act: StageActions) {
     const S = api.stage;
     // at the top, whatever page is open
-    this.jam = toggle('The Toronto Experience', (on) => this.crowd(on), CALM); this.jam.classList.add('th-jam'); this.jam.prepend(svg(ICON.jam)); this.going = this.jam.querySelector('small')!; this.fJam = new Flag(this.jam, 'is-busy');
-    this.home = el('button', 'th-plain th-home-way', { type: 'button' }, svg(ICON.back), el('span', '', null, 'Back to ', el('b', '', null, this.way.node))); this.home.addEventListener('click', () => { const s = S.back(); act.leave(s.text); }); this.home.hidden = true;
+    this.jam = toggle('The Toronto Experience', (on) => void this.crowd(on), CALM); this.jam.classList.add('th-jam'); this.jam.prepend(svg(ICON.jam)); this.going = this.jam.querySelector('small')!; this.fJam = new Flag(this.jam, 'is-busy');
+    this.home = el('button', 'th-plain th-home-way', { type: 'button' }, svg(ICON.back), el('span', '', null, 'Back to ', el('b', '', null, this.way.node))); this.home.addEventListener('click', () => void this.elsewhere(() => act.tell(S.back().text))); this.home.hidden = true;
 
     // vehicles
     this.where = [['In front of me', 'It stands on the street, and you can get in'], ['At the wheel', 'You sit in it at once']].map(([t, long], i) => pick(t!, () => { this.drives = i === 1; this.said.set(''); this.fNo.set(false); this.stale = true; }, long));
@@ -77,7 +80,7 @@ export class Stage {
       group('Right now', el('dl', 'th-facts', null, fact('FPS', n.fps.node), fact('Drawn at', n.size.node), fact('CPU', n.cpu.node, ' ms'), fact('GPU', n.gpu.node, ' ms'), fact('People', n.people.node), fact('Vehicles', n.vehicles.node), fact('Triangles', n.triangles.node), fact('Draw calls', n.calls.node))), sky);
 
     this.pages = [vehicles, events, places, city]; this.tabs = SIDES.map(([p, t]) => pick(t, () => { this.turn(p); if (p === 'places') this.first(); })); this.scroll = el('div', 'th-pages', null, ...this.pages);
-    this.root = el('section', 'th-panel th-wings', { role: 'dialog', 'aria-label': 'Backstage', 'aria-hidden': 'true' }, el('div', 'th-menu', null, el('header', 'th-menu-top', null, el('h1', '', null, 'Backstage'), shutter('~', () => act.close())), el('div', 'th-quick', null, this.jam, this.home), seg('Page', this.tabs, 'th-tabs'), this.scroll));
+    this.menu = el('div', 'th-menu', null, el('header', 'th-menu-top', null, el('h1', '', null, 'Backstage'), shutter('~', () => act.close())), el('div', 'th-quick', null, this.jam, this.home), seg('Page', this.tabs, 'th-tabs'), this.scroll); this.root = el('section', 'th-panel th-wings', { role: 'dialog', 'aria-label': 'Backstage', 'aria-hidden': 'true' }, this.menu);
     this.root.inert = true; this.turn('vehicles'); api.on('change', () => { this.stale = true; });
   }
 
@@ -89,7 +92,7 @@ export class Stage {
   /** The next page, for a controller. */ page(d: number): void { const n = SIDES.length, i = SIDES.findIndex(([k]) => k === this.side); this.turn(SIDES[(i + d + n) % n]![0]); this.first(); }
   /** Where the arrow keys begin: with what was used last. Somebody with a keyboard can type the name of a place at once. */
   private first(): void {
-    const s = this.api.state, keys = !s.touch.on && !s.pad.on, b = this.side === 'vehicles' ? this.last ?? this.rides.values().next().value : this.side === 'events' ? this.shows.querySelector('button') : this.side === 'places' ? (keys ? this.input : this.found.querySelector('button')) : this.paces.find((q) => q.getAttribute('aria-pressed') === 'true') ?? this.paces[0]; b?.focus({ preventScroll: true });
+    const s = this.api.state, keys = !s.touch.on && !s.pad.on, b = this.side === 'vehicles' ? this.last ?? this.rides.values().next().value : this.side === 'events' ? (this.row && this.shows.contains(this.row) ? this.row : this.shows.querySelector('button')) : this.side === 'places' ? (keys ? this.input : this.found.querySelector('button')) : this.paces.find((q) => q.getAttribute('aria-pressed') === 'true') ?? this.paces[0]; b?.focus({ preventScroll: true });
   }
   show(on: boolean): void {
     if (on === this.open) return; this.open = on; this.root.classList.toggle('is-open', on); this.root.setAttribute('aria-hidden', String(!on)); const had = this.root.contains(document.activeElement); this.root.inert = !on; this.act.names.lend(on && this.side === 'places');
@@ -117,23 +120,28 @@ export class Stage {
     }
   }
 
-  /** The switch moves first: the city needs a moment to put everybody on the road, and no picture comes while it does. */
-  private crowd(on: boolean): void { if (this.fJam.value) return; this.fJam.set(true); mark(this.jam, 'aria-checked', on); requestAnimationFrame(() => setTimeout(() => { this.api.setGridlock(on); this.fJam.set(false); this.stale = true; }, 0)); }
+  /** The switch moves first. */
+  private async crowd(on: boolean): Promise<void> { if (this.fJam.value) return; this.fJam.set(true); mark(this.jam, 'aria-checked', on); await painted(); this.api.setGridlock(on); this.fJam.set(false); this.stale = true; }
+  /** The card goes first. */
+  private async elsewhere(go: () => void): Promise<void> { this.act.leave(''); await painted(); go(); }
 
   // --- vehicles -----------------------------------------------------------------------------------------------------
-  private ride(r: Ride, b: HTMLButtonElement): void { this.last = b; const s = this.api.stage.ride(r.id, this.paint, this.drives); if (s.ok && this.drives) { this.act.leave(s.text); return; } this.answer(s); this.stale = true; }
+  private ride(r: Ride, b: HTMLButtonElement): void { this.last = b; const c = this.covered, goes = this.drives || c > 1 - FREE, s = this.api.stage.ride(r.id, this.paint, this.drives, goes ? 0 : c); if (s.ok && goes) { this.act.leave(s.text); return; } this.answer(s); this.stale = true; }
+  /** The share of the picture's width, from the left, that the card hides. */
+  private get covered(): number { return Math.min(1, Math.max(0, this.menu.getBoundingClientRect().right / innerWidth)); }
   private answer(s: Said): void { this.said.set(s.text); this.fNo.set(!s.ok); }
 
   // --- special events -----------------------------------------------------------------------------------------------
   /** Written anew only when something else can happen here. */
   private list(): void {
     const l = this.api.stage.shows, key = l.map((q) => q.id).join(); if (key === this.listed) return; this.listed = key;
-    const row = (icon: string, name: string, where: string, text: string, fn: () => void): HTMLElement => { const b = el('button', 'th-row', { type: 'button' }, svg(icon), el('span', '', null, el('b', '', null, name), where ? el('i', '', null, where) : null, el('small', '', null, text))); b.addEventListener('click', fn); return b; };
+    const row = (icon: string, name: string, where: string, text: string, fn: () => void): HTMLElement => { const b: HTMLButtonElement = el('button', 'th-row', { type: 'button' }, svg(icon), el('span', '', null, el('b', '', null, name), where ? el('i', '', null, where) : null, el('small', '', null, text))); b.addEventListener('click', () => { this.row = b; fn(); }); return b; };
     this.shows.replaceChildren(...l.map((q) => row(SHOW_ICON[q.id] ?? ICON.stage, q.name, q.where, q.text, () => void this.begin(q.id))), ...(l.length > 1 ? [row(ICON.die, 'Surprise me', '', 'Any of them. You will see which.', () => { const o = this.api.stage.shows.filter((q) => q.id !== this.shown); void this.begin(o[Math.floor(Math.random() * o.length)]!.id); })] : []));
     this.more.textContent = !l.length ? 'Nothing special can happen here.' : AREA.id !== 'downtown' ? 'More of them happen downtown.' : '';
   }
   private async begin(id: string): Promise<void> {
-    this.shown = id; this.act.leave(''); this.coming = true; const wait = setTimeout(() => this.act.tell('One moment …'), SOON), s = await this.api.stage.show(id); clearTimeout(wait); this.coming = false; this.act.tell(s.text);
+    if (this.coming) { this.act.leave('One moment, the last one is still on its way.'); return; }
+    this.shown = id; this.coming = true; this.act.leave(''); await painted(); const wait = setTimeout(() => this.act.tell('One moment …'), SOON), s = await this.api.stage.show(id); clearTimeout(wait); this.coming = false; this.act.tell(s.text);
   }
 
   // --- places -------------------------------------------------------------------------------------------------------
@@ -146,12 +154,13 @@ export class Stage {
     const text = this.input.value, s = this.api.state, N = this.act.names; if (!anew && text === this.asked) return; this.asked = text; this.find.classList.toggle('has-text', !!text); const spot = this.numbers(text), l = N.look(text, s.x, s.z), any = !text.trim() ? N.any() : null; this.waits = !l || (!text.trim() && !any);
     this.rows = spot ? [spot] : l ?? []; const first: Found[] = text.trim() ? [] : [...(any ? [{ icon: ICON.die, name: 'Random place', note: 'Anywhere in the city', to: () => N.any()! }] : [])], q = fold(text), nine = this.api.places;
     const map = el('button', 'th-row', { type: 'button' }, svg(ICON.map), el('span', '', null, el('b', '', null, 'On the map'), el('small', 'k-keys', null, 'Click where you want to be'), el('small', 'k-touch', null, 'Tap where you want to be')), el('kbd', 'k-keys', { 'aria-hidden': 'true' }, 'M')); map.addEventListener('click', () => this.act.map());
-    this.rows = [...first, ...this.rows]; this.found.replaceChildren(...this.rows.map((r, i) => { const p = i - first.length, b = el('button', 'th-row', { type: 'button' }, svg(r.icon), el('span', '', null, el('b', '', null, ...bold(r.name, q)), el('small', '', null, r.note)), !text.trim() && p >= 0 && p < 9 && nine[p]?.name === r.name ? el('kbd', 'k-keys', { 'aria-hidden': 'true' }, String(p + 1)) : null); b.addEventListener('click', () => this.act.travel(r.to())); return b; }));
+    this.rows = [...first, ...this.rows]; this.found.replaceChildren(...this.rows.map((r, i) => { const p = i - first.length, b = el('button', 'th-row', { type: 'button' }, svg(r.icon), el('span', '', null, el('b', '', null, ...bold(r.name, q)), el('small', '', null, r.note)), !text.trim() && p >= 0 && p < 9 && nine[p]?.name === r.name ? el('kbd', 'k-keys', { 'aria-hidden': 'true' }, String(p + 1)) : null); b.addEventListener('click', () => this.travel(r)); return b; }));
     if (!text.trim()) this.found.insertBefore(map, this.found.children[first.length] ?? null); this.found.classList.toggle('is-list', !!text.trim()); this.scroll.scrollTop = 0;
     this.none.textContent = this.rows.length ? '' : !l ? 'Still reading the map …' : /^[-−\d.,; ]+$/.test(text) ? 'That is not on this map.' : `Nothing here is called “${text.trim()}”. Try a street, or a corner like King & Bay.`;
   }
+  private travel(r: Found): void { const to = r.to(); void this.elsewhere(() => this.act.travel(to)); }
   private type(e: KeyboardEvent): void {
-    if (e.key === 'ArrowDown') { e.preventDefault(); this.found.querySelector('button')?.focus(); } else if (e.key === 'Enter') { e.preventDefault(); const r = this.input.value.trim() ? this.rows[0] : undefined; if (r) this.act.travel(r.to()); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.found.querySelector('button')?.focus(); } else if (e.key === 'Enter') { e.preventDefault(); const r = this.input.value.trim() ? this.rows[0] : undefined; if (r) this.travel(r); }
     else if (e.key === 'Escape') { e.preventDefault(); if (this.input.value) { this.input.value = ''; this.search(); } else this.act.close(); }
   }
 

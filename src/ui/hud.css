@@ -452,6 +452,19 @@
 .th-corner button:active { background: var(--accent); color: var(--on); }
 .th-corner svg { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); }
 .th-corner kbd { margin-left: var(--s1); opacity: .75; }
+.th-corner button + button { border-left: 1.5px solid var(--line); }
+/* the key that leads behind the scenes, wherever it is written: nobody would find it by chance */
+.th kbd > b { font-size: 1.6em; font-weight: 800; line-height: 0; }
+.th kbd.is-key { background: var(--accent); border-color: var(--accent); color: var(--on); opacity: 1; }
+:active > kbd.is-key { background: var(--on); color: var(--accent); }
+
+/* ---- while time goes slower, or stands still ---- */
+.th-slow { position: absolute; left: 50%; top: max(var(--m), var(--st)); translate: -50% 0; display: flex; align-items: center; gap: var(--s2); padding-inline: .7em; font-size: var(--t2); white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+.is-in.is-slow .th-slow { opacity: 1; visibility: visible; transition-delay: 0s; }
+.is-in.is-slow:is(.is-loose, .is-touch) .th-slow { pointer-events: auto; cursor: pointer; }
+.th-slow svg { width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); }
+/* a narrow window has no room for it between what is at the top left and right */
+@media (max-width: 940px) and (max-aspect-ratio: 13/10) { .th-slow { top: calc(max(var(--m), var(--st)) + var(--u) * 3.2); } .is-touch .th-slow { top: calc(var(--st) + 66px); } }
 
 /* ---- short remarks ---- */
 .th-hintbox { position: absolute; left: 0; right: 0; bottom: max(var(--m), var(--sb)); display: grid; justify-items: center; opacity: 0; transform: translateY(.4em); transition: opacity .3s, transform .4s var(--go); }
@@ -652,6 +665,10 @@
 .th .th-scroll:focus-visible { outline-offset: calc(var(--u) * -.2); }
 .th-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--u) * 18)), 1fr)); gap: var(--s5) calc(var(--u) * 2.2); }
 .th-lines h3 { margin-bottom: var(--s3); color: var(--soft); }
+.th-stack { display: grid; align-content: start; gap: var(--s5); }
+.th-lines .is-stage { margin: calc(var(--s3) * -1) calc(var(--s3) * -1) 0; padding: var(--s3); background: var(--well); border-radius: var(--r2); }
+.th-lines .is-stage h3 { display: flex; align-items: center; gap: var(--s2); color: inherit; }
+.th-lines .is-stage h3 svg { width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); }
 .th dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s4); align-items: baseline; }
 .th dt { display: flex; gap: 3px; align-items: center; }
 .th dt span { font-size: var(--t2); color: var(--soft); padding: 0 .15em; }

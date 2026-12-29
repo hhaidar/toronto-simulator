@@ -18,6 +18,7 @@ import { DK_AT } from '../world/dk.ts';
 import { K } from '../world/ground.ts';
 import { seen, type Visit } from './again.ts';
 import { PLACES } from './places.ts';
+import { CALM } from './director.ts';
 import type { Simulation } from './simulation.ts';
 
 const yes = (text: string): Said => ({ ok: true, text }), no = (text: string): Said => ({ ok: false, text });
@@ -63,6 +64,9 @@ const SCENES: readonly Scene[] = [
 /** Hours between the change of the clock and the time at which nobody would come any more, or not yet. */ const SOON = 0.25, LATE = 0.75;
 /** So far around somebody one counts how traffic goes, m. */ const NEAR = 300;
 /** So many places are tried before it is said that nothing comes of it. */ const TRIES = 3;
+/** Metres: whoever is put at a wheel farther away than this is somewhere else, and may want to go back. */ const ELSEWHERE = 90;
+const NOWHERE = (r: Ride): string => `No room for ${one(called(r))} here. Try a wider street.`;
+/** Of half the picture's width: so far from its edge, and from the card, both ends of a vehicle are when one sees it. And how far above or below the middle it may be, in radians. */ const EDGE = 0.03, TILT = 0.36;
 /** Light from a street lamp on the face of whoever sits in a bin: where there is less nobody would see it. And how dark it is when it comes, from 0 to 1. */ const BRIGHT = 0.08, DUSK = 0.6;
 /** Seconds that the helicopter has been on its way already when it shows nowhere: somebody waits for it. */ const AHEAD = 45;
 
@@ -90,26 +94,42 @@ export class Backstage implements StageApi {
     inside: (x, z) => this.sim.world.collider.within(x, z), sees: (a, b, c, d) => this.sim.world.collider.sees(a, b, c, d),
     barred: (x, z) => { const k = this.sim.world.collider.surface(x, z); return k === K.Track || k === K.Ballast || k === K.Pool || k === K.Quay || k === K.Outer || k === K.Retain; },
   };
-  ride(id: string, paint: string, drive: boolean): Said {
-    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); if (drive) this.thaw(); const said = drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint)); if (said.ok && paint === 'any') this.dealt.delete(id); return said;
+  ride(id: string, paint: string, drive: boolean, covered = 0): Said {
+    const r = RIDES.find((q) => q.id === id), s = this.sim, sim = this.ready ? s.world.sim : null; if (!r || !sim) return no('The city is not there yet.'); if (s.deep()) return no('Nobody drives down here. Try it up on the street.'); if (drive) this.thaw(); const said = drive ? this.wheel(r, this.tint(r, paint)) : this.front(r, this.tint(r, paint), covered); if (said.ok && paint === 'any') this.dealt.delete(id); return said;
   }
   /** In front of the visitor, where they can see it. */
-  private front(r: Ride, tint: number): Said {
+  private front(r: Ride, tint: number, covered: number): Said {
     const s = this.sim, p = s.player, C = s.world.collider, st = s.state, D = s.drive.own, half = DIMS[r.type]!.length / 2, far = (o: Own): number => Math.max(1, Math.round(Math.hypot(o.x - st.x, o.z - st.z) - (D ? 0 : half * 0.6))); let o: Own | null;
     const up = !D && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet)));
     if (up) { const [x, z] = this.below(st.x, st.y, st.z, st.yaw, p.mode === 'tour' ? s.tour.pitch : p.pitch); o = s.world.sim!.berths.put({ type: r.type, x, y: 0, z, yaw: st.yaw, me: null }, this.ground, tint); }
     else {
-      // the screen covers the left of a wide picture, so the middle of what is to be seen lies to the right of where they look
-      const at = p.yaw - (innerWidth > innerHeight ? 0.15 : 0), x = D?.x ?? p.x, z = D?.z ?? p.z, gap = D ? D.hl + 6 + 1.6 * Math.abs(D.speed) : r.bike ? 1.4 : 2.6, a = gap + (r.bike ? 0.6 : half * 0.6) + 1; o = null;
+      // the card covers the left of the picture, so the middle of what is to be seen lies to the right of where they look
+      const at = p.yaw - (covered ? 0.15 : 0), x = D?.x ?? p.x, z = D?.z ?? p.z, gap = D ? D.hl + 6 + 1.6 * Math.abs(D.speed) : r.bike ? 1.4 : 2.6, a = gap + (r.bike ? 0.6 : half * 0.6) + 1; o = null;
       for (const turn of [0, -Math.PI / 2, Math.PI / 2, Math.PI]) { const yaw = at + turn; o ??= s.world.sim!.berths.put({ type: r.type, x: x - Math.sin(yaw) * a, y: D?.y ?? Math.max(0, p.feet), z: z - Math.cos(yaw) * a, yaw, me: { x, z, yaw, gap } }, this.ground, tint); } // (whoever looks at a wall gets it beside them, or behind)
     }
-    if (!o) return no(`No room for ${one(called(r))} here. Try a wider street.`); this.mine.add(o.id);
-    const side = Math.atan2(-(o.x - st.x) * Math.cos(st.yaw) + (o.z - st.z) * Math.sin(st.yaw), -(o.x - st.x) * Math.sin(st.yaw) - (o.z - st.z) * Math.cos(st.yaw)); const l = side > 0 ? 'left' : 'right', q = Math.abs(side); return yes(`${r.name}, ${far(o)} m ${up ? 'away' : q < 0.42 ? 'ahead' : q < 2.3 ? `to the ${l}` : 'behind you'}`);
+    if (!o) return no(up ? `No room for ${one(called(r))} down there. Look at a street.` : NOWHERE(r)); this.mine.add(o.id);
+    const side = Math.atan2(-(o.x - st.x) * Math.cos(st.yaw) + (o.z - st.z) * Math.sin(st.yaw), -(o.x - st.x) * Math.sin(st.yaw) - (o.z - st.z) * Math.cos(st.yaw)); const l = side > 0 ? 'left' : 'right', q = Math.abs(side), turned = !D && p.mode !== 'tour' && this.find(o, covered); return yes(`${r.name}, ${far(o)} m ${up ? 'away' : q < 0.42 || turned ? 'ahead' : q < 2.3 ? `to the ${l}` : 'behind you'}`);
   }
+  /**
+   * Where there was no room in front of the visitor it stands beside them or behind, or the card hides it: then they look there, so that it is in the middle of what they can see. It counts as seen when both of
+   * its ends are, and its middle not at the very edge; whoever looks up at a tower looks down again.
+   */
+  private find(o: Own, covered: number): boolean {
+    const s = this.sim, p = s.player, cam = s.engine.camera, c = cam.getPosition(), wide = Math.tan(((cam.camera?.fov ?? 62) * Math.PI) / 360) * (innerWidth / innerHeight), sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), X = o.x - c.x, Z = o.z - c.z;
+    const left = (e: number): number => { const x = X - Math.sin(o.yaw) * o.hl * e, z = Z - Math.cos(o.yaw) * o.hl * e; return Math.atan2(z * sy - x * cy, -x * sy - z * cy); }, seen = (e: number, edge: number): boolean => { const a = left(e), at = -Math.tan(a) / wide; return Math.abs(a) < 1.5 && at > 2 * covered - 1 + edge && at < 1 - edge; };
+    const there = seen(-1, EDGE) && seen(1, EDGE) && seen(0, 0.3 * (1 - covered)), down = Math.atan2(o.y + 0.8 - c.y, Math.hypot(X, Z)), off = p.pitch - down; if (there && Math.abs(off) < TILT) return false; this.turn(there ? p.yaw : p.yaw + left(0) + Math.atan(covered * wide), Math.abs(off) < TILT ? p.pitch : down + Math.sign(off) * TILT * 0.6); return true;
+  }
+  /** The head turns, within a moment. Whoever looks around themselves meanwhile, or goes elsewhere, is left alone. */
+  private turn(yaw: number, pitch: number): void {
+    const p = this.sim.player, me = ++this.turns, mode = p.mode, y0 = p.yaw, q0 = p.pitch, by = Math.atan2(Math.sin(yaw - y0), Math.cos(yaw - y0)), up = pitch - q0, long = CALM ? 1 : 300 + 180 * Math.abs(by), from = performance.now(); let y = y0, q = q0;
+    const step = (now: number): void => { if (me !== this.turns || p.mode !== mode || Math.abs(p.yaw - y) + Math.abs(p.pitch - q) > 1e-3) return; const t = Math.max(0, Math.min(1, (now - from) / long)), e = t * t * (3 - 2 * t); p.look((y = y0 + by * e), (q = q0 + up * e)); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  }
+  private turns = 0;
   /** Into the driver's seat, right here; whoever is driving something else gets this instead. */
   private wheel(r: Ride, tint: number): Said {
     const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider; if (p.mode === 'tour') s.setMode('walk'); const old = s.drive.own, high = !old && (p.mode === 'fly' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, z] = old ? [old.x, old.z] : high ? this.below(s.state.x, s.state.y, s.state.z, p.yaw, p.pitch) : [p.x, p.z], y = old?.y ?? (high ? 0 : Math.max(0, p.feet)), yaw = old?.yaw ?? p.yaw;
-    const o = sim.berths.put({ type: r.type, x, y, z, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id }, this.ground, tint); if (!o) return no(`No room for ${one(called(r))} here. Try a wider street.`);
+    const want = (q: { x: number; y: number; z: number }): Own | null => sim.berths.put({ type: r.type, ...q, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id }, this.ground, tint); let o = want({ x, y, z }); if (!o) { const q = sim.berths.street(x, z); o = q && want(q); } /* (whoever wants to drive gets to a street, also from the tower, from an island or out of the tour over the lake) */ if (!o) return no(NOWHERE(r));
+    if (Math.hypot(o.x - p.x, o.z - p.z) > ELSEWHERE) this.note();
     if (old) { s.drive.eject(); const i = sim.own.list.indexOf(old); if (i >= 0) sim.own.drop(i); this.mine.delete(old.id); }
     this.mine.add(o.id); s.arrive({ x: o.x, z: o.z, yaw: o.yaw, level: o.y }); s.drive.board(o); s.moved(); return yes(s.state.touch.on || s.state.pad.on ? `${r.bike ? 'On' : 'At the wheel of'} ${one(called(r))}` : r.bike ? 'W to pedal, E to get off' : 'W to go, E to get out');
   }
@@ -191,7 +211,7 @@ export class Backstage implements StageApi {
     const { x: X, y: Y, z: Z } = s.state, p = s.player, cars = s.world.sim?.vehicles ?? null, h = s.world.heightAt, turned = (u: number, v: number): number => { const a = Math.atan2(X - u, Z - v) - p.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
     // over the roofs it must come, near enough to be made out, and best where one looks already
     const at = c.show(s.state, d.env.time, cars, (q) => { const dx = q.x - X, dy = q.y - Y, dz = q.z - Z, l = Math.hypot(dx, dz), far = Math.hypot(l, dy); if (far > 750 || dy > 1.5 * l) return 0; for (let t = 4; t < l; t += 5) if (h(X + (dx * t) / l, Z + (dz * t) / l) > Y + (dy * t) / l) return 0; return (260 / Math.max(260, far)) * (1.15 - Math.abs(turned(q.x, q.z)) / Math.PI); });
-    if (at) { if (p.mode === 'tour' || s.drive.own) return yes(`Look up, to the ${side(at.x - X, at.z - Z)}.`); p.look(p.yaw + turned(at.x, at.z), Math.min(0.9, Math.atan2(at.y - Y, Math.hypot(at.x - X, at.z - Z)) - 0.1)); s.moved(); return yes('There, over the roofs.'); }
+    if (at) { if (p.mode === 'tour' || s.drive.own) return yes(`Look up, to the ${side(at.x - X, at.z - Z)}.`); this.turn(p.yaw + turned(at.x, at.z), Math.min(0.9, Math.atan2(at.y - Y, Math.hypot(at.x - X, at.z - Z)) - 0.1)); return yes('There, over the roofs.'); }
     if (!c.call(s.state, d.env.time, cars, undefined, AHEAD)) return no('It is here already. Look up.'); await this.frames(3); const n = c.now; if (!n) return yes('It is on its way. Listen.');
     return yes(`It comes from the ${side(n.x - X, n.z - Z)}.`);
   }
