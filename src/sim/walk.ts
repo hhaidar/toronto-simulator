@@ -16,7 +16,9 @@ import { Mask, Rand, type Rows, clamp, csr, hash2, hypot, rowsOf, startOf } from
 import { TUB, TUBS } from '../models/landmarks/front-street.ts';
 import { CLUTTER } from '../models/landmarks/square-seats.ts';
 import { GATE_IRON } from '../shared/cow-gates.ts';
+import { north, northern } from '../shared/northern.ts';
 import { DOWNTOWN, downtown } from '../shared/sheets.ts';
+import { V_DX, V_DZ, VALLEY } from '../shared/valley.ts';
 
 export const SIDEWALK = 0, CROSSING = 1, PATH = 2;
 const PULLS: Pull[] = ['office', 'retail', 'night', 'home', 'leisure', 'late', 'run', 'stage', 'campus'];
@@ -26,7 +28,11 @@ const LURE: Record<number, number> = { [SCENE.Club]: 0.17, [SCENE.Pub]: 0.045, [
 
 /** Peak density (people per metre of sidewalk) and what drives it, by street. First match wins. */
 const STREETS: [RegExp, number, number, ((x: number, z: number) => number)?][] = [
-  [/^Yonge/, 0.42, PULL.Retail, (_x, z) => (z > 160 ? 0.25 : z > -150 ? 0.7 : 1)],
+  [/^Yonge/, 0.42, PULL.Retail, (_x, z) => (z > 160 ? 0.25 : z > -150 ? 0.7 : z < -2760 ? 0.5 : z < -1650 ? 0.75 : 1)],
+  // north of College Street: the shops of Bloor Street and Yorkville, the Annex, the university; and east of the Don
+  [/^Bloor Street W/, 0.3, PULL.Retail, (x) => (x < -2950 ? 0.4 : x < -1950 ? 0.65 : x < -1100 ? 0.8 : x < -720 ? 0.6 : 1)], [/^Bloor Street E/, 0.14, PULL.Office, (x) => (x > 1200 ? 0.3 : 1)], [/^(Yorkville|Cumberland|Bellair)/, 0.2, PULL.Retail],
+  [/^College/, 0.17, PULL.Retail, (x) => (x > -700 ? 0.7 : 1)], [/^(St\.? George|Willcocks|Harbord|Hoskin|King's College|Huron|Devonshire)/, 0.13, PULL.Campus, (x) => (x < -1150 ? 0.4 : 1)], [/^Ossington/, 0.15, PULL.Night, (_x, z) => (z < -1000 ? 0.35 : 1)],
+  [/^Danforth/, 0.2, PULL.Retail, (x) => (x < 2700 ? 0.5 : x > 4100 ? 0.6 : 1)], [/^(Karl Fraser|Marie Labatte|Clock Tower|O'Neill)/, 0.18, PULL.Retail], [/^(Gerrard|Carlton|Parliament|Broadview|Pape|Avenue Road|Dupont|Sherbourne)/, 0.07, PULL.Retail], [/^Don Mills/, 0.04, PULL.Office],
   [/^Queen Street W|^Queens?treet W/, 0.3, PULL.Retail], [/^Queen Street/, 0.17, PULL.Retail, (x) => (x > 700 ? 0.6 : 1)],
   [/^Front Street W/, 0.4, PULL.Office, (x) => (Math.abs(x + 30) < 280 ? 1 : 0.4)], [/^Front/, 0.18, PULL.Retail],
   [/^King Street/, 0.27, PULL.Office, (x) => (x < -1900 ? 0.55 : x < -350 ? 0.8 : x > 420 ? 0.5 : 1)], [/^Bay/, 0.28, PULL.Office, (_x, z) => (z > 300 ? 0.4 : z < -900 ? 0.6 : 1)],
@@ -39,11 +45,13 @@ const STREETS: [RegExp, number, number, ((x: number, z: number) => number)?][] =
 const stage = (name: string, x: number): boolean => x < -290 && (/^King Street W/.test(name) || (x > -1790 && /^(Adelaide|Richmond) Street W/.test(name)));
 const BY_CLASS: Record<string, number> = { pedestrian: 0.1, service: 0.012, residential: 0.035, tertiary: 0.06, secondary: 0.08, primary: 0.08, motorway: 0 };
 /** Squares and walks: x, z, radius, density, pull. */
-const PLACES: [number, number, number, number, number][] = downtown([
+type Spot = [x: number, z: number, radius: number, density: number, pull: number];
+const PLACES: Spot[] = [...downtown<Spot>([
   /* The Bentway */ [-2366, 380, 58, 0.06, PULL.Leisure], [-2264, 402, 44, 0.06, PULL.Leisure], [-2160, 434, 55, 0.065, PULL.Leisure],
   /* Gould Street with the pond, the Quad */ [486, -1108, 104, 0.17, PULL.Campus], [510, -1205, 62, 0.05, PULL.Campus], [411, -1200, 50, 0.07, PULL.Campus],
   [-35, -735, 130, 0.09, PULL.Leisure], [322, -958, 70, 0.3, PULL.Night], [-23, 150, 110, 0.2, PULL.Office], [-612, 330, 210, 0.07, PULL.Leisure], [-560, -860, 110, 0.035, PULL.Leisure], [110, -90, 90, 0.1, PULL.Office], [560, 140, 110, 0.08, PULL.Retail],
-]);
+]), ...northern<Spot>([/* the museum, Yorkville */ [-36, -4, 42, 0.16, PULL.Leisure], [147, -88, 48, 0.14, PULL.Retail], /* round lawn, Philosopher's Walk, the park behind the parliament */ [-240, 760, 130, 0.07, PULL.Campus], [-157, 262, 110, 0.05, PULL.Campus], [-10, 560, 150, 0.05, PULL.Leisure]], ([x, z, ...q]) => [...north(x, z), ...q]),
+  /* Shops at Don Mills, the garden of the Aga Khan Museum, the parkette at Logan */ ...(VALLEY ? ([[1222, -4132, 46, 0.24, PULL.Retail], [1888, -2839, 100, 0.06, PULL.Leisure], [-887, 1724, 24, 0.24, PULL.Leisure]] as Spot[]) : []).map(([x, z, ...q]): Spot => [x + V_DX, z + V_DZ, ...q])];
 /** Is this on the campus? */ export const campus = (x: number, z: number): boolean => PLACES.some((q) => q[4] === PULL.Campus && (q[0] - x) ** 2 + (q[1] - z) ** 2 < q[2] * q[2]);
 /** Radius people keep to things on the sidewalk. */
 const SOLID: Record<string, number> = {

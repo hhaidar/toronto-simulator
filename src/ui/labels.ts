@@ -102,6 +102,8 @@ export function* layInSteps(map: CityMap, scale: number, em: number, keepOut: re
   const sizeOf = (rank: number): number => Math.round(SIZE[rank]! * Math.min(1.25, grow) * 2) / 2, wide = (l: readonly string[], rank: number, size: number): number => Math.max(...l.map((t) => measure(t, rank, size)));
   // parks first: a street can carry its name elsewhere, a park cannot
   for (const q of map.parks) { const side = Math.sqrt(q.area) * scale; if (side < 30) continue; const rank = /Park|Garden|Cemetery/.test(q.kind) ? PARK : SQUARE, size = sizeOf(rank), l = lines(q.name), w = wide(l, rank, size); if (side > w * 0.72) block(q.name, l, rank, size, w, q.x * scale, q.z * scale); }
+  // what the parts of the city are called where there is nothing else to go by
+  if (scale < 1.6) { const size = sizeOf(SQUARE); for (const [name, x, z] of map.hoods) { const l = lines(name); block(name, l, SQUARE, size, wide(l, SQUARE, size), x * scale, z * scale); } }
   let turn = 0; for (const c of map.chains) {
     if (++turn % 40 === 0) yield; if (scale < MIN_SCALE[c.rank]!) continue;
     const size = Math.round(SIZE[c.rank]! * grow * 2) / 2, w = measure(c.text, c.rank, size);

@@ -57,7 +57,8 @@ export class PlanView {
   }
 
   // --- what it shows ------------------------------------------------------------------------------------------------
-  setMap(m: CityMap): void { this.map = m; this.wipe(); }
+  /** Where there is a drawing already, it stays until the new one is done. */
+  setMap(m: CityMap): void { const first = !this.map; this.map = m; if (first) { this.wipe(); return; } this.free(this.base); this.base = null; this.retire(); this.dirty = true; }
   /** Other names stand on the map now. The old drawing stays until the new one is done. */ renamed(): void { this.retire(); this.dirty = true; }
   setNight(n: boolean): void { if (n === this.night) return; this.night = n; this.wipe(); }
   setPlaces(list: readonly Place[]): void {

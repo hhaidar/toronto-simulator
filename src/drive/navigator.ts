@@ -8,6 +8,7 @@ import navSrc from '../render/wgsl/navigator.wgsl' with { type: 'text' };
 import { rawMesh, wgslMaterial } from '../render/material.ts';
 import type { Renderer } from '../render/renderer.ts';
 import type { Own } from '../sim/own.ts';
+import { fetchAround } from '../ui/around.ts';
 import { CityMap, type HudMapData, MAP_DAY, MAP_NIGHT, type MapInk } from '../ui/citymap.ts';
 import { onBody } from './interior.ts';
 
@@ -31,7 +32,7 @@ export class Navigator {
   }
 
   /** The plan of the page if there is one, else one of its own. */
-  private ask(): void { this.map = CityMap.made; if (this.map || this.asked) return; this.asked = true; void this.data.then((d) => CityMap.build(d)).then((m) => { this.map = m; }); }
+  private ask(): void { this.map = CityMap.made; if (this.map || this.asked) return; this.asked = true; void Promise.all([this.data, fetchAround()]).then(([d, a]) => CityMap.build(d, true, a)).then((m) => { this.map = m; }); }
   hide(): void { this.mi.visible = false; this.nav = null; this.fresh = true; }
 
   /** Every frame at the wheel. `night` 0..1, `street` = where one is. */

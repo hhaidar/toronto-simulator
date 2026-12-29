@@ -75,12 +75,13 @@ export class Atlas {
   setNight(n: boolean): void { this.night = n; if (this.leaving) return; this.plan.setNight(n); if (!this.start || !this.api) this.lens.setNight(n); }
   private night = false; /** The city is opening over the map, which keeps its colours until it is covered. */ private leaving = false;
   /** The drawing at once, the names a moment later. The files stay where they are, the city itself needs them during the walk. */
+  /** The streets alone, as long as nothing else is there. */ setOutline(m: CityMap): void { if (!this.map) this.plan.setMap(m); }
   setMap(m: CityMap, data: HudMapData, parks: readonly Park[]): void { this.map = m; this.parks = parks; m.parks = this.green(); this.plan.setMap(m); this.data = data; this.learn(); this.lens.setSketch(new Sketch(data.streets, data.buildings)); }
   setParks(l: readonly Park[]): void { this.parks = l; if (this.map) this.map.parks = this.green(); this.plan.renamed(); this.names = null; this.learn(); }
   /** Those that are not on the map already as places worth a visit. */ private green(): Park[] { return this.parks.filter((p) => !this.places.some((q) => isPark(p, q))); }
   private learn(): void {
     const data = this.data; if (!data || this.names) return; setTimeout(() => { if (this.names || !this.open) return;
-      this.names = new Gazetteer(data.streets, data.buildings, this.places, this.parks); if (this.map) { Object.assign(this.map, this.names.named()); if (this.plan.scale > CLOSE) this.plan.renamed(); } this.dice.disabled = false; if (this.last) this.ago.set(this.name(this.last).name); if (this.anew && this.chosen) this.choose(this.anew(), 'quiet', this.anew); if (this.fFinding.value) this.search(); // now it has a name, and what belongs to it lights up
+      this.names = new Gazetteer(data.streets, data.buildings, this.places, this.parks); if (this.map) { Object.assign(this.map, this.names.named()); if (this.plan.scale > CLOSE) this.plan.renamed(); } this.dice.disabled = false; if (this.last) this.ago.set(this.name(this.last).name); if (this.early) { const [x, z, close] = this.early; this.early = null; this.pick(x, z, close); } else if (this.anew && this.chosen) this.choose(this.anew(), 'quiet', this.anew); if (this.fFinding.value) this.search(); // now it has a name, and what belongs to it lights up
     }, 30);
   }
   /** Without the data there is no plan, but every well-known place can still be reached. */
@@ -104,12 +105,14 @@ export class Atlas {
     let yaw = s.yaw, most = -99; for (let i = 1; i <= 12; i++) for (const k of i < 12 ? [i, -i] : [i]) { const w = s.yaw + (k * Math.PI) / 12, v = a.ahead(s.x, s.z, w) - i * 1.1; if (v > most) { most = v; yaw = w; } }
     return { ...t, stand: { ...s, yaw, pitch: Math.abs(yaw - s.yaw) > 0.5 ? 0.05 : s.pitch } };
   }
-  private pick(x: number, z: number, close: number): void { this.unfind(); const n = this.names, make = (): Target => this.clear(n!.at(x, z, close, this.fits)); if (n) this.choose(make(), 'plan', make); }
+  private pick(x: number, z: number, close: number): void { this.unfind(); const n = this.names, make = (): Target => this.clear(n!.at(x, z, close, this.fits)); if (n) this.choose(make(), 'plan', make); else this.early = [x, z, close]; }
+  /** Picked on the plan before anybody could say what is there. */ private early: [x: number, z: number, close: number] | null = null;
   private toPlace(p: Place, how: 'plan' | 'list' | 'quiet'): void { if (this.beyond.includes(p)) { this.choose({ kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }, how, undefined, p); return; } const make = (): Target => this.names?.toPlace(p, this.fits) ?? { kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }; this.choose(make(), how, make); }
   private name(s: Stand): Target { const n = this.names; if (!n) return { kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: s }; const up = s.deck && this.places.find((p) => (p as Stand).deck); if (up) return n.toPlace(up); const t = n.here(s.x, s.z, this.fits); return { ...t, stand: s.car || s.y !== undefined || this.fits(s.x, s.z) ? s : t.stand }; }
   private resume(how: 'list' | 'quiet'): void { const s = this.last; if (!s) return; const make = (): Target => (this.names ? { ...this.name(s), about: 'Your last location' } : { kind: 'spot', at: '', name: 'your last location', about: '', signs: ['Last location'], stand: s }); this.choose(make(), how, make); this.resumed = true; this.write(); }
   /** `how`: by a click on the plan, from a list, or without anybody asking. */
   private choose(t: Target, how: 'plan' | 'list' | 'quiet', anew?: () => Target, far: Place | null = null): void {
+    if (how !== 'quiet') this.early = null;
     this.far = far; this.go.disabled = !far && !this.fReady.value && this.start; const was = this.resumed; this.resumed = how === 'quiet' && was; this.chosen = t; this.strayed = false; this.anew = anew ?? null; const s = t.stand; if (far) this.plan.setPin(null); else this.plan.setPin(s, t.signs, t.id, this.names?.shape(t)); this.lens.look(far ? null : s, t.id); this.fChosen.set(true); this.write(); for (const li of this.list.children) { const b = li.firstElementChild!; if ((b as HTMLElement).dataset.id === t.id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     if (far) { if (how !== 'quiet') this.act.tell(this.go.textContent ?? ''); return; } if (how === 'list') this.plan.fly(s.x, s.z, this.start ? 0 : 0.55); else if (how === 'plan') this.plan.reveal(s.x, s.z); if (how !== 'quiet') this.act.tell(`${this.go.textContent ?? ''}`); if (this.start) this.send();
   }

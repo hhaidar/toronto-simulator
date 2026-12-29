@@ -60,7 +60,7 @@ const main = await code('main.js', 'src/main.ts');
 // the page: the finished script instead of the one that is made on every load, and what it will ask for first
 type Files = ReturnType<typeof firstFiles>[0]; const found = (path: string): string | null => { const own = /^\/(ready\/[^/]+)\/(.+)$/.exec(path); if (own) return files[own[1]!] ? `f/${own[1]}/${files[own[1]!]!.slice(0, 8)}/${own[2]}` : null; const f = path.slice(1), small = `packed/${f.replace(/json$/, 'bin')}`, name = files[small] ? small : f; return files[name] ? marked(name, files[name]!) : null; }, soon = EARLY.map(found).filter((f) => f !== null), names = (l: Files): string[] => l.map(([p, more = '']) => { const f = found(p); return f && `./${f}${more}`; }).filter((f) => f !== null),
   /** The same files of the whole city, which is what a computer shows. */ whole = (l: Files): Files => l.flatMap(([p, ...more]) => (p === '/data/rise.json' ? ['/data/land.json'] : [p]).flatMap((q) => halvesOf(q, SHEETS.toronto).map(([f, folder]) => [dataPath(f, SHEETS.toronto, folder), ...more] as const))),
-  lists = firstFiles(true, yardsOf(SHEETS.toronto)), ahead = [names(lists[0]), names(whole([...lists[0], ...lists[1]])), names(whole(lists[2]))];
+  lists = firstFiles(true, yardsOf(SHEETS.toronto), true), ahead = [names(lists[0]), names(whole([...lists[0], ...lists[1]])), names(whole(lists[2]))];
 /**
  * main.js itself can get lost or hang, and then nothing of ours is there to ask again (src/shared/ask.ts does that for every other file). So after twenty seconds, or at once when the browser gives up, the page fetches it
  * by itself, over another connection, and begins anew as soon as it lies in the browser's cache: three times at most, then it says so.

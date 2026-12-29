@@ -58,6 +58,7 @@ interface Thing { x: number; z: number; w: number; low: boolean }
 const LOW: Record<string, number> = { utility_box: 0.5, mailbox: 0.45, news_box: 0.5, bin: 0.4, bench: 0.9, planter: 0.6, hydrant: 0.25, parking_meter: 0.3, sandwich_board: 0.4, bike_ring: 0.5, bike_parked: 0.9, bike_share: 0.9, bike_ebike: 0.9, bike_dock: 0.4, bike_smart: 0.9, patio_set: 1, bollard: 0.2, bollard_dock: 0.3, barrier: 1, cone: 0.2, picnic_table: 1 };
 const TALL: Record<string, number> = { traffic_post: 0.12, street_sign_pole: 0.1, stop_pole: 0.1, subway_pole: 0.2, flagpole: 0.12, park_lamp: 0.14, bike_kiosk: 0.4, bike_map: 0.6, info_kiosk: 0.7, lifebuoy: 0.4, patio_umbrella: 1.2, umbrella_pink: 1.2, umbrella_yellow: 1.2, transit_shelter: 2, scaffold: 1.5, hoarding: 1.5, hotdog_cart: 1.2, food_truck: 3, subway_entrance: 3 };
 
+/** Metres of footpaths that hang together, at least, where somebody may be set down. */ const NET = 400;
 /** Cells of the skyline, metres. */
 const C = 4;
 export class Gazetteer {
@@ -72,9 +73,10 @@ export class Gazetteer {
   constructor(private readonly s: StreetsFile, private readonly b: BuildingsFile, readonly places: readonly Place[], private readonly parks: readonly Park[] = []) {
     // the net of pavements, as far as one can walk all of it
     const up = Int32Array.from(s.walkNodes, (_, i) => i), root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; }; for (const e of s.walkEdges) up[root(e.a)] = root(e.b);
-    const size = new Map<number, number>(); let main = -1, most = 0; for (const e of s.walkEdges) { const r = root(e.a), n = (size.get(r) ?? 0) + 1; size.set(r, n); if (n > most) { most = n; main = r; } }
+    // (neighbourhoods along the valley have nets of their own, with nothing but expressways between them; a few steps behind a house are none)
+    const size = new Map<number, number>(); for (const e of s.walkEdges) { const r = root(e.a), p = s.walkNodes[e.a]!, q = s.walkNodes[e.b]!; size.set(r, (size.get(r) ?? 0) + Math.hypot(p.x - q.x, p.z - q.z)); } const most = Math.max(0, ...size.values()), whole = (r: number): boolean => size.get(r)! >= Math.min(most, NET);
     const segs: number[] = [], kinds: number[] = [], M = 9, inSheet = (x: number, z: number) => x > WORLD.minX + M && x < WORLD.maxX - M && z > WORLD.minZ + M && z < WORLD.maxZ - M;
-    for (const e of s.walkEdges) { if (e.kind === CROSSING || root(e.a) !== main) continue; const p = s.walkNodes[e.a]!, q = s.walkNodes[e.b]!; if (!inSheet(p.x, p.z) || !inSheet(q.x, q.z) || Math.hypot(p.x - q.x, p.z - q.z) < 1.2) continue; this.walkBins.add(Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z), kinds.length); segs.push(p.x, p.z, q.x, q.z); kinds.push(e.kind); }
+    for (const e of s.walkEdges) { if (e.kind === CROSSING || !whole(root(e.a))) continue; const p = s.walkNodes[e.a]!, q = s.walkNodes[e.b]!; if (!inSheet(p.x, p.z) || !inSheet(q.x, q.z) || Math.hypot(p.x - q.x, p.z - q.z) < 1.2) continue; this.walkBins.add(Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z), kinds.length); segs.push(p.x, p.z, q.x, q.z); kinds.push(e.kind); }
     this.walk = Float32Array.from(segs); this.walkKind = Uint8Array.from(kinds); this.walkLength = new Float64Array(kinds.length); let sum = 0; for (let i = 0; i < kinds.length; i++) this.walkLength[i] = sum += Math.hypot(segs[i * 4 + 2]! - segs[i * 4]!, segs[i * 4 + 3]! - segs[i * 4 + 1]!) * (kinds[i] === PATH ? 0.4 : 1);
 
     // streets with a name, and where they meet
@@ -101,8 +103,9 @@ export class Gazetteer {
     }); if (cw) { this.core[0] /= cw; this.core[1] /= cw; }
 
     // buildings with a name; one that stands in several pieces is still one
-    const byName = new Map<string, number[]>(); b.buildings.forEach((q, i) => { if (!q.name) return; const l = byName.get(q.name); if (l) l.push(i); else byName.set(q.name, [i]); });
-    for (const [name, parts] of byName) { let X = 0, Z = 0, A = 0, high = 0; for (const i of parts) { const r = b.buildings[i]!.outer; let a = 0, x = 0, z = 0; for (let k = 0, n = r.length; k < n; k += 2) { const j = (k + 2) % n, c = r[k]! * r[j + 1]! - r[j]! * r[k + 1]!; a += c; x += (r[k]! + r[j]!) * c; z += (r[k + 1]! + r[j + 1]!) * c; } if (Math.abs(a) < 1) continue; const area = Math.abs(a) / 2; X += (x / (3 * a)) * area; Z += (z / (3 * a)) * area; A += area; high = Math.max(high, b.buildings[i]!.y1); this.houseOf.set(i, this.houses.length); } if (A) this.houses.push({ name, parts, x: X / A, z: Z / A, r: Math.sqrt(A) / 2, high }); }
+    // (but a grocer has several houses in the city, each with a name on the map)
+    const byName = new Map<string, number[][]>(); b.buildings.forEach((q, i) => { if (!q.name) return; const near = (k: number): boolean => { const r = b.buildings[k]!.outer; return Math.hypot(r[0]! - q.outer[0]!, r[1]! - q.outer[1]!) < 160; }, l = byName.get(q.name), own = l?.find((p) => p.some(near)); if (own) own.push(i); else if (l) l.push([i]); else byName.set(q.name, [[i]]); });
+    for (const [name, all] of byName) for (const parts of all) { let X = 0, Z = 0, A = 0, high = 0; for (const i of parts) { const r = b.buildings[i]!.outer; let a = 0, x = 0, z = 0; for (let k = 0, n = r.length; k < n; k += 2) { const j = (k + 2) % n, c = r[k]! * r[j + 1]! - r[j]! * r[k + 1]!; a += c; x += (r[k]! + r[j]!) * c; z += (r[k + 1]! + r[j + 1]!) * c; } if (Math.abs(a) < 1) continue; const area = Math.abs(a) / 2; X += (x / (3 * a)) * area; Z += (z / (3 * a)) * area; A += area; high = Math.max(high, b.buildings[i]!.y1); this.houseOf.set(i, this.houses.length); } if (A) this.houses.push({ name, parts, x: X / A, z: Z / A, r: Math.sqrt(A) / 2, high }); }
     for (const q of b.shops) { if (!q.real || /^(for lease|vacant|closed)/i.test(q.name)) continue; const r = b.buildings[q.b]!.outer, n = r.length, i = q.e * 2, j = (i + 2) % n, L = Math.hypot(r[j]! - r[i]!, r[j + 1]! - r[i + 1]!) || 1, dx = (r[j]! - r[i]!) / L, dz = (r[j + 1]! - r[i + 1]!) / L, u = (q.u0 + q.u1) / 2, x = r[i]! + dx * u, z = r[i + 1]! + dz * u; if (!inSheet(x, z)) continue; this.shopBins.add(x, z, x, z, this.shops.length); this.shops.push({ name: q.name, what: WHAT[q.kind], x, z, nx: -dz, nz: dx }); }
     this.index(inSheet);
   }

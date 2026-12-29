@@ -19,6 +19,7 @@ import { Season, type WeatherKind } from '../shared/env.ts';
 import type { HudState, Place, SimApi, Stand } from './api.ts';
 import { openArea } from './areas.ts';
 import { Atlas } from './atlas.ts';
+import { fetchAround } from './around.ts';
 import { CityMap, type HudMapData } from './citymap.ts';
 import { Controls } from './controls.ts';
 import { Compass } from './compass.ts';
@@ -175,9 +176,10 @@ class Interface implements Hud {
 
   private async load(map: HudMapData | Promise<HudMapData>): Promise<void> {
     try {
+      const plan = fetchAround(); void Promise.all([plan, fontsReady]).then(([a]) => { if (a && !CityMap.made) { this.atlas.setOutline(CityMap.outline(a)); if (!this.inside) this.frame(); } }).catch(() => {});
       const parks = fetchParks(), [m] = await Promise.all([map, fontsReady]), have = await Promise.race([parks, Promise.resolve(null)]); // a few kilobytes, there long before the streets; if not, their names come later
       const credit = creditLine(`${m.streets.attribution} ${m.buildings.attribution}`); this.controls.setCredit(credit); this.atlas.setCredit(credit);
-      const city = await CityMap.build(m); await aside(); this.atlas.setMap(city, m, have ?? []); if (!have) void parks.then((l) => this.atlas.setParks(l)); if (!this.inside) this.frame(); this.dial.setMap(city);
+      const city = await CityMap.build(m, true, await plan); await aside(); this.atlas.setMap(city, m, have ?? []); if (!have) void parks.then((l) => this.atlas.setParks(l)); if (!this.inside) this.frame(); this.dial.setMap(city);
     } catch (err) { console.warn('[hud] the map data could not be read', err); this.atlas.setLost(); this.dial.setMini(false); }
   }
 

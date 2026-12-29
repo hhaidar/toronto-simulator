@@ -5,15 +5,17 @@
  */
 import { waiting } from '../shared/behind.ts';
 import type { BuildingsFile, Poly, RoadClass, StreetsFile } from '../shared/city-types.ts';
+import { PIECES } from '../shared/core.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { VALLEY, valleyNow } from '../shared/valley.ts';
+import { type AroundFile, corners } from './around.ts';
 import { splitStreet } from './format.ts';
 import type { Park } from './parks.ts';
 
 export interface HudMapData { streets: StreetsFile; buildings: BuildingsFile }
 
 export interface MapInk {
-  /** beyond the sheet */ paper: string; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;
+  /** beyond the sheet */ paper: string; /** Where nothing is modelled: the ground, streets, the expressway, parks, woods, water, rails. */ far: readonly [string, string, string, string, string, string, string]; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;
   /** by height: up to 9, 18, 40, 90 metres, and above */ roof: readonly [string, string, string, string, string]; edge: string; shade: string;
   water: string; wave: string; shore: string; park: string; paved: string; yard: string; sand: string; tree: string; deck: string; deckEdge: string; /** the parkway, for whom that part of the city is there */ way: string; rail: string; tram: string; label: string; halo: string; /** names of parks and of squares, of buildings, of shops */ green: string; quiet: string; house: string; shop: string;
 }
@@ -21,11 +23,11 @@ export interface MapInk {
 export interface Named { name: string; x: number; z: number; side?: number; nx?: number; nz?: number }
 /** Two states of the same plate: eggshell by day, sign blue by night. */
 export const MAP_DAY: MapInk = {
-  paper: '#DCD6C7', block: '#EFEADD', street: '#FFFEFA', road: '#E7E3D9', bar: '#FFFEFA', roof: ['#DED7C8', '#D2CABA', '#C3BAA9', '#ACA393', '#8E877B'], edge: 'rgba(52,44,32,.36)', shade: 'rgba(44,40,62,.17)',
+  paper: '#DCD6C7', far: ['#E5DFD0', '#F3EFE4', '#EFD48C', '#D0D9BA', '#C3D0AC', '#BDD5EA', 'rgba(52,44,32,.26)'], block: '#EFEADD', street: '#FFFEFA', road: '#E7E3D9', bar: '#FFFEFA', roof: ['#DED7C8', '#D2CABA', '#C3BAA9', '#ACA393', '#8E877B'], edge: 'rgba(52,44,32,.36)', shade: 'rgba(44,40,62,.17)',
   water: '#BDD5EA', wave: 'rgba(40,94,164,.32)', shore: 'rgba(32,82,146,.62)', park: '#CEDCB6', paved: '#F7F3E9', yard: '#E6E0D2', sand: '#F1E2B8', tree: 'rgba(104,138,82,.46)', deck: '#FBF9F3', deckEdge: 'rgba(52,44,32,.42)', way: '#F4C95D', rail: 'rgba(52,44,32,.42)', tram: '#C4262E', label: '#16191C', halo: '#FFFEFA', green: '#2C5A2A', quiet: '#5B5140', house: '#4A4336', shop: '#7A4312',
 };
 export const MAP_NIGHT: MapInk = {
-  paper: '#071329', block: '#0D2046', street: '#1D3868', road: '#152C57', bar: '#3A5688', roof: ['#20407A', '#2B4F8F', '#3C64A8', '#5880C4', '#84A8E2'], edge: 'rgba(4,10,26,.62)', shade: 'rgba(2,6,18,.4)',
+  paper: '#071329', far: ['#0A1A3A', '#162C56', '#5B7AB0', '#0E2F47', '#0C2A44', '#061631', 'rgba(170,196,236,.24)'], block: '#0D2046', street: '#1D3868', road: '#152C57', bar: '#3A5688', roof: ['#20407A', '#2B4F8F', '#3C64A8', '#5880C4', '#84A8E2'], edge: 'rgba(4,10,26,.62)', shade: 'rgba(2,6,18,.4)',
   water: '#061631', wave: 'rgba(110,160,230,.28)', shore: 'rgba(122,172,240,.6)', park: '#143F55', paved: '#142B57', yard: '#122750', sand: '#3E4660', tree: 'rgba(92,164,150,.4)', deck: '#33507F', deckEdge: 'rgba(4,10,26,.75)', way: '#86A9E4', rail: 'rgba(170,196,236,.42)', tram: '#FF6F61', label: '#F4F1E8', halo: '#0A1B3C', green: '#9ADBBE', quiet: '#B9C8E4', house: '#D3DEF2', shop: '#F2C98F',
 };
 
@@ -41,7 +43,8 @@ const HIGH = [9, 18, 40, 90, Infinity] as const;
 const { cell: CELL, w: NX, h: NZ } = worldGrid(160);
 interface Road { width: number; rank: number; path: Path2D }
 /** What lies in one square. The box is what it covers, shadows and overhang included. */
-interface Cell { x0: number; z0: number; x1: number; z1: number; ground: (Path2D | undefined)[]; roof: (Path2D | undefined)[]; shade: (Path2D | undefined)[]; roads: Road[]; trees?: Path2D; bars?: Path2D; road?: Path2D }
+interface Cell { x0: number; z0: number; x1: number; z1: number; ground: (Path2D | undefined)[]; roof: (Path2D | undefined)[]; shade: (Path2D | undefined)[]; roads: Road[]; trees?: Path2D; bars?: Path2D; road?: Path2D; /** From the plan of the whole city (around.ts): parks, woods, water, rails, then streets by importance. */ far?: (Path2D | undefined)[]; inner?: (Path2D | undefined)[] }
+/** Places in `far`, and how wide its streets are, metres. */ const F = { park: 0, wood: 1, water: 2, rail: 3, road: 4 } as const, FAR_WIDE = [7, 13, 16, 20, 16] as const;
 const G = { yard: 0, paved: 1, park: 2, sand: 3 } as const;
 
 function addRing(p: Path2D, r: readonly number[]): void { p.moveTo(r[0]!, r[1]!); for (let i = 2; i < r.length; i += 2) p.lineTo(r[i]!, r[i + 1]!); p.closePath(); }
@@ -66,13 +69,13 @@ export class CityMap {
   private readonly cells: Cell[] = Array.from({ length: NX * NZ }, () => ({ x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9, ground: [], roof: [], shade: [], roads: [] }));
   private readonly lake = new Path2D(); private readonly shore = new Path2D(); private readonly pool = new Path2D(); private readonly walk = new Path2D(); private wet: Box = [1e9, 1e9, -1e9, -1e9];
   private readonly express = new Path2D(); private readonly expressShade = new Path2D(); private readonly viaduct = new Path2D(); private readonly tram = new Path2D(); private readonly rail = new Path2D();
-  readonly chains: Chain[] = []; /** Whose names stand on the map, largest first. */ parks: readonly Park[] = []; /** The same for whoever looks closer. */ houses: readonly Named[] = []; shops: readonly Named[] = [];
+  readonly chains: Chain[] = []; /** Whose names stand on the map, largest first. */ parks: readonly Park[] = []; /** Parts of the city where nothing is modelled, by name. */ hoods: AroundFile['hoods'] = []; /** The same for whoever looks closer. */ houses: readonly Named[] = []; shops: readonly Named[] = [];
 
   private vale: Vale | null = null;
   /** All at once this takes 20 ms on a computer. With `calm` it lets the page breathe in between. */
   /** The one that was built last, for whoever else needs a plan of the city. */ static made: CityMap | null = null;
-  static async build(data: HudMapData, calm = true): Promise<CityMap> {
-    const m = new CityMap(), rest = calm ? breather() : () => undefined, { streets: s, buildings: b } = data; let pause: Promise<void> | undefined;
+  static async build(data: HudMapData, calm = true, around: AroundFile | null = null): Promise<CityMap> {
+    const m = new CityMap(), rest = calm ? breather() : () => undefined, { streets: s, buildings: b } = data; let pause: Promise<void> | undefined; if (around) { m.surround(around); if ((pause = rest())) await pause; }
     for (const g of s.lake) { addPoly(m.lake, g); m.addShore(g.outer); const q = boxOf(g.outer); m.wet = [Math.min(m.wet[0], q[0]), Math.min(m.wet[1], q[1]), Math.max(m.wet[2], q[2]), Math.max(m.wet[3], q[3])]; }
     for (const g of s.pool) addPoly(m.pool, g); for (const g of s.boardwalk) addPoly(m.walk, g);
     for (const [list, k] of [[s.lot, G.yard], [s.yards?.lot, G.yard], [s.yards?.gravel, G.yard], [s.plaza, G.paved], [s.yards?.paved, G.paved], [s.grass, G.park], [s.yards?.grass, G.park], [s.sand, G.sand], [s.yards?.sand, G.sand]] as [Poly[] | undefined, number][]) for (const g of list ?? []) { if (g.outer.length < 6) continue; const q = boxOf(g.outer), c = m.over(q); addPoly((c.ground[k] ??= new Path2D()), g); grow(c, q); if ((pause = rest())) await pause; }
@@ -96,9 +99,22 @@ export class CityMap {
       addPoly((c.roof[k] ??= new Path2D()), r); const [dx, dz] = sweep((c.shade[k] ??= new Path2D()), r.outer, r.y1); grow(c, [q[0], q[1], q[2] + dx, q[3] + dz]); if ((pause = rest())) await pause;
     }
     for (const t of s.trees) { const c = m.at(t[0], t[1]), rad = Math.max(1.3, Math.min(4, t[3] * 0.8)), p = (c.trees ??= new Path2D()); p.moveTo(t[0] + rad, t[1]); p.arc(t[0], t[1], rad, 0, 6.2832); if ((pause = rest())) await pause; }
-    m.chains.push(...chains(s)); CityMap.made = m;
+    m.chains.push(...chains(s), ...m.beyond); CityMap.made = m;
     return m;
   }
+  /** The plan as long as there is nothing but the small file: streets, water and parks of the whole city, without houses. */
+  static outline(a: AroundFile): CityMap { const m = new CityMap(); m.surround(a); m.bare = true; for (const l of a.lake) { const r = corners(l, a.unit); addRing(m.lake, r); m.addShore(r); const q = boxOf(r); m.wet = [Math.min(m.wet[0], q[0]), Math.min(m.wet[1], q[1]), Math.max(m.wet[2], q[2]), Math.max(m.wet[3], q[3])]; } for (const l of a.inner) m.street(l, a, 'inner'); m.chains.push(...m.beyond); return m; }
+  private bare = false; /** There is something to draw outside of the modelled part. */ private wide = false; /** Streets out there that have a name. */ private readonly beyond: Chain[] = [];
+  private surround(a: AroundFile): void {
+    this.wide = true; this.hoods = a.hoods; for (const [list, k] of [[a.parks, F.park], [a.woods, F.wood], [a.water, F.water]] as const) for (const l of list) { const r = corners(l, a.unit), q = boxOf(r), c = this.over(q); addRing(((c.far ??= [])[k] ??= new Path2D()), r); grow(c, q); }
+    for (const l of a.rail) this.pieces(corners(l, a.unit), 'far', F.rail, 2); for (const l of a.roads) this.street(l, a, 'far'); this.beyond.sort((p, q) => q.rank - p.rank || q.length - p.length);
+  }
+  private street(l: readonly number[], a: AroundFile, to: 'far' | 'inner'): void {
+    const pts = corners(l, a.unit, 2), rank = l[0]!, name = a.names[l[1]! - 1]; this.pieces(pts, to, F.road + rank, FAR_WIDE[rank]!); if (!name || rank < 2 || rank > 3) return;
+    const p = Float32Array.from(pts), n = p.length / 2, at = new Float32Array(n), short = splitStreet(name); for (let k = 1; k < n; k++) at[k] = at[k - 1]! + Math.hypot(p[k * 2]! - p[k * 2 - 2]!, p[k * 2 + 1]! - p[k * 2 - 1]!); this.beyond.push({ name, text: (short.suffix ? `${short.name} ${short.suffix}` : short.name).toUpperCase(), rank, pts: p, at, length: at[n - 1]! });
+  }
+  /** A line goes into the squares it runs through, so that a street across the city is not painted for every tile. */
+  private pieces(p: readonly number[], to: 'far' | 'inner', k: number, wide: number): void { for (let i = 0; i + 3 < p.length;) { const c = this.at(p[i]!, p[i + 1]!), path = ((c[to] ??= [])[k] ??= new Path2D()), from = i; path.moveTo(p[i]!, p[i + 1]!); do { i += 2; path.lineTo(p[i]!, p[i + 1]!); } while (i + 3 < p.length && this.at(p[i]!, p[i + 1]!) === c); const q = boxOf(p.slice(from, i + 2)); grow(c, [q[0] - wide, q[1] - wide, q[2] + wide, q[3] + wide]); } }
 
   private at(x: number, z: number): Cell { const i = Math.max(0, Math.min(NX - 1, Math.floor((x - WORLD.minX) / CELL))), k = Math.max(0, Math.min(NZ - 1, Math.floor((z - WORLD.minZ) / CELL))); return this.cells[i + k * NX]!; }
   private over(q: Box): Cell { return this.at((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); }
@@ -119,7 +135,13 @@ export class CityMap {
     const seen = this.cells.filter((c) => c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0), fill = (color: string, of: (c: Cell) => Path2D | undefined) => { g.fillStyle = color; for (const c of seen) { const p = of(c); if (p) g.fill(p, 'evenodd'); } };
     /** As one shape, so that where two of them overlap it does not get darker. */ const together = (of: (c: Cell) => Path2D | undefined): Path2D | null => { let all: Path2D | null = null; for (const c of seen) { const p = of(c); if (p) (all ??= new Path2D()).addPath(p); } return all; };
     const v = this.vale, lines = (l: readonly Road[]): void => { for (const edge of [true, false]) for (const r of l) { g.strokeStyle = edge ? ink.deckEdge : r.rank > 1 ? ink.way : ink.deck; g.lineWidth = Math.max(r.width, (r.rank > 1 ? 2.2 : 1.4) * hair) + (edge ? 1.5 * hair : 0); g.stroke(r.path); } };
-    g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); if (v) { g.fillStyle = ink.park; g.fill(v.ground); g.globalAlpha = 0.5; g.fillStyle = ink.tree; g.fill(v.wood, 'evenodd'); g.globalAlpha = 1; } fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]);
+    if (this.wide) { // the part of the city where nobody can go: quieter, and below everything else
+      const [land, street, way, park, wood, water, rail] = ink.far, line = (of: 'far' | 'inner', k: number, color: string, wide: number, least: number): void => { g.strokeStyle = color; g.lineWidth = Math.max(wide, least * hair); for (const c of seen) { const p = c[of]?.[k]; if (p) g.stroke(p); } };
+      g.fillStyle = land; g.fillRect(x0, z0, w / s, h / s); fill(park, (c) => c.far?.[F.park]); fill(wood, (c) => c.far?.[F.wood]); const roads = (of: 'far' | 'inner', plain: string, main: string): void => { for (let k = 0; k < 4; k++) line(of, F.road + k, plain, FAR_WIDE[k]!, k > 1 ? 2.2 : k ? 1.1 : 0.7); line(of, F.road + 4, main, FAR_WIDE[4], 2.2); };
+      fill(water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, rail, 1.6, 0.7); roads('far', street, way);
+      g.fillStyle = ink.block; for (const q of PIECES) { if (q.minX > x1 || q.maxX < x0 || q.minZ > z1 || q.maxZ < z0) continue; if (!q.band) { g.fillRect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ); continue; } g.save(); g.beginPath(); g.rect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ); g.clip(); g.strokeStyle = ink.block; for (const { line: l, half } of q.band) { g.lineWidth = half * 2; g.beginPath(); g.moveTo(l[0]!, l[1]!); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i]!, l[i + 1]!); g.stroke(); } g.restore(); }
+      if (this.bare) { fill(ink.park, (c) => c.far?.[F.park]); fill(park, (c) => c.far?.[F.wood]); fill(ink.water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, ink.rail, 1.6, 0.7); roads('inner', ink.street, ink.way); }
+    } else { g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); } if (v) { g.fillStyle = ink.park; g.fill(v.ground); g.globalAlpha = 0.5; g.fillStyle = ink.tree; g.fill(v.wood, 'evenodd'); g.globalAlpha = 1; } fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]);
 
     const [a, b, c, d] = this.wet; if (a < x1 && c > x0 && b < z1 && d > z0) { // water with engraver's lines following the shore
       g.save(); g.clip(this.lake); g.fillStyle = ink.water; g.fillRect(x0, z0, w / s, h / s); const gap = Math.max(5, 4.2 / css), thin = Math.max(0.3, 0.6 / css);

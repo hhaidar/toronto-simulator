@@ -4,7 +4,7 @@
  * walked along; subway stairs, fenced sites and landmarks are walked around.
  */
 import { WORLD } from '../../src/shared/geo-ref.ts';
-import { beyond } from '../../src/shared/core.ts';
+import { BAND, beyond } from '../../src/shared/core.ts';
 import type { WalkEdge, WalkNode } from '../../src/shared/city-types.ts';
 import { isWaterfrontTrail, type Deck, type Ground } from './streets-ground.ts';
 import { REACH, type Network } from './streets-graph.ts';
@@ -62,10 +62,11 @@ export function walkNetwork(o: Osm, net: Network, g: Ground, dk: Deck[], lanes: 
   const loops = toPolys(offset(region, -2, 'round', 0.1), 6);
   const edgeOfMap = (x: number, z: number) => beyond(x, z) > REACH - 3;
   const kerb = new Field(region), lawnF = new Field(g.grass);
-  /** The first strip of paving between kerb and wall that is wide enough to walk on: [from, to]. Lawns may start or end it. */
+  /** The first strip of paving between kerb and wall that is wide enough to walk on: [from, to]. Lawns may start or end it, and out in the suburbs the first one is wide. */
+  const WIDE = BAND ? 12 : 7, LATE = BAND ? 9.5 : 4;
   const paved = (x: number, z: number, nx: number, nz: number, room: number): [number, number] => {
     let from = -1; const S = 0.2;
-    for (let t = 0.1; t < room + S && (from >= 0 || t < 4); t += S) { const ok = t < room && !lawnF.inside(x + nx * t, z + nz * t); if (ok) { if (from < 0) from = t < 0.35 ? 0 : t; } else if (from >= 0) { if (t - from >= (from ? 1.4 : 0.9)) return [from, Math.min(t, room)]; from = -1; } }
+    for (let t = 0.1; t < room + S && (from >= 0 || t < LATE); t += S) { const ok = t < room && !lawnF.inside(x + nx * t, z + nz * t); if (ok) { if (from < 0) from = t < 0.35 ? 0 : t; } else if (from >= 0) { if (t - from >= (from ? 1.4 : 0.9)) return [from, Math.min(t, room)]; from = -1; } }
     return [0, room];
   };
   for (const poly of loops) for (const ring of [poly.outer, ...(poly.holes ?? [])]) {
@@ -77,9 +78,9 @@ export function walkNetwork(o: Osm, net: Network, g: Ground, dk: Deck[], lanes: 
       if (good && k.d < 6) {
         const nx = (x - k.x) / (k.d || 1), nz = (z - k.z) / (k.d || 1);
         // room between the kerb and the first wall
-        let room = 7;
+        let room = WIDE;
         for (const t of [0.15, 0.6]) if (solid.inside(k.x + nx * t, k.z + nz * t)) room = 0;
-        if (room) { const hit = solid.ray(k.x + nx * 0.1, k.z + nz * 0.1, nx, nz, 7); if (hit < 7) room = hit; }
+        if (room) { const hit = solid.ray(k.x + nx * 0.1, k.z + nz * 0.1, nx, nz, WIDE); if (hit < WIDE) room = hit; }
         if (room < 1.1) good = false;
         else {
           const [t0, t1] = paved(k.x, k.z, nx, nz, room), len = t1 - t0, d = t0 + (len > 4.6 ? 2.1 : clamp(len * (t0 ? 0.5 : 0.46), 0.55, 2.1));
@@ -149,7 +150,7 @@ export function walkNetwork(o: Osm, net: Network, g: Ground, dk: Deck[], lanes: 
   const mesh = new Field(diff(inter(g.plaza, freeSet), offset(obstacles, 1.2)));
   for (const p of toPolys(g.plaza, 500)) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.outer.length; i += 2) { x0 = Math.min(x0, p.outer[i]!); x1 = Math.max(x1, p.outer[i]!); z0 = Math.min(z0, p.outer[i + 1]!); z1 = Math.max(z1, p.outer[i + 1]!); }
-    const here = new Field(polysToSet([p])), ids: { id: number; x: number; z: number }[] = [], S = 13;
+    const here = new Field(polysToSet([p])), ids: { id: number; x: number; z: number }[] = [], S = BAND ? 8 : 13;
     for (let i = 0, x = x0 + 4; x < x1; x += S, i++) for (let z = z0 + 4 + (i & 1) * S * 0.5; z < z1; z += S) if (here.inside(x, z) && mesh.inside(x, z) && mesh.near(x, z, 1.5).d > 1.4) { const jx = x + Math.sin(x * 12.9 + z * 78.2) * 2.2, jz = z + Math.sin(x * 39.3 + z * 11.1) * 2.2; const ok = mesh.inside(jx, jz); ids.push({ id: G.add(ok ? jx : x, ok ? jz : z), x: ok ? jx : x, z: ok ? jz : z }); }
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = ids[i]!, b = ids[j]!, d = Math.hypot(a.x - b.x, a.z - b.z); if (d < S * 1.32 && !mesh.crosses(a.x, a.z, b.x, b.z)) G.link(a.id, b.id, 2, 4); }
     for (const a of ids) { const n = G.attach(a.x, a.z, 9, [0], (px, pz) => !free.crosses(a.x, a.z, px, pz)); if (n >= 0) G.link(a.id, n, 2, 3); }
@@ -221,10 +222,11 @@ function connect(G: Graph, free: Field, roadF: Field, solid: Field): { n: N[]; e
     for (const [c, list] of best) { list.sort((p, q) => p.d - q.d); let n = 0; for (const l of list.slice(0, 60)) { if (los(G.n[l.a]!, G.n[l.b]!)) { G.link(l.a, l.b, 2, 2); joined++; if (++n >= 2) break; } } done.add(c); }
     if (!joined) break;
   }
-  const { id, size } = comp(), main = size.indexOf(Math.max(...size));
+  // a map that is a band along a valley has neighbourhoods with nothing but expressways between them: each keeps its own paths, or nobody would be on foot there
+  const { id, size } = comp(), main = size.indexOf(Math.max(...size)), metres = size.map(() => 0); for (const q of G.e) if (!q.dead) metres[id[q.a]!]! += Math.hypot(G.n[q.a]!.x - G.n[q.b]!.x, G.n[q.a]!.z - G.n[q.b]!.z); const kept = (c: number): boolean => c === main || (BAND && metres[c]! > 120);
   const map = new Map<number, number>(), n: N[] = [], e: E[] = [];
   const at = (v: number) => { let k = map.get(v); if (k === undefined) { k = n.length; n.push(G.n[v]!); map.set(v, k); } return k; };
-  for (const q of G.e) if (!q.dead && id[q.a] === main) e.push({ ...q, a: at(q.a), b: at(q.b) });
+  for (const q of G.e) if (!q.dead && kept(id[q.a]!)) e.push({ ...q, a: at(q.a), b: at(q.b) });
   return { n, e };
 }
 
