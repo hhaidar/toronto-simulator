@@ -71,6 +71,8 @@ export class Metro {
     const { app, camera, w } = this.to, r = this.renderer; if (this.digging) return this.digging; this.draw = new MetroDraw(app.graphicsDevice, r, w); this.line = new MetroLine(this.draw, this.file, this.trains); const st = new MetroStations(this); this.stations = st; this.folk = new MetroFolk(this.file, this.trains, (i) => st.perches(i), (i) => st.ways(i), (i) => st.stays(i));
     return (this.digging = Promise.all([r.descend(), layerAhead(app, camera, r.deep, 'GBuffer')]).then(() => { this.open = true; this.warm = new Warm(app, r.gLayer, r.deep, () => r.metro.state === 2); }));
   }
+  /** Whoever begins near stairs that lead down has it made while the rest of the city is still being put together. */
+  ahead(x: number, z: number): void { if (this.doors.some((q) => Math.hypot(q.x - x, q.z - z) < WAKE)) void this.dig(); }
   /** Keeps the street ready to be seen again. */ warm: Warm | null = null;
   /** Somebody is below the street. */ under = false; /** They can see into it, and it is not there yet. */ get busy(): boolean { return this.digging !== null && !this.open; }
 
