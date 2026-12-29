@@ -98,8 +98,8 @@ export class Shell {
   /** Point of the upper surfaces at plan position (x, z). */
   over(x: number, z: number): Hit {
     const y = this.d.top(Math.abs(x), z);
-    // under the lip of a boot lid the usual start would be behind the car, and the bumper be taken for the lid
-    if (this.d.lip && z > this.zm && this.F(x, y - 0.35, z) > 0 && this.F(x, y - 0.06, z) < 0) return this.done(this.cast([x, y - 0.06, z], [0, 1, 0], 0.16));
+    // under the lip of a boot lid or a roof the usual start would be behind the car or below the overhang, and what is down there be taken for the lid
+    if (this.d.lip && z > this.zm && this.F(x, y - 0.06, z) < 0) return this.done(this.cast([x, y - 0.06, z], [0, 1, 0], 0.16));
     return this.done(this.cast([x, y - 0.35, z], [0, 1, 0], 0.45));
   }
   /** Mesh seam where side turns into top: the 45° point of the section at u. */
