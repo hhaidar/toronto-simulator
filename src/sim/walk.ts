@@ -18,6 +18,7 @@ import { CLUTTER } from '../models/landmarks/square-seats.ts';
 import { GATE_IRON } from '../shared/cow-gates.ts';
 import { north, northern } from '../shared/northern.ts';
 import { DOWNTOWN, downtown } from '../shared/sheets.ts';
+import { southing } from '../shared/southing.ts';
 import { V_DX, V_DZ, VALLEY } from '../shared/valley.ts';
 
 export const SIDEWALK = 0, CROSSING = 1, PATH = 2;
@@ -158,13 +159,13 @@ export class Walk {
     if (solid.length) for (let i = 0; i < m; i++) if (this.kind[i] !== CROSSING && !this.shut[i]) this.trim(i);
 
     for (let i = 0; i < m; i++) {
-      const a = this.A[i]!, b = this.B[i]!, k = this.kind[i]!, ux = this.ux[i]!, uz = this.uz[i]!, mx = (this.X[a]! + this.X[b]!) / 2, mz = (this.Z[a]! + this.Z[b]!) / 2;
+      const a = this.A[i]!, b = this.B[i]!, k = this.kind[i]!, ux = this.ux[i]!, uz = this.uz[i]!, mx = (this.X[a]! + this.X[b]!) / 2, mz = (this.Z[a]! + this.Z[b]!) / 2, low = southing(mx, mz);
       // how busy, and when
       let d = 0.012, p: number = PULL.Leisure; const place = PLACES.find((q) => (q[0] - mx) ** 2 + (q[1] - mz) ** 2 < q[2] * q[2]);
-      if (k === PATH) { if (place) { d = place[3]; p = place[4]; } else if (mz > 620) d = 0.045; }
+      if (k === PATH) { if (place) { d = place[3]; p = place[4]; } else if (low > 620) d = 0.045; }
       else { const e = street(mx, mz, ux, uz); if (e >= 0) { const r = rule[e]; if (r) { d = r[1] * (DOWNTOWN && r[3] ? r[3](mx, mz) : 1); p = r[2] === PULL.Office && stage(s.edges[e]!.name ?? '', mx) ? PULL.Stage : r[2]; } else { d = BY_CLASS[s.edges[e]!.cls]!; p = s.edges[e]!.cls === 'residential' || s.edges[e]!.cls === 'service' ? PULL.Home : PULL.Office; } } if (place && place[3] > d) { d = place[3]; p = place[4]; } }
       if (k === CROSSING || this.shut[i]) d = 0;
-      this.dens[i] = d; this.pull[i] = p; this.green[i] = (k === PATH && mz > 560) || (k !== CROSSING && mz > 690) ? 1 : 0;
+      this.dens[i] = d; this.pull[i] = p; this.green[i] = (k === PATH && low > 560) || (k !== CROSSING && low > 690) ? 1 : 0;
       // runners like the lake and the parks, and on the way there they keep to the quieter streets
       this.run[i] = d <= 0 ? 0 : this.green[i] ? 0.0065 : k === PATH ? (p === PULL.Leisure ? 0.003 : 0) : d < 0.015 ? 0 : d < 0.15 ? 0.0016 : 0.001;
     }

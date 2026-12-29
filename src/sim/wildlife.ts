@@ -8,6 +8,9 @@
 import { atOnce } from '../shared/breathe.ts';
 import { CURB_H, LAKE_Y, WORLD } from '../shared/geo-ref.ts';
 import { landAt } from '../shared/land.ts';
+import { beyond } from '../shared/core.ts';
+import { southing } from '../shared/southing.ts';
+import { inValley } from '../shared/valley.ts';
 import type { BuildingsFile, StreetsFile } from '../shared/city-types.ts';
 import { BEAST, DOES, DOG_MAX, KINDS, WILD_MAX, makeState } from './beasts.ts';
 import type { Ctx } from './ctx.ts';
@@ -99,7 +102,7 @@ export class Wildlife {
     /** A few open spots inside a polygon. */
     const spots = (ring: readonly number[], n: number, r: number, f: (x: number, z: number) => void) => { const [a, b, c, d] = boundsOf(ring); let got = 0; for (let i = 0; i < n * 14 && got < n; i++) { const x = R.range(a, c), z = R.range(b, d); if (inside(ring, x, z) && open(x, z, r) > 0.7) { f(x, z); got++; } } };
     // pigeons: where the map has them, at food carts, on squares, at streetcar stops
-    for (const [id, x, z, yaw] of s.furniture) if (id === 'food_truck') add(B.Pigeon, x - Math.sin(yaw) * 5, z - Math.cos(yaw) * 5, 3.5, some(6, 13), 24); /* on the pavement before the window */ else if (id === 'pigeon' || id === 'hotdog_cart') add(B.Pigeon, x, z, 4.5, some(6, 13), 24); else if (id === 'gull' && z < 640) add(B.Gull, x, z, 6, some(2, 4), 40);
+    for (const [id, x, z, yaw] of s.furniture) if (id === 'food_truck') add(B.Pigeon, x - Math.sin(yaw) * 5, z - Math.cos(yaw) * 5, 3.5, some(6, 13), 24); /* on the pavement before the window */ else if (id === 'pigeon' || id === 'hotdog_cart') add(B.Pigeon, x, z, 4.5, some(6, 13), 24); else if (id === 'gull' && southing(x, z) < 640) add(B.Gull, x, z, 6, some(2, 4), 40);
     yield; for (const p of s.plaza) { yield; const a = area(p.outer); if (a > 260) spots(p.outer, Math.min(5, Math.ceil(a / 1800)), 5, (x, z) => add(B.Pigeon, x, z, 5, some(5, 14), 34)); }
     for (const [id, x, z] of s.furniture) if (id === 'transit_shelter' && hash2(Math.round(x), Math.round(z)) < 0.4 && open(x, z, 4) > 0.45) add(B.Pigeon, x, z, 3.5, some(3, 7), 60);
     // sparrows: crumbs under patio tables, and hedges in parks
@@ -112,9 +115,9 @@ export class Wildlife {
       for (let k = 0, n = Math.min(14, Math.ceil(Math.min(a / 420, mine.length / 2.2))); k < n; k++) { const t = mine[R.int(mine.length)]!, x = this.treeX[t]!, z = this.treeZ[t]!, near = mine.filter((i) => hypot(this.treeX[i]! - x, this.treeZ[i]! - z) < 26).sort((u, v) => hypot(this.treeX[u]! - x, this.treeZ[u]! - z) - hypot(this.treeX[v]! - x, this.treeZ[v]! - z)).slice(0, TREES); add(B.Squirrel, x, z, 9, R.next() < 0.3 ? 2 : 1, 13, { trees: near }); }
     }
     // the lake: geese and gulls on the lawns, ducks, geese and swans along the quays
-    for (const p of s.grass) { yield; const a = area(p.outer), [, z0] = boundsOf(p.outer); if (a > 500 && z0 > 640) spots(p.outer, Math.min(4, Math.ceil(a / 2600)), 6, (x, z) => { add(B.Goose, x, z, 9, some(5, 13), 60); if (R.next() < 0.5) add(B.Gull, x + 8, z + 5, 7, some(2, 5), 60); }); }
-    for (const [id, x, z] of s.furniture) if (id === 'gull' && z >= 640) add(B.Gull, x, z, 6, some(2, 5), 34);
-    const shore: [number, number][] = []; for (const p of s.lake) for (const ring of [p.outer, ...(p.holes ?? [])]) for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length, ax = ring[i]!, az = ring[i + 1]!, dx = ring[j]! - ax, dz = ring[j + 1]! - az, L = hypot(dx, dz); if (L < 3 || L > 900) continue; for (let q = 6; q < L; q += 14) for (const side of [-1, 1]) { const x = ax + (dx * q) / L + ((-dz * side) / L) * 7, z = az + (dz * q) / L + ((dx * side) / L) * 7; if (x > WORLD.minX + 20 && x < WORLD.maxX - 20 && z > 560 && z < WORLD.maxZ - 30 && this.water.at(x, z) && this.dry(x - ((-dz * side) / L) * 9, z - ((dx * side) / L) * 9)) shore.push([x, z]); } }
+    for (const p of s.grass) { yield; const a = area(p.outer), [x0, z0] = boundsOf(p.outer); if (a > 500 && southing(x0, z0) > 640) spots(p.outer, Math.min(4, Math.ceil(a / 2600)), 6, (x, z) => { add(B.Goose, x, z, 9, some(5, 13), 60); if (R.next() < 0.5) add(B.Gull, x + 8, z + 5, 7, some(2, 5), 60); }); }
+    for (const [id, x, z] of s.furniture) if (id === 'gull' && southing(x, z) >= 640) add(B.Gull, x, z, 6, some(2, 5), 34);
+    const shore: [number, number][] = []; for (const p of s.lake) for (const ring of [p.outer, ...(p.holes ?? [])]) for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length, ax = ring[i]!, az = ring[i + 1]!, dx = ring[j]! - ax, dz = ring[j + 1]! - az, L = hypot(dx, dz); if (L < 3 || L > 900) continue; for (let q = 6; q < L; q += 14) for (const side of [-1, 1]) { const x = ax + (dx * q) / L + ((-dz * side) / L) * 7, z = az + (dz * q) / L + ((dx * side) / L) * 7; if (x > WORLD.minX + 20 && x < WORLD.maxX - 20 && southing(x, z) > 560 && z < WORLD.maxZ - 30 && (!inValley(x, z) || beyond(x, z) < -20) && this.water.at(x, z) && this.dry(x - ((-dz * side) / L) * 9, z - ((dx * side) / L) * 9)) shore.push([x, z]); } }
     for (let i = shore.length - 1; i > 0; i--) { const j = R.int(i + 1), a = shore[i]!; shore[i] = shore[j]!; shore[j] = a; }
     yield; for (const [x, z] of shore) add(B.Swan, x, z, 9, 2, 330, { water: true }); for (const [x, z] of shore) add(B.Mallard, x, z, 7, some(1, 3) * 2, 62, { water: true }); yield; for (const [x, z] of shore) add(B.Goose, x, z, 9, some(3, 7), 210, { water: true });
     yield; for (const [x, z] of shore) if (R.next() < 0.5) add(B.Gull, x, z, 16, some(2, 4), 150, { air: true });

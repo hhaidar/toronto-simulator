@@ -1,9 +1,10 @@
 /**
  * bun tools/sheets/check.ts [--data]     does another sheet of the map stay free of what belongs to downtown? Without a page, a second or two; exits with 1 if not.
- * Many tables hold places written by hand in metres of downtown. On another sheet the same x and z are somewhere else, so each of them goes through downtown( ) or DOWNTOWN (src/shared/sheets.ts). Three looks:
+ * Many tables hold places written by hand in metres of downtown. On another sheet the same x and z are somewhere else, so each of them goes through downtown( ) or DOWNTOWN (src/shared/sheets.ts). Four looks:
  *  1. in the source: every table of places at the top of a file is guarded, or its file is listed in FREE with the reason. A guard that gets lost in a merge, and a new table without one, are both found here.
  *  2. in the program: the tables that can be loaded are full on downtown and empty on the other sheet.
- *  3. with --data: nothing in the baked files of the sheets stands on the very spot, to the centimetre, of an entry of one of these tables.
+ *  3. rules that compare a coordinate with so many metres ("paths are busy where z > 620"): they were written for one map and hold on no other, so the same line asks for the sheet or for southing( ) (src/shared/southing.ts), or the file is listed in RULES.
+ *  4. with --data: nothing in the baked files of the sheets stands on the very spot, to the centimetre, of an entry of one of these tables.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,7 +33,7 @@ tools/data/fences.ts OWN|tools/data/flags.ts ROOFS|tools/data/gone.ts GONE|tools
 const LINES: [string, string, number?][] = [
   // the shaders: DOWNTOWN stands in the chunk `common`
   ['src/render/common.ts', 'const DOWNTOWN: bool = ${DOWNTOWN}'], ['src/render/chunks.ts', "registerChunk('common', COMMON)"], ['src/render/fx/index.ts', '${COMMON}'], ['src/render/wgsl/road.wgsl', '{ return DOWNTOWN && p.x', 2], ['src/render/wgsl/road.wgsl', 'if (!DOWNTOWN || p.y < 700.0'], ['src/render/wgsl/sunshadow.wgsl', 'DOWNTOWN && all(abs(p'], ['src/render/wgsl/soot.wgsl', 'if (!DOWNTOWN) { return 1.0; }'], ['src/render/wgsl/common.wgsl', 'if (!DOWNTOWN) { return vec2f(1.0, 0.0); }'], ['src/render/wgsl/ground.wgsl', 'if (!DOWNTOWN || (k != K_BALLAST'], ['src/world/grime-places.ts', 'DOWNTOWN && x > -330'],
-  ['src/sim/greathall.ts', 'if (!DOWNTOWN) return Infinity;'], ['src/sim/purpose.ts', 'DOWNTOWN && x < -250'], ['src/sim/walk.ts', 'DOWNTOWN && r[3]'], ['src/world/ground.ts', 'if (!DOWNTOWN || z < -1460) return [h < 0.5'], ['src/render/water/index.ts', 'if (DOWNTOWN) return z > 520'], ['src/render/water/land.ts', 'if (DOWNTOWN) { this.boats = '], ['src/shared/stands.ts', 'DOWNTOWN && ((x > -1000'],
+  ['src/sim/greathall.ts', 'if (!DOWNTOWN) return Infinity;'], ['src/sim/purpose.ts', 'DOWNTOWN && x < -250'], ['src/sim/walk.ts', 'DOWNTOWN && r[3]'], ['src/world/ground.ts', 'if (!DOWNTOWN || z < -1460) return [h < 0.5'], ['src/render/water/index.ts', 'if (DOWNTOWN && !(VALLEY && x > EAST_X)) return false;'], ['src/render/water/land.ts', 'if (DOWNTOWN) { this.boats = '], ['src/shared/stands.ts', 'DOWNTOWN && ((x > -1000'],
   ['tools/data/streets-place.ts', '(DOWNTOWN && z > 700)'], ['tools/data/extras/places.ts', 'square = DOWNTOWN && x > -92'], ['tools/data/buildings-style.ts', 'if (NORTHERN && (!DOWNTOWN || z < -1460)) return zoneNorth('],
   ['src/world/bentway.ts', 'if (!DOWNTOWN || cam.y < 0) return n;'], ['src/world/ground.ts', 'if (DOWNTOWN) bentway();'], ['src/world/planting.ts', 'if (DOWNTOWN) { for (const p of [...ROW1'], ['src/workers/extras.ts', 'if (DOWNTOWN) for (const [id, x, y, z, yaw] of WINTER)'], ['src/sim/posts.ts', 'if (DOWNTOWN) for (const [x, z, yaw, bench] of PERCHES)'],
   ['src/world/shirtless.ts', 'DOWNTOWN && lakeside('], ['src/render/water/works.ts', 'this.flights = DOWNTOWN ? new Flights('], ['src/render/water/works.ts', 'if (DOWNTOWN) landmarks('], ['tools/data/ways.ts', 'DOWNTOWN && z > 100'], ['tools/data/harbour.ts', 'DOWNTOWN ? bySurvey() : byMap()'], ['src/render/water/works.ts', 'if (DOWNTOWN) add(', 2],
@@ -78,6 +79,14 @@ for (const [file, ...names] of GUARDED) for (const name of names) { n++; const t
 function local(file: string, name: string): Table | undefined { const s = bare(readFileSync(join(ROOT, file!), 'utf8')), m = new RegExp(`\\b${name}\\b[^=\\n]*= ([^\\n]{0,70})`).exec(s); return m ? { file, name, guarded: /\b(downtown|DOWNTOWN)\b/.test(m[1]!), spots: [] } : undefined; }
 for (const [file, line, times = 1] of LINES) { const s = readFileSync(join(ROOT, file), 'utf8'), c = s.split(line).length - 1; if (c < times) wrong.push(`${file}: "${line}" stands there ${c} times instead of ${times}`); }
 for (const t of all) if (t.spots.length && !t.guarded && !free(t.file) && !GUARDED.some(([f, ...l]) => f === t.file && l.includes(t.name))) wrong.push(`${t.file}: ${t.name} looks like a table of places (${t.spots.slice(0, 2).map((q) => q.join(', ')).join(' · ')}) without a guard: downtown( ), or its file into FREE with the reason`);
+
+/** How many lines of a file compare a coordinate with a number of metres without asking for the sheet, and why they may. */
+const RULES: Record<string, [lines: number, why: string]> = {
+  'src/shared/masts.ts': [1, 'the poles along the parkway, asked for in metres of the valley'], 'src/shared/rail-bends.ts': [1, 'the railway through downtown, behind LAND_FINE'], 'src/shared/the-pint.ts': [1, 'in its own yard'], 'src/sim/demand.ts': [2, 'streets by name'], 'src/sim/rail-lines.ts': [1, 'the line through Union Station, by name'],
+  'src/sim/walk.ts': [8, 'streets by name'], 'src/ui/labels.ts': [1, 'pixels of the screen'],
+};
+const rules = new Map<string, number[]>(); for (const f of files('src')) { if (free(f) || f.includes('/dev/') || /^src\/models\//.test(f) || f === 'src/sim/fairdays.ts') continue; bare(readFileSync(join(ROOT, f), 'utf8')).split('\n').forEach((l, i) => { if (/(?<![\w.*] ?)(?:\w+\.)?[mcp]?[xz][01]?\s*[<>]=?\s*(?!127\b)-?\d{3,}(?!\s*\*)/.test(l.replace(/[xz] ?\* ?[xz] [<>]=? ?\d+/g, '')) && !/\b(DOWNTOWN|VALLEY|southing|NORTHERN|onSheet|inValley)\b/.test(l)) { const q = rules.get(f); if (q) q.push(i + 1); else rules.set(f, [i + 1]); } }); }
+for (const [f, l] of rules) if (l.length !== (RULES[f]?.[0] ?? 0)) wrong.push(`${f}: lines ${l.join(', ')} compare a place with a number of metres, on every sheet: ask for the sheet or for southing( ), or add the file to RULES with the reason`);
 
 /** Shaders: a place in metres of downtown, in a function that does not ask for DOWNTOWN. Not these: */
 const CALM: Record<string, string> = { stationSurf: 'only for stationSquare', groundSurf: 'paving 6, which ground.ts gives downtown only', bentwaySurf: 'as above, paving 7 to 11' };

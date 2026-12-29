@@ -13,7 +13,7 @@ import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
 import { bedAt } from '../../shared/rail.ts';
-import { DOWNTOWN } from '../../shared/sheets.ts';
+import { DOWNTOWN, EAST_X } from '../../shared/sheets.ts';
 import type { StreetsFile } from '../../shared/city-types.ts';
 import type { Renderer } from '../renderer.ts';
 import { soon } from '../ahead.ts';
@@ -117,13 +117,13 @@ export class Lake {
   /** Metres from a point to the water's edge, negative on land. Known near the modelled city only. */
   distanceToWater(x: number, z: number): number { return toWater(this.near, x, z); }
 
-  /** From the street water shows up to this many metres away: farther off houses hide it. Downtown it lies in the south only, on other sheets it may be a brook in some corner. */
+  /** From the street water shows up to this many metres away: farther off houses hide it. Downtown it lies in the south only, on other sheets it may be a brook in some corner; the lower Don reaches the harbour well north of that line. */
   private byWater(x: number, z: number): boolean {
-    if (DOWNTOWN) return z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
+    if (DOWNTOWN && (z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120)) return true; if (DOWNTOWN && !(VALLEY && x > EAST_X)) return false; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
   }
 
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }): void {
-    const seen = DOWNTOWN ? lakeSeen(cam) : cam.y > 12 || this.byWater(cam.x, cam.z); this.mesh.visible = seen; this.light.enabled = seen || poolsSeen(this.pools, cam); if (seen) soon('Lake'); if (this.light.enabled) soon('WaterLight');
+    const seen = cam.y > 12 || this.byWater(cam.x, cam.z); this.mesh.visible = seen; this.light.enabled = seen || poolsSeen(this.pools, cam); if (seen) soon('Lake'); if (this.light.enabled) soon('WaterLight');
     const s = this.sea; s.update(env.time, dt, env.wind * (1 - 0.5 * env.night), env.windDir); // the air over a harbour calms down at night
     const wx = Math.cos(env.windDir), wz = Math.sin(env.windDir); this.gx += wx * env.wind * 0.55 * dt; this.gz += wz * env.wind * 0.55 * dt; s.drift[0] = (this.gx * 0.25) % 23600; s.drift[1] = (this.gz * 0.25) % 23600;
     this.land.update(env, dt, cam, seen);
