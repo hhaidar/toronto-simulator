@@ -102,16 +102,16 @@ const allRound = (b: BuildingRec): BuildingRec => ({ ...b, frontage: Array.from(
 /** With walls that end at the eaves of a pitched roof, or as a flat one that could not get such a roof. */
 const upTo = (b: BuildingRec, eave: number): BuildingRec => (eave === eave ? { ...b, y1: eave } : b.roof ? { ...b, roof: RoofKind.Flat } : b);
 
-/** The buildings and shops of a city that another thread has built from the same file; `extra` as there. */
-export function sameCity(file: BuildingsFile, { kept, eaves, shops }: CityRoll, extra: readonly BuildingRec[]): Pick<CityData, 'buildings' | 'shops'> {
-  const src = file.buildings, buildings = [...Array.from(kept, (i) => src[i]!), ...extra].map((b, i) => upTo(lobbyAllRound(b) ? allRound(b) : b, eaves[i]!));
+/** The buildings and shops of a city that another thread has built from the same file; `extra` as there. `first`: BuildingsFile.first of that city. */
+export function sameCity(file: BuildingsFile, { kept, eaves, shops }: CityRoll, extra: readonly BuildingRec[], first = file.first): Pick<CityData, 'buildings' | 'shops'> {
+  const src = file.buildings, own = Array.from(kept, (i) => src[i]!), after = first === undefined ? -1 : kept.findIndex((i) => i >= first), cut = after < 0 ? own.length : after, buildings = [...own.slice(0, cut), ...extra, ...own.slice(cut)].map((b, i) => upTo(lobbyAllRound(b) ? allRound(b) : b, eaves[i]!));
   return { buildings, shops: Array.from(shops, (i) => ({ s: file.shops[i]!, i, b: src[file.shops[i]!.b]! })) };
 }
 
 export function buildCity(file: BuildingsFile, prims: PrimList, opts: { skip?: (b: BuildingRec, i: number) => boolean; extra?: BuildingRec[]; /** drawn, but too far away for rays, shadows and collisions */ far?: BuildingRec[]; /** start from this height field (ground, decks) */ height?: Float32Array } = {}): CityData {
-  const src = file.buildings, list: BuildingRec[] = [], kept: number[] = [], remap = new Int32Array(src.length).fill(-1);
-  src.forEach((b, i) => { if (!opts.skip?.(b, i)) { remap[i] = list.length; list.push(b); kept.push(i); } });
-  if (opts.extra) list.push(...opts.extra); const near = list.length; if (opts.far) list.push(...opts.far);
+  const src = file.buildings, list: BuildingRec[] = [], kept: number[] = [], remap = new Int32Array(src.length).fill(-1), first = file.first ?? src.length;
+  src.forEach((b, i) => { if (i === first && opts.extra) list.push(...opts.extra); if (!opts.skip?.(b, i)) { remap[i] = list.length; list.push(b); kept.push(i); } });
+  if (first >= src.length && opts.extra) list.push(...opts.extra); const near = list.length; if (opts.far) list.push(...opts.far);
   list.forEach((b, i) => { if (lobbyAllRound(b)) list[i] = allRound(b); });
   const roofs = list.map((b, i) => { const p = pitchedRoof(b); list[i] = upTo(b, p ? p.eave : NaN); return p; });
 

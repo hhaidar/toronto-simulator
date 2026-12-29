@@ -41,7 +41,7 @@ export function chunksOf(parts: readonly CityMesh[][], from: readonly From[]): C
 }
 /** Walls and houses in one list. `file`: that of the whole map, in which those of the second part come after all of the first (`seam`). */
 export function cityOf(file: BuildingsFile, { cities, extra, from }: Site): Omit<CityData, 'height' | 'roll'> & { height: Float32Array } {
-  const own = cities.map((c, k) => { const b = k ? file.seam!.buildings : 0, s = k ? file.seam!.shops : 0, { kept, eaves, shops } = c.roll; if (b) for (let i = 0; i < kept.length; i++) kept[i] = kept[i]! + b; if (s) for (let i = 0; i < shops.length; i++) shops[i] = shops[i]! + s; return sameCity(file, { ...c.roll, kept, eaves, shops }, extra[k]!); });
+  const own = cities.map((c, k) => { const b = k ? file.seam!.buildings : 0, s = k ? file.seam!.shops : 0, { kept, eaves, shops } = c.roll; if (b) for (let i = 0; i < kept.length; i++) kept[i] = kept[i]! + b; if (s) for (let i = 0; i < shops.length; i++) shops[i] = shops[i]! + s; return sameCity(file, { ...c.roll, kept, eaves, shops }, extra[k]!, k ? undefined : file.first); });
   const lobbies = cities.flatMap((c, k) => c.lobbies.map((l, i) => ({ ...l, b: own[k]!.buildings[c.roll.lobbies[i]!]! })));
   if (cities.length === 1) { const { lobbies: _l, roll: _r, ...walls } = cities[0]!; return { ...walls, ...own[0]!, lobbies, height: EMPTY }; }
   const bytes = (f: 'walls' | 'bldg'): ArrayBuffer => { const out = new Uint8Array(cities.reduce((n, c) => n + c[f].byteLength, 0)); let o = 0; for (const c of cities) { out.set(new Uint8Array(c[f]), o); o += c[f].byteLength; } return out.buffer; }, walls = bytes('walls'), u = new Uint32Array(walls);

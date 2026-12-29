@@ -86,6 +86,8 @@ export interface ShopRec {
   kind: ShopKind;
   /** Building index and outer-edge index the shopfront sits on. */
   b: number; e: number;
+  /** Number of that building in the list of its own part, if it is counted on (shared/joined.ts): the look of a shop is drawn by lot from it. */
+  own?: number;
   /** Extent along that edge in metres from its first vertex. */
   u0: number; u1: number;
   /** True when this is a real, mapped business; false for filler units. */
@@ -100,6 +102,7 @@ export interface BuildingsFile {
   buildings: BuildingRec[];
   shops: ShopRec[];
   /** On a map that is put together from two (joined.ts): how many of each belong to the first of them. */ seam?: { buildings: number; shops: number };
+  /** How many of the houses are counted before those that landmarks bring along; the rest comes after them (tools/sheets/join.ts). Left out = all. */ first?: number;
 }
 
 export type RoadClass = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'residential' | 'service' | 'pedestrian';

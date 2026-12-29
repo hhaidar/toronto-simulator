@@ -13,9 +13,12 @@ import type { BuildingsFile, MarkingRec, Poly, RoadEdge, StreetsFile } from '../
 import type { ParkingFile } from '../../src/shared/parking-types.ts';
 import type { PatiosFile } from '../../src/shared/patios-types.ts';
 import { SHEETS } from '../../src/shared/sheets.ts';
+import { LANDMARKS } from '../../src/models/landmarks/index.ts';
+import { ringArea } from '../../src/models/landmarks/kit.ts';
 import { END, type ExtrasFile, lampsKey } from '../../src/world/extras-types.ts';
 import type { HomesFile } from '../../src/world/homes-types.ts';
 import type { RoadSignsFile } from '../../src/world/roadsigns-types.ts';
+import { insideAny } from '../../src/world/rings.ts';
 import { Part, shopStamp, type SignsFile } from '../../src/world/signs.ts';
 import { dropSmall, inter, polysToSet, r2, rect, toPolys, union } from '../data/streets-geom.ts';
 
@@ -107,16 +110,36 @@ await put('streets.json', streets);
 
 // ---------------------------------------------------------------------------------------------------------- houses, shops and their signs
 const [bs, bn] = await both<BuildingsFile>('buildings.json'), B = [bs, bn] as const, houseOf = B.map((f) => new Int32Array(f.buildings.length).fill(-1)) as [Int32Array, Int32Array], buildings: BuildingsFile['buildings'] = [];
-// the parts of one house stay together: the place of all of them decides
-const homeZ = B.map((f) => { const m = new Map<string, number[]>(); for (const b of f.buildings) { const k = b.osm ?? ''; if (k) (m.get(k) ?? m.set(k, []).get(k)!).push(...b.outer.filter((_, i) => i & 1)); } return new Map([...m].map(([k, z]) => [k, (Math.min(...z) + Math.max(...z)) / 2])); }), zOf = (h: number, b: BuildingsFile['buildings'][number]): number => { const o = homeZ[h]!.get(b.osm ?? ''), z = middle(b.outer); return o !== undefined && Math.abs(o - z) < 60 ? o : z; };
 const box = (r: readonly number[]): [number, number, number, number] => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]!); c = Math.max(c, r[i]!); b = Math.min(b, r[i + 1]!); d = Math.max(d, r[i + 1]!); } return [a, b, c, d]; };
-const rim = bs.buildings.flatMap((b) => { if (!mine(0, zOf(0, b))) return []; const q = box(b.outer); return q[1] < Z + 40 ? [{ q, y0: b.y0, y1: b.y1 }] : []; }); let doubled = 0;
-B.forEach((f, h) => f.buildings.forEach((b, i) => {
-  if (!mine(h, zOf(h, b))) return; if (h) { const [x0, z0, x1, z1] = box(b.outer), size = (x1 - x0) * (z1 - z0); if (z1 > Z - 25 && rim.some(({ q, y0, y1 }) => Math.min(y1, b.y1) - Math.max(y0, b.y0) > 1 && Math.max(0, Math.min(x1, q[2]) - Math.max(x0, q[0])) * Math.max(0, Math.min(z1, q[3]) - Math.max(z0, q[1])) > 0.35 * size)) { doubled++; return; } }
-  houseOf[h]![i] = buildings.length; buildings.push(b);
-}));
+/** What a half knows of a house, all its parts together: how much room it takes, and how far it reaches from north to south. */
+const whole = B.map((f) => { const m = new Map<string, { v: number; lo: number; hi: number }>(); for (const b of f.buildings) { const k = b.osm ?? ''; if (!k) continue; const [, z0, , z1] = box(b.outer), q = m.get(k) ?? m.set(k, { v: 0, lo: Infinity, hi: -Infinity }).get(k)!; q.v += Math.abs(ringArea(b.outer)) * (b.y1 - b.y0); q.lo = Math.min(q.lo, z0); q.hi = Math.max(q.hi, z1); } return m; });
+/** Which half has this house: the one on whose side it stands. One that stands on both comes whole from the half that knows more of it, for the data of either end a little way beyond the seam. */
+const homeOf = (h: number, b: BuildingsFile['buildings'][number]): number => {
+  const k = b.osm ?? '', z = middle(b.outer), p = whole[0]!.get(k), q = whole[1]!.get(k), o = whole[h]!.get(k), lo = Math.min(p?.lo ?? Infinity, q?.lo ?? Infinity), hi = Math.max(p?.hi ?? -Infinity, q?.hi ?? -Infinity);
+  if (p && q && lo <= Z && hi > Z && hi - lo < 400) return q.v > p.v * 1.03 ? 1 : 0; const m = o ? (o.lo + o.hi) / 2 : z; return mine(0, Math.abs(m - z) < 60 ? m : z) ? 0 : 1;
+};
+/** Do two houses stand in the same place, by more than a third of the first one? */
+interface Stand { q: [number, number, number, number]; y0: number; y1: number } const stand = (b: BuildingsFile['buildings'][number]): Stand => ({ q: box(b.outer), y0: b.y0, y1: b.y1 });
+const inTheWay = (a: Stand, b: Stand): boolean => Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1 && Math.max(0, Math.min(a.q[2], b.q[2]) - Math.max(a.q[0], b.q[0])) * Math.max(0, Math.min(a.q[3], b.q[3]) - Math.max(a.q[1], b.q[1])) > 0.35 * (a.q[2] - a.q[0]) * (a.q[3] - a.q[1]);
+const close = (b: BuildingsFile['buildings'][number]): boolean => { const [, z0, , z1] = box(b.outer); return z1 > Z - 100 && z0 < Z + 100; };
+const has = B.map((f, h) => f.buildings.map((b) => homeOf(h, b) === h)) as [boolean[], boolean[]], rim = bs.buildings.filter((b, i) => has[0][i] && close(b)).map(stand); let doubled = 0, more = 0;
+bn.buildings.forEach((b, i) => { if (has[1][i] && close(b) && rim.some((q) => inTheWay(stand(b), q))) { has[1][i] = false; doubled++; } });
+// what only one half knows, on the ground of the other, stays if there is nothing else in that place
+{ const there = [...rim, ...bn.buildings.filter((b, i) => has[1][i] && close(b)).map(stand)], C = SHEETS.city; B.forEach((f, h) => f.buildings.forEach((b, i) => { if (has[h]![i] || !b.osm || whole[1 - h]!.has(b.osm) || !close(b)) return; const s = stand(b), x = (s.q[0] + s.q[2]) / 2; if (x < C.minX || x > C.maxX || there.some((q) => inTheWay(s, q) || inTheWay(q, s))) return; has[h]![i] = true; there.push(s); more++; })); }
+// Downtown's houses keep their numbers, because much is drawn by lot from the number of a house or a wall: which windows are lit, where the blinds hang, how a shop is fitted out. Where one of them has gone, a northern one with as many walls takes its place in the list.
+const taken = LANDMARKS.flatMap((d) => d.clear), garages = new Set((await both<ParkingFile>('parking.json')).flatMap((p) => p.garages.map((g) => g.osm))), without = (rings: number[][]) => (b: BuildingsFile['buildings'][number]): boolean => insideAny(rings, b.outer) || (!!b.osm && garages.has(b.osm)), cleared = without(taken), before = without(taken.filter((r) => middle(r) > Z));
+bs.buildings.forEach((b, i) => { if (has[0][i] && cleared(b) && !before(b)) has[0][i] = false; }); // (a landmark of the north stands here now)
+const kind = (b: BuildingsFile['buildings'][number], gone = cleared): string => (gone(b) ? 'cleared' : String(b.outer.length / 2 + (b.holes?.reduce((n, h) => n + h.length / 2, 0) ?? 0))), pieces = new Map<string, number>(), spare = new Map<string, number[]>(); for (const b of bn.buildings) pieces.set(b.osm ?? '', (pieces.get(b.osm ?? '') ?? 0) + 1);
+for (let i = bn.buildings.length - 1; i >= 0; i--) { const b = bn.buildings[i]!; if (has[1][i] && !close(b) && !b.crest && !b.foot && pieces.get(b.osm ?? '') === 1) { const k = kind(b), l = spare.get(k); if (l) l.push(i); else spare.set(k, [i]); } }
+/** If no northern house has so many walls: one with almost as many, whose last wall is cut into pieces. */
+const almost = (n: number): number => {
+  for (let m = n - 1; m > 3; m--) { const l = spare.get(String(m)) ?? [], at = l.findIndex((k) => { const b = bn.buildings[k]!, r = b.outer, e = r.length / 2 - 1; return !b.holes?.length && !b.frontage.includes(e) && !b.row && Math.hypot(r[0]! - r[e * 2]!, r[1]! - r[e * 2 + 1]!) > (n - m + 1) * 1.2; }); if (at < 0) continue;
+    const k = l.splice(at, 1)[0]!, b = bn.buildings[k]!, r = b.outer, [x, z] = r.slice(-2) as [number, number], more = Array.from({ length: n - m }, (_, i) => (i + 1) / (n - m + 1)).flatMap((t) => [r2(x + (r[0]! - x) * t), r2(z + (r[1]! - z) * t)]); bn.buildings[k] = { ...b, outer: [...r, ...more] }; return k; } return -1;
+};
+let odd = 0; bs.buildings.forEach((b, i) => { if (has[0][i]) { houseOf[0][i] = buildings.length; buildings.push(b); return; } const w = kind(b, before), k = spare.get(w)?.pop() ?? almost(Number(w)); if (k < 0) { odd++; return; } houseOf[1][k] = buildings.length; buildings.push(bn.buildings[k]!); });
+if (odd) console.warn(`  no northern house has as many walls as ${odd} of downtown's that are gone: the numbers after them have moved`); bn.buildings.forEach((b, i) => { if (has[1][i] && houseOf[1][i]! < 0) { houseOf[1][i] = buildings.length; buildings.push(b); } });
 const shopOf = B.map((f) => new Int32Array(f.shops.length).fill(-1)) as [Int32Array, Int32Array], shops: BuildingsFile['shops'] = []; B.forEach((f, h) => f.shops.forEach((s, i) => { const b = houseOf[h]![s.b]!; if (b >= 0) { shopOf[h]![i] = shops.length; shops.push({ ...s, b }); } }));
-const city: BuildingsFile = { ...bs, buildings, shops }; console.log(`houses: ${buildings.length} (${doubled} known to both halves), ${shops.length} shops`); await put('buildings.json', city);
+const city: BuildingsFile = { ...bs, buildings, shops, first: bs.buildings.length }; console.log(`houses: ${buildings.length} (${doubled} of the northern ones are known to downtown as others, ${more} are known to the farther half only), ${shops.length} shops`); await put('buildings.json', city);
 
 const [gs, gn] = await both<SignsFile>('signs.json'), G = [gs, gn] as const, pages = [...gs.pages]; const pageOf = G.map((g) => g.pages.map((p) => { const k = pages.indexOf(p); return k >= 0 ? k : pages.push(p) - 1; }));
 const rects: number[] = [], first: number[] = [], signs: SignsFile['signs'] = [], numbers: number[] = [], parts: number[][] = [], ranks: number[] = new Array<number>(shops.length).fill(1);

@@ -49,7 +49,7 @@ function streets(a: Tied, b: Tied): Tied {
 }
 
 function buildings(a: BuildingsFile, b: BuildingsFile): BuildingsFile {
-  const n = a.buildings.length; a.seam = { buildings: n, shops: a.shops.length }; for (const h of b.buildings) { run(h.outer); h.holes?.forEach((r) => run(r)); if (h.crest) run(h.crest, 0, 3); } for (const s of b.shops) s.b += n; add(a.buildings, b.buildings); add(a.shops, b.shops); return a;
+  const n = a.buildings.length; a.seam = { buildings: n, shops: a.shops.length }; for (const h of b.buildings) { run(h.outer); h.holes?.forEach((r) => run(r)); if (h.crest) run(h.crest, 0, 3); } for (const s of b.shops) { s.own ??= s.b; s.b += n; } add(a.buildings, b.buildings); add(a.shops, b.shops); return a;
 }
 
 function homes(a: HomesFile, b: HomesFile): HomesFile {
