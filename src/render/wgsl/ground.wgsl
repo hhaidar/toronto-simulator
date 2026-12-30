@@ -74,14 +74,14 @@ fn underShed(k: u32, w: vec3f) -> f32 {
 }
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  let w = input.vW; let dx = dpdx(w) * finer(); let dy = dpdy(w) * finer(); let gn = normalize(cross(dy, dx));
+  let w = input.vW; let dx = dpdx(w) * finer(); let dy = dpdy(w) * finer(); let gn = normalize(cross(dy, dx)); let ux = dpdx(input.vD) * finer(); let uy = dpdy(input.vD) * finer();
 #ifdef SHEET
   // From afar: what lies here says the map, at one place within the pixel, another one in every frame, and where a part of the city has its seam the other one goes on. Water of the lake and beds of tracks are drawn by others
-  let away = noise2(vec2u(input.position.xy), frame.count.x, 77u) - 0.5; let k = kindOf(w.xz + (dx.xz * away.x + dy.xz * away.y) * 1.3); if (k == K_BALLAST || k == K_QUAY || k == K_OUTER || valleyHere(w.xz) != seamAt(w.xz)) { discard; }
+  let away = noise2(vec2u(input.position.xy), frame.count.x, 77u) - 0.5; let k = kindOf(w.xz + (dx.xz * away.x + dy.xz * away.y) * 1.3); if (k == K_BALLAST || k == K_QUAY || k == K_OUTER || valleyHere(w.xz) != seamAt(w.xz)) { discard; var none: FragmentOutput; return none; } // (a pixel that is thrown away goes on to the end all the same, unless it is sent home)
 #else
   let k = u32(input.vK + 0.5);
 #endif
-  let ux = dpdx(input.vD) * finer(); let uy = dpdy(input.vD) * finer(); let vel = velocityOf(w, w); let fp = length(abs(dx) + abs(dy)) * 0.7;
+  let vel = velocityOf(w, w); let fp = length(abs(dx) + abs(dy)) * 0.7;
   var N = gn; if (dot(N, frame.camPos.xyz - w) < 0.0) { N = -N; }
   var s: Surf;
   gEye = normalize(frame.camPos.xyz - w);
