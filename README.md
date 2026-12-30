@@ -38,7 +38,7 @@ bun run dev      # http://localhost:3000
 
 The city needs WebGPU. It runs best in Chrome on a desktop with a graphics card or Apple silicon.
 
-On Linux, you may need to turn WebGPU on: open `chrome://flags/#force-enable-webgpu-interop`, set it to **Enabled** and relaunch. If that doesn’t work, do the same with `chrome://flags/#enable-vulkan`. [More help](docs/guide.md#if-the-city-does-not-start).
+On Linux, you may need to turn WebGPU on: open `chrome://flags/#force-enable-webgpu-interop`, set it to **Enabled** and relaunch. Only on X11: if that doesn’t work, do the same with `chrome://flags/#enable-vulkan`. On Wayland, it can leave your browser window empty. [More help](docs/guide.md#chrome-on-linux).
 
 On a phone, **Settings → Graphics → 60 fps** gives up some distant detail, lighting and reflections for a higher frame rate. Switching back to Auto brings them back.
 

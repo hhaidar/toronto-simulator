@@ -24,14 +24,31 @@ The page then says “This simulation requires WebGPU.” and what to do. What i
 
 - **The browser has no WebGPU.** The page names browsers that do.
 - **Graphics are off in the browser.** Either *Use graphics acceleration when available* is off in its settings, or the browser turned them off itself after the graphics chip failed several times. In that case, quit the browser completely and open it again.
-- **Chrome on Linux.** By itself, it starts WebGPU only on Wayland with Intel (Gen12, from 2020 on) or NVIDIA ([status](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)). Otherwise you need to turn it on:
-  - Wayland: set `chrome://flags/#force-enable-webgpu-interop` to **Enabled**. This needs Chrome 146 or newer.
-  - X11: set `chrome://flags/#enable-vulkan` to **Enabled**. On Wayland this can leave the browser window empty, and Chrome 161 removes it there ([why](https://chromium-review.googlesource.com/c/chromium/src/+/8899439)).
-  - `echo $XDG_SESSION_TYPE` shows which of the two you have.
-  - Is the browser window empty? Start it with `google-chrome --no-experiments` and set the switch back to **Default**.
+- **Chrome on Linux.** You may need to turn WebGPU on, [see below](#chrome-on-linux).
 - **Anything else.** Update the browser and the graphics driver, then restart the browser. Chrome has a [list of causes](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips).
 
 To find out whether graphics are off, the page asks WebGL: it then gets no graphics chip either.
+
+### Chrome on Linux
+
+By itself, Chrome starts WebGPU only on Wayland with Intel (Gen12, from 2020 on) or NVIDIA ([status](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)). Otherwise you need to turn it on.
+
+First check whether you use X11 or Wayland. Run this in a terminal: `echo $XDG_SESSION_TYPE`
+
+| It says | Set this to **Enabled**, then press **Relaunch** |
+| --- | --- |
+| `wayland` | `chrome://flags/#force-enable-webgpu-interop` (Chrome 146 or newer) |
+| `x11` | `chrome://flags/#enable-vulkan` |
+
+**Don’t turn on Vulkan on Wayland.** It can leave the browser window empty ([report](https://issues.chromium.org/issues/593287133)). Chrome 161 [removes the setting there](https://chromium-review.googlesource.com/c/chromium/src/+/8899439).
+
+Is your browser window empty? This brings it back:
+
+1. Quit the browser completely: `pkill chrome`
+2. Start it with all flags off: `google-chrome --no-experiments`
+3. Open `chrome://flags/#enable-vulkan` and set it to **Default**.
+
+With the NVIDIA driver from RPM Fusion (Fedora), Chrome does not find the graphics card yet. [This report](https://issues.chromium.org/issues/569434837) names a way around it.
 
 ## Getting around
 

@@ -11,10 +11,11 @@ const { f } = flags(), base = f.base ?? `http://localhost:${f.port ?? process.en
 const chrome = (on: string): string => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`, SWITCHES = ['chrome://flags/#force-enable-webgpu-interop', 'chrome://flags/#enable-vulkan'], MATTER = 'This simulation requires WebGPU.';
 interface Case { agent: string; /** It knows WebGPU; it draws with the graphics chip. */ gpu: boolean; webgl: boolean; finger?: boolean; says: RegExp; not?: RegExp }
 const CASES: Record<string, Case> = {
-  linux: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, says: /may need to turn it on.*new tab:chrome:\/\/flags\/#force-enable-webgpu-interop.*Enabled and press Relaunch.*do the same.*chrome:\/\/flags\/#enable-vulkan.*Update your browser and your graphics driver.*More help/, not: /Restart|Copy the link|unsafe/ },
+  linux: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, says: /may need to turn it on.*new tab:chrome:\/\/flags\/#force-enable-webgpu-interop.*Enabled and press Relaunch.*except private ones.*Only on X11.*do the same.*On Wayland, it can leave your browser window empty\.chrome:\/\/flags\/#enable-vulkan.*Quit your browser completely.*graphics driver.*another browser.*More help(?! from)/, not: /Restart|Copy the link|unsafe/ },
   edge: { agent: `${chrome('X11; Linux x86_64')} Edg/159.0.0.0`, gpu: true, webgl: true, says: /Enabled and press Restart/, not: /Relaunch/ },
   off: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: false, says: /Graphics are off.*quit it completely.*Use graphics acceleration.*Copy the link.*another browser.*More help/, not: /Vulkan|flags/ },
   apart: { agent: chrome('Windows NT 10.0; Win64; x64'), gpu: true, webgl: true, says: /may need to update your browser and your graphics driver, then restart.*Copy the link.*another browser.*More help/, not: /Linux|Vulkan|device/ },
+  outdated: { agent: chrome('X11; Linux x86_64').replace('Chrome/159', 'Chrome/145'), gpu: true, webgl: true, says: /may need to update your browser and your graphics driver, then restart.*Copy the link.*another browser.*More help(?! from)/, not: /flags|Vulkan/ },
   mac: { agent: chrome('Macintosh; Intel Mac OS X 10_15_7'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver/ },
   chromebook: { agent: chrome('X11; CrOS x86_64 14541.0.0'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver|Linux/ },
   android: { agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', gpu: true, webgl: true, finger: true, says: /your system.*another device/, not: /Vulkan|driver/ },
@@ -34,7 +35,12 @@ async function look(name: string, c: Case): Promise<void> {
     if (!gpu) delete (Navigator.prototype as { gpu?: GPU }).gpu; const ask = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown;
     if (webgl) HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) { return /^webgl/.test(String(a[0])) ? { getExtension: () => null } : ask.apply(this, a); } as typeof HTMLCanvasElement.prototype.getContext;
   }, c.gpu, c.webgl);
-  await page.goto(`${base}/?place=dundas`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.th-none', { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready.then(() => 0));
+  const lost: string[] = []; page.on('requestfailed', (r) => lost.push(`${r.failure()?.errorText} ${r.url()}`)); page.on('response', (r) => { if (r.status() >= 400) lost.push(`${r.status()} ${r.url()}`); });
+  const t = performance.now(), came = await page.goto(`${base}/?place=dundas`, { waitUntil: 'domcontentloaded' }).then(() => page.waitForSelector('.th-none', { timeout: 30_000 })).then(() => true, () => false);
+  if (!came) { // (a page that hangs does not answer either)
+    const text = await Promise.race([page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 120)).catch(String), wait(3000).then(() => 'no answer')]); say(false, `${name}: the page appears`, `after ${((performance.now() - t) / 1000).toFixed(0)} s there is “${text}”; lost: ${lost.join(', ') || 'nothing'}`); return;
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => 0));
   const matter = await page.$eval('.th-none h2', (e) => e.textContent ?? ''), text = await page.$eval('.th-none-body', (e) => (e.textContent ?? '').replace(/\s+/g, ' '));
   say(matter === MATTER && c.says.test(text) && !c.not?.test(text), `${name}: reads what it may need to do`, text);
 

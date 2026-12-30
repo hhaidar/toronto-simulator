@@ -14,13 +14,14 @@ function instead(matter: string, ...body: Node[]): HTMLElement {
 
 /**
  * What keeps a browser from drawing the city: it does not know WebGPU (`old`), it draws without the graphics chip (`off`), or it knows the one and uses the other, but the two do not come together (`apart`).
- * In Chrome and its relatives on Linux that is mostly a switch (`linux`): by themselves they start WebGPU only on Wayland, and there only with Intel graphics from Gen12 on and with NVIDIA (Chromium 159 to 161, December 2026).
+ * In Chrome and its relatives on Linux that is mostly a switch (`linux`): by themselves they start WebGPU only on Wayland, and there only with Intel graphics from Gen12 on and with NVIDIA (Chromium 159 to 161, December 2026). Before `SWITCHED` there is no such switch, and an update is what helps.
  */
 export type Trouble = 'old' | 'off' | 'apart' | 'linux';
 /** `gpu`: it knows WebGPU. `webgl`: it draws with the graphics chip. `finger`: a phone or a tablet; those with Android like to call themselves Linux. */
 export function trouble(agent: string, gpu: boolean, webgl: boolean, finger: boolean): Trouble {
-  if (!gpu) return 'old'; if (!webgl) return 'off'; return !finger && linux(agent) && /Chrome\//.test(agent) ? 'linux' : 'apart';
+  if (!gpu) return 'old'; if (!webgl) return 'off'; return !finger && linux(agent) && Number(/Chrome\/(\d+)/.exec(agent)?.[1]) >= SWITCHED ? 'linux' : 'apart';
 }
+/** The first Chrome with the switch for Wayland. */ const SWITCHED = 146;
 /** A computer with Linux, not a phone, a television or a Chromebook. On Wayland it says X11 as well. */
 const linux = (agent: string): boolean => /X11;.*Linux/.test(agent);
 /** Does this browser draw with the graphics chip? WebGL answers that: when the graphics are switched off it gets nothing, or only the processor. */
@@ -50,8 +51,9 @@ function copies(cls: string, label: string, address: () => string, shown?: HTMLE
 }
 const CAUSES = 'https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips';
 /** The switches for Linux. The first gives every graphics chip what Intel and NVIDIA have by themselves: WebGPU over Vulkan, while the browser itself is drawn as before. It works on Wayland only. The second draws all of the browser with Vulkan:
- *  right for X11, but on Wayland the window stays empty with some drivers, and from Chrome 161 on it is gone there. (chromium-review.googlesource.com/c/chromium/src/+/8899439) */
+ *  for X11 only! On Wayland the window stays empty with some drivers, at every start, so that nobody gets to the switch any more to turn it back (issues.chromium.org/issues/593287133); from Chrome 161 on it is gone there. */
 const INTEROP = 'chrome://flags/#force-enable-webgpu-interop', VULKAN = 'chrome://flags/#enable-vulkan';
+/** X11 or Wayland, and the way back from an empty window. */ const GUIDE = 'https://github.com/hhaidar/toronto-simulator/blob/master/docs/guide.md#chrome-on-linux';
 /** An address to be carried over by hand: a page may not link to the settings of the browser. */
 function carry(address: string): HTMLElement {
   const code = el('code', '', { id: `th-${address.split('#')[1]}` }, address), b = copies('', 'Copy', () => address, code); b.setAttribute('aria-describedby', code.id); return el('div', 'th-carry', null, code, b);
@@ -60,13 +62,15 @@ function carry(address: string): HTMLElement {
 export function unsupportedPage(): HTMLElement {
   const finger = matchMedia('(pointer: coarse)').matches, a = navigator.userAgent, why = trouble(a, !!navigator.gpu, !!navigator.gpu && webgl(), finger), page = (...body: Node[]) => instead('This simulation requires WebGPU.', ...body);
   const link = () => copies('th-go th-again', 'Copy the link', () => location.href), text = (t: string): HTMLElement => el('p', '', null, t), strong = (t: string): HTMLElement => el('strong', '', null, t);
-  /** For whom none of it has helped. */ const last = (t: string): HTMLElement => el('p', 'th-none-more', null, `Still not working? ${t}`, /Chrome\//.test(a) ? el('a', '', { href: CAUSES, target: '_blank', rel: 'noopener' }, 'More help from Chrome') : null);
+  const to = (href: string, name: string): HTMLElement => el('a', '', { href, target: '_blank', rel: 'noopener' }, name);
+  /** For whom none of it has helped. */ const last = (t: string, more = /Chrome\//.test(a) ? to(CAUSES, 'More help from Chrome') : null): HTMLElement => el('p', 'th-none-more', null, `Still not working? ${t}`, more);
   if (why === 'old') return page(text(works()), link());
   if (why === 'off') return page(text('Graphics are off in this browser. You may need to quit it completely and open it again, or turn on “Use graphics acceleration” in its settings.'), link(), last('Try another browser. '));
-  if (why === 'apart') return page(text(`You may need to update your browser and your ${finger || /Macintosh|CrOS/.test(a) ? 'system' : 'graphics driver'}, then restart the browser.`), link(), last(`Try another browser${finger ? ' or another device' : ''}. `));
+  if (why === 'apart') return page(text(`You may need to update your browser and your ${finger || /Macintosh|CrOS/.test(a) ? 'system' : 'graphics driver'}, then restart the browser.`), link(), last(`Try another browser${finger ? ' or another device' : ''}. `, !finger && linux(a) && /Chrome\//.test(a) ? to(GUIDE, 'More help') : undefined));
   return page(text('You may need to turn it on in your browser:'),
-    el('ol', 'th-steps', { role: 'list' }, el('li', '', null, el('div', '', null, 'Open this address in a new tab:', carry(INTEROP))), el('li', '', null, el('div', '', null, 'Set the highlighted entry to ', strong('Enabled'), ' and press ', strong(/Edg\//.test(a) ? 'Restart' : 'Relaunch'), '. Your tabs will come back.'))),
-    text('If that doesn’t work, do the same with this address:'), carry(VULKAN), last('Update your browser and your graphics driver. '));
+    el('ol', 'th-steps', { role: 'list' }, el('li', '', null, el('div', '', null, 'Open this address in a new tab:', carry(INTEROP))), el('li', '', null, el('div', '', null, 'Set the highlighted entry to ', strong('Enabled'), ' and press ', strong(/Edg\//.test(a) ? 'Restart' : 'Relaunch'), '. Your tabs will come back, except private ones.'))),
+    el('p', '', null, strong('Only on X11'), ' (', to(GUIDE, 'how to check'), '): if that doesn’t work, do the same with this address. On Wayland, it can leave your browser window empty.'), carry(VULKAN),
+    last('Quit your browser completely and open it again, update it and your graphics driver, or try another browser. ', to(GUIDE, 'More help')));
 }
 
 /** When the browser is fine and loading went wrong anyway. */
