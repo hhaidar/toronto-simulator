@@ -23,7 +23,7 @@ What makes it fast:
 The page then says “This simulation requires WebGPU.” and what to do. What is behind it:
 
 - **The browser has no WebGPU.** The page names browsers that do.
-- **Graphics are off in the browser.** Either *Use graphics acceleration when available* is off in its settings, or the browser turned them off itself after the graphics chip failed several times. In that case, quit the browser completely and open it again.
+- **Graphics are off in the browser.** Either *Use graphics acceleration when available* is off in its settings, or the browser turned them off itself after the graphics chip failed several times. In that case, quit the browser completely and open it again. It also turns them off for some old drivers and in many virtual machines.
 - **Chrome on Linux.** You may need to turn WebGPU on, [see below](#chrome-on-linux).
 - **Anything else.** Update the browser and the graphics driver, then restart the browser. Chrome has a [list of causes](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips).
 
