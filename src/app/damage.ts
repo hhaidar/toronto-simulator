@@ -43,11 +43,11 @@ export class Damage {
   private readonly warm = new Set<string>(); private warming = false; private wait = 0; private isOn = true; private seed = 1; private mine: Own | null = null; private at = { x: 0, z: 0 }; private vehicles: VehicleState | null = null; private own: Owned | null = null;
   /** What there is to hear goes here. */ knocks: Knock[] = [];
   /** Before `finish` of the objects. */
-  constructor(private readonly obj: Objects, private readonly ground: Pick<Collider, 'level' | 'move' | 'movers'>) {
+  constructor(private readonly obj: Objects, private readonly ground: Pick<Collider, 'level' | 'move'>) {
     this.moulds = obj.moulds('broken', CASES, ROOM); this.bits = obj.moulds('bit', BITS, 1); this.bitSlots = obj.reserve(BITS); this.used = this.moulds.map(() => null); this.loose = this.bits.map(() => null); this.kinds = []; this.bits.forEach((_, k) => { obj.floats[(this.bitSlots + k) * 16 + 1] = -100; }); this.debris = new Debris(obj, (x, z, y) => ground.level(x, z, y));
   }
   private fleet!: Fleet; private models!: readonly { model: number; v: PackedVehicle }[]; private knocked: Knocked | null = null;
-  begin(fleet: Fleet, models: readonly { model: number; v: PackedVehicle }[], knocked: Knocked | null, sim: { vehicles: VehicleState; own: Owned }): void { this.fleet = fleet; this.models = models; this.knocked = knocked; this.vehicles = sim.vehicles; this.own = sim.own; this.kinds.push(...this.moulds.map((m) => fleet.spare(m))); }
+  begin(fleet: Fleet, models: readonly { model: number; v: PackedVehicle }[], knocked: Knocked | null, sim: { vehicles: VehicleState; own: Owned }): void { this.fleet = fleet; this.models = models; this.knocked = knocked; this.vehicles = sim.vehicles; this.own = sim.own; if (knocked) knocked.short = (like) => this.cases.get(like)?.short ?? null; this.kinds.push(...this.moulds.map((m) => fleet.spare(m))); }
 
   get on(): boolean { return this.isOn; }
   set on(v: boolean) { if (v === this.isOn) return; this.isOn = v; if (!v) this.mend(); }
@@ -69,7 +69,7 @@ export class Damage {
   /** Asks for its new shape: the ordinary one first, which takes a moment nobody notices, and for whoever drives it the finest one right after. */
   private pump(c: Case, again = false): void {
     if (c.busy || (!c.queue.length && !c.free.length && !again)) return; c.busy = true; const hits = c.queue.splice(0), free = c.free.splice(0), fine = !hits.length && this.finely(c), id = this.models[c.base]!.v.id;
-    this.shop.ask({ id, fine, wreck: c.wreck, hits, free }).then((r) => { c.busy = false; if (this.cases.get(c.like) !== c) return; this.shape(c, r, fine); this.pump(c, !fine && c.at >= 0 && this.finely(c)); }).catch((err: unknown) => { c.busy = false; console.warn('a vehicle stays whole:', err); });
+    this.shop.ask({ id, fine, wreck: c.wreck, hits, free }).then((r) => { c.busy = false; if (this.cases.get(c.like) !== c) return; this.shape(c, r, fine); this.pump(c, !fine && c.at >= 0 && this.finely(c)); }).catch((err: unknown) => { c.busy = false; c.since = -Infinity; /* (what it still holds stays on it until the next blow: asked in every frame, the answer would be no better) */ if (this.cases.get(c.like) !== c) return; console.warn('a vehicle stays whole:', err); this.pump(c); });
   }
   private finely(c: Case): boolean { return !LEAN && this.mine !== null && looksOf(this.mine.id) === c.like; }
   /** The worker has answered. */
@@ -117,10 +117,9 @@ export class Damage {
       const id = v.id[i]!; if (looksOf(id) === c.like || Math.abs(v.x[i]! - X) > 16 || Math.abs(v.z[i]! - Z) > 16 || Math.abs(v.y[i]! - y) > 2) continue; const d = DIMS[v.type[i]!]!, q = isOwn(id) ? this.own!.list.find((o) => o.id === id)?.short : null, S = Math.sin(v.yaw[i]!), K = Math.cos(v.yaw[i]!), m = q ? (q[0] - q[1]) / 2 : 0, l = d.length / 2 - (q ? (q[0] + q[1]) / 2 : 0), w = d.width / 2, dx = v.x[i]! + S * m - X, dz = v.z[i]! + K * m - Z, cs = Math.abs(s * S + k * K), sn = Math.abs(s * K - k * S);
       if (Math.abs(dx * s + dz * k) < gap / 2 + cs * l + sn * w && Math.abs(dx * k - dz * s) < hw + sn * l + cs * w && Math.abs(dx * S + dz * K) < l + (cs * gap) / 2 + sn * hw && Math.abs(dx * K - dz * S) < w + (sn * gap) / 2 + cs * hw) return false;
     }
-    // walls and posts; for somebody on foot vehicles are solid too, and this one among them
-    const M = this.ground.movers, kept = M.slice(); M.length = 0; for (const m of kept) if (m.id === undefined) M.push(m); let free = true;
-    for (let a = 0.12; free && a < gap; a += 0.24) for (let i = -2; i <= 2; i++) { const t = (hw * i) / 2, px = x + s * (face + a) + k * t, pz = z + k * (face + a) - s * t, [mx, mz] = this.ground.move(px, pz, 0, 0, 0.12, y + 0.26, y); if (Math.hypot(mx - px, mz - pz) > 0.03) { free = false; break; } }
-    M.length = 0; M.push(...kept); return free;
+    // walls and posts
+    for (let a = 0.12; a < gap; a += 0.24) for (let i = -2; i <= 2; i++) { const t = (hw * i) / 2, px = x + s * (face + a) + k * t, pz = z + k * (face + a) - s * t, [mx, mz] = this.ground.move(px, pz, 0, 0, 0.12, y + 0.26, y, false); if (Math.hypot(mx - px, mz - pz) > 0.03) return false; }
+    return true;
   }
   /** What broke loose while it was squeezed comes off as soon as it can. */
   private release(dt: number): void {
@@ -152,7 +151,7 @@ export class Damage {
     if (this.mine?.driven && !this.warming) for (let i = 0; i < v.count; i++) if (CARS[v.type[i]!] && v.type[i] !== VT.Cyclist && Math.abs(v.x[i]! - cam.x) < NEAR && Math.abs(v.z[i]! - cam.z) < NEAR && this.prepare(v.type[i]!, v.id[i]!, v.tint[i]!, false)) break;
   }
   /** The whole body of a kind is taken apart before anything happens to it: that takes a tenth of a second, which nobody waits for in a crash. */
-  private prepare(type: number, id: number, tint: number, fine: boolean): boolean { const m = this.models[this.fleet.kindOf(type, looksOf(id), tint)]; if (!m) return false; const key = `${m.v.id}|${fine}`; if (this.warm.has(key)) return false; this.warm.add(key); this.warming = true; this.shop.ask({ id: m.v.id, fine, wreck: whole(), hits: [] }).catch((err: unknown) => console.warn('no damage for this kind:', err)).finally(() => { this.warming = false; }); return true; }
+  private prepare(type: number, id: number, tint: number, fine: boolean): boolean { const m = this.models[this.fleet.kindOf(type, looksOf(id), tint)]; if (!m) return false; const key = `${m.v.id}|${fine}`; if (this.warm.has(key)) return false; this.warm.add(key); this.warming = true; this.shop.ask({ id: m.v.id, fine, wreck: whole(), hits: [] }).catch((err: unknown) => { if (this.warm.has(key)) console.warn('no damage for this kind:', err); }).finally(() => { this.warming = false; }); return true; }
   /** For checks: everything that is broken. */
   get list(): readonly { like: number; wreck: Wreck; hurt: Hurt; at: number }[] { return [...this.cases.values()]; }
 }

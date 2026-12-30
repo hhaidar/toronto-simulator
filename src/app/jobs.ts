@@ -194,7 +194,8 @@ export class Bodyshop {
   private hire(): Worker {
     const w = hire(withDevice(at('/workers/build.js')), { type: 'module' }); // (answers come in the order of the questions)
     w.onmessage = (e: MessageEvent<{ value?: Dented; error?: string }>) => { const q = this.wait.shift(), v = e.data.value; if (!this.wait.length) this.idle = setTimeout(() => this.close(), 180_000); if (!v) { q?.no(new Error(e.data.error)); return; } if (v.mats) this.ids = adopt([], v.mats); for (const g of [...v.lods, ...v.pieces.map((p) => p.geo)]) renumber(g.buf, this.ids); q?.ok(v); };
-    w.onerror = (e) => { const l = this.wait.splice(0); this.close(); for (const q of l) q.no(new Error(`damage worker: ${e.message}`)); }; return w;
+    w.onerror = (e) => this.close(e.message); return w;
   }
-  close(): void { clearTimeout(this.idle); this.w?.terminate(); this.w = null; }
+  /** Whoever still waits is told so: the answers of the next worker are for others. */
+  close(why = 'closed'): void { clearTimeout(this.idle); this.w?.terminate(); this.w = null; for (const q of this.wait.splice(0)) q.no(new Error(`damage worker: ${why}`)); }
 }

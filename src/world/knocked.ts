@@ -35,7 +35,7 @@ export interface Stage { readonly floats: Float32Array; readonly uints: Uint32Ar
 /** Bits of an instance: turned about all three axes; its model is drawn about a point given in its colour, in 1/256 m. */
 export const LOOSE = 0x10000000, ANCHORED = 0x08000000;
 /** The place in the collider. */ type Mark = readonly [number, number];
-export interface Solid extends Floor { stow(from: Mark, to: Mark, away: boolean): void }
+export interface Solid extends Floor { move(x: number, z: number, dx: number, dz: number, r: number, over: number, feet: number, /** Somebody on foot, for whom more is solid. */ walks?: boolean): [number, number]; stow(from: Mark, to: Mark, away: boolean): void }
 /** Pieces of larger models, see cuts.ts. */
 export interface Cuts { /** Everything that hangs on the post at this place, or null. */ on(x: number, z: number): number[] | null; /** Points that they have to lie on, from the foot of the post. */ corners(list: readonly number[], x: number, y: number, z: number): number[]; /** Takes them out and hands them to an instance of their own: its model, slot and the point it turns about; null = there is no room. */ take(list: readonly number[], x: number, z: number): { model: number; slot: number; x: number; z: number } | null; back(slot: number): void }
 
@@ -54,12 +54,13 @@ export interface Bang { kind: Din; hard: number }
 export interface Ears { readonly length: number; push(b: Bang): unknown }
 
 /** m/s at which something that has come off gets away from its vehicle at least. */ export const LEAVES = 1.4;
+/** m/s at which it slides out of a vehicle's way, aside or up over its bonnet, on top of what that comes towards it: it may have lain there flat, and stick up from one moment to the next. */ const SLIPS = 2.4;
 /** Whose it was, by the number its looks go by, and through which end it leaves: -1 ahead, 1 behind. Until it is clear of the outline the vehicle does not run into it, however it brakes or goes on. */
 export interface Leaving { like: number; way: number; hl: number; hw: number; /** Where the vehicle is, and its speed over the ground. */ at(): readonly [x: number, y: number, z: number, yaw: number, vx: number, vz: number, ...rest: number[]] | null }
 
 /** An instance that goes along with a body. */
 interface Part { model: number; slot: number; /** Its origin from the centre of mass, and its own angles, both as the body's axes were. */ x: number; y: number; z: number; yaw: number; pitch: number; /** Its 16 words as they were. */ was: Uint32Array | null; strayed: number; /** Out of another model. */ cut: boolean }
-interface Fallen { /** It is just coming off this vehicle, for so many seconds. */ from?: Leaving; leaves?: number; body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto. */ shape: Block | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean; /** What it looks like as soon as it has hit the ground. */ breaks?: Pool }
+interface Fallen { /** It is just coming off this vehicle, for so many seconds. */ from?: Leaving; leaves?: number; body: Body; kind: Kind; parts: Part[]; group: Group; /** A vehicle has already hit it; another one is on it now. */ hit: boolean; over: boolean; /** Stands on this one and falls with it. */ on: Fallen | null; /** How fast the car presses it against something, m/s. */ pin: number; /** To step over or onto, for whoever walks. */ shape: (Block & { readonly loose: true }) | null; heard: number; /** One more picture after it has come to rest, or its last movement would never end. */ last: boolean; /** What it looks like as soon as it has hit the ground. */ breaks?: Pool }
 interface Group { /** -1: it stood nowhere before */ entry: number; all: Fallen[]; age: number; parked: { slot: number; was: Uint32Array; model: number }[]; x: number; z: number; /** Places of borrowed pieces. */ pool: { p: Pool; k: number }[]; /** It has come off a vehicle (app/damage.ts): called when it goes. */ over?: () => void; /** It fell by itself, and nobody has driven into it yet. */ alone?: boolean }
 /** Pieces of the sets that there is one of in the model of a whole table. */
 interface Pool { model: number; first: number; n: number; used: Uint8Array; kind: number }
@@ -75,12 +76,12 @@ export class Knocked {
   /** By entry: its first slot, kind, model, both marks of the collider, solid radius in mm, and where its companions are listed, -1 = none. */ private readonly E: number[] = []; private readonly down: number[] = [];
   private readonly hulls = new Map<number, Hull>(); private grid: Map<number, number[]> | null = null; private readonly more: More[] = []; private readonly pools = new Map<string, Pool>();
   /** What was knocked over and is not up again. */ readonly groups: Group[] = []; private count = 0; private near: number[] = []; private nx = Infinity; private nz = Infinity; private seed = 12345; private wait = 0; /** Everything stands still for a photo. */ private held = false; private press = 0; private pressed = -1; private ears: Ears = [] as Bang[];
-  private readonly at = new Float64Array(3); private readonly N = new Float64Array(5); cuts: Cuts | null = null; /** Chairs within r of (x, z) are gone, or stand again. */ onSeats: ((x: number, z: number, r: number, gone: boolean) => void) | null = null;
+  private readonly at = new Float64Array(3); private readonly N = new Float64Array(5); cuts: Cuts | null = null; /** Metres of its nose and its tail that are pressed in, by the number the looks of a vehicle go by (app/damage.ts): it does not reach as far as that any more. */ short: ((like: number) => readonly [nose: number, tail: number] | null) | null = null; /** Chairs within r of (x, z) are gone, or stand again. */ onSeats: ((x: number, z: number, r: number, gone: boolean) => void) | null = null;
   /** Lies in somebody's way: x, z, radius. New whenever `turned` counts on. */ readonly lying: number[] = []; turned = 0;
   /** Wooden floors that lie higher than the road under them: x, z, sine and cosine, height, half their length and width, and the model that has to be there. */ private readonly decks: number[][] = [];
-  /** The ground with those floors, and what is solid. */ readonly c: Solid;
+  /** The ground with those floors, and what is solid; not vehicles and what else lies about, `shove` and `apart` say what they do. */ readonly c: Solid;
   constructor(private readonly o: Stage, c: Solid) {
-    this.c = { level: (x, z, feet) => { const g = c.level(x, z, feet); for (const d of this.decks) { const dx = x - d[0]!, dz = z - d[1]!; if (dx > 3 || dx < -3 || dz > 3 || dz < -3 || d[4]! < g || d[4]! > feet + 0.6) continue; if (abs(d[3]! * dx - d[2]! * dz) < d[5]! && abs(d[2]! * dx + d[3]! * dz) < d[6]! && !o.hides(d[7]!)) return d[4]!; } return g; }, move: (x, z, dx, dz, r, over, feet) => c.move(x, z, dx, dz, r, over, feet), crosses: (a, b, x, z, feet) => c.crosses(a, b, x, z, feet), stow: (a, b, away) => c.stow(a, b, away) };
+    this.c = { level: (x, z, feet) => { const g = c.level(x, z, feet); for (const d of this.decks) { const dx = x - d[0]!, dz = z - d[1]!; if (dx > 3 || dx < -3 || dz > 3 || dz < -3 || d[4]! < g || d[4]! > feet + 0.6) continue; if (abs(d[3]! * dx - d[2]! * dz) < d[5]! && abs(d[2]! * dx + d[3]! * dz) < d[6]! && !o.hides(d[7]!)) return d[4]!; } return g; }, move: (x, z, dx, dz, r, over, feet) => c.move(x, z, dx, dz, r, over, feet, false), crosses: (a, b, x, z, feet) => c.crosses(a, b, x, z, feet), stow: (a, b, away) => c.stow(a, b, away) };
   }
   deck(x: number, y: number, z: number, yaw: number, long: number, wide: number, model: number): void { this.decks.push([x, z, sin(yaw), cos(yaw), y, long / 2, wide / 2, model]); }
   private rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
@@ -107,7 +108,7 @@ export class Knocked {
   }
   /** Something that has come off a vehicle: the instance `slot`, which stands where it was, with the shape `g`. It is gone when nobody looks, or with `sweep`. */
   fling(g: PackedGeo, slot: number, kg: number, metal: boolean, v: readonly [number, number, number], spin: readonly [number, number, number], over: () => void, from?: Leaving): Body {
-    const f = this.o.floats, a = slot * 16, q: Group = { entry: -1, all: [], age: 0, parked: [], x: f[a]!, z: f[a + 2]!, pool: [], over }; this.groups.push(q); const w = this.body(q, 0, -1, slot, hullOf(new Float32Array(g.buf), g.n, 7, 0.5), { kg, din: metal ? 'clank' : 'hollow', limp: true }), b = w.body; w.hit = true; if (from) { w.from = from; w.leaves = 0; } [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin; return b;
+    const f = this.o.floats, a = slot * 16, q: Group = { entry: -1, all: [], age: 0, parked: [], x: f[a]!, z: f[a + 2]!, pool: [], over }; this.groups.push(q); const h = hullOf(new Float32Array(g.buf), g.n, 7, 0.5); h.sides = Float32Array.of(...h.sides, ...h.ends); /* (bent as it is, its tips reach farther than its sides) */ const w = this.body(q, 0, -1, slot, h, { kg, din: metal ? 'clank' : 'hollow', limp: true }), b = w.body; w.hit = true; if (from) { w.from = from; w.leaves = 0; } [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = spin; return b;
   }
   /** Out of the end that it was on, a little faster than its vehicle. Clear is whatever has no point of its sides within the outline any more: from then on it is like all others. */
   private leave(q: Fallen, t: number): void {
@@ -135,11 +136,11 @@ export class Knocked {
 
   // ------------------------------------------------------------------------------------------------ somebody drives
   /**
-   * The vehicle stands at (x, z), its middle, and does what `m` says: whatever it touches gives way, before `Collider.move` would stop it. `top`: height of its roof; `gas`: somebody wants it to move.
+   * The vehicle stands at (x, z), its middle, `hl` and `hw` are half of it as it was built, and it does what `m` says: whatever it touches gives way, before `Collider.move` would stop it. `top`: height of its roof; `gas`: somebody wants it to move.
    * What there is to hear goes into `out`.
    */
   strike(m: Rammer, x: number, z: number, y: number, yaw: number, hl: number, hw: number, top: number, bike: boolean, gas: boolean, dt: number, out: Ears, /** the number of the vehicle */ who = -1): void {
-    this.ears = out; const s = sin(yaw), c = cos(yaw), was = m.u; if (hypot(x - this.nx, z - this.nz) > 2) this.gather(x, z, hl + hw + 5); const f = this.o.floats, E = this.E, N = this.N; let leant = -1;
+    this.ears = out; const s = sin(yaw), c = cos(yaw), was = m.u, w = this.short?.(looksOf(who)); if (w) { const k = (w[0] - w[1]) / 2; x += s * k; z += c * k; hl -= (w[0] + w[1]) / 2; } if (hypot(x - this.nx, z - this.nz) > 2) this.gather(x, z, hl + hw + 5); const f = this.o.floats, E = this.E, N = this.N; let leant = -1;
     for (const e of this.near) {
       if (this.down[e]) continue; const i = e * 9, o = E[i]! * 16, X = f[o]!, Z = f[o + 2]!, dx = X - x, dz = Z - z, k = E[i + 1]!, kind = LIST[k]!, H = this.hulls.get(k); if (!H || dx * dx + dz * dz > (hl + hw + 2.5) ** 2 || abs(f[o + 1]! - y) > 1.2 || f[o + 8]! < 0.1 || (bike && !kind.light)) continue;
       const a = f[o + 3]!, size = f[o + 8]!, solid = E[i + 7]! / 1000; if (!this.touch(dx, dz, s, c, hl, hw, H, a, size, solid)) continue; if (this.o.hides(E[i + 2]!) && !this.shown(e)) continue;
@@ -149,7 +150,7 @@ export class Knocked {
       if (vn > 0.12) this.loosen(e);
     }
     if (leant < 0) this.press = 0; else if (leant !== this.pressed) this.press = 0; else this.press += dt; this.pressed = leant;
-    for (const g of this.groups) if (abs(g.x - x) < 140 && abs(g.z - z) < 140) for (const q of g.all) if (q.from?.like !== looksOf(who)) this.shove(q, x, z, y, s, c, hl, hw, top, m, 0, out);
+    for (const g of this.groups) if (abs(g.x - x) < 140 && abs(g.z - z) < 140) for (const q of g.all) if (q.from?.like !== looksOf(who)) this.shove(q, x, z, y, s, c, hl, hw, top, m, 0, out, dt);
     const lost = m.u - was; if (abs(lost) > 0.02) { m.ax += max(-12, min(12, lost * 11)); m.heave += min(0.018, abs(lost) * 0.014); }
   }
   /** One of several models at the same place is there now, the others are for another time of the day. */
@@ -224,12 +225,12 @@ export class Knocked {
   /**
    * A vehicle against something that is loose: pushes it out of its outline and takes along what that costs. `m` is the visitor's, which feels it; the others (null) go on at `speed`.
    */
-  private shove(q: Fallen, x: number, z: number, y: number, s: number, c: number, hl: number, hw: number, top: number, m: Rammer | null, speed: number, out: Ears | null): void {
+  private shove(q: Fallen, x: number, z: number, y: number, s: number, c: number, hl: number, hw: number, top: number, m: Rammer | null, speed: number, out: Ears | null, dt: number): void {
     const b = q.body, dx = b.x - x, dz = b.z - z, R = hypot(hl, hw) + b.r; if (dx * dx + dz * dz > R * R || b.low > y + top + 0.5 || b.high < y - 0.5) return;
     if (b.mode !== MODE.Free) { // a post: the bumper holds it down for as long as it is over its foot
       const fx = b.fx - x, fz = b.fz - z, f = -s * fx - c * fz, l = c * fx - s * fz; if (abs(f) > hl || abs(l) > hw) return; const df = -s * b.dx - c * b.dz, dl = c * b.dx - s * b.dz, a = min(df > 1e-3 ? (hl - f) / df : df < -1e-3 ? (-hl - f) / df : 1e9, dl > 1e-3 ? (hw - l) / dl : dl < -1e-3 ? (-hw - l) / dl : 1e9), h = min(BUMPER, b.half * 0.8), v = m ? hypot(m.u, m.v) : abs(speed); b.bear(Math.atan2(a, h), min(9, (v * h) / (a * a + h * h))); return;
     }
-    const flat = b.high - b.low < 0.3 && b.low < y + 0.3, low = top < 1.8, M = b.M, p = b.sides; let n = 0, X = 0, Y = 0, Z = 0, fmin = 9, fmax = -9, lmin = 9, lmax = -9, up = 0;
+    const flat = b.high - b.low < (q.kind.limp ? 0.2 : 0.3) && b.low < y + 0.3, low = top < 1.8, M = b.M, p = b.sides; let n = 0, X = 0, Y = 0, Z = 0, fmin = 9, fmax = -9, lmin = 9, lmax = -9, up = 0;
     for (let i = 0; i < p.length; i += 3) {
       const rx = M[0]! * p[i]! + M[1]! * p[i + 1]! + M[2]! * p[i + 2]!, rz = M[6]! * p[i]! + M[7]! * p[i + 1]! + M[8]! * p[i + 2]!, ex = dx + rx, ez = dz + rz, f = -s * ex - c * ez, l = c * ex - s * ez; if (abs(f) > hl || abs(l) > hw) continue; const ry = M[3]! * p[i]! + M[4]! * p[i + 1]! + M[5]! * p[i + 2]!, h = b.y + ry - y; if (flat) { n++; continue; } if (h < CLEAR) continue;
       const roof = low ? (f > hl * 0.42 ? top * 0.64 : f > hl * 0.1 ? top * (0.64 + (0.36 * (hl * 0.42 - f)) / (hl * 0.32)) : f < -hl * 0.72 ? top * 0.76 : top) : top; if (h > roof) continue; n++; X += rx; Y += ry; Z += rz; if (f < fmin) fmin = f; if (f > fmax) fmax = f; if (l < lmin) lmin = l; if (l > lmax) lmax = l; if (roof - h > up) up = roof - h;
@@ -243,7 +244,7 @@ export class Knocked {
       const w = ux * nx + uz * nz; q.pin = max(q.pin, w); if (w > 0) { const arm = (pz - m.z) * nx - (px - m.x) * nz, j = min(1.02 * w, tight ? Infinity : 0.4) / (1 / m.mass + (arm * arm) / m.turns); m.hit(px, pz, -nx * j, -nz * j); if (w > 0.8 && out) this.noise(q, w, out); }
       const t = (b.wallX * nz - b.wallZ * nx > 0 ? -1 : 1) * min(3, 0.4 + max(0, w) * 0.3); b.vx = b.vx * 0.5 + nz * t * 0.5; b.vz = b.vz * 0.5 - nx * t * 0.5; return;
     }
-    b.x += nx * deep; b.y += ny * min(deep, 0.12); b.z += nz * deep; let other = 0; if (m) { const arm = (pz - m.z) * nx - (px - m.x) * nz; other = 1 / m.mass + (arm * arm) / m.turns; } const j = b.meet(X, Y, Z, nx, ny, nz, ux, 0, uz, k === 4 ? 0.05 : 0.1, 0.3, other); if (m && k < 4) m.hit(px, pz, -nx * j, -nz * j);
+    const by = q.kind.limp ? min(deep, (SLIPS + 1.5 * max(0, vn)) * dt) : deep; b.x += nx * by; b.y += ny * min(by, 0.12); b.z += nz * by; let other = 0; if (m) { const arm = (pz - m.z) * nx - (px - m.x) * nz; other = 1 / m.mass + (arm * arm) / m.turns; } const j = b.meet(X, Y, Z, nx, ny, nz, ux, 0, uz, k === 4 ? 0.05 : 0.1, 0.3, other); if (m && k < 4) m.hit(px, pz, -nx * j, -nz * j);
     if (k === 4) return; if (vn > KNOCK && !q.hit) { // the first time it is not only pushed: up a little, away from the middle of the bumper, and spinning
       q.hit = true; const e = min(1, 32 / q.kind.kg + 0.35), v = min(vn, 22), off = (side >= 0 ? 1 : -1) * (0.1 + 0.2 * this.rnd()) * v * (k < 2 ? 1 : 0); b.vy += min(3.6, (0.09 + 0.13 * this.rnd()) * v) * e; b.vx += c * off; b.vz -= s * off; const w = min(9, v * 0.55) * e; b.wx += (this.rnd() - 0.5) * w - c * w * 0.35; b.wy += (this.rnd() - 0.5) * w; b.wz += (this.rnd() - 0.5) * w + s * w * 0.35;
     } if (out && vn > 0.8) this.noise(q, vn, out);
@@ -255,7 +256,7 @@ export class Knocked {
   update(dt: number, v: VehicleState | null, mine: number, cam: { x: number; z: number }, unseen: (x: number, z: number) => boolean, real = dt): void {
     this.v = v; this.mine = mine; if (dt <= 0) { if (!this.held) for (const g of this.groups) for (const q of g.all) if (q.body.awake) this.write(q); this.held = true; return; } this.held = false; if (!this.groups.length) return; let changed = false;
     for (const g of this.groups) { const t = min(g.alone ? dt : real, 0.066), n = max(1, Math.ceil(t * 118)), h = t / n; g.age += t; for (const q of g.all) {
-      const b = q.body; q.heard -= t; if (q.from) this.leave(q, t); if (v && abs(b.x - cam.x) < 150 && abs(b.z - cam.z) < 150) for (let i = 0; i < v.count; i++) { const X = v.x[i]!, Z = v.z[i]!; if (abs(X - b.x) > 14 || abs(Z - b.z) > 14 || v.id[i] === mine || v.type[i] === VT.Cyclist || abs(v.y[i]! - b.y) > 2.5 || (q.from && q.from.like === looksOf(v.id[i]!))) continue; const D = DIMS[v.type[i]!]; if (D) this.shove(q, X, Z, v.y[i]!, sin(v.yaw[i]!), cos(v.yaw[i]!), D.length / 2, D.width / 2, TALL[v.type[i]!] ?? 1.45, null, v.speed[i]!, null); }
+      const b = q.body; q.heard -= t; if (q.from) this.leave(q, t); if (v && abs(b.x - cam.x) < 150 && abs(b.z - cam.z) < 150) for (let i = 0; i < v.count; i++) { const X = v.x[i]!, Z = v.z[i]!; if (abs(X - b.x) > 14 || abs(Z - b.z) > 14 || v.id[i] === mine || v.type[i] === VT.Cyclist || abs(v.y[i]! - b.y) > 2.5 || (q.from && q.from.like === looksOf(v.id[i]!))) continue; const D = DIMS[v.type[i]!]; if (!D) continue; const s = sin(v.yaw[i]!), c = cos(v.yaw[i]!), w = this.short?.(looksOf(v.id[i]!)), k = w ? (w[0] - w[1]) / 2 : 0; this.shove(q, X + s * k, Z + c * k, v.y[i]!, s, c, D.length / 2 - (w ? (w[0] + w[1]) / 2 : 0), D.width / 2, TALL[v.type[i]!] ?? 1.45, null, v.speed[i]!, null, t); }
       if (q.on?.body.awake) { q.on = null; b.wake(); } if (!b.awake) { if (q.last) { q.last = false; this.write(q); this.settle(q); changed = true; } continue; }
       if (!q.last) { q.last = true; q.shape = null; changed = true; } for (let i = 0; i < n && b.awake; i++) b.step(h, this.c); if (q.breaks && b.struck) this.shatter(q); if (b.wall > 0) this.pass(q); q.pin *= 0.8; if (b.y < -4) b.awake = false; this.write(q);
     } }
@@ -293,7 +294,7 @@ export class Knocked {
   /** It has come to rest: something to step on for whoever walks. */
   private settle(q: Fallen): void {
     const b = q.body, high = b.high - b.low; if (b.mode === MODE.Bend || high < 0.12) return; const M = b.M, k = b.axis, yaw = Math.atan2(-M[6 + k]!, M[k]!), s = sin(yaw), c = cos(yaw), p = b.ends; let a = 0, w = 0; for (let i = 0; i < p.length; i += 3) { const rx = M[0]! * p[i]! + M[1]! * p[i + 1]! + M[2]! * p[i + 2]!, rz = M[6]! * p[i]! + M[7]! * p[i + 1]! + M[8]! * p[i + 2]!; a = max(a, abs(c * rx - s * rz)); w = max(w, abs(s * rx + c * rz)); }
-    const nx = max(1, Math.round((2 * a) / CELL)), nz = max(1, Math.round((2 * w) / CELL)), shape: Relief = { x: (-nx * CELL) / 2, z: (-nz * CELL) / 2, nx, nz, h: new Float32Array(nx * nz).fill(high), reach: hypot(nx * CELL, nz * CELL) / 2 }; q.shape = { shape, x: b.x, y: b.low, z: b.z, c, s, size: 1 };
+    const nx = max(1, Math.round((2 * a) / CELL)), nz = max(1, Math.round((2 * w) / CELL)), shape: Relief = { x: (-nx * CELL) / 2, z: (-nz * CELL) / 2, nx, nz, h: new Float32Array(nx * nz).fill(high), reach: hypot(nx * CELL, nz * CELL) / 2 }; q.shape = { shape, x: b.x, y: b.low, z: b.z, c, s, size: 1, loose: true };
   }
   /** For whoever walks: what lies near them. */
   solid(to: Block[], cam: { x: number; z: number }): void { for (const g of this.groups) for (const q of g.all) if (q.shape && !q.body.awake && abs(q.body.x - cam.x) < 6 && abs(q.body.z - cam.z) < 6) to.push(q.shape); }

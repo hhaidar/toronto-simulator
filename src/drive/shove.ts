@@ -76,7 +76,7 @@ const body = (): Body => ({ id: 0, type: 0, x: 0, z: 0, cg: 0, cg0: 0, yaw: 0, s
 const high = (b: Body, nx: number, nz: number): readonly [number, number] => { const tall = (ROOF[b.type] ?? 1.5) > 2.2; return ends(b, nx, nz) ? (tall ? [0.95, 0.65] : b.type === VT.Suv || b.type === VT.Pickup || b.type === VT.Chauffeur ? [0.68, 0.32] : [0.55, 0.28]) : tall ? [1.3, 1] : [0.72, 0.45]; };
 /** How far something solid goes on to both sides of a place on its face, along (-nz, nx), up to a metre and a half: a post, or a wall. (nx, nz) is the way out of it. */
 export function extent(C: Collider, x: number, z: number, nx: number, nz: number, y: number): [number, number] {
-  const solid = (t: number): boolean => { const px = x - nz * t - nx * 0.1, pz = z + nx * t - nz * 0.1, [a, b] = C.move(px, pz, 0, 0, 0.12, y + 0.26, y); return Math.hypot(a - px, b - pz) > 0.03; }; let lo = -0.12, hi = 0.12; for (let t = 0.24; t <= 1.5 && solid(t); t += 0.18) hi = t; for (let t = 0.24; t <= 1.5 && solid(-t); t += 0.18) lo = -t; return [lo, hi];
+  const solid = (t: number): boolean => { const px = x - nz * t - nx * 0.1, pz = z + nx * t - nz * 0.1, [a, b] = C.move(px, pz, 0, 0, 0.12, y + 0.26, y, false); return Math.hypot(a - px, b - pz) > 0.03; }; let lo = -0.12, hi = 0.12; for (let t = 0.24; t <= 1.5 && solid(t); t += 0.18) hi = t; for (let t = 0.24; t <= 1.5 && solid(-t); t += 0.18) lo = -t; return [lo, hi];
 }
 
 /** What pushing needs of the city. */
@@ -96,8 +96,8 @@ export class Shove {
 
   /** Nobody is at the wheel, but something may still slide. */
   drift(dt: number, env: EnvState, x: number, z: number): void {
-    if (!this.slides.length) return; this.walker = [x, z]; const M = this.city.collider.movers, kept = M.slice(); M.length = 0; for (const m of kept) if (m.id === undefined) M.push(m); // (to somebody on foot vehicles are things to climb on: they would push themselves away)
-    this.begin(dt, env, null); const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))); for (let i = 0; i < n; i++) this.step(Math.min(dt, 0.1) / n, null); this.end(dt); this.walker = null; M.length = 0; M.push(...kept);
+    if (!this.slides.length) return; this.walker = [x, z];
+    this.begin(dt, env, null); const n = Math.max(1, Math.min(12, Math.ceil(dt * 120))); for (let i = 0; i < n; i++) this.step(Math.min(dt, 0.1) / n, null); this.end(dt); this.walker = null;
   }
 
   // ------------------------------------------------------------------------------------------------ once a frame
@@ -202,10 +202,10 @@ export class Shove {
     b.vx += (-b.s * dl - b.c * dt) * b.im; b.vz += (-b.c * dl + b.s * dt) * b.im; b.w += q.f * dt * b.ii;
   }
   /** Signs, bins and chairs give way to it as they do to the visitor's own car, before they would hold it like a wall. */
-  private knock(l: Slide, h: number): void { const b = l.b, L = this.city.loose; if (!L || !b.im || Math.hypot(b.vx, b.vz) + Math.abs(b.w) < 0.3) return; L.strike(this.ram.of(b), b.x + b.s * b.cg, b.z + b.c * b.cg, b.y, b.yaw, b.hl, b.hw, l.o.type === VT.Cyclist ? 1.1 : ROOF[l.o.type] ?? 1.5, l.o.type === VT.Cyclist, false, h, this.ears, l.o.id); }
+  private knock(l: Slide, h: number): void { const b = l.b, L = this.city.loose; if (!L || !b.im || Math.hypot(b.vx, b.vz) + Math.abs(b.w) < 0.3) return; L.strike(this.ram.of(b), b.x + b.s * b.cg0, b.z + b.c * b.cg0, b.y, b.yaw, l.o.hl, b.hw, l.o.type === VT.Cyclist ? 1.1 : ROOF[l.o.type] ?? 1.5, l.o.type === VT.Cyclist, false, h, this.ears, l.o.id); }
   private walls(l: Slide): void {
     const b = l.b, C = this.city.collider, D = l.discs, r = l.r + NEAR; b.walls.length = 0;
-    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, [px, pz] = C.move(x, z, 0, 0, r, b.y + 0.26, b.y), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); if (d < 1e-4) continue; const nx = dx / d, nz = dz / d; b.walls.push(nx, nz); this.touch(b, WALL, x - nx * l.r, z - nz * l.r, -nx, -nz, RUB, NEAR - d); }
+    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, [px, pz] = C.move(x, z, 0, 0, r, b.y + 0.26, b.y, false), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); if (d < 1e-4) continue; const nx = dx / d, nz = dz / d; b.walls.push(nx, nz); this.touch(b, WALL, x - nx * l.r, z - nz * l.r, -nx, -nz, RUB, NEAR - d); }
   }
   /** Nobody gets hurt: what slides towards somebody stops in time. */
   private spare(l: Slide): void {
@@ -259,7 +259,7 @@ export class Shove {
   }
   private out(l: Slide, h: number): void {
     const b = l.b, C = this.city.collider, D = l.discs, most = Math.hypot(b.vx, b.vz) * h * 1.2 + 0.02;
-    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, [px, pz] = C.move(x, z, 0, 0, l.r, b.y + 0.26, b.y), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); if (d < SLOP) continue; const k = Math.min(1, most / d) * (1 - SLOP / 2 / d); b.x += dx * k; b.z += dz * k; }
+    for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, [px, pz] = C.move(x, z, 0, 0, l.r, b.y + 0.26, b.y, false), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); if (d < SLOP) continue; const k = Math.min(1, most / d) * (1 - SLOP / 2 / d); b.x += dx * k; b.z += dz * k; }
   }
   /** On its wheels, and on its springs; and all that others see of it. */
   private stand(l: Slide, h: number): void {

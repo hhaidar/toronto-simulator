@@ -19,6 +19,8 @@ export interface Ledge { x: number; y: number; z: number; on: Carrier | null }
 /** What the walker asks of whatever they walk on. */
 export type Footing = Pick<Collider, 'free' | 'floor' | 'roof' | 'ground' | 'move' | 'ledge' | 'mover' | 'on' | 'raised'>;
 
+/** Solid for somebody on foot, and it moves: a vehicle has a number, and what was knocked over and lies about is `loose`. */ export type Mover = Block & { readonly loose?: true };
+
 export class Collider {
   private seg: number[] = []; // x0 z0 x1 z1
   private circ: number[] = []; // x z r
@@ -26,7 +28,7 @@ export class Collider {
   /** Steps, decks and low walls of the landmarks; fetched when the city has opened. */ holds: Footholds | null = null;
   /** Per cell of the grid, only where there is anything. */ private readonly segCell = new Map<number, number[]>(); private readonly circCell = new Map<number, number[]>();
   private blocks: Block[] = []; private blockCell = new Map<number, number[]>();
-  /** Vehicles close to the walker, new in every frame. */ readonly movers: Block[] = [];
+  /** Vehicles close to the walker, what lies about, and stands, new in every frame. */ readonly movers: Mover[] = [];
   /** Other floors and walls, see relief.ts. */ readonly storeys: Storey[] = [];
   /** Ramps, the expressway and the flyover. */ sky: Skyway | null = null;
   /** The vehicle that `floor` found last. */ on: Carrier | null = null; /** It found street furniture. */ raised = false;
@@ -74,7 +76,7 @@ export class Collider {
     const id = this.blocks.length; this.blocks.push({ shape, x, y, z, c: Math.cos(yaw), s: Math.sin(yaw), size }); this.span(x, z, x, z, shape.reach * size + 0.6, (c) => { const l = this.blockCell.get(c); if (l) l.push(id); else this.blockCell.set(c, [id]); });
   }
   private cellAt(x: number, z: number): number { return Math.floor((x - WORLD.minX) / CELL) + N * Math.floor((z - WORLD.minZ) / CELL); }
-  private each(x: number, z: number, f: (b: Block) => void): void { for (const i of this.blockCell.get(this.cellAt(x, z)) ?? []) f(this.blocks[i]!); if (!this.calm) for (const m of this.movers) f(m); }
+  private each(x: number, z: number, f: (b: Mover) => void): void { for (const i of this.blockCell.get(this.cellAt(x, z)) ?? []) f(this.blocks[i]!); if (!this.calm) for (const m of this.movers) f(m); }
   private calm = false;
   /** Is there anything within r of that point that a car without a visitor cannot drive through or over? Other vehicles do not count. `y`: height of the road it is on. */
   bars(x: number, z: number, r: number, y = 0): boolean {
@@ -138,8 +140,12 @@ export class Collider {
       const k = a / (a - b), X = x0 + (x1 - x0) * k, Z = z0 + (z1 - z0) * k, l2 = ex * ex + ez * ez, t = ((X - ax) * ex + (Z - az) * ez) / l2; if (t < 0 || t > 1 || (this.segMark[i] && this.holds?.open(X, Z))) continue; const l = Math.sqrt(l2); out = [-ez / l, ex / l];
     } }); return out;
   }
-  /** Move a disc of radius r from (x, z) by (dx, dz), sliding along whatever it meets; what is not higher than `over` can be stepped onto. `feet`: how high it is. */
-  move(x: number, z: number, dx: number, dz: number, r: number, over = 0.3, feet = over - 0.15): [number, number] {
+  /**
+   * Move a disc of radius r from (x, z) by (dx, dz), sliding along whatever it meets; what is not higher than `over` can be stepped onto. `feet`: how high it is. `walks`: somebody on foot, for whom vehicles and
+   * what lies about are in the way too; not for what slides or tumbles itself: that meets them by rules of its own (drive/shove.ts, world/knocked.ts), and here it would be thrown out of the vehicle that it has just come off, or out of
+   * the shape that it had itself a moment ago.
+   */
+  move(x: number, z: number, dx: number, dz: number, r: number, over = 0.3, feet = over - 0.15, walks = true): [number, number] {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15)); dx /= steps; dz /= steps; /** Somebody walks below the pavement: trees, lamps, furniture and cars up there are in nobody's way. */ const deep = over < landAt(x, z) - 2; /** In the subway nothing of the street is. */ const under = this.below(x, z, feet);
     for (let s = 0; s < steps; s++) {
       let nx = x + dx, nz = z + dz; /** Up on the expressway nothing that stands on the ground is in the way. */ const up = this.sky?.up(x, z, feet) ?? false;
@@ -162,7 +168,7 @@ export class Collider {
           if (d < R && d > 1e-6 && !(this.circMark[i] && this.holds?.open(this.circ[o]!, this.circ[o + 1]!))) { nx += (px / d) * (R - d); nz += (pz / d) * (R - d); hit = true; }
         }
         if (!under && !up && this.holds?.push(nx, nz, r, over, this.way)) { nx += this.way[0]; nz += this.way[1]; hit = true; }
-        if (!under) (up ? (f: (b: Block) => void) => { if (!this.calm) this.movers.forEach(f); } : (f: (b: Block) => void) => this.each(nx, nz, f))((b) => { if (!(deep && b.y > over + 1.5) && pushOut(b, nx, nz, r, over, this.way)) { nx += this.way[0]; nz += this.way[1]; hit = true; } });
+        if (!under) (up ? (f: (b: Mover) => void) => { if (!this.calm) this.movers.forEach(f); } : (f: (b: Mover) => void) => this.each(nx, nz, f))((b) => { if ((walks || (b.id === undefined && !b.loose)) && !(deep && b.y > over + 1.5) && pushOut(b, nx, nz, r, over, this.way)) { nx += this.way[0]; nz += this.way[1]; hit = true; } });
         const room = this.storeys.find((q) => q.holds?.(nx, nz, feet)); for (const q of this.storeys) if ((!room || q === room) && q.push(nx, nz, r, feet, over, this.way)) { nx = this.way[0]; nz = this.way[1]; hit = true; }
         if (!hit) break;
       }
