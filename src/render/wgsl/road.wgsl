@@ -66,13 +66,13 @@ fn roadAt(place: vec2f) -> RoadAt {
 }
 /** How the concrete of a walk lies. q: metres along its street and from its kerb, for the joints; u, v: which way these two run; wide: more than one row of slabs; on: a street was found, else all this goes by the lines of the map. */
 struct Lay { q: vec2f, u: vec2f, v: vec2f, wide: bool, on: bool }
-/** The street beside a walk. `by` is a place on that street, because the lists of centrelines reach hardly farther than its kerb. On a corner the street counts whose kerb is nearer; behind a bend its last piece goes on straight. */
+/** The street beside a walk. `by` is a place on that street, straight across the kerb, because the lists of centrelines reach hardly farther than that. The street counts that runs along the kerb: one that only ends here would lay its slabs askew. Looked for a little farther than the paving goes (7.6 m), else another street would win along its edge. Behind a bend the last piece goes on straight. */
 fn besides(place: vec2f, by: vec2f) -> Lay {
   let p = place - PART_AT; var lay = Lay(place, vec2f(1.0, 0.0), vec2f(0.0, 1.0), true, false); let at = partCell(by - PART_AT); if (at < 0) { return lay; }
-  let cell = segCells[at]; var best = 9.0; var along = 0.0; var off = 0.0; var id = 0u;
+  let cell = segCells[at]; let n = normalize(place - by); var best = 1e9; var along = 0.0; var off = 0.0; var id = 0u;
   for (var i = 0u; i < cell.y; i++) {
     let g = segs[segIdx[cell.x + i]]; if ((g.info & 1u) == 1u) { continue; } let ab = g.b - g.a; let L = max(length(ab), 1e-3); let d = ab / L; let ap = p - g.a; let t = dot(ap, d); let s = dot(ap, vec2f(-d.y, d.x));
-    let o = abs(s) - g.half_; let q = max(o, 0.0) + 2.0 * max(max(-t, t - L), 0.0); if (q < best) { best = q; along = g.t0 + t; off = o; id = g.info >> 16u; lay.u = d; lay.v = vec2f(-d.y, d.x) * select(-1.0, 1.0, s > 0.0); lay.on = true; }
+    let o = abs(s) - g.half_; let q = max(o, 0.0) + 2.0 * max(max(-t, t - L), 0.0) + 200.0 * max(abs(dot(d, n)) - 0.12, 0.0); if (o < 9.2 && q < best) { best = q; along = g.t0 + t; off = o; id = g.info >> 16u; lay.u = d; lay.v = vec2f(-d.y, d.x) * select(-1.0, 1.0, s > 0.0); lay.on = true; }
   }
   if (!lay.on || off >= 7.6) { return Lay(place, vec2f(1.0, 0.0), vec2f(0.0, 1.0), true, false); }
   // Where shops or houses stand close by, squares cover all of the pavement. Elsewhere it is a narrow walk of one row, whose joints only cross it. One answer for every row, so that none changes in its middle.
