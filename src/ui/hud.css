@@ -688,14 +688,28 @@
 .th-none { position: absolute; inset: 0; pointer-events: auto; overflow: auto; background: var(--plate); user-select: text; -webkit-user-select: text; }
 .th-still { position: fixed; right: 0; top: 0; width: 46vw; height: 100%; object-fit: cover; }
 .th-none-body { width: min(calc(var(--u) * 42), 50vw); padding: calc(var(--u) * 4) 0 calc(var(--u) * 3) var(--s6); }
-.th-none .th-brand svg { height: calc(var(--u) * 4.6); }
-.th-none h2 { font: 700 calc(var(--u) * 1.8)/1.2 'TO Sign', system-ui, sans-serif; letter-spacing: 0; text-transform: none; margin: calc(var(--u) * 2.4) 0 var(--s4); }
+.th-none .th-brand svg { width: min(100%, calc(var(--u) * 29.4)); height: auto; }
+.th-none h2 { font: 700 calc(var(--u) * 1.8)/1.2 'TO Sign', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: inherit; margin: calc(var(--u) * 2.4) 0 var(--s4); }
 .th-none p, .th-none li { font-size: calc(var(--u) * 1.1); line-height: 1.5; }
 .th-none ul { list-style: disc; margin: var(--s3) 0; padding-left: 1.2em; }
+.th-none .th-none-more { margin-top: var(--s4); color: var(--soft); }
+.th-none .th-carry + .th-none-more { margin-top: var(--s5); }
+.th-none a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .08em; white-space: nowrap; }
+.th-none a:hover { color: var(--accent); }
+.th-none strong { font-weight: 700; }
+/* what to do, one after the other, numbered like the stops of a line */
+.th-steps { display: grid; gap: var(--s4); margin: var(--s5) 0; list-style: none; counter-reset: step; }
+.th-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s3); }
+.th-steps li::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: calc(var(--u) * 1.65); height: calc(var(--u) * 1.65); border-radius: 50%; background: var(--accent); color: var(--on); font-size: var(--t3); font-weight: 700; line-height: 1; }
+/* an address to be carried over by hand: a click on it marks all of it, the button takes it along */
+.th-carry { display: flex; width: fit-content; max-width: 100%; margin-top: var(--s2); border-radius: var(--r2); background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.th-carry code { min-width: 0; padding: var(--s2) var(--s4); font: 600 var(--u)/1.5 'TO Sign', system-ui, sans-serif; letter-spacing: .01em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.th-carry button { flex: none; min-width: 5.6em; padding: 0 var(--s4); border-radius: 0 var(--r2) var(--r2) 0; background: var(--accent); color: var(--on); font-size: var(--t3); text-align: center; white-space: nowrap; transition: background-color .15s; }
+.th-carry button:hover { background: var(--press); }
 .th-none .th-none-credit { margin-top: calc(var(--u) * 3); color: var(--soft); font-size: var(--t2); }
-.th-go.th-again { display: inline-block; width: auto; margin-top: var(--s5); padding: var(--s4) calc(var(--u) * 1.6); }
+.th-go.th-again { display: inline-block; width: auto; min-height: 0; margin-top: var(--s5); padding: var(--s4) calc(var(--u) * 1.6); }
 .th-again b { font-size: var(--t4); }
-@media (max-aspect-ratio: 13/10) { .th-still { position: static; display: block; width: 100%; height: 36vh; } .th-none-body { width: auto; padding: calc(var(--u) * 2.4) max(var(--s5), var(--sr)) calc(var(--sb) + var(--u) * 2) max(var(--s5), var(--sl)); } .th-none .th-brand svg { height: auto; width: min(100%, calc(var(--u) * 24)); } }
+@media (max-aspect-ratio: 13/10) { .th-still { position: static; display: block; width: 100%; height: 36vh; } .th-none-body { width: auto; padding: calc(var(--u) * 2.4) max(var(--s5), var(--sr)) calc(var(--sb) + var(--u) * 2) max(var(--s5), var(--sl)); } .th-none .th-brand svg { width: min(100%, calc(var(--u) * 24)); } }
 .is-touch .th-none { touch-action: auto; }
 
 /* ================================================================ smaller windows */
@@ -856,7 +870,7 @@
 @media (forced-colors: active) {
   .th-plan, .th-lens, .th-dial, .th-paints button, .th-ride svg { forced-color-adjust: none; }
   .th-seg button[aria-pressed='true'], .th-skies button[aria-pressed='true'], .th-switch[aria-checked='true'] i, .th-found li[aria-selected='true'] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .th-found mark { color: CanvasText; } .th-found li[aria-selected='true'] mark { color: inherit; } .th-go { border: 2px solid; }
+  .th-found mark { color: CanvasText; } .th-found li[aria-selected='true'] mark { color: inherit; } .th-go { border: 2px solid; } .th-carry { border: 1px solid; }
 }
 
 /* ================================================================ first visit on a phone (pocket.ts) */

@@ -28,12 +28,12 @@ function sweep(): void {
   }
 }
 
-export async function launch(opts: { width?: number; height?: number; uncapped?: boolean; dpr?: number; /** Never give up on an answer, for long tests on a computer that may fall asleep. */ patient?: boolean; /** Pass on what Chrome itself says, such as why a page crashed. */ loud?: boolean; /** On the processor, without the graphics chip. */ soft?: boolean } = {}): Promise<{ browser: Browser; page: Page; close: () => Promise<void> }> {
+export async function launch(opts: { width?: number; height?: number; uncapped?: boolean; dpr?: number; /** Never give up on an answer, for long tests on a computer that may fall asleep. */ patient?: boolean; /** Pass on what Chrome itself says, such as why a page crashed. */ loud?: boolean; /** On the processor, without the graphics chip. */ soft?: boolean; /** A browser whose graphics are switched off: neither WebGPU nor WebGL gets a chip. */ off?: boolean } = {}): Promise<{ browser: Browser; page: Page; close: () => Promise<void> }> {
   const exe = CANDIDATES.find((p) => existsSync(p));
   if (!exe) throw new Error('Chrome not found. Set CHROME_PATH.');
   sweep();
   const dir = mkdtempSync(join(tmpdir(), 'to-sim-'));
-  const { width = 1600, height = 900, uncapped = false, dpr = 1, patient = false, loud = false, soft = !!process.env.SOFT } = opts;
+  const { width = 1600, height = 900, uncapped = false, dpr = 1, patient = false, loud = false, soft = !!process.env.SOFT, off = false } = opts;
   const browser = await puppeteer.launch({
     executablePath: exe,
     headless: true,
@@ -41,7 +41,7 @@ export async function launch(opts: { width?: number; height?: number; uncapped?:
     userDataDir: dir,
     protocolTimeout: patient || soft ? 0 : 240_000,
     args: [
-      '--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist', ...(soft ? ['--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : ['--use-angle=metal']),
+      ...(off ? ['--disable-gpu'] : ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist']), ...(off ? [] : soft ? ['--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : ['--use-angle=metal']),
       '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
       ...(loud ? ['--enable-logging=stderr', '--log-level=0'] : []),
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
