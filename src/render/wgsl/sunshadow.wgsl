@@ -47,13 +47,19 @@ fn cascade(c: u32, P: vec3f, N: vec3f, rot: vec2f, nl: f32) -> vec2f { // x = vi
     // Whatever is close above the ground has an edge finer than a pixel, and where a vehicle has just driven on there is no frame before to smooth it with: its shadow would run in steps that jump.
     // So the pixel asks along its whole patch of ground how much of it is covered, between the squares of the map.
     var dh: vec4f; if (c == 0u) { dh = frame.shadowVP0 * vec4f(patchOf(P, N), 0.0); } else { dh = frame.shadowVP1 * vec4f(patchOf(P, N), 0.0); }
-    let along = dh.xy * vec2f(0.5, -0.5) * size;
+    let along = dh.xy * vec2f(0.5, -0.5) * size; let wide = smoothstep(0.9, 1.8, length(along)); var close = 0.0;
+    // Close by a pixel is finer than the map, and the squares would show along the edge as steps. There sixteen of them are weighed around the place, and the soft edge that comes of it is drawn together again: a straight line.
+    if (wide < 1.0) {
+      let g = uv * size - 0.5; let m = floor(g); let t = g - m; let q = vec2i(m) - 1; let wx = vec4f(1.0 - t.x, 2.0 - t.x, 1.0 + t.x, t.x); let wy = vec4f(1.0 - t.y, 2.0 - t.y, 1.0 + t.y, t.y);
+      for (var j = 0; j < 4; j++) { for (var i = 0; i < 4; i++) { close += select(wx[i] * wy[j], 0.0, smDepth(c, q + vec2i(i, j)) > h.z); } }
+      close = sat((close / 16.0 - 0.5) * 1.7 + 0.5); if (wide <= 0.0) { return vec2f(close, smoothstep(0.01, 0.06, e)); }
+    }
     for (var i = 0; i < 4; i++) {
       let f = (f32(i) - 1.5) * 0.42; let g = uv * size + along * f - 0.5; let m = floor(g); let t = g - m; let q = vec2i(m); let hz = h.z + dh.z * f;
       let a = select(1.0, 0.0, smDepth(c, q) > hz); let b = select(1.0, 0.0, smDepth(c, q + vec2i(1, 0)) > hz); let d = select(1.0, 0.0, smDepth(c, q + vec2i(0, 1)) > hz); let k = select(1.0, 0.0, smDepth(c, q + vec2i(1, 1)) > hz);
       v += mix(mix(a, b, t.x), mix(d, k, t.x), t.y);
     }
-    return vec2f(v / 4.0, smoothstep(0.01, 0.06, e));
+    return vec2f(mix(close, v / 4.0, wide), smoothstep(0.01, 0.06, e));
   }
   for (var i = 0; i < 8; i++) {
     let a = (f32(i) + 0.5) / 8.0; let t = a * 17.0 + 1.0; let o = vec2f(cos(t), sin(t)) * sqrt(a); let oo = vec2f(o.x * rot.x - o.y * rot.y, o.x * rot.y + o.y * rot.x) * pen;

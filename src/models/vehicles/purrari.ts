@@ -64,17 +64,17 @@ function turnedPart(g: Geo, c: V3, axis: V3, rows: Turn[], n: number, shiny: boo
   }
 }
 
-/** Tail lamps: a thin red ring of light in a dark red lens around a clear middle, in a housing of body colour that runs out into the shoulder. */
+/** Tail lamps: a thin red ring of light in a dark red lens around a clear middle, in a housing of body colour that runs out into the shoulder. Whoever brakes lights up the lens on both sides of the ring as well. */
 const LAMP = { x: 0.772, y: 0.828, r: 0.084 };
 function tailLamp(g: Geo, b: Body, side: Side): void {
   if (b.lod === 2) return;
-  const fine = FINE.on && !b.lod, near = !b.lod, { x, y, r } = LAMP, h = b.s.face(x, y, true), axis = v3.norm([0.3, 0.05, 1]), c: V3 = [x, y, h.p[2] - 0.004], T = fine ? FM.tail : VM.tail, lens = fine ? FM.red : VM.red2;
+  const fine = FINE.on && !b.lod, near = !b.lod, { x, y, r } = LAMP, h = b.s.face(x, y, true), axis = v3.norm([0.3, 0.05, 1]), c: V3 = [x, y, h.p[2] - 0.004], T = fine ? FM.tail : VM.tail, lens = fine ? FM.red : VM.red2, brake = fine ? FM.stop : VM.stop;
   turnedPart(g, c, axis, near ? [{ r: r * 0.55, d: -0.26, up: -0.03, mat: VM.paint }, { r: r * 0.86, d: -0.15, up: -0.012, mat: VM.paint }, { r: r * 1.05, d: -0.04, mat: VM.paint }, { r: r * 1.07, d: 0.012, mat: VM.paint }, { r: r * 1.02, d: 0.018, mat: VM.paint }, { r, d: 0.008, mat: VM.gloss }] : [{ r: r * 0.86, d: -0.15, mat: VM.paint }, { r: r * 1.05, d: 0.014, mat: VM.paint }], near ? (fine ? 40 : 14) : 6, false);
   if (!near) { turnedPart(g, c, axis, [{ r: r * 1.05, d: 0.014, mat: lens }, { r: r * 0.86, d: 0.016, mat: lens }, { r: r * 0.55, d: 0.018, mat: T }, { r: 0.001, d: 0.014, mat: VM.lens }], 6, false); return; }
   const n = fine ? 48 : 16;
-  turnedPart(g, c, axis, [{ r, d: 0.008, mat: lens }, { r: r * 0.9, d: 0.017, mat: lens }], n, false);
+  turnedPart(g, c, axis, [{ r, d: 0.008, mat: lens }, { r: r * 0.96, d: 0.0125, mat: lens }, { r: r * 0.9, d: 0.017, mat: brake }], n, false);
   turnedPart(g, c, axis, [{ r: r * 0.9, d: 0.017, mat: T }, { r: r * 0.76, d: 0.018, mat: T }], n, fine);
-  turnedPart(g, c, axis, [{ r: r * 0.76, d: 0.018, mat: lens }, { r: r * 0.6, d: 0.015, mat: lens }, { r: r * 0.57, d: 0.006, mat: VM.gloss }, { r: r * 0.53, d: 0.01, mat: VM.chrome }, { r: r * 0.36, d: 0.006, mat: flash[side]! }, { r: r * 0.33, d: 0.008, mat: VM.chrome }, { r: r * 0.29, d: 0.001, mat: VM.gloss }, { r: r * 0.12, d: 0.004, mat: VM.back }, { r: 0.0005, d: 0.006, mat: VM.back }], n, false);
+  turnedPart(g, c, axis, [{ r: r * 0.76, d: 0.018, mat: lens }, { r: r * 0.64, d: 0.0157, mat: brake }, { r: r * 0.6, d: 0.015, mat: lens }, { r: r * 0.57, d: 0.006, mat: VM.gloss }, { r: r * 0.53, d: 0.01, mat: VM.chrome }, { r: r * 0.36, d: 0.006, mat: flash[side]! }, { r: r * 0.33, d: 0.008, mat: VM.chrome }, { r: r * 0.29, d: 0.001, mat: VM.gloss }, { r: r * 0.12, d: 0.004, mat: VM.back }, { r: 0.0005, d: 0.006, mat: VM.back }], n, false);
 }
 
 /** Three tailpipes side by side, each a tube with a rolled lip that one can look into. */

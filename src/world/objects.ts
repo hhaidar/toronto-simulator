@@ -29,14 +29,14 @@ interface Level { solid: pc.Mesh | null; opaque: pc.Mesh | null; cabin: pc.Mesh 
 /** `part`: draws what is there as a whole, what is there in part, or both. */
 interface Draw { mi: pc.MeshInstance; view: number; lod: number; base: number; part: 0 | 1 | 2 }
 interface Model {
-  id: string; lods: Level[]; lodDist: number[]; maxDist: number; partBase: number; /** Large ones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { /** see ModelOpts */ cuts: boolean; all: Shelf[]; dist: number[]; from: number };
+  id: string; lods: Level[]; lodDist: number[]; soft?: number; maxDist: number; partBase: number; /** Large ones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { /** see ModelOpts */ cuts: boolean; all: Shelf[]; dist: number[]; from: number };
   /** Bounding sphere around (0, cy, 0). */ radius: number; cy: number; /** half its width, its lower end, its top */ r: number; foot: number; top: number; shadow: number; standIn: boolean;
   /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null; /** of a mould: how many moving parts it has room for */ room?: number;
   /** built later, see `late` */ late: boolean; /** see ModelOpts */ later: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
   /** 0: it may be seen from around here; 1: it is too far away, but its draws are still to be switched off; 2: they are. */ far: number; /** Which of its cells may be seen from around here. */ about: number[];
   /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array; /** For each of them the box that says whether other things hide it, see render/unseen.ts; and what the model covers on the ground: least and greatest x and z. */ box: Int32Array; flat: readonly [number, number, number, number];
 }
-export interface ModelOpts { lodDist?: number[]; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean; /** it moves about, and its finest shape has time until the city is there, see `bring` */ later?: boolean }
+export interface ModelOpts { lodDist?: number[]; /** over which share of such a distance two levels change places, to both sides of it; without it BLEND */ soft?: number; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean; /** it moves about, and its finest shape has time until the city is there, see `bring` */ later?: boolean }
 export interface Placement { x: number; y: number; z: number; yaw: number; /** of a crane: how far it may turn to either side, how far its hook may come down */ arc?: number; drop?: number; sx?: number; sy?: number; tint?: number; bits?: number; seed?: number; pitch?: number }
 
 /** Two levels share a thing from this much before their distance to this much behind it; it comes up over this share of its whole reach, or this many metres. */
@@ -103,7 +103,7 @@ export class Objects {
     for (const p of p0.parts) this.parts.push(...def(p));
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
     const shelf = !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { cuts: !!o.cuts, all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
-    this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: [Math.min(...ps.map((p) => p.min[0])), Math.min(...ps.map((p) => p.min[2])), Math.max(...ps.map((p) => p.max[0])), Math.max(...ps.map((p) => p.max[2]))], far: 0, about: [] });
+    this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], soft: o.soft, maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: [Math.min(...ps.map((p) => p.min[0])), Math.min(...ps.map((p) => p.min[2])), Math.max(...ps.map((p) => p.max[0])), Math.max(...ps.map((p) => p.max[2]))], far: 0, about: [] });
     return this.models.length - 1;
   }
 
@@ -244,7 +244,7 @@ export class Objects {
     const f = this.f, { all, dist } = m.shelf!; if (!m.list.length) return first && m.later ? Math.min(1, all.length - 1) : 0; let k = all.length;
     for (const i of m.list) {
       const o = i * 16, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), d = Math.hypot(f[o]! - x, f[o + 2]! - z) - (first ? 0 : AROUND); if ((!m.standIn && d > m.maxDist / SHARPEST + R) || (first && d - R > first)) continue;
-      const near = (Math.max(0, d - R * 0.5) * SHARPEST) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + BLEND)) l++; if (l < k) k = l; if (!k) break;
+      const near = (Math.max(0, d - R * 0.5) * SHARPEST) / Math.max(s, 0.5); let l = 0; while (l < all.length - 1 && near > dist[l]! * (1 + (m.soft ?? BLEND))) l++; if (l < k) k = l; if (!k) break;
     }
     return k;
   }
@@ -348,9 +348,9 @@ export class Objects {
             if (all > L && !fixed && i === this.best.slot) { const k = this.best.share; put(some(i, k, false), L, k < 1); put(some(i, k, true), l, true); continue; }
             if (view === 1 || !m.blends) { if (up > 0) put(i, first + l, false); continue; }
             if (up < 1) { put(some(i, up, false), first + l, true); continue; }
-            const near = l < last && d > m.lodDist[l]! * (1 - BLEND) ? l : l > 0 && d < m.lodDist[l - 1]! * (1 + BLEND) ? l - 1 : -1; // (the nearer one of the two that share it)
+            const soft = m.soft ?? BLEND, near = l < last && d > m.lodDist[l]! * (1 - soft) ? l : l > 0 && d < m.lodDist[l - 1]! * (1 + soft) ? l - 1 : -1; // (the nearer one of the two that share it)
             if (near < 0) { put(i, first + l, false); continue; }
-            const share = (d / m.lodDist[near]! - 1 + BLEND) / (2 * BLEND), a = some(i, share, true), b = some(i, share, false); put(a, first + near, a !== i); put(b, first + near + 1, b !== i);
+            const share = (d / m.lodDist[near]! - 1 + soft) / (2 * soft), a = some(i, share, true), b = some(i, share, false); put(a, first + near, a !== i); put(b, first + near + 1, b !== i);
           }
         }
         for (let l = 0; l < all * 2; l++) { off[l] = top; top += cnt[l]!; }

@@ -111,7 +111,7 @@ export class Stage {
     this.way.set(S.way); this.home.hidden = !S.way;
     if (this.side === 'vehicles') {
       this.where.forEach((b, i) => mark(b, 'aria-pressed', (i === 1) === this.drives)); this.paints.forEach((b, i) => mark(b, 'aria-pressed', S.paints[i]!.id === this.paint)); for (const [r, b] of this.rides) { const c = S.colour(r.id, this.paint); if (b.style.getPropertyValue('--c') !== c) b.style.setProperty('--c', c); }
-      const h = this.said.value || !this.drives ? '' : 'You sit in it at once.'; if (this.hint.textContent !== h) this.hint.textContent = h; const n = S.out; this.away.hidden = !n; this.out.set(n > 2 ? `Take all ${n} away` : n > 1 ? 'Take both away' : 'Take it away');
+      const h = this.said.value || !this.drives ? '' : 'You sit in it at once.'; if (this.hint.textContent !== h) this.hint.textContent = h; const n = S.out; this.away.hidden = !n; this.out.set(`Remove all (${n})`);
     } else if (this.side === 'events') this.list();
     else if (this.side === 'city') {
       const n = this.now, whole = (v: number): string => count.format(Math.round(v)), ms = (v: number): string => (v > 0 ? v.toFixed(1) : '–'); PACES.forEach(([p], i) => mark(this.paces[i]!, 'aria-pressed', p === s.pace)); this.spot.set(s.nearby || s.street || 'Toronto');

@@ -64,6 +64,21 @@ fn roadAt(place: vec2f) -> RoadAt {
   }
   r.other = second; r.inter = smoothstep(1.05, 0.85, second); return r;
 }
+/** How the concrete of a walk lies. q: metres along its street and from its kerb, for the joints; u, v: which way these two run; wide: more than one row of slabs; on: a street was found, else all this goes by the lines of the map. */
+struct Lay { q: vec2f, u: vec2f, v: vec2f, wide: bool, on: bool }
+/** The street beside a walk. `by` is a place on that street, because the lists of centrelines reach hardly farther than its kerb. On a corner the street counts whose kerb is nearer; behind a bend its last piece goes on straight. */
+fn besides(place: vec2f, by: vec2f) -> Lay {
+  let p = place - PART_AT; var lay = Lay(place, vec2f(1.0, 0.0), vec2f(0.0, 1.0), true, false); let at = partCell(by - PART_AT); if (at < 0) { return lay; }
+  let cell = segCells[at]; var best = 9.0; var along = 0.0; var off = 0.0; var id = 0u;
+  for (var i = 0u; i < cell.y; i++) {
+    let g = segs[segIdx[cell.x + i]]; if ((g.info & 1u) == 1u) { continue; } let ab = g.b - g.a; let L = max(length(ab), 1e-3); let d = ab / L; let ap = p - g.a; let t = dot(ap, d); let s = dot(ap, vec2f(-d.y, d.x));
+    let o = abs(s) - g.half_; let q = max(o, 0.0) + 2.0 * max(max(-t, t - L), 0.0); if (q < best) { best = q; along = g.t0 + t; off = o; id = g.info >> 16u; lay.u = d; lay.v = vec2f(-d.y, d.x) * select(-1.0, 1.0, s > 0.0); lay.on = true; }
+  }
+  if (!lay.on || off >= 7.6) { return Lay(place, vec2f(1.0, 0.0), vec2f(0.0, 1.0), true, false); }
+  // Where shops or houses stand close by, squares cover all of the pavement. Elsewhere it is a narrow walk of one row, whose joints only cross it. One answer for every row, so that none changes in its middle.
+  let mid = (floor(along / 1.52) + 0.5) * 1.52 - along; lay.wide = edgeAt(place + lay.u * mid + lay.v * (2.5 - off)).y < 7.0;
+  lay.q = vec2f(along + f32(id % 97u) * 47.12, select(max(off, 5.32), off, lay.wide)); return lay;
+}
 /** A place on the expressway or a ramp: the road there, metres to the nearest joint of the deck (it lies above a bent; negative to the west of it), the number of that bent, how many years the salt has worked here (0 to 1). */
 struct Deck { r: RoadAt, j: f32, bent: u32, old: f32 }
 var<private> gDeck: Deck;
@@ -236,16 +251,16 @@ fn trench(p: vec2f, fp: f32) -> vec2f {
   return k;
 }
 /** Concrete pavement, poured in squares: some are new, some old, some broken. */
-fn slabs(p: vec2f, dx: vec2f, dy: vec2f, e: vec2f, fp: f32) -> Surf {
-  let b = pave(p, vec2f(1.52), 0.0, 0.011, 0.022, fp); let h = uf(b.id); let kind = hash1(b.id, 7u); let hb = hash2f(floor(p / 21.0) + 3.0); let near = smoothstep(0.03, 0.008, fp); let k0 = smoothstep(0.12, 0.04, fp); let c0 = b.q - 0.76;
+fn slabs(p: vec2f, dx: vec2f, dy: vec2f, e: vec2f, lay: Lay, fp: f32) -> Surf {
+  let b = pave(lay.q, vec2f(1.52), 0.0, 0.011, 0.022, fp); let h = uf(b.id); let kind = hash1(b.id, 7u); let hb = hash2f(floor(select(p, p + lay.u * (0.76 - b.q.x) + lay.v * (0.76 - b.q.y), lay.on) / 21.0) + 3.0); let near = smoothstep(0.03, 0.008, fp); let k0 = smoothstep(0.12, 0.04, fp); let c0 = b.q - 0.76;
   let sw = (b.id & 2u) == 2u; let t = pbr(T_concrete, select(p, p.yx, sw) + h * 7.0, select(dx, dx.yx, sw), select(dy, dy.yx, sw), 0.0);
   var base = mix(vec3f(0.285, 0.277, 0.258), vec3f(0.385, 0.375, 0.35), hb) * (0.84 + 0.28 * h); var rough = t.rough;
   if (kind < 0.06) { base = vec3f(0.44, 0.432, 0.408); } // poured last year
   if (kind > 0.95) { base *= 0.82; } // old, and washed out: the gravel shows
-  var s = Surf(base * mix(vec3f(1.0), t.tint, 0.9), rough, vec3f(t.n * 1.1 + lean(b.n * 0.8 + tiltOf(b.id, 0.035)), 1.0), 0.0, vec3f(0.0), CLS_STD, 1.0, t.ao);
+  var s = Surf(base * mix(vec3f(1.0), t.tint, 0.9), rough, vec3f(t.n * 1.1 + lean((lay.u * b.n.x + lay.v * b.n.y) * 0.8 + tiltOf(b.id, 0.035)), 1.0), 0.0, vec3f(0.0), CLS_STD, 1.0, t.ao);
   if (kind > 0.95) { let stone = vnoise(p * 131.0) * 0.6 + vnoise(p * 87.0 + 5.0) * 0.4; s.albedo *= 1.0 + smoothstep(0.016, 0.004, fp) * (smoothstep(0.5, 0.75, stone) * 0.42 - smoothstep(0.45, 0.25, stone) * 0.28); }
   let trowel = smoothstep(0.085, 0.07, b.edge) * near; s.albedo *= 1.0 + 0.07 * trowel; s.rough -= 0.14 * trowel; s.n = vec3f(s.n.xy * (1.0 - 0.4 * trowel), 1.0);
-  if (hash1(b.id, 5u) < 0.12 && fp < 0.03) { let c = broken(c0, b.id, 1.5, fp); s.albedo *= (1.0 - 0.72 * c.x) * (1.0 + 0.05 * c.y); s.ao *= 1.0 - 0.5 * c.x; s.n += vec3f(lean(c.zw * c.y) * (c.x * 0.5 + 0.02), 0.0); }
+  if (hash1(b.id, 5u) < 0.12 && fp < 0.03 && lay.wide) { let c = broken(c0, b.id, 1.5, fp); s.albedo *= (1.0 - 0.72 * c.x) * (1.0 + 0.05 * c.y); s.ao *= 1.0 - 0.5 * c.x; s.n += vec3f(lean((lay.u * c.z + lay.v * c.w) * c.y) * (c.x * 0.5 + 0.02), 0.0); }
   s.albedo *= 1.0 - 0.24 * smoothstep(0.13, 0.0, b.edge) * vnoise(p * 3.7 + 2.0) * k0;
   let moss = smoothstep(0.9, 0.15, e.y) * smoothstep(0.35, 0.7, vnoise(p * 3.3)); let sand = mix(vec3f(0.085, 0.077, 0.066), vec3f(0.045, 0.07, 0.022), moss * f32(frame.misc.z < 2.5));
   s.albedo = mix(s.albedo, sand, 0.86 * b.joint); s.ao *= 1.0 - 0.5 * b.joint; s.rough = mix(s.rough, 0.95, b.joint);
@@ -267,9 +282,9 @@ fn soil(s0: Surf, p: vec2f, e: vec2f, fp: f32) -> Surf {
   s.albedo *= 1.0 - 0.42 * wall - 0.2 * kerb; s.ao *= 1.0 - 0.35 * smoothstep(0.28, 0.0, e.y); return s;
 }
 /** The kerb itself: stones with a rounded edge, scuffed by tyres. d = metres from the road. */
-fn kerbStone(s0: Surf, p: vec2f, dx: vec2f, dy: vec2f, d: f32, fp: f32) -> Surf {
+fn kerbStone(s0: Surf, p: vec2f, dx: vec2f, dy: vec2f, d: f32, lay: Lay, fp: f32) -> Surf {
   if (d > 0.36 + fp || d < -0.3) { return s0; } let quay = quayside(p) < 20.0; let w = select(0.16, 0.34, quay); if (d > w + 0.02 + fp) { return s0; }
-  let g = normalize(vec2f(edgeAt(p + vec2f(0.6, 0.0)).x - edgeAt(p - vec2f(0.6, 0.0)).x + 1e-5, edgeAt(p + vec2f(0.0, 0.6)).x - edgeAt(p - vec2f(0.0, 0.6)).x)); let u = select(p.y, p.x, abs(g.y) > abs(g.x)); let n = floor(u / 2.4);
+  let g = normalize(vec2f(edgeAt(p + vec2f(0.6, 0.0)).x - edgeAt(p - vec2f(0.6, 0.0)).x + 1e-5, edgeAt(p + vec2f(0.0, 0.6)).x - edgeAt(p - vec2f(0.0, 0.6)).x)); let u = select(select(p.y, p.x, abs(g.y) > abs(g.x)), lay.q.x, lay.on); let n = floor(u / 2.4);
   let in_ = boxcov(d, -1.0, w, fp, 100.0); let seam = boxcov(d, w, w + 0.012, fp, 100.0); let j = boxcov(u - n * 2.4, 0.0, 0.010, fp, 2.4); let t = pbr(T_concrete, p * 1.3, dx * 1.3, dy * 1.3, 0.0); let scuff = smoothstep(0.07, 0.0, d) * vnoise(p * vec2f(3.0, 3.0)) * vnoise(p * 11.0);
   let c = select(vec3f(0.345, 0.337, 0.315), vec3f(0.142, 0.14, 0.145), quay) * t.tint * (0.76 + 0.36 * hash2f(vec2f(n, 5.0))) * (0.78 + 0.38 * vnoise(p * 1.7)) * (1.0 - 0.75 * j) * (1.0 - 0.8 * scuff);
   var s = s0; s.albedo = mix(s.albedo, c, in_) * (1.0 - 0.75 * seam); s.rough = mix(s.rough, t.rough - 0.05, in_); s.n = mix(s.n, vec3f(t.n * 0.8 - lean(g) * smoothstep(0.035, 0.0, d) * 0.9 * smoothstep(0.03, 0.01, fp), 1.0), in_); s.ao = mix(s.ao, t.ao, in_) * (1.0 - 0.4 * max(seam, j * in_)); s.sun = mix(s.sun, 1.0, in_); return s;
@@ -284,17 +299,17 @@ fn stationSurf(p: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf {
   let foot = smoothstep(0.3, 0.7, fbm2(p * 0.19)); let halo = smoothstep(0.10, 0.0, b.edge) * vnoise(p * 3.9) * smoothstep(0.13, 0.04, fp); let warm = 1.0 + vec3f(0.04, 0.0, -0.06) * (hash1(b.id, 4u) * 2.0 - 1.0) * k;
   return Surf(tone * warm * mix(vec3f(1.0), g.tint, 0.9) * (0.95 + 0.1 * foot) * (1.0 - 0.72 * b.joint) * (1.0 - 0.3 * halo), mix(0.72, 0.52, foot) + 0.12 * (hash1(b.id, 3u) - 0.5), vec3f(g.n * 0.5 + lean(b.n * 0.8 + tiltOf(b.id, 0.018)), 1.0), 0.0, vec3f(0.0), CLS_STD, 1.0, 1.0 - 0.5 * b.joint);
 }
-fn walkSurf(p: vec2f, dx: vec2f, dy: vec2f, e: vec2f, fp: f32) -> Surf {
+fn walkSurf(p: vec2f, dx: vec2f, dy: vec2f, e: vec2f, lay: Lay, fp: f32) -> Surf {
   let qd = quayside(p); let quay = (qd > 2.5 && qd < 17.5) || (qd > -17.5 && qd < -9.0);
-  // on the wider streets a strip of small dark stones runs along the kerb, where trees, lamps and racks stand
+  // on the wider streets a strip of small dark stones runs along the kerb, where trees, lamps and racks stand; in the suburbs along the valley only before shops
   let style = hash2f(floor(p / 170.0) + 9.0); let edge = 1.3; var s: Surf;
   if (quay) { s = quaySetts(p, dx, dy, qd > 0.0, fp); }
-  else if (!frontStreet(p) && e.x + e.y > 4.2 && style < 0.7 && e.x < edge + 0.5 * fp && e.x > 0.0) {
+  else if (!frontStreet(p) && e.x + e.y > 4.2 && (!IN_VALLEY || e.y < 9.0) && style < 0.7 && e.x < edge + 0.5 * fp && e.x > 0.0) {
     let tone = select(select(vec3f(0.135, 0.133, 0.132), vec3f(0.205, 0.198, 0.19), style > 0.3), vec3f(0.178, 0.112, 0.082), style > 0.52);
     s = stones(T_pavers_granite, tone, p, dx, dy, 0.014, fp); let strip = boxcov(e.x, edge - 0.13, edge, fp, 100.0); let line = boxcov(e.x, edge - 0.142, edge - 0.13, fp, 100.0) + boxcov(e.x, edge - 0.012, edge, fp, 100.0);
     s.albedo = mix(s.albedo, vec3f(0.33, 0.32, 0.30), strip) * (1.0 - 0.7 * line); s.n = mix(s.n, vec3f(0.0, 0.0, 1.0), strip); s.sun = mix(s.sun, 1.0, strip);
-  } else if (stationSquare(p)) { s = stationSurf(p, dx, dy, fp); } else if (frontStreet(p)) { s = plazaSurf(1u, p, dx, dy, fp); } else { s = slabs(p, dx, dy, e, fp); }
-  return soil(kerbStone(s, p, dx, dy, e.x, fp), p, e, fp);
+  } else if (stationSquare(p)) { s = stationSurf(p, dx, dy, fp); } else if (frontStreet(p)) { s = plazaSurf(1u, p, dx, dy, fp); } else { s = slabs(p, dx, dy, e, lay, fp); }
+  return soil(kerbStone(s, p, dx, dy, e.x, lay, fp), p, e, fp);
 }
 // Queens Quay between Yo-Yo Ma Lane and Bay Street, rebuilt in 2015 (West 8 and DTAH): red granite setts with maple leaves drawn in them as outlines of light grey ones.
 /** Where the middle of its streetcar lane runs, every 60 m from x = -1360 on. */
@@ -549,7 +564,11 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
   if (k == 0u) { r = roadAt(p); wear = wheelWear(r); } else if (k == 7u) { r = gDeck.r; /* (whoever draws the deck has asked deckAt) */ if (r.half_ < 500.0) { wear = wheelWear(r); e.x = abs(r.s) - r.half_ - 0.25; } }
   if (k == 0u && frontStreet(p)) { s = setts(p, dx, dy, wear, fp); } else if (PARKWAY && k == 7u && r.half_ < 500.0) { s = parkwayRoad(p, dx, dy, r, wear, fp); } else if (k == 0u || k == 4u || k == 7u) { s = asphalt(p, dx, dy, r, wear, fp); }
   let stony = d.y > 0.5; var loose: Loose; loose.on = 1.0; if (k == 15u) { if (stony) { loose = gravelSurf(p, d, dx, dy, fp); } else { loose = sandSurf(p, d, dx, dy, fp); } }
-  if (k == 1u || k == 6u || loose.on < 0.999) { s = walkSurf(p, dx, dy, select(vec2f(select(e.x, 10.0, island), e.y), vec2f(10.0), k == 15u), fp); }
+  var lay = Lay(p, vec2f(1.0, 0.0), vec2f(0.0, 1.0), true, false);
+  if (IN_VALLEY && k == 1u && !island && e.x > 0.0 && e.x < 8.0) { // downtown runs along the lines of the map; here the streets lie as they like, and the slabs with them
+    let away = vec2f(edgeAt(p + vec2f(0.7, 0.0)).x - edgeAt(p - vec2f(0.7, 0.0)).x, edgeAt(p + vec2f(0.0, 0.7)).x - edgeAt(p - vec2f(0.0, 0.7)).x); if (dot(away, away) > 0.25) { lay = besides(p, p - normalize(away) * (e.x + 1.5)); }
+  }
+  if (k == 1u || k == 6u || loose.on < 0.999) { s = walkSurf(p, dx, dy, select(vec2f(select(e.x, 10.0, island), e.y), vec2f(10.0), k == 15u), lay, fp); }
   var litter = 0.0; var strewn = e; // leaves: how many, and where they gather
   switch (k) {
     case 0u: { // carriageway
@@ -577,7 +596,7 @@ fn groundSurf(k: u32, w: vec3f, d: vec2f, dx: vec2f, dy: vec2f, fp: f32) -> Surf
     case 2u: { if (d.x > 6.5 && p.x < -1500.0) { // the Bentway: below a roof, so without puddles and nearly without snow
         let style = u32(d.x + 0.25); let rim = style == 9u; gTurn = select(vec2f(cos(d.y), sin(d.y)), vec2f(1.0, 0.0), rim); s = bentwaySurf(style, p, turn(p, gTurn), select((d.x - f32(style)) * 100.0, d.y, rim), turn(dx, gTurn), turn(dy, gTurn), fp); if (rim && frame.misc.z > 2.5) { gKeep = 0.0; return s; }
         s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); if (style != 11u) { s = soil(s, p, vec2f(10.0), fp); } s = fallen(s, p, vec2f(10.0), 0.12, fp); let tn = s.n; s.n = normalize(vec3f(tn.x, tn.z, -tn.y)); if (style == 7u && openSquare(p) > 0.5) { s = snowOn(s, k, p, r, wear, e, fp); } gKeep = 0.0; return s; }
-      gTurn = vec2f(cos(d.y), sin(d.y)); let qd = quayside(p); if (stationSquare(p)) { gTurn = vec2f(1.0, 0.0); s = stationSurf(p, dx, dy, fp); } else if (qd > 2.5 && qd < 17.5) { gTurn = vec2f(1.0, 0.0); s = quaySetts(p, dx, dy, true, fp); } else { let q = turn(p, gTurn); s = plazaSurf(select(u32(d.x + 0.5), 2u, d.x > 5.5 && p.x > -1052.0), q, turn(dx, gTurn), turn(dy, gTurn), fp); } s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); s = soil(kerbStone(s, p, dx, dy, e.x, fp), p, vec2f(max(e.x, 0.4), e.y), fp); litter = 1.0; }
+      gTurn = vec2f(cos(d.y), sin(d.y)); let qd = quayside(p); if (stationSquare(p)) { gTurn = vec2f(1.0, 0.0); s = stationSurf(p, dx, dy, fp); } else if (qd > 2.5 && qd < 17.5) { gTurn = vec2f(1.0, 0.0); s = quaySetts(p, dx, dy, true, fp); } else { let q = turn(p, gTurn); s = plazaSurf(select(u32(d.x + 0.5), 2u, d.x > 5.5 && p.x > -1052.0), q, turn(dx, gTurn), turn(dy, gTurn), fp); } s.n = vec3f(lean(turn(lean(s.n.xy), vec2f(gTurn.x, -gTurn.y))), s.n.z); s = soil(kerbStone(s, p, dx, dy, e.x, lay, fp), p, vec2f(max(e.x, 0.4), e.y), fp); litter = 1.0; }
     case 3u: { let g = dig(T_grass, p, 0.06, fp); let t = pbr(T_grass, g.xy, dx, dy, 0.0); let u = pbr(T_soil, p, dx, dy, 0.0); var wild = 0.0; var rough = vec4f(0.0); var c = vec4f(0.0);
       if (gWild) { let deep = abs(gBelow); wild = smoothstep(0.1, 1.2, deep + sat(deep * 3.0) * (1.1 * (fbm2(p * 0.13 + 31.0) - 0.5) + 0.4 * (vnoise(p * 0.9) - 0.5))); rough = wildAt(p, e); } // where the valley begins the lawn goes over into it bit by bit, not along the edge of a triangle
       if (wild < 1.0 || gSward.x > 0.0) { c = lawnAt(p, e); } rough = mix(rough, vec4f(c.rgb, 0.0), gSward.x); let bare = c.w * (1.0 - wild); c = vec4f(mix(c.rgb, rough.rgb, wild), rough.w * wild);

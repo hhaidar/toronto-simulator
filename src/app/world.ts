@@ -184,7 +184,8 @@ export const fetchCity = async (): CityFiles => {
   const [buildings, streets, yards] = await Promise.all([fetchLines<BuildingsFile>('/data/buildings.json'), fetchLines<StreetsFile>('/data/streets.json'), fetchAllYards(), fetchLand(LEAN ? LAND_PHONE : LAND_PATH).catch(() => null).then(setLand)]); await inTurns(readying(streets, buildings, yards)); return { buildings, streets };
 };
 
-/** Metres within which a car of usual length has to be there in its finest shape: that is drawn up to 16 metres away, and it may come nearer before the others are there. */ const BESIDE = 40;
+/** Up to so many metres a car of usual length has its nearest shape, then the middle one, and the simplest beyond; and over which share of that distance, to both sides of it, one turns into the next: a car that drives past must not put on its details from one step to the next. */ const CAR_LEVELS = LEAN ? [18, 60] : [30, 120], CAR_SOFT = LEAN ? 0.2 : 0.33;
+/** Metres within which a car of usual length has to be there in its nearest shape: it may come nearer before the others are there. */ const BESIDE = LEAN ? 40 : 66;
 /** Vehicles that are solid for somebody on foot. */
 const SOLID: ReadonlySet<number> = new Set([VT.Sedan, VT.Hatch, VT.Suv, VT.Taxi, VT.Pickup, VT.Van, VT.BoxTruck, VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, VT.Police, VT.Ambulance, VT.Electric, VT.Crossover, VT.Fastback, VT.Supercar, VT.SuperGt, VT.FireEngine, VT.Chauffeur, VT.TallHatch]);
 
@@ -350,7 +351,7 @@ export class World {
  passed('extras');
     // moving things get the slots at the end
     const worksFixed = obj.spare(WORKS_FIXED); this.interior = new Interior(obj); this.interior.navigator = new Navigator(device, r, data); this.trucks.reserve(); this.stands?.reserve(); this.serving = new Serving(obj, () => this.sim?.stalls ?? null, () => this.sim?.eateries ?? null); if (cn >= 0) this.lift.city = this.tower = new Tower(obj, cn, this.collider);
-    this.vehicleModels = vehicles.map((v) => ({ model: obj.addModel(`vehicle.${v.id}`, v.near ? [v.near, ...v.lods.slice(1)] : v.lods, { later: true, lodDist: [16, 55].map((d) => d * Math.max(1, v.length / 9)), maxDist: v.length > 15 ? 2500 : 520, shadow: 150 }), v }));
+    this.vehicleModels = vehicles.map((v) => ({ model: obj.addModel(`vehicle.${v.id}`, v.near ? [v.near, ...v.lods.slice(1)] : v.lods, { later: true, lodDist: CAR_LEVELS.map((d) => d * Math.max(1, v.length / 9)), soft: CAR_SOFT, maxDist: v.length > 15 ? 2500 : 520, shadow: 150 }), v }));
     await rest(); const parkedCars = new Map<number, number>(); parking?.place(obj, (x, z, r) => this.collider.circle(x, z, r), (t) => { let id = parkedCars.get(t); const v = vehicles[t]; if (id === undefined && v) parkedCars.set(t, (id = obj.addModel(`parked.${v.id}`, [v.lods[v.lods.length - 1]!], { maxDist: 240, shadow: 0 }))); return id ?? -1; });
     await rest(); this.bodies = vehicles.map((v, t) => (SOLID.has(t) ? reliefOf(v.lods[1] ?? v.lods[0]!, v.width / 2, v.length / 2) : null));
     await rest(); const umbrella = obj.addModel('umbrella', umbrellaModel(), { lodDist: [9, 30], maxDist: 130, shadow: 90 });
