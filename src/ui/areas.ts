@@ -4,13 +4,14 @@
  */
 import { page } from '../shared/behind.ts';
 import { LEAN } from '../shared/device.ts';
+import { resting } from '../shared/lighter.ts';
 import { EAST, SHEET, SHEETS, type Sheet } from '../shared/sheets.ts';
 
-/** Those that this page can lead to. The whole city holds all of them; its two halves are there for whoever asks for one of them; the two maps that phones get for it, and whoever asks for one of them, lead to each other. */
-export const AREAS: readonly Sheet[] = LEAN || SHEET.id === 'downtown' || SHEET.id === 'queenspark' ? [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] : EAST ? [SHEETS.toronto] : [SHEETS.city, SHEETS.valley];
+/** Those that this page can lead to. The whole city holds all of them; the three maps that phones get for it lead to each other, and so do they on a computer, which finds the whole city beside them; its western half is there for whoever asks for it. */
+export const AREAS: readonly Sheet[] = EAST ? [SHEETS.toronto] : SHEET.id === 'city' ? [SHEETS.city, SHEETS.valley] : [...(LEAN ? [] : [SHEETS.toronto]), SHEETS.downtown, SHEETS.queenspark, SHEETS.valley];
 /** The one this page shows. */
 export const AREA = SHEET;
-/** What a page shows whose address names no map and no place. */ const PLAIN: string = LEAN ? SHEETS.downtown.id : SHEETS.toronto.id;
+/** What a page shows whose address names no map and no place. */ const PLAIN: string = LEAN || resting() ? SHEETS.downtown.id : SHEETS.toronto.id;
 /** Where that part of the city is found. What belongs to a spot of this one stays behind; whatever else stands in the address comes along. `place`: one of its well-known places. */
 export function addressOf(id: string, place = ''): string {
   const u = new URL(location.href); for (const k of ['place', 'x', 'y', 'z', 'yaw', 'pitch', 'level', 'mode']) u.searchParams.delete(k); if (id === PLAIN) u.searchParams.delete('sheet'); else u.searchParams.set('sheet', id); if (place) u.searchParams.set('place', place); u.hash = ''; return u.href;
