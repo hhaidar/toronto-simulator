@@ -56,7 +56,7 @@ const ADD = new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.B
 export class FarTraffic {
   /** Vertices and bytes on the graphics chip, for the books. */ triangles = 0; bytes = 0; /** Off: nobody is drawn beyond the detailed traffic. */ on = true; /** Strength of the lamps. */ glare = 1;
   private readonly veh: pc.StorageBuffer; private readonly poses: pc.StorageBuffer; private readonly place: Kernel; private readonly lamps: Kernel; private readonly draws: { mi: pc.MeshInstance; count: number }[] = [];
-  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0; private readonly lampN: number;
+  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; /** The last picture for which there was a place in the engine's list of draws: it is cleared with every picture only, and a city that goes on behind another one draws none. */ private drawn = -1; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0; private readonly lampN: number;
 
   constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly far: Far, mats: pc.StorageBuffer, vehicles: readonly PackedVehicle[], palettes: readonly Uint32Array[]) {
     const { el, pts } = this.paths(), keep = (d: ArrayBufferView | number) => { const b = storage(device, d); this.bytes += typeof d === 'number' ? d : d.byteLength; return b; }, all = far.cap + REAL, frame = r.frame.buffer;
@@ -116,7 +116,7 @@ export class FarTraffic {
   update(dt: number, lodScale: number, v: VehicleState, cam: { x: number; y: number; z: number }): void {
     for (const q of this.draws) if (q) q.mi.visible = this.on; const f = this.far, d = this.device, now = f.ctx.clock % WRAP, prev = dt > 0 ? this.was : now; this.was = now; if (!this.on || this.below) { this.before.clear(); return; }
     if (f.top > f.lo) { this.veh.write(f.lo * 16, f.words, f.lo * 4, (f.top - f.lo) * 4); f.sent(); } this.real(v, cam);
-    this.slot = d.getIndirectDrawSlot(DRAWS); const A = this.args; A.fill(0); this.draws.forEach((q, g) => { A[g * 5] = q.count; q.mi.setIndirect(null, this.slot + g, 1); }); const buf = d.indirectDrawBuffer!; buf.write(this.slot * 20, A, 0, A.length);
+    if (this.drawn !== d.renderVersion) { this.drawn = d.renderVersion; this.slot = d.getIndirectDrawSlot(DRAWS); } const A = this.args; A.fill(0); this.draws.forEach((q, g) => { A[g * 5] = q.count; q.mi.setIndirect(null, this.slot + g, 1); }); const buf = d.indirectDrawBuffer!; buf.write(this.slot * 20, A, 0, A.length);
     const farNow = [now, prev, f.hi, this.slot], farMore = [this.nearN, f.cap, this.lampN, f.ctx.dim], half = [this.models & 0xffff, this.models >>> 16, f.sways ? SWAY : 0, this.glare];
     this.place.set({ args: buf, farNow, farMore, farLod: [430 / lodScale, 9000, 1100 / lodScale, MODELS_END - 30], farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.lamps.set({ args: buf, farNow, farMore, farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.pool.setParameter('farDark', f.ctx.dim);
   }
