@@ -59,7 +59,7 @@ export class GroundSquares {
   /** Lets the engine leave out what is not in view: the box of a square, lifted to where the land is there. The engine's camera does not climb with the land (renderer.ts), so the box sinks by as much as the visitor stands higher. */
   private seen(mi: pc.MeshInstance, a: readonly number[], b: readonly number[]): pc.MeshInstance {
     let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const y = riseAt(a[0]! + ((b[0]! - a[0]!) * i) / 8, a[2]! + ((b[2]! - a[2]!) * j) / 8); if (y < lo) lo = y; if (y > hi) hi = y; } lo += a[1]! - 3; hi += b[1]! + 3;
-    const y = (lo + hi) / 2, box = new pc.BoundingBox(new pc.Vec3((a[0]! + b[0]!) / 2, y, (a[2]! + b[2]!) / 2), new pc.Vec3((b[0]! - a[0]!) / 2 + 1, (hi - lo) / 2, (b[2]! - a[2]!) / 2 + 1)); mi.cull = true; mi.isVisibleFunc = (camera: { frustum: pc.Frustum }): boolean => { box.center.y = y - this.r.climbed; return camera.frustum.containsAabb(box); }; return mi;
+    const y = (lo + hi) / 2, box = new pc.BoundingBox(new pc.Vec3((a[0]! + b[0]!) / 2, y, (a[2]! + b[2]!) / 2), new pc.Vec3((b[0]! - a[0]!) / 2 + 1, (hi - lo) / 2, (b[2]! - a[2]!) / 2 + 1)); mi.cull = true; mi.isVisibleFunc = (camera: { frustum: pc.Frustum }): boolean => { box.center.y = y - this.r.climbed; return camera.frustum.containsAabb(box); }; return this.r.unseen.watch(mi, [a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!]);
   }
 
   /** The plain sheet under everything that is not here yet, and what stands out of it. */
@@ -103,7 +103,7 @@ export class GroundSquares {
     this.mark(p, i, layer + 1); p.here.set(i, { mis, buffers, mesh, layer, block: rays && this.rays.add(rays) }); this.r.gLayer.addMeshInstances(mis, true); for (const m of p.plain[i] ?? []) m.visible = false; this.stats.squares++; this.stats.triangles += idx.length / 3;
   }
   private leave(p: Part, i: number): void {
-    const h = p.here.get(i)!; p.here.delete(i); for (const m of p.plain[i] ?? []) m.visible = true; this.mark(p, i, 0); if (h.layer >= 0) this.layers.push(h.layer); if (h.block) this.rays.drop(h.block); this.r.gLayer.removeMeshInstances(h.mis, true); this.stats.squares--; if (h.mesh !== this.quad) this.stats.triangles -= h.mesh.primitive[0]!.count / 3;
+    const h = p.here.get(i)!; p.here.delete(i); for (const m of p.plain[i] ?? []) m.visible = true; this.mark(p, i, 0); if (h.layer >= 0) this.layers.push(h.layer); if (h.block) this.rays.drop(h.block); this.r.gLayer.removeMeshInstances(h.mis, true); for (const m of h.mis) this.r.unseen.leave(m); this.stats.squares--; if (h.mesh !== this.quad) this.stats.triangles -= h.mesh.primitive[0]!.count / 3;
     const gone = (): void => { for (const m of h.mis) m.destroy(); for (const b of h.buffers) b.destroy(); }; void this.wgpu.queue.onSubmittedWorkDone().then(gone); // (the frame that is on its way still draws it)
   }
   private mark(p: Part, i: number, v: number): void { this.table.write((p.first + i) * 4, new Uint32Array([v]) as never, 0, 1); }

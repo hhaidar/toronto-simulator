@@ -34,7 +34,7 @@ interface Model {
   /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null;
   /** built later, see `late` */ late: boolean; /** see ModelOpts */ later: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
   /** 0: it may be seen from around here; 1: it is too far away, but its draws are still to be switched off; 2: they are. */ far: number; /** Which of its cells may be seen from around here. */ about: number[];
-  /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array;
+  /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array; /** For each of them the box that says whether other things hide it, see render/unseen.ts; and what the model covers on the ground: least and greatest x and z. */ box: Int32Array; flat: readonly [number, number, number, number];
 }
 export interface ModelOpts { lodDist?: number[]; maxDist?: number; /** metres: how far away it still casts a mapped shadow */ shadow?: number; /** beyond maxDist something else stands for it (fartrees.ts), and it still casts its shadow */ standIn?: boolean; /** parts of it can come loose, see `cutOut` */ cuts?: boolean; /** it moves about, and its finest shape has time until the city is there, see `bring` */ later?: boolean }
 export interface Placement { x: number; y: number; z: number; yaw: number; /** of a crane: how far it may turn to either side, how far its hook may come down */ arc?: number; drop?: number; sx?: number; sy?: number; tint?: number; bits?: number; seed?: number; pitch?: number }
@@ -45,6 +45,9 @@ const MARGIN = 40, BLEND = 0.06, RISE = 0.14, RISE_MAX = 60; /** The same share 
 /** How much there is of something with radius R that comes up at the edge of sight: 1 = all of it. */
 export const coming = (reach: number, R: number, dist: number, rise = RISE): number => Math.min(1, (reach + R - dist) / Math.min(reach * rise, RISE_MAX));
 
+const NOWHERE = [0, 0, 0, 0] as const, SPAN = 2 ** 21;
+/** Side of the patches of the city in which neighbours are kept together, metres. What stands on the ground there and is no wider than SMALL shares its box with everything up to one of these heights; so far it may reach over the edge of the patch. */
+const PATCH = 72, SMALL = 24, TIERS = [6, 26], OVER = 9;
 const PART_KIND = { wheel: 0, steer: 1, spin: 2, rigid: 3, jet: 4, swing: 5, roll: 6, door: 7, hang: 8, skirt: 9, hand: 10, lift: 11, wipe: 12, slew: 13, fall: 14, /** src/models/ride.ts */ ride: 15, blade: 16 } as const;
 /** How far a wiper goes stands behind the point: a quarter of what is missing to 2. */ const kindOf = (p: PartDef): number => PART_KIND[p.kind] + (p.kind === 'wipe' || p.kind === 'blade' ? 0.5 - (p.turn ?? 1) / 4 : 0);
 
@@ -97,14 +100,14 @@ export class Objects {
     for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
     const shelf = !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { cuts: !!o.cuts, all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
-    this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] });
+    this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: [Math.min(...ps.map((p) => p.min[0])), Math.min(...ps.map((p) => p.min[2])), Math.max(...ps.map((p) => p.max[0])), Math.max(...ps.map((p) => p.max[2]))], far: 0, about: [] });
     return this.models.length - 1;
   }
 
   /** A model that is not there yet, because hardly anybody gets to see it: only a name, until `fill` gives it a shape. It moves in reserved slots, casts no mapped shadow and has one level. */
   late(id: string, maxDist: number, /** its moving parts, in the order of the shape: 'wheel', 'steer' or 'spin' */ parts: readonly PartDef[] = []): number {
     const partBase = parts.length ? this.parts.length / 4 : 0; for (const p of parts) this.parts.push(...p.pivot, PART_KIND[p.kind], p.radius ?? 0.3, 0, 0, 0);
-    this.models.push({ id, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), far: 0, about: [] }); return this.models.length - 1;
+    this.models.push({ id, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), box: new Int32Array(0), flat: NOWHERE, far: 0, about: [] }); return this.models.length - 1;
   }
   /** Its shape, any time after `finish`, out of materials that were there from the start. */
   fill(model: number, geo: Geo): void {
@@ -112,7 +115,7 @@ export class Objects {
     m.cy = (lo + hi) / 2; m.r = p.r; m.foot = lo; m.top = hi; m.radius = Math.hypot(p.r, (hi - lo) / 2); m.lods = [meshes(this.device, p)]; const add: pc.MeshInstance[][] = [[], [], []]; this.drawn(m, add); this.r.gLayer.addMeshInstances(add[0]!, true);
   }
   /** Models without a shape of their own that can each show what has come loose from another one (cuts.ts). Before `finish`. */
-  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), far: 0, about: [] }) - 1); }
+  loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: NOWHERE, far: 0, about: [] }) - 1); }
   /** Models of which something has come loose. They stay on the chip as they are until it is back. */ private readonly sawn = new Set<Model>();
   private readonly kept = new Map<number, { from: number; ib: pc.IndexBuffer; ranges: readonly Int32Array[]; levels: number }>();
   /**
@@ -172,13 +175,19 @@ export class Objects {
   get uints(): Uint32Array { return this.u; }
   private readonly dirty: number[] = [];
   /** Mark a static slot as changed (for example a signal lamp). */
-  poke(i: number): void { if (i < this.dynStart || !this.dynStart) this.dirty.push(i); }
+  poke(i: number): void { this.dirty.push(i); }
   /** Uploads what has changed: slots that lie close together in one go, those far apart on their own. */
   private changed(): void {
     const l = this.dirty.sort((a, b) => a - b); for (let k = 0; k < l.length; ) { const a = l[k]!; let b = a; while (k < l.length && l[k]! - b <= 48) b = l[k++]!; this.insts.write(a * 64, this.f, a * 16, (b - a + 1) * 16); } l.length = 0;
   }
+  /** Uploads everything that models draw out of reserved slots in this frame, neighbours in one go: it moves. All other slots are as they were. */
+  private moved(): void {
+    const l = this.runs; let n = 0; for (const m of this.models) if (m.dynN) l[n++] = m.dyn0 * SPAN + m.dynN; const s = l.subarray(0, n).sort(); // (the first slot and how many, in one number that sorts fast)
+    for (let k = 0; k < n; ) { const a = Math.floor(s[k]! / SPAN); let b = a; for (; k < n; k++) { const c = Math.floor(s[k]! / SPAN); if (c > b + 48 && b > a) break; b = Math.max(b, c + (s[k]! % SPAN)); } this.insts.write(a * 64, this.f, a * 16, (b - a) * 16); }
+  }
+  private readonly runs = new Float64Array(2 ** 14);
   /** One of its instances goes up to `by` metres farther from where it was placed than it is looked for (knocked.ts), or less again. */
-  stray(model: number, slot: number, by: number): void { const m = this.models[model]; if (!m) return; for (let q = 0; q < m.cells.length; q += 6) { const a = m.cells[q + 4]!, b = m.cells[q + 5]!; for (let k = a; k < b; k++) if (m.inst[k] === slot) { m.cells[q + 3]! += by; return; } } }
+  stray(model: number, slot: number, by: number): void { const m = this.models[model]; if (!m) return; for (let q = 0; q < m.cells.length; q += 6) { const a = m.cells[q + 4]!, b = m.cells[q + 5]!; for (let k = a; k < b; k++) if (m.inst[k] === slot) { m.cells[q + 3]! += by; m.box[q / 6] = -1; return; } } }
   hides(model: number): boolean { return model >= 0 && this.models[model]!.hidden; }
   /** How much of a moving thing is there: below 1 only some of its pixels are drawn. */
   setThere(slot: number, share: number): void { this.there[slot - this.dynStart] = share; }
@@ -254,16 +263,29 @@ export class Objects {
   /** Sort a model's fixed instances into patches of the city, so that far or hidden ones are skipped together. */
   private group(m: Model): void {
     // patch and slot in one number, which a typed array sorts far faster than pairs: there are hundreds of thousands
-    const f = this.f, S = 72, MOST = 2 ** 20, n = m.list.length, l = new Float64Array(n), cells: number[] = []; for (let k = 0; k < n; k++) { const i = m.list[k]!; l[k] = ((Math.floor(f[i * 16]! / S) + 2048) * 4096 + Math.floor(f[i * 16 + 2]! / S) + 2048) * MOST + i; } l.sort();
+    const f = this.f, S = PATCH, MOST = 2 ** 20, n = m.list.length, l = new Float64Array(n), cells: number[] = [], boxes: number[] = []; for (let k = 0; k < n; k++) { const i = m.list[k]!; l[k] = ((Math.floor(f[i * 16]! / S) + 2048) * 4096 + Math.floor(f[i * 16 + 2]! / S) + 2048) * MOST + i; } l.sort();
     const inst = (m.inst = new Uint32Array(n)), of = new Uint32Array(n); for (let k = 0; k < n; k++) { of[k] = Math.floor(l[k]! / MOST); inst[k] = l[k]! - of[k]! * MOST; }
     for (let a = 0; a < n; ) {
       let b = a; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
       for (; b < n && of[b] === of[a]; b++) { const o = inst[b]! * 16; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k]!, f[o + k]!); hi[k] = Math.max(hi[k]!, f[o + k]!); } }
       const c = [0, 1, 2].map((k) => (lo[k]! + hi[k]!) / 2); let r = 0;
       for (let q = a; q < b; q++) { const o = inst[q]! * 16, s = Math.max(f[o + 8]!, f[o + 9]!); r = Math.max(r, Math.hypot(f[o]! - c[0]!, f[o + 1]! + m.cy * f[o + 9]! - c[1]!, f[o + 2]! - c[2]!) + m.radius * s); }
-      cells.push(c[0]!, c[1]!, c[2]!, r, a, b); a = b;
+      cells.push(c[0]!, c[1]!, c[2]!, r, a, b); boxes.push(this.boxed(m, of[a]!, a, b)); a = b;
     }
-    m.cells = new Float32Array(cells); this.outlook.x = Infinity;
+    m.cells = new Float32Array(cells); m.box = new Int32Array(boxes); this.outlook.x = Infinity;
+  }
+  /** The boxes that small things share, by patch and height. */ private readonly shared = new Map<number, number>();
+  /** The box for a patch of a model. Nothing for small things up on walls and roofs: they are never drawn from far away. */
+  private boxed(m: Model, patch: number, a: number, b: number): number {
+    const un = this.r.unseen, f = this.f, [u0, v0, u1, v1] = m.flat; if (!un.pass) return -1; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, big = 0;
+    for (let q = a; q < b; q++) {
+      const o = m.inst[q]! * 16, x = f[o]!, y = f[o + 1]!, z = f[o + 2]!, s = f[o + 8]!, sy = f[o + 9]!, R = m.radius * Math.max(s, sy), c = Math.cos(f[o + 3]!), d = Math.sin(f[o + 3]!); big = Math.max(big, (u1 - u0) * s, (v1 - v0) * s);
+      if (m.moves.length || f[o + 10] || f[o + 11]) { const h = y + m.cy * sy; x0 = Math.min(x0, x - R); x1 = Math.max(x1, x + R); y0 = Math.min(y0, h - R); y1 = Math.max(y1, h + R); z0 = Math.min(z0, z - R); z1 = Math.max(z1, z + R); continue; } // (it leans, or something of it turns)
+      for (let k = 0; k < 4; k++) { const u = (k & 1 ? u1 : u0) * s, v = (k & 2 ? v1 : v0) * s, X = x + u * c + v * d, Z = z + v * c - u * d; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); } y0 = Math.min(y0, y + m.foot * sy); y1 = Math.max(y1, y + m.top * sy);
+    }
+    if (big > SMALL) return un.add([x0, y0, z0, x1, y1, z1]);
+    const px = (Math.floor(patch / 4096) - 2048) * PATCH, pz = ((patch % 4096) - 2048) * PATCH, tier = TIERS.findIndex((h) => y1 <= h); if (tier < 0 || y0 > 4 || y0 < -1 || x0 < px - OVER || z0 < pz - OVER || x1 > px + PATCH + OVER || z1 > pz + PATCH + OVER) return -1;
+    const k = patch * 4 + tier; let i = this.shared.get(k); if (i === undefined) this.shared.set(k, (i = un.add([px - OVER, -1, pz - OVER, px + PATCH + OVER, TIERS[tier]!, pz + PATCH + OVER]))); return i;
   }
 
   /** Where the models that are out of reach were last told apart from the others. */ private readonly outlook = { x: Infinity, z: Infinity };
@@ -279,7 +301,7 @@ export class Objects {
   update(cam: { x: number; y: number; z: number }, planes: Float32Array, lodScale: number, casc: { x: number; z: number; r: number }[]): void {
     if (!this.veiled && (this.seat.late || Math.hypot(cam.x - this.seat.x, cam.z - this.seat.z) > AROUND / 2)) void this.stock(cam.x, cam.z); if (!(Math.hypot(cam.x - this.outlook.x, cam.z - this.outlook.z) < MARGIN)) this.lookAbout(cam.x, cam.z);
     const views = Math.min(VIEWS, 1 + this.r.sunShadows); // main view and the shadow maps that are drawn
-    const f = this.f, V = this.visData, tmp = this.lodTmp, live = this.live, cnt = this.cnt, off = this.off; let top = 0, tris = 0, inst = 0, n = 0;
+    const unseen = this.r.unseen, f = this.f, V = this.visData, tmp = this.lodTmp, live = this.live, cnt = this.cnt, off = this.off; let top = 0, tris = 0, inst = 0, n = 0;
     const put = (entry: number | null, level: number, part: boolean): void => { if (entry === null) return; const at = level * 2 + (part ? 1 : 0); live[n] = entry; tmp[n++] = at; cnt[at]!++; };
     for (const m of this.models) {
       if (m.far) { if (m.far === 2 && !m.dynN) continue; m.far = 2; }
@@ -297,7 +319,7 @@ export class Objects {
             const q = about[t]!, x = cells[q]!, y = cells[q + 1]!, z = cells[q + 2]!, R = cells[q + 3]!, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > (maxD + R) * (maxD + R)) continue;
             if (c) { const ex = x - c.x, ez = z - c.z, rr = c.r + R + m.cy * 1.5; if (ex * ex + ez * ez > rr * rr) continue; }
             else { let out = false; for (let p = 0; p < 20; p += 4) if (planes[p]! * x + planes[p + 1]! * y + planes[p + 2]! * z + planes[p + 3]! < -R) { out = true; break; } if (out) continue; }
-            a = cells[q + 4]!; b = cells[q + 5]!; fixed = true;
+            if (view === 0 && unseen.hides(m.box[q / 6]!)) continue; a = cells[q + 4]!; b = cells[q + 5]!; fixed = true;
           }
           for (let k = a; k < b; k++) {
             const i = fixed ? m.inst[k]! : k, o = i * 16, x = f[o]!, z = f[o + 2]!, s = f[o + 8]!, R = m.radius * Math.max(s, f[o + 9]!), dx = x - cam.x, dz = z - cam.z, d2 = dx * dx + dz * dz; if (d2 > (maxD + R) * (maxD + R)) continue;
@@ -322,8 +344,7 @@ export class Objects {
       }
     }
     if (top) upload(this.vis, V, 0, top);
-    const dynN = this.n - this.dynStart; if (dynN > 0) this.insts.write(this.dynStart * 64, this.f, this.dynStart * 16, dynN * 16);
-    if (this.dirty.length) this.changed();
+    this.moved(); if (this.dirty.length) this.changed();
     this.stats.instances = inst; this.stats.triangles = tris;
   }
 }

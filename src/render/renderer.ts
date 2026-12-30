@@ -37,6 +37,8 @@ import postSrc from './wgsl/post.wgsl' with { type: 'text' };
 import toneSrc from './wgsl/tonemap.wgsl' with { type: 'text' };
 import fieldSrc from './wgsl/fields.wgsl' with { type: 'text' };
 import carrySrc from './wgsl/carry.wgsl' with { type: 'text' };
+import unseenSrc from './wgsl/unseen.wgsl' with { type: 'text' };
+import { Unseen } from './unseen.ts';
 import { assemble } from './gpu.ts';
 
 export interface SkyLike { passes: pc.FramePass[]; map: pc.Texture; sh: pc.StorageBuffer; /** 12 × vec4f, parameters of `skyDiscs`. */ discs: pc.StorageBuffer; sunColor: number[]; moonColor: number[]; /** Density of the haze against a usual day. */ haze?: number; update(env: EnvState, dt: number, camY: number): void }
@@ -141,6 +143,7 @@ export class Renderer {
   /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: EdgeMaps | null = null;
   private shadowH: [pc.Texture, pc.Texture, pc.Texture]; /** the same over the window around the visitor, on a joined map */ private shadowN: pc.Texture[] = [];
   /** Above which height the sun reaches a place, for every program that includes "sunfloor". */ get sunHeights(): Record<string, pc.Texture> { const near = this.shadowN[this.sweep.near]; return near ? { shadowH: this.shadowH[this.sweep.front]!, shadowN: near } : { shadowH: this.shadowH[this.sweep.front]! }; }
+  /** What stands behind other things is not drawn. */ unseen!: Unseen;
   private sweep = { active: false, step: 0, front: 0, near: 0, /** `version` of the window that the near map was made of */ seen: -1, dir: [0, 0, 0] as number[], done: [9, 9, 9] as number[], rect: [0, 0, -1, -1] as [number, number, number, number], /** those of the map that is in use */ fine: [0, 0, -1, -1] as [number, number, number, number] };
   private prevCam = [0, 0, 0];
   private vp = new pc.Mat4(); private vpu = new pc.Mat4(); private inv = new pc.Mat4(); private view = new pc.Mat4(); private proj = new pc.Mat4();
@@ -191,6 +194,7 @@ export class Renderer {
     K('sun', sunSrc, { WOODS: VALLEY }); K('light', lightSrc, { CARS }); K('vol', volumeSrc); K('pre', taaPreSrc); K('taa', taaSrc); K('expo', postSrc, { EXPOSURE: true });
     for (let i = 0; i < 5; i++) { K(`bd${i}`, postSrc, { BLOOM_DOWN: true }); if (i < 4) K(`bu${i}`, postSrc, { BLOOM_UP: true }); }
     this.hasCars = CARS; const common = { frame: this.frame.buffer };
+    if (!LEAN) { K('farthest', unseenSrc, { FARTHEST: true }).set(common); K('unseen', unseenSrc).set(common); } this.unseen = new Unseen(d, LEAN ? null : { farthest: this.k.farthest!, unseen: this.k.unseen! }, () => ({ depth: this.t.depth, w: this.t.w, h: this.t.h, asleep: this.metro.state === 2 }));
     this.k.vol!.set(common); this.k.prep!.set({ frameRW: this.frame.buffer, skySH: this.sky.sh }).groups(1);
     for (const n of ['down', 'giT', 'reT', 'giB0', 'giB1', 'giB2', 'reB', 'pre', 'taa']) this.k[n]!.set(common);
     this.k.expo!.set({ expo: this.exposure }).groups(1);
@@ -315,6 +319,7 @@ export class Renderer {
       P('ShadowField', ['sweep0'], () => this.prepareSweep()),
       ...shadowPasses,
       this.gPass,
+      ...(this.unseen.pass ? [this.unseen.pass] : []),
       P('Carry', ['carryF', 'carryH', 'carryA'], () => {
         const o = this.leaving, t = this.t, l = 1 - this.flip; if (!o) return false; const size = (w: number, h: number) => [w, h, 1 / w, 1 / h];
         this.k.carryF!.set({ fromA: o.shadow[l]!, toA: t.shadow[l]!, fromN: o.near[l]!, toN: t.near[l]!, newSize: size(t.w, t.h) }).threads(t.w, t.h);
@@ -431,7 +436,7 @@ export class Renderer {
     this.vp.mul2(this.proj, this.view); f.mat('viewProj', this.vp.data);
     this.inv.copy(this.vp).invert(); f.mat('invViewProj', this.inv.data);
     if (i === 1) { f.copyMat('prevViewProjU', 'viewProjU'); this.prevCam = [p.x, p.y, p.z]; this.prevUp = up; }
-    const m = this.camera.getWorldTransform().data;
+    const m = this.camera.getWorldTransform().data; this.unseen.step(p.x, p.y + up, p.z, -m[8]!, -m[9]!, -m[10]!, this.real, t.h / (2 * tan));
     f.vec('camPos', p.x, p.y, p.z, env.time % 3600); f.vec('prevCamPos', this.prevCam[0]!, this.prevCam[1]!, this.prevCam[2]!, dt);
     f.vec('eye', p.x, p.y + up, p.z, up); f.vec('prevEye', this.prevCam[0]!, this.prevCam[1]! + this.prevUp, this.prevCam[2]!, this.prevUp);
     this.prevCam = [p.x, p.y, p.z]; this.prevUp = up;
@@ -577,7 +582,7 @@ export class Renderer {
   hurry(seconds = 0.5): void { this.haste = Math.max(this.haste, seconds); }
   /** A new view that has nothing to do with the last one. The last picture stays for a few frames, while the light of the new one settles, and dissolves. */
   cut(seconds = 0.35): void {
-    this.resetTaa = 2; this.own = NaN; if (this.frameIndex < 2 || !this.hist) return;
+    this.resetTaa = 2; this.own = NaN; this.unseen.forget(); if (this.frameIndex < 2 || !this.hist) return;
     this.hurry(0.25); this.span = seconds; this.share = 1; this.still = 5; if (this.keptNow) return; // two cuts between two frames: the picture is safe already
     const back = 1 - this.old, format = (this.device as unknown as { backBufferFormat: number }).backBufferFormat; let rt = this.kept[back]!;
     if (!rt || rt.width !== this.outW || rt.height !== this.outH) { if (rt) { rt.colorBuffer.destroy(); rt.destroy(); } rt = this.kept[back] = new pc.RenderTarget({ name: `Kept${back}`, colorBuffer: tex2D(this.device, `kept${back}`, this.outW, this.outH, format), depth: false }); }
