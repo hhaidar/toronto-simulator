@@ -66,7 +66,7 @@ export function unsupportedPage(): HTMLElement {
   /** For whom none of it has helped. */ const last = (t: string, more = /Chrome\//.test(a) ? to(CAUSES, 'More help from Chrome') : null): HTMLElement => el('p', 'th-none-more', null, `Still not working? ${t}`, more);
   if (why === 'old') return page(text(works()), link());
   if (why === 'off') return page(text('Graphics are off in this browser. You may need to quit it completely and open it again, or turn on “Use graphics acceleration” in its settings.'), link(), last('Try another browser. '));
-  if (why === 'apart') return page(text(`You may need to update your browser and your ${finger || /Macintosh|CrOS/.test(a) ? 'system' : 'graphics driver'}, then restart the browser.`), link(), last(`Try another browser${finger ? ' or another device' : ''}. `));
+  if (why === 'apart') return page(text(`You may need to update your browser and your ${finger || /Macintosh|CrOS/.test(a) ? 'system' : 'graphics driver'}, then restart the browser.`), link(), last(`Try another browser${finger ? ' or another device' : ''}. `, !finger && linux(a) && /Chrome\//.test(a) ? to(GUIDE, 'More help') : undefined));
   return page(text('You may need to turn it on in your browser:'),
     el('ol', 'th-steps', { role: 'list' }, el('li', '', null, el('div', '', null, 'Open this address in a new tab:', carry(INTEROP))), el('li', '', null, el('div', '', null, 'Set the highlighted entry to ', strong('Enabled'), ' and press ', strong(/Edg\//.test(a) ? 'Restart' : 'Relaunch'), '. Your tabs will come back, except private ones.'))),
     el('p', '', null, strong('Only on X11'), ' (', to(GUIDE, 'how to check'), '): if that doesn’t work, do the same with this address. On Wayland, it can leave your browser window empty.'), carry(VULKAN),

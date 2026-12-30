@@ -15,6 +15,7 @@ const CASES: Record<string, Case> = {
   edge: { agent: `${chrome('X11; Linux x86_64')} Edg/159.0.0.0`, gpu: true, webgl: true, says: /Enabled and press Restart/, not: /Relaunch/ },
   off: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: false, says: /Graphics are off.*quit it completely.*Use graphics acceleration.*Copy the link.*another browser.*More help/, not: /Vulkan|flags/ },
   apart: { agent: chrome('Windows NT 10.0; Win64; x64'), gpu: true, webgl: true, says: /may need to update your browser and your graphics driver, then restart.*Copy the link.*another browser.*More help/, not: /Linux|Vulkan|device/ },
+  outdated: { agent: chrome('X11; Linux x86_64').replace('Chrome/159', 'Chrome/145'), gpu: true, webgl: true, says: /may need to update your browser and your graphics driver, then restart.*Copy the link.*another browser.*More help(?! from)/, not: /flags|Vulkan/ },
   mac: { agent: chrome('Macintosh; Intel Mac OS X 10_15_7'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver/ },
   chromebook: { agent: chrome('X11; CrOS x86_64 14541.0.0'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver|Linux/ },
   android: { agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', gpu: true, webgl: true, finger: true, says: /your system.*another device/, not: /Vulkan|driver/ },
@@ -35,8 +36,11 @@ async function look(name: string, c: Case): Promise<void> {
     if (webgl) HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) { return /^webgl/.test(String(a[0])) ? { getExtension: () => null } : ask.apply(this, a); } as typeof HTMLCanvasElement.prototype.getContext;
   }, c.gpu, c.webgl);
   const lost: string[] = []; page.on('requestfailed', (r) => lost.push(`${r.failure()?.errorText} ${r.url()}`)); page.on('response', (r) => { if (r.status() >= 400) lost.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`${base}/?place=dundas`, { waitUntil: 'domcontentloaded' }); const t = performance.now(), came = await page.waitForSelector('.th-none', { timeout: 30_000 }).then(() => true, () => false);
-  if (!came) { say(false, `${name}: the page appears`, `after ${((performance.now() - t) / 1000).toFixed(0)} s there is “${await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 120))}”; lost: ${lost.join(', ') || 'nothing'}`); return; } await page.evaluate(() => document.fonts.ready.then(() => 0));
+  const t = performance.now(), came = await page.goto(`${base}/?place=dundas`, { waitUntil: 'domcontentloaded' }).then(() => page.waitForSelector('.th-none', { timeout: 30_000 })).then(() => true, () => false);
+  if (!came) { // (a page that hangs does not answer either)
+    const text = await Promise.race([page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 120)).catch(String), wait(3000).then(() => 'no answer')]); say(false, `${name}: the page appears`, `after ${((performance.now() - t) / 1000).toFixed(0)} s there is “${text}”; lost: ${lost.join(', ') || 'nothing'}`); return;
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => 0));
   const matter = await page.$eval('.th-none h2', (e) => e.textContent ?? ''), text = await page.$eval('.th-none-body', (e) => (e.textContent ?? '').replace(/\s+/g, ' '));
   say(matter === MATTER && c.says.test(text) && !c.not?.test(text), `${name}: reads what it may need to do`, text);
 
