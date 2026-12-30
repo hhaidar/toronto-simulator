@@ -110,7 +110,7 @@ const w = (r: readonly number[]): number[] => r.map((v, i) => v + (i % 2 ? OZ : 
 export const medicalSciences: LandmarkDef = {
   id: 'uoft-medical', name: 'Medical Sciences Building',
   blurb: 'A sculptor was asked in 1965 to cover a building the size of three city blocks. He cast the window posts into concrete bars, shuffled them, and no two storeys look alike.',
-  x: OX, z: OZ, yaw: 0, clear: [box(-89.5, -39.5, -27, 38.5), box(-28, -21, 46, 50.5), box(-8, -61.5, 33, -21), box(45, 19, 89, 60.5)], view: lookFrom(-222, 792, -214, 830),
+  x: OX, z: OZ, yaw: 0, clear: [box(-89.5, -39.5, -27, 38.5), /* the storeys over the entrance, which the newer survey has as a piece of its own */ box(-28, -39.5, -7, -21), box(-28, -21, 46, 50.5), box(-8, -61.5, 33, -21), box(45, 19, 89, 60.5)], view: lookFrom(-222, 792, -214, 830),
   build() {
     const lights: PropLight[] = [[-20, -29], [-10, -29]].map(([x, z]): PropLight => ({ pos: [x!, 4.1, z!], color: [1, 0.88, 0.7], intensity: 12, range: 10, dir: [0, -1, 0], cone: 1.2 }));
     return { geo: build(true), far: build(false), lights, pieces: pieces(), solid: [box(-83.9, -37.9, -27.5, 33.9), box(-89.8, -32.9, -83.9, 26.3), box(-38.4, -39, -27.4, -20), ...TOWERS.map(([a, b, c, d]) => box(a, b, c, d)), box(-27.5, -20.8, 15.9, -0.3), box(-2.4, -60, 29.5, -34), box(-6.7, -60, -2.4, -46.6)], loose: [[-230.2, 800.6, 0.95], ...[-23, -17, -11, -5].flatMap((x) => [-32.6, -25].map((z) => [x + OX, z + OZ, 0.45] as const))] };
