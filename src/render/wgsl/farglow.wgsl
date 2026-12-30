@@ -47,6 +47,7 @@ fn image(p: vec3f, w: vec3f, n: vec3f, v: vec3f, nv: f32, a: f32, dir: vec3f, fr
   let nl = sat(dot(n, l)); let h = normalize(v + l); return att * min(D_GGX(sat(dot(n, h)), a) * V_Smith(nv, max(nl, 1e-3), a), 4000.0) * F_Schlick(vec3f(0.04), sat(dot(v, h))).x * nl;
 }
 #ifndef WET
+var<storage, read> expo: array<vec4f, 2>;
 /** How bright a spot is, `q` pixels from its middle. */
 fn spot(at: vec2f, S: vec3f) -> f32 { let q = vec2f(at.x, at.y / select(1.0, 2.0 * S.y - 1.0, at.y > 0.0)); let r2 = dot(q, q); let s2 = S.x * S.x; let edge = sat(1.0 - r2 / (S.z * S.z)); let a = 1.4; return (0.9 * exp(-0.5 * r2 / s2) / (TAU * s2) + 0.1 * a / (TAU * pow(r2 + a * a, 1.5))) * edge * edge / S.y; }
 #endif
@@ -62,7 +63,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   o.color = vec4f(input.vC * ((image(input.vP.xyz + side, w, n, v, nv, a, dir, front) + image(input.vP.xyz - side, w, n, v, nv, a, dir, front)) * level * mix(0.45, 1.25, 0.6 * m + 0.4 * f)), 0.0); return o;
 #else
   // a lamp is many times brighter than what the picture can show: four looks into the pixel, each as bright as it would appear, or the edge of its spot would be a staircase that crawls along with every slow move
-  let L = lum(input.vC) * frame.amb.w * 1.8; var m = 0.0; for (var i = 0; i < 4; i++) { let f = spot(input.vAt + array<vec2f, 4>(vec2f(-0.375, -0.125), vec2f(0.125, -0.375), vec2f(0.375, 0.125), vec2f(-0.125, 0.375))[i], input.vS); m += 0.25 * f / (1.0 + L * f); }
-  o.color = vec4f(input.vC * (m / (1.0 - min(L * m, 0.985))), 0.0); return o;
+  let L = lum(input.vC) * expo[0].x * 1.8; var m = 0.0; for (var i = 0; i < 4; i++) { let f = spot(input.vAt + array<vec2f, 4>(vec2f(-0.375, -0.125), vec2f(0.125, -0.375), vec2f(0.375, 0.125), vec2f(-0.125, 0.375))[i], input.vS); m += 0.25 * f / (1.0 + L * f); }
+  o.color = vec4f(input.vC * (m / (1.0 - min(L * m, 0.9995))), 0.0); return o;
 #endif
 }

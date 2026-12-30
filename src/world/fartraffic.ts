@@ -33,6 +33,7 @@ const HIGH: Partial<Record<number, readonly [number, number, number, number]>> =
   [VT.Electric]: [0.92, 0.92, 1.44, -1.1], [VT.Crossover]: [0.95, 1.0, 1.62, -1.2], [VT.Fastback]: [0.94, 0.92, 1.44, -0.9], [VT.Supercar]: [0.97, 0.75, 1.17, -0.7], [VT.SuperGt]: [0.96, 0.82, 1.25, -0.3], [VT.FireEngine]: [1.25, 1.5, 3.2, -4.4], [VT.Chauffeur]: [1.02, 1.15, 1.9, -1.2], [VT.TallHatch]: [0.86, 0.98, 1.58, -1.15],
   [VT.TramFront]: [1.27, 1.35, 3.45, -2.9], [VT.TramMid]: [1.27, 1.35, 3.45, -2.95], [VT.TramRear]: [1.27, 1.35, 3.45, -2.95], [TRAM]: [1.27, 1.35, 3.45, -14.9],
 };
+/** Do points of light stand for the lamps of this type once it is far away? (The number of the locomotive means a whole streetcar here, see far.ts.) */ export const pointed = (type: number): boolean => !!HIGH[type] && type !== TRAM;
 /** Those whose upper half is not all windows, and those with lit rooms for passengers. */
 const SOLID = [VT.Van, VT.BoxTruck, VT.Ambulance, VT.FireEngine], ROOMY = [VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, TRAM], SIZE = (t: number) => (t === TRAM ? { length: 30.2, overhang: 1.8, wheelbase: 26.6, width: 2.54 } : DIMS[t] ?? DIMS[0]!), bits = (l: readonly number[]) => `${l.reduce((n, t) => n | (1 << t), 0) >>> 0}u`;
 const list = (v: number[]): string => v.map((n) => n.toFixed(3)).join(', ');
@@ -72,7 +73,7 @@ export class FarTraffic {
     const paints = keep(paint), solid: pc.MeshInstance[] = [], lit: pc.MeshInstance[] = [], air: pc.MeshInstance[] = [], attributes = { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aMat: pc.SEMANTIC_ATTR10 }, flat = { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE, blend: ADD, depthWrite: false, depthTest: false };
     const material = (name: string, src: string, o: Parameters<typeof wgslMaterial>[2], bind: Record<string, pc.StorageBuffer>) => { const m = wgslMaterial(name, src, o); for (const k in bind) m.setParameter(k, bind[k] as any); return m; }, body = { frame, poses, lists, farPaint: paints, mats };
     const real = material('FarCar', carSrc, { attributes, cull: pc.CULLFACE_BACK }, body), boxes = material('FarBox', carSrc, { attributes, defines: { BOXES: true }, cull: pc.CULLFACE_NONE }, body), shades = material('FarShade', carSrc, { attributes, defines: { BOXES: true, SHADE: true }, cull: pc.CULLFACE_NONE }, body);
-    const pools = (this.pool = material('FarPool', poolSrc, flat, { frame, poses, lists })), glow = material('FarGlow', glowSrc, flat, { frame, sparks }), wet = (this.wet = material('FarWet', glowSrc, { ...flat, defines: { WET: true } }, { frame, sparks }));
+    const pools = (this.pool = material('FarPool', poolSrc, flat, { frame, poses, lists })), glow = material('FarGlow', glowSrc, flat, { frame, sparks, expo: r.exposure }), wet = (this.wet = material('FarWet', glowSrc, { ...flat, defines: { WET: true } }, { frame, sparks }));
     const add = (g: number, mesh: pc.Mesh, m: pc.ShaderMaterial, base: number, to: pc.MeshInstance[]) => { const mi = new pc.MeshInstance(mesh, m, new pc.GraphNode('Far')); mi.cull = false; mi.setInstancing(true as any); mi.instancingCount = 1; if (base >= 0) mi.setParameter('farList', base); mi.visible = false; to.push(mi); this.draws[g] = { mi, count: mesh.primitive[0]!.count }; this.triangles += mesh.primitive[0]!.count / 3; };
     for (let t = 0; t < TYPES; t++) { const v = HIGH[t] && !ROOMY.slice(1).includes(t as any) ? vehicles[t]?.lods.at(-1) : null; if (v?.opaque) { add(t, rawMesh(device, v.buf, FORMAT, v.n, v.opaque, v.min, v.max), real, t * LIST, solid); this.bytes += v.buf.byteLength + v.opaque.byteLength; } }
     const b = boxMesh(), box = rawMesh(device, b.buf, FORMAT, b.n, b.idx, [-2, 0, -7], [2, 4, 7]), quad = rawMesh(device, new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), [-1, -1, -1], [1, 1, 1]);
@@ -100,12 +101,12 @@ export class FarTraffic {
   private real(v: VehicleState, cam: { x: number; y: number; z: number }): void {
     const f = this.near, u = this.nearU, was = this.old, now = this.kept; let n = 0;
     for (let i = 0; i < v.count && n < REAL; i++) {
-      const id = v.id[i]!, t = v.type[i]!; if (id >= 0x80000000 || !HIGH[t] || t === TRAM) continue; const x = v.x[i]!, y = v.y[i]!, z = v.z[i]!, dx = x - cam.x, dy = y - cam.y, dz = z - cam.z; if (dx * dx + dy * dy + dz * dz < 2025) continue;
+      const id = v.id[i]!, t = v.type[i]!; if (id >= 0x80000000 || !pointed(t)) continue; const x = v.x[i]!, y = v.y[i]!, z = v.z[i]!, dx = x - cam.x, dy = y - cam.y, dz = z - cam.z; if (dx * dx + dy * dy + dz * dz < 2025) continue;
       const o = n * 12, l = v.lights[i]!, k = this.before.get(id) ?? this.before.get(formerly(id)), yaw = v.yaw[i]!; f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = yaw; if (k !== undefined) { f[o + 4] = was[k * 4]!; f[o + 5] = was[k * 4 + 1]!; f[o + 6] = was[k * 4 + 2]!; f[o + 7] = was[k * 4 + 3]!; } else { f[o + 4] = x; f[o + 5] = y; f[o + 6] = z; f[o + 7] = yaw; }
       f[o + 8] = v.speed[i]!; f[o + 9] = v.pitch[i]!; f[o + 11] = (washed(t, looksOf(id)) * 0.61803) % 1; now[n * 4] = x; now[n * 4 + 1] = y; now[n * 4 + 2] = z; now[n * 4 + 3] = yaw; n++;
       u[o + 10] = t | (Math.min(63, Math.floor(v.tint[i]! * 64)) << 5) | (((l & LIGHT.Brake ? 1 : 0) | (l & LIGHT.Left ? 2 : 0) | (l & LIGHT.Right ? 4 : 0) | (l & LIGHT.Sign ? 8 : 0) | (l & LIGHT.Head ? 16 : 0) | 32) << 11) | (k === undefined ? 0 : (k + 1) << WAS);
     }
-    this.before.clear(); let m = 0; for (let i = 0; i < v.count && m < n; i++) { const id = v.id[i]!; if (id >= 0x80000000 || !HIGH[v.type[i]!] || v.type[i] === TRAM) continue; const dx = v.x[i]! - cam.x, dy = v.y[i]! - cam.y, dz = v.z[i]! - cam.z; if (dx * dx + dy * dy + dz * dz >= 2025) this.before.set(id, m++); }
+    this.before.clear(); let m = 0; for (let i = 0; i < v.count && m < n; i++) { const id = v.id[i]!; if (id >= 0x80000000 || !pointed(v.type[i]!)) continue; const dx = v.x[i]! - cam.x, dy = v.y[i]! - cam.y, dz = v.z[i]! - cam.z; if (dx * dx + dy * dy + dz * dz >= 2025) this.before.set(id, m++); }
     this.old = now; this.kept = was; this.nearN = n; if (n) this.poses.write(this.far.cap * 48, f, 0, n * 12);
   }
 

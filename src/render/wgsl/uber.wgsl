@@ -451,8 +451,8 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
 #endif
     { var run = vec3f(1.0); if (ch == 1u && uv.y < -511.0) { run = chasing(uv.x, uv.y, frame.camPos.w, abs(dx.x) + abs(dy.x)); }
       if (ch == 11u && !rides && (m.flags & 2u) != 0u && abs(n.y) < 0.4 && frame.sunDir.w > 0.02) { run = hallAt(w, n, -toCam / dist, fp, emis.x > 1.3); }
-      // a lamp of a vehicle that is smaller than a pixel would be there in one frame and gone in the next: from there on it is a point of light (farlamps.wgsl), as in farcar.wgsl
-      let lens = select(1.0, smoothstep(0.30, 0.10, 2.0 * frame.camFwd.w * frame.res.w * dist), rides && ((ch >= 2u && ch <= 5u) || ch == 14u));
+      // a lamp of a vehicle that is smaller than a pixel would be there in one frame and gone in the next: it goes as far as its point of light has come in (`show` in farlamps.wgsl), as in farcar.wgsl. A train, the ferry or an aeroplane has none and keeps its lamps (LONE in living.ts)
+      let lens = select(1.0, 1.0 - smoothstep(50.0, 130.0, dist) * smoothstep(0.10, 0.30, 2.0 * frame.camFwd.w * frame.res.w * dist), rides && I.sx <= 1.0 && ((ch >= 2u && ch <= 5u) || ch == 14u));
       s.emissive += emis * lit * lens * run * gLit * emitGain(ch, I, select(0.0, 0.5, emis.z > emis.x)) * select(1.0, mix(1.0, 0.1, min(1.0, 1.6 * frame.sunDir.w)), ch == 0u && (m.flags & 32u) != 0u); } // (up in the CN Tower the lamps are turned down at night, for the view)
   }
   s.n = n; gKeep = select(gShed, 0.0, (m.flags & 16u) != 0u); if ((m.flags & 96u) == 0u) { s = applyWeather(s, w, n, max(sat(0.7 + n.y) * gOpen, 0.8 * gDrip), fp); } // (32, 64: it is indoors)
