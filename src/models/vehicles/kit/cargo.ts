@@ -4,14 +4,14 @@ import { M } from '../../../core/materials.ts';
 import { VM } from './mats.ts';
 
 /** Inside of a hold: half width at the floor and at the ceiling, front wall, back end, floor, ceiling. */
-export interface Hold { x: number; xt?: number; z0: number; z1: number; y0: number; y1: number; floor?: number; front?: number }
+export interface Hold { x: number; xt?: number; /** Where it ends at the top, for a body that is round there. */ zt?: number; z0: number; z1: number; y0: number; y1: number; floor?: number; front?: number }
 
 /** Floor, walls, ceiling and front wall, all facing inwards. Unseen while the door is shut. */
 export function lining(g: Geo, k: Hold): void {
-  const { x, z0, z1, y0, y1 } = k, t = k.xt ?? x;
+  const { x, z0, z1, y0, y1 } = k, t = k.xt ?? x, e = k.zt ?? z1;
   g.use(k.floor ?? M.wood).quad([-x, y0, z1], [x, y0, z1], [x, y0, z0], [-x, y0, z0]);
-  g.use(VM.lining).quad([-t, y1, z0], [t, y1, z0], [t, y1, z1], [-t, y1, z1]);
-  for (const s of [1, -1]) { const q: [V3, V3, V3, V3] = [[s * x, y0, z0], [s * x, y0, z1], [s * t, y1, z1], [s * t, y1, z0]]; if (s > 0) g.quad(...q); else g.quad(q[1], q[0], q[3], q[2]); }
+  g.use(VM.lining).quad([-t, y1, z0], [t, y1, z0], [t, y1, e], [-t, y1, e]);
+  for (const s of [1, -1]) { const q: [V3, V3, V3, V3] = [[s * x, y0, z0], [s * x, y0, z1], [s * t, y1, e], [s * t, y1, z0]]; if (s > 0) g.quad(...q); else g.quad(q[1], q[0], q[3], q[2]); }
   g.use(k.front ?? VM.lining).quad([-x, y0, z0], [x, y0, z0], [t, y1, z0], [-t, y1, z0]);
 }
 

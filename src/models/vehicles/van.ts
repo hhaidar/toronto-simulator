@@ -123,14 +123,14 @@ const LOAD: Carton[] = [
 function doors(b: Body, g: Geo): void {
   const { lod, s } = b, near = lod === 0, skin = (d: number, f: 1 | -1) => (u: number, y: number): Hit => { const q = s.belt(u, y); return { p: v3.sub(q.p, v3.scale(q.n, d)), n: v3.scale(q.n, f) }; };
   if (lod < 2) {
-    lining(g, { x: 0.85, xt: 0.79, z0: -0.28, z1: 2.87, y0: 0.655, y1: 2.37, floor: VM.trim });
+    lining(g, { x: 0.85, xt: 0.775, z0: -0.28, z1: 2.87, zt: 2.79, y0: 0.655, y1: 2.37, floor: VM.trim });
     cartons(g, lod, near ? LOAD : [[-0.62, 0.9, 1.1, 0.4, 1.1, 2.0], [0.45, 0.655, 0.4, 0.6, 0.8, 1.2]]);
   }
   if (near) {
     for (const q of [1, -1]) {
       g.use(VM.lining).box(q * 0.735, 0.79, 1.705, 0.23, 0.27, 0.86, q > 0 ? 'yX' : 'yx');
       // return of the door frame
-      const l = b.rear(opening(0, 0, 0)), o = l.map(([u, y]) => skin(0, 1)(u, y!).p), i = l.map(([u, y]) => skin(0.08, 1)(u, y!).p); g.use(VM.paint);
+      const l = b.rear(opening(0, 0, 0)), o = l.map(([u, y]) => skin(0, 1)(u, y!).p), i = l.map(([u, y]) => skin(0.16, 1)(u, y!).p); g.use(VM.paint); // (so deep that it reaches into the lining: else there is daylight in the gap)
       for (let k = 0; k + 1 < l.length; k++) { const e = [o[k]!, o[k + 1]!, i[k + 1]!, i[k]!].map(([x, y, z]) => [q * x, y, z] as [number, number, number]); if (q > 0) g.quad(e[0]!, e[1]!, e[2]!, e[3]!); else g.quad(e[1]!, e[0]!, e[3]!, e[2]!); }
     }
     g.use(VM.alloy); for (const y of [1.215, 1.755]) g.box(-0.63, y, 1.08, 0.38, 0.03, 2.5, 'x'); for (const z of [-0.14, 1.08, 2.31]) g.box(-0.455, 1.22, z, 0.03, 1.13, 0.03, 'yY');
