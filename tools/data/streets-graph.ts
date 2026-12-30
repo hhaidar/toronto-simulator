@@ -472,9 +472,13 @@ type TrackMid = (x: number, z: number, dx: number, dz: number) => number | null;
 /** Distance to the nearest streetcar track running alongside, looking in direction n from a point heading d. */
 type TrackSide = (x: number, z: number, dx: number, dz: number, nx: number, nz: number) => number;
 
+/** Do two edges run between the same two nodes? A one-way street that does so beside one with streetcars is their kerb lane, led round the far side of a platform (College Street at Spadina Avenue). */
+export const abreast = (e: GEdge, g: GEdge): boolean => e !== g && !e.elevated && !g.elevated && ((e.a === g.a && e.b === g.b) || (e.a === g.b && e.b === g.a));
+
 export function measure(g: { nodes: GNode[]; edges: GEdge[] }, sv: Survey, track: TrackMid, beside: TrackSide, crossings: Line[]): Network {
   const { nodes, edges } = g, f = sv.streetF, crossF = new Field(offset(sv.cross, 0.6, 'miter'));
   const bare = new Set<number>(), mouths: [Mouth | null, Mouth | null][] = edges.map(() => [null, null]);
+  /** Streets with streetcars whose kerb lane on one side is an edge of its own: the tracks are not in their middle, and the two directions differ. */ const parted = new Set(edges.filter((e) => e.tram && edges.some((q) => !q.tram && !q.back && abreast(e, q))));
 
   // expressway and ramps: centre them on the surveyed deck where it is theirs alone
   const rampF = new Field(sv.ramps), flyF = new Field(sv.flyover);
@@ -551,9 +555,13 @@ export function measure(g: { nodes: GNode[]; edges: GEdge[] }, sv: Survey, track
     const off = new Array<number>(n).fill(NaN), half: number[] = [];
     for (const i of good) {
       let c = (R[i]! - L[i]!) / 2;
-      if (e.tram) { const t = track(P[i * 2]!, P[i * 2 + 1]!, nz[i]!, -nx[i]!); if (t !== null && Math.abs(t - c) < 4) c = t; }
+      if (e.tram && !parted.has(e)) { const t = track(P[i * 2]!, P[i * 2 + 1]!, nz[i]!, -nx[i]!); if (t !== null && Math.abs(t - c) < 4) c = t; }
       off[i] = c; half.push(Math.min(R[i]! - c, L[i]! + c));
     }
+    // where a kerb lane parts from the tracks, before the platform begins, both keep as far from the tracks and from the kerb as beside it, instead of drawing together at the point where the map parts them
+    const outer = !parted.has(e) && edges.some((q) => parted.has(q) && abreast(e, q)), exact = outer || parted.has(e);
+    if (outer) { const w = median(good.map((i) => (R[i]! + L[i]!) / 2)); for (let i = 0; i < n; i++) if (Number.isNaN(off[i]!) && !Number.isNaN(R[i]!)) off[i] = R[i]! - w; }
+    else if (exact) { const t = Array.from({ length: n }, (_, i) => (crossF.inside(P[i * 2]!, P[i * 2 + 1]!) ? null : track(P[i * 2]!, P[i * 2 + 1]!, nz[i]!, -nx[i]!))), by = median(good.flatMap((i) => (t[i] === null ? [] : [t[i]! - off[i]!]))); t.forEach((q, i) => { if (q !== null) off[i] = q - by; }); }
     const med = new Array<number>(n), K = 5;
     for (let i = 0; i < n; i++) {
       let win: number[] = [];
@@ -564,7 +572,7 @@ export function measure(g: { nodes: GNode[]; edges: GEdge[] }, sv: Survey, track
     const sm = med.map((_, i) => { let s = 0, c = 0; for (let k = -4; k <= 4; k++) { const v = med[i + k]; if (v !== undefined) { const w = 5 - Math.abs(k); s += v * w; c += w; } } return clamp(s / c, -top, top); });
     // true middles where they were measured, the smoothed shift elsewhere; then iron out what is left
     const C: Line = [], Q: Line = [];
-    for (let i = 0; i < n; i++) { const o = !Number.isNaN(off[i]!) && Math.abs(off[i]! - med[i]!) < 1.6 ? clamp(off[i]!, -top, top) : sm[i]!; C.push(P[i * 2]! + nx[i]! * o, P[i * 2 + 1]! + nz[i]! * o); }
+    for (let i = 0; i < n; i++) { const o = !Number.isNaN(off[i]!) && (exact || Math.abs(off[i]! - med[i]!) < 1.6) ? clamp(off[i]!, -top, top) : sm[i]!; C.push(P[i * 2]! + nx[i]! * o, P[i * 2 + 1]! + nz[i]! * o); }
     for (let i = 0; i < n; i++) { let x = 0, z = 0, c = 0; const h = Math.min(3, i, n - 1 - i); for (let k = -h; k <= h; k++) { const w = 4 - Math.abs(k); x += C[(i + k) * 2]! * w; z += C[(i + k) * 2 + 1]! * w; c += w; } Q.push(x / c, z / c); }
     // the halves of a divided street are drawn converging on one junction node: run them straight on instead
     if (twin && !slip) for (const end of [0, 1]) {
@@ -581,7 +589,7 @@ export function measure(g: { nodes: GNode[]; edges: GEdge[] }, sv: Survey, track
   for (const ei of later) { const e = edges[ei]!; const next = [e.a, e.b].flatMap((n) => nodes[n]!.edges).filter((k) => k !== ei && edges[k]!.width > 0 && !edges[k]!.elevated && sameStreet(edges[k]!.name, e.name) && (edges[k]!.back > 0) === (e.back > 0)); e.width = next.length ? Math.min(...next.map((k) => edges[k]!.width)) : defaultWidth(e); }
   for (const e of edges) {
     if (e.elevated) continue;
-    if (e.tram && e.back && e.fwd) e.fwd = e.back = e.width >= 11 ? 2 : 1; // the inner lanes are the track lanes
+    if (e.tram && e.back && e.fwd && !parted.has(e)) e.fwd = e.back = e.width >= 11 ? 2 : 1; // the inner lanes are the track lanes
     while ((e.fwd + e.back) * 2.85 > e.width && e.fwd + e.back > (e.back ? 2 : 1)) { if (e.fwd >= e.back) e.fwd--; else e.back--; }
     e.width = Math.max(e.width, (e.fwd + e.back) * 2.55);
   }

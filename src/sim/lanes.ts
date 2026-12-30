@@ -115,6 +115,7 @@ export class Net {
     const sides = bikeSides(streets);
     this.layouts = edges.map((e, i) => layoutOf(e, sides[i]![0], sides[i]![1]));
     const bars = stopBars(streets), boxes = edges.map((e) => boundsOf(e.pts));
+    /** Kerb lanes with a cycle track that lead round a streetcar platform (College Street at Spadina Avenue), as from>to: nobody rides between the platform and the tracks. */ const round = new Set(edges.filter((e) => e.bike && e.fwd && !e.back).map((e) => `${e.a}>${e.b}`));
     const high = edges.map((e) => !!e.elev && e.elev.some((v) => Math.abs(v) > 0.3)); // up in the air, or down in the cut below a street
     const up: [boolean, boolean][] = edges.map((e) => [!!e.elev && Math.abs(e.elev[0]!) > 0.6, !!e.elev && Math.abs(e.elev[e.elev.length - 1]!) > 0.6]); // ramps come down to earth at one end
 
@@ -205,8 +206,9 @@ export class Net {
       lay.back.forEach((o, i) => { const k = mk(1, o, i, lay.back.length, false); lb.out.push(k); la.in.push(k); });
       if (e.tram && !high[ei]) { this.ontoTrack(lb.in.map((k) => els[k]!), rails); this.ontoTrack(la.in.map((k) => els[k]!), rails); }
       if (!high[ei] && cls >= CLASS_ID.residential && cls < CLASS_ID.motorway) {
-        if (!Number.isNaN(lay.bikeF)) { const k = mk(0, lay.bikeF, 0, 1, true); la.bikeOut = k; lb.bikeIn = k; }
-        if (!Number.isNaN(lay.bikeB)) { const k = mk(1, lay.bikeB, 0, 1, true); lb.bikeOut = k; la.bikeIn = k; }
+        const platF = e.tram && round.has(`${e.a}>${e.b}`), platB = e.tram && round.has(`${e.b}>${e.a}`); // the tracks run beside the middle of such a street: the cycle track opposite moves with the lanes
+        if (!Number.isNaN(lay.bikeF) && !platF) { const k = mk(0, lay.bikeF, 0, 1, true); la.bikeOut = k; lb.bikeIn = k; if (platB) this.makeRoom(els[k]!, els[lb.in[0]!]!, 2.4, 0.6); }
+        if (!Number.isNaN(lay.bikeB) && !platB) { const k = mk(1, lay.bikeB, 0, 1, true); lb.bikeOut = k; la.bikeIn = k; if (platF) this.makeRoom(els[k]!, els[la.in[0]!]!, 2.4, 0.6); }
       }
       const c = cuts.find((q) => q.minor === ei);
       if (c) { // the road that gives way: a lane up to the crossing, a gap, a second lane behind it
@@ -440,27 +442,27 @@ export class Net {
   /** Streetcars share the innermost lane: put it exactly on the rails and make room for them in the lanes beside it. `lanes[0]` is at the kerb. */
   private ontoTrack(lanes: Elem[], rails: RouteIndex): void {
     const top = lanes[lanes.length - 1]; if (!top) return;
-    const side = (p: number[], i: number): [number, number] => { const n = p.length / 2, a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = hypot(dx, dz) || 1; return [dx / l, dz / l]; };
     const p = top.pts, n = p.length / 2, off: number[] = []; let hit = 0;
-    for (let i = 0; i < n; i++) { const [tx, tz] = side(p, i), o = rails.offset(p[i * 2]!, p[i * 2 + 1]!, tx, tz, 2.8); off.push(o); if (!Number.isNaN(o)) hit++; }
+    for (let i = 0; i < n; i++) { const [tx, tz] = headAt(p, i), o = rails.offset(p[i * 2]!, p[i * 2 + 1]!, tx, tz, 2.8); off.push(o); if (!Number.isNaN(o)) hit++; }
     if (hit < n * 0.5) return;
     // bridge gaps, then even out
     for (let i = 1; i < n; i++) if (Number.isNaN(off[i]!)) off[i] = off[i - 1]!;
     for (let i = n - 2; i >= 0; i--) if (Number.isNaN(off[i]!)) off[i] = off[i + 1]!;
     for (let r = 0; r < 4; r++) { const q = off.slice(); for (let i = 1; i < n - 1; i++) off[i] = q[i]! * 0.5 + (q[i - 1]! + q[i + 1]!) * 0.25; }
-    const move = (l: number[], by: number[]) => { const out: number[] = []; for (let i = 0; i < l.length / 2; i++) { const [tx, tz] = side(l, i); out.push(l[i * 2]! - tz * by[i]!, l[i * 2 + 1]! + tx * by[i]!); } return out; };
-    top.pts = move(p, off); top.flag |= F.Tram; top.full = polyLength(top.pts);
-    for (let k = lanes.length - 2; k >= 0; k--) {
-      const q = lanes[k]!.pts, inner = lanes[k + 1]!.pts, by: number[] = []; let any = false;
-      for (let i = 0; i < q.length / 2; i++) {
-        const x = q[i * 2]!, z = q[i * 2 + 1]!, [tx, tz] = side(q, i), h = project(inner, x, z), gap = -(x - h[3]) * tz + (z - h[4]) * tx; let d = clamp(3.05 - gap, 0, 2.4);
-        while (d > 0 && !this.road.at(x - tz * (d + 1.05), z + tx * (d + 1.05))) d -= 0.2;
-        by.push(Math.max(0, d)); if (d > 0.05) any = true;
-      }
-      if (!any) break;
-      for (let r = 0; r < 6; r++) { const w = by.slice(); for (let i = 1; i < by.length - 1; i++) by[i] = w[i]! * 0.5 + (w[i - 1]! + w[i + 1]!) * 0.25; }
-      lanes[k]!.pts = move(q, by); lanes[k]!.full = polyLength(lanes[k]!.pts);
+    top.pts = aside(p, off); top.flag |= F.Tram; top.full = polyLength(top.pts);
+    for (let k = lanes.length - 2; k >= 0; k--) if (!this.makeRoom(lanes[k]!, lanes[k + 1]!, 3.05, 1.05)) break;
+  }
+  /** Moves a lane to the right, as far as the asphalt goes, until its middle lies `gap` metres beside that of the lane to its left. False = it had the room. */
+  private makeRoom(lane: Elem, inner: Elem, gap: number, half: number): boolean {
+    const q = lane.pts, by: number[] = []; let any = false;
+    for (let i = 0; i < q.length / 2; i++) {
+      const x = q[i * 2]!, z = q[i * 2 + 1]!, [tx, tz] = headAt(q, i), h = project(inner.pts, x, z), has = -(x - h[3]) * tz + (z - h[4]) * tx; let d = clamp(gap - has, 0, 2.4);
+      while (d > 0 && !this.road.at(x - tz * (d + half), z + tx * (d + half))) d -= 0.2;
+      by.push(Math.max(0, d)); if (d > 0.05) any = true;
     }
+    if (!any) return false;
+    for (let r = 0; r < 6; r++) { const w = by.slice(); for (let i = 1; i < by.length - 1; i++) by[i] = w[i]! * 0.5 + (w[i - 1]! + w[i + 1]!) * 0.25; }
+    lane.pts = aside(q, by); lane.full = polyLength(lane.pts); return true;
   }
 
   /**
@@ -929,6 +931,10 @@ function shift(p: number[], o: number): number[] {
   }
   return out;
 }
+/** Which way a line runs at its point `i`. */
+function headAt(p: number[], i: number): [number, number] { const n = p.length / 2, a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, l = hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+/** The line with every point moved to the right by its own amount. */
+function aside(p: number[], by: number[]): number[] { const out: number[] = []; for (let i = 0; i < p.length / 2; i++) { const [tx, tz] = headAt(p, i); out.push(p[i * 2]! - tz * by[i]!, p[i * 2 + 1]! + tx * by[i]!); } return out; }
 /** The same without the loops and kinks an offset curve gets on the inside of a bend. */
 function parallel(mid: number[], o: number): number[] {
   const q = shift(mid, o), n = q.length / 2, out = [q[0]!, q[1]!];

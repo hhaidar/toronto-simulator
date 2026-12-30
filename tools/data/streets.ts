@@ -21,14 +21,14 @@ import { flags } from '../lib/browser.ts';
 import { GONE, stalls } from './gone.ts';
 import { ROOT, city } from './streets-fetch.ts';
 import { Field, diff, dropSmall, inter, lineLen, offset, pointAt, polySet, r2, r3, roundLine, tidy, toPolys, union, type Paths } from './streets-geom.ts';
-import { FAR_REACH, REACH, buildGraph, crossingLines, measure, openMedians, survey, type Network } from './streets-graph.ts';
+import { FAR_REACH, REACH, abreast, buildGraph, crossingLines, measure, openMedians, survey, type Network } from './streets-graph.ts';
 import { align } from './streets-gardiner.ts';
 import { areas, decks, elevations, ground, openCut, walls } from './streets-ground.ts';
 import { loadOsm, wayLine } from './streets-osm.ts';
 import { crosswalks } from './streets-cross.ts';
 import { clearParking, furnish, ownTracks, paint, yields } from './streets-paint.ts';
 import { place } from './streets-place.ts';
-import { reservations, trackBeside, trackCover, trackMiddle, tracks } from './streets-rail.ts';
+import { newPlatforms, reservations, trackBeside, trackCover, trackMiddle, tracks } from './streets-rail.ts';
 import { apron, realStairs, subwayStairs } from './streets-sites.ts';
 import { trails } from './streets-trail.ts';
 import { sunk, validate } from './streets-validate.ts';
@@ -60,9 +60,11 @@ async function landmarks(): Promise<{ solid: Paths; bare: Paths; clear: number[]
 export async function bake(log: (s: string) => void = () => {}, built?: BuildingsFile, solid: Paths = [], pits: Paths = [], bare: Paths = [], clear: number[][] = []): Promise<{ file: StreetsFile & Extras; net: Network }> {
   let t = performance.now(); const lap = (s: string) => { log(`${s.padEnd(12)} ${((performance.now() - t) / 1000).toFixed(1)} s`); t = performance.now(); };
   const osm = await loadOsm(), sv = await survey(), tr = await tracks(osm, REACH, FAR_REACH), parks = stalls(CURB_H); sv.lot = union(sv.lot, polySet(GONE.flatMap((q) => (q.lot ? [[q.lot]] : [])))); lap('sources');
-  const g = await buildGraph(osm, sv); openMedians(g, sv);
-  // streetcars run where a two-way street has tracks along its middle; a few one-way streets have rails, but no service
-  for (const e of g.edges) if (!e.elevated) { e.tram = e.back > 0 && trackCover(e.pts, tr.tram, 3.2) > 0.6; e.rails = e.tram || trackCover(e.pts, tr.tram, 5) > 0.15; }
+  const g = await buildGraph(osm, sv);
+  // streetcars run where a two-way street has tracks along its middle; a few one-way streets have rails, but no service (and a lane that leads past a platform has none: they belong to the street beside it)
+  for (const e of g.edges) if (!e.elevated) e.tram = e.back > 0 && trackCover(e.pts, tr.tram, 3.2) > 0.6;
+  newPlatforms(osm, g.edges, sv); openMedians(g, sv);
+  for (const e of g.edges) if (!e.elevated) e.rails = e.tram || (!g.edges.some((q) => q.tram && abreast(e, q)) && trackCover(e.pts, tr.tram, 5) > 0.15);
   const net = measure(g, sv, trackMiddle(tr.tram), trackBeside(tr.tram), crossingLines(osm));
   ownTracks(net, osm.ways.filter((w) => w.tags.highway === 'cycleway').map((w) => wayLine(osm, w)).filter((l) => l.length >= 4)); furnish(net); reservations(net, tr.tram); const bents = (await city('bridge')).filter((b) => /Bent/.test(b.props.STR_USE ?? '')).map((b) => ({ id: b.props.STR_ID ?? '', x: b.pts![0]![0]!, z: b.pts![0]![1]! })); align(net, sv, bents, new Set(osm.ways.filter((w) => w.tags.bridge === 'yes').map((w) => w.id))); elevations(net, sv, bents); lap('graph');
   const land = ground(osm, net, sv, tr, built ? walls(built) : []), laid = decks(net, sv, tr, built ? union(walls({ ...built, buildings: built.buildings.filter((b) => !insideAny(clear, b.outer)) }), solid) : solid); await layLand(); const dk = LAND_FINE ? tracksOver({ decks: laid, rail: tr.rail, edges: net.edges }).decks : laid, hole = openCut(dk); for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'boardwalk', 'pool'] as const) { land[k] = dropSmall(diff(land[k], hole), 0.02); if (pits.length && k !== 'road') land[k] = diff(land[k], pits); } lap('ground');
