@@ -64,13 +64,18 @@ export function trackCover(line: Line, tram: Line[], r: number): number {
   return n ? hit / n : 0;
 }
 
+/** Is x, z between a street with streetcars and the lane that leads round a platform? Then this is the nearest point of the street, on the side of the tracks. */
+export function islands(edges: GEdge[]): (x: number, z: number) => { x: number; z: number } | null {
+  const lanes = edges.flatMap((e) => (e.back || e.tram ? [] : edges.filter((t) => t.tram && t.cls !== 'pedestrian' && abreast(e, t)).map((t) => [e, t] as const)));
+  return (x, z) => { for (const [e, t] of lanes) { const p = project(e.pts, x, z), q = project(t.pts, x, z); if (p.d < 9 && q.d < 9 && (p.x - x) * (q.x - x) + (p.z - z) * (q.z - z) < 0) return { x: q.x, z: q.z }; } return null; };
+}
+
 /**
  * A platform between a street with streetcars and the lane that leads round it is an island. Where the City's survey has nothing but asphalt there, it was built after the survey
  * (College Street, east of Spadina Avenue). Says how many there are. (Those on King Street stand at the kerb: no lane leads past them.)
  */
 export function newPlatforms(osm: Osm, edges: GEdge[], sv: Survey): number {
-  const lanes = edges.flatMap((e) => (e.back || e.tram ? [] : edges.filter((t) => t.tram && abreast(e, t)).map((t) => [e, t] as const)));
-  const between = (l: Line): boolean => { const n = l.length / 2 - 1; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += l[i * 2]! / n; z += l[i * 2 + 1]! / n; } return lanes.some(([e, t]) => { const p = project(e.pts, x, z), q = project(t.pts, x, z); return p.d < 9 && q.d < 9 && (p.x - x) * (q.x - x) + (p.z - z) * (q.z - z) < 0; }); };
+  const island = islands(edges), between = (l: Line): boolean => { const n = l.length / 2 - 1; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += l[i * 2]! / n; z += l[i * 2 + 1]! / n; } return !!island(x, z); };
   const own = osm.ways.filter((w) => w.tags.railway === 'platform' && w.refs[0] === w.refs[w.refs.length - 1] && !/^-/.test(w.tags.layer ?? '')).map((w) => wayLine(osm, w)).filter((l) => l.length >= 8 && between(l)).map((l) => polySet([[l]])).filter((p) => setArea(inter(p, sv.street)) > setArea(p) * 0.9);
   if (own.length) { sv.street = diff(sv.street, ...own); sv.streetF = new Field(sv.street); } return own.length;
 }
