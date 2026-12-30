@@ -30,7 +30,7 @@ export function bestOn(): HTMLElement | null {
 /** When the browser cannot draw the city. `off` = it knows how to, but gets no graphics chip: mostly a switch in its settings. */
 export function unsupportedPage(off: boolean): HTMLElement {
   const copy = el('button', 'th-go th-again', { type: 'button' }, el('b', '', null, 'Copy the link')), said = copy.firstElementChild!; copy.addEventListener('click', () => { navigator.clipboard?.writeText(location.href).then(() => { said.textContent = 'Copied'; setTimeout(() => { said.textContent = 'Copy the link'; }, 2400); }, () => {}); });
-  if (off) return instead('The graphics of this browser are switched off.', el('p', '', null, 'Turn on “Use graphics acceleration” in its settings and reload this page, or open the page in another browser.'), copy);
+  if (off) return instead('The graphics of this browser are switched off.', el('p', '', null, 'Browsers do that by themselves when the graphics chip has failed several times, and leave them off until they are started again. So quit the browser completely, open it again and come back to this page. If that does not help, turn on “Use graphics acceleration” in its settings, or open the page in another browser.'), copy);
   return instead('This browser can’t draw the city yet.', el('p', '', null, works()), copy);
 }
 

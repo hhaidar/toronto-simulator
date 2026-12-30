@@ -1,6 +1,7 @@
 /**
  * The graphics chip can go away under a page: a new driver, too many other pages. The city does not keep itself a second time in memory (`letGo` in render/gpu.ts),
- * so the page starts anew and puts its visitor back where they were, at the same hour and under the same sky. If that happens a third time in a row, it stays down and says so.
+ * so the page starts anew and puts its visitor back where they were, at the same hour and under the same sky. If that happens again within a quarter of an hour, it stays down and says so: after the third
+ * such fault within a few minutes Chrome switches its graphics off, for every page and until it is started again, and that third one must not come from a page that nobody has asked to start.
  */
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
 import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
@@ -10,7 +11,7 @@ import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
 import type { HighSpot } from './tower.ts';
 
-const KEY = 'to.again', /** ms */ SPAN = 180_000, TRIES = 2;
+const KEY = 'to.again', /** ms */ SPAN = 900_000, TRIES = 1;
 type Seat = HighSpot & Pick<Stand, 'car'>;
 /** Where somebody was, and what was around them. */
 export interface Visit { /** Missing: the map of that part of the city asks where to begin. */ spot?: Seat; mode: MoveMode; hour: number; day: number; date?: number; mood?: Mood; draw?: number; season: SeasonId; weather: WeatherKind; /** the weather changes by itself */ auto: boolean; /** what is not kept for good elsewhere */ clock?: number; muted?: boolean; gridlock?: boolean; rt?: HudState['rt']; /** From another part of the city, and the place there is chosen: in as soon as it stands. */ over?: true; /** How the car was moving: it rolls on. */ pace?: object }
@@ -58,10 +59,11 @@ export function goOver(sim: Simulation, area: string, spot?: Seat, place = '', p
   const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true, pace }, left: true, url }); page().location.assign(url);
 }
 
-/** Starts the page anew; false where that does not help. */
+/** Starts the page anew; false where that does not help. Whoever reloads it by hand then still comes back to where they were. */
 export function startAnew(sim: Simulation): boolean {
-  const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN); if (at.length >= TRIES) return false;
-  if (!keep({ at: [...at, now], /* before anybody stands anywhere, the address still says where to go */ visit: sim.player ? seen(sim) : undefined })) return false; // it could not count, and might never stop
+  const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN), once = at.length < TRIES;
+  const kept = keep({ at: [...at, now], /* before anybody stands anywhere, the address still says where to go */ visit: sim.player ? seen(sim) : undefined, url: once ? undefined : location.href });
+  if (!once || !kept) return false; // (without a count it might never stop)
   page().location.reload(); return true;
 }
 
