@@ -45,7 +45,7 @@ export class Onward {
   update(dt: number): boolean {
     if (this.going >= 0) { this.going += dt; if (this.city!.drawn >= HIDDEN || this.going > MOST) this.swap(); return true; }
     if (waiting()) return false; const c = this.city; if (!c && (this.wait -= dt) > 0) return false; this.wait = LOOK;
-    const s = this.sim, own = s.drive.own, p = s.player, w = own || p.mode === 'walk' ? ahead(own?.x ?? p.x, own?.z ?? p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet, !!own, s.world.collider.sky?.up(p.x, p.z, own?.y ?? p.feet) ?? false) : null, right = !!w && w.joint.to === this.to;
+    const s = this.sim, own = s.drive.own, p = s.player, w = own || (p.mode === 'walk' && p.aboard < 0 && p.feet > -0.6) /* (nobody who rides along, and nobody in the subway: they would stand in the street above it) */ ? ahead(own?.x ?? p.x, own?.z ?? p.z, own?.yaw ?? p.yaw, own?.y ?? p.feet, !!own, s.world.collider.sky?.up(p.x, p.z, own?.y ?? p.feet) ?? false) : null, right = !!w && w.joint.to === this.to;
     if (this.frame) { this.away = right ? 0 : this.away + (c ? dt : LOOK); if (this.away > PATIENCE) this.drop(); } else if (w && (own ? own.speed > 1 : p.speed > 0.5 || w.left < 60)) this.build(w);
     if (!c && w && own && own.speed > 3) { if (w.left <= 0 && !this.through) this.through = w; return true; } if (!c || !right) return false; if (w.left <= 0) this.go(w); else if (w.left < NEAR) c.warm(); return true;
   }

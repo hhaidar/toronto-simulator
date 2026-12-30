@@ -194,6 +194,7 @@ export class Simulation implements SimApi {
   standBy(): void { this.sound?.setVolume(0); void this.sound?.resume(); }
   /** Now they see it. `drag`: the browser does not catch the mouse. */
   takeOver(drag: boolean): void { this.expected = false; this.state.drag = this.player.drag = drag; this.canvas.focus(); void this.sound?.resume(); this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); }
+  /** Its page goes, or its frame because nobody came: all cities of a page play through the same speakers, and nothing may go on playing there. */ hush(): void { this.sound?.end(); }
   /** The visitor has gone on into the next city. */ silence(): void { this.sound?.setVolume(0); setTimeout(() => this.sound?.end(), 600); }
   cross(area: string, place?: Place): void { goOver(this, area, place, place?.id); }
   /** Metres of free view from a spot before something solid stands in the way, up to 24. */

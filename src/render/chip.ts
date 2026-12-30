@@ -5,7 +5,7 @@
  * Every city sees the device through a stand-in of its own. It passes everything on, may be changed by whoever wants to look over its shoulder (ahead.ts), and knows what the city has made, so that `destroy` frees
  * exactly that. What lies on the shelf belongs to nobody and stays: the next city takes it from there instead of loading it once more.
  */
-import { framed, page } from '../shared/behind.ts';
+import { framed, page, waiting } from '../shared/behind.ts';
 
 /** A picture that every city can use. */
 export interface Shelved { texture: GPUTexture; /** The large pictures or squares in it, by address; all others are small copies still. */ placed: Set<string> }
@@ -60,8 +60,8 @@ export function shareChip(canvas: HTMLCanvasElement): void {
   };
   const context = canvas.getContext('webgpu'); if (context) { const set = context.configure.bind(context); context.configure = (c) => set({ ...c, device: real! }); }
 }
-/** The page goes for good: at once, or the next one finds no room. */
-export function endChip(): void { if (!framed) bench()?.device.destroy(); }
+/** The page goes for good: at once, or the next one finds no room. The city on the screen sees to it, and that may be one in a frame by now; one that waits behind it, or is given up, must not. */
+export function endChip(): void { if (!waiting()) bench()?.device.destroy(); }
 
 /** Whether there is a shelf: not while nobody owns the device yet, as in the pages for developers. */
 export const shelved = (key: string): Shelved | undefined => bench()?.shelf.get(key);
