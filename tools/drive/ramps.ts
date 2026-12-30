@@ -9,6 +9,7 @@ import { Skyway } from '../../src/app/skyway.ts';
 import { Driving } from '../../src/drive/driving.ts';
 import type { Car } from '../../src/drive/motion.ts';
 import { CitySim, VT } from '../../src/sim/index.ts';
+import { DIMS } from '../../src/sim/types.ts';
 import type { Own } from '../../src/sim/own.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { street } from '../sim/street.ts';
@@ -54,9 +55,18 @@ const holds = (o: Own): string => { // what is in the way of it
 let drives = 0, metres = 0, bumps = 0, worst = 0; const spots = new Map<string, { n: number; good: number; who: Set<string>; why: string; at: number[] }>();
 /** Is there room for a car at this place, so that a line along the edge stays on the road? */
 const fits = (x: number, y: number, z: number, hx: number, hz: number): boolean => { for (const b of [-1.15, 1.15]) for (const f of [-2, 0, 2]) { const X = x + hx * f - hz * b, Z = z + hz * f + hx * b, up = C.sky!.up(X, Z, y); if (Math.abs(y) > 0.12 && !up) return false; const [a, c] = C.move(X, Z, 0, 0, 0.35, y + 0.26, y); if (Math.hypot(a - X, c - Z) > 0.02) return false; } return true; };
+/** Where a road ends at a wall nobody can stand with their rear wheels in it: the first point of the way with room behind it for the whole vehicle, the first of all if there is none. */
+const begin = (p: Way['p'], type: number): number => {
+  const back = DIMS[type]!.length / 2; for (let i = 0; i < Math.min(14, p.length - 20); i++) {
+    const a = p[i]!, b = p[i + 3]!, L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, hx = (b[0] - a[0]) / L, hz = (b[2] - a[2]) / L; let room = true;
+    for (let f = 0; f <= back + 0.2 && room; f += 0.4) for (const q of [-0.6, 0.6]) { const x = a[0] - hx * f - hz * q, z = a[2] - hz * f + hx * q, [X, Z] = C.move(x, z, 0, 0, 0.35, a[1] + 0.26, a[1]); if (Math.hypot(X - x, Z - z) > 0.02) room = false; }
+    if (room) return i;
+  }
+  return 0;
+};
 const drive = (w: Way, type: number, side: number, against: boolean, kmh: number, wild: number, what: string): void => {
   const p = (against ? [...w.p].reverse() : w.p).map((q, i, l): [number, number, number] => { const a = l[Math.max(0, i - 1)]!, b = l[Math.min(l.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, k = Math.min(1, i / 15); let far = side * k; for (; Math.abs(far) > 0.1 && !fits(q[0] - (dz / L) * far, q[1], q[2] + (dx / L) * far, dx / L, dz / L); far *= 0.8); return [q[0] - (dz / L) * far, q[1], q[2] + (dx / L) * far]; }), N = p.length;
-  const start = (i: number, v: number): Own => sit(type, p[i]![0], C.level(p[i]![0], p[i]![2], p[i]![1]), p[i]![2], Math.atan2(-(p[Math.min(N - 1, i + 3)]![0] - p[i]![0]), -(p[Math.min(N - 1, i + 3)]![2] - p[i]![2])), v); let o = start(0, 6), at = 0, best = 0, wait = 0, tries = 0, time = 0, jerk = 0, dir = 0; drives++; let seed = w.p.length * 7919 + side * 131 + type; const rnd = (): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const start = (i: number, v: number): Own => sit(type, p[i]![0], C.level(p[i]![0], p[i]![2], p[i]![1]), p[i]![2], Math.atan2(-(p[Math.min(N - 1, i + 3)]![0] - p[i]![0]), -(p[Math.min(N - 1, i + 3)]![2] - p[i]![2])), v); let at = begin(p, type), o = start(at, 6), best = at, wait = 0, tries = 0, time = 0, jerk = 0, dir = 0; drives++; let seed = w.p.length * 7919 + side * 131 + type; const rnd = (): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   while (at < N - 6 && time < (whole ? 1200 : 240)) {
     let d = 1e9; for (let i = Math.max(0, at - 12); i < Math.min(N, at + 14); i++) { const q = Math.hypot(p[i]![0] - o.x, p[i]![2] - o.z); if (q < d) { d = q; at = i; } } const v = Math.hypot(o.vx, o.vz), look = Math.min(N - 1, at + Math.round(5 + v * 0.45)), aim = p[look]!, dx = aim[0] - o.x, dz = aim[2] - o.z, s = Math.sin(o.yaw), c = Math.cos(o.yaw), f = -s * dx - c * dz, r = c * dx - s * dz, turn = Math.atan2(r, f);
     let bend = 0; for (let i = at + 2; i < Math.min(N - 4, at + 26); i += 3) { const a = p[i - 2]!, b = p[i]!, g = p[i + 3]!; let k = Math.atan2(g[0] - b[0], g[2] - b[2]) - Math.atan2(b[0] - a[0], b[2] - a[2]); k -= Math.round(k / (2 * Math.PI)) * 2 * Math.PI; bend = Math.max(bend, Math.abs(k) / 2.5); } const goal = Math.min(kmh / 3.6, Math.sqrt(4 / Math.max(0.004, bend)));
