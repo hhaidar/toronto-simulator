@@ -5,7 +5,7 @@ varying vW: vec3f;
 varying @interpolate(flat, either) vId: f32;
 @vertex
 fn vertexMain(input: VertexInput) -> VertexOutput {
-  var o: VertexOutput; o.position = frame.viewProj * onLand(input.aPos.xyz); o.vW = input.aPos.xyz; o.vId = input.aPos.w; return o;
+  var o: VertexOutput; o.position = frame.viewProj * onLand(input.aPos.xyz); o.vW = input.aPos.xyz - floor(frame.camPos.xyz / 32.0) * 32.0; o.vId = input.aPos.w; return o;
 }
 //FRAGMENT
 #include "frame"
@@ -31,22 +31,25 @@ fn roofCover(cover: u32, seed: u32, p: vec2f, f: vec2f, blot: f32, t: Pbr) -> Su
   }
   return Surf(c * tint * (1.0 - soil * 0.5 + soil * blot), rough, normalize(vec3f(t.n * bump, 1.0)), 0.0, vec3f(0.0), CLS_STD, 1.0, t.ao);
 }
+/** Which way a slope runs, to the nearest 64th of a radian. Multiplied by a place kilometres from the middle of the map, the smallest wavering from pixel to pixel would shift every shingle. */
+fn steady(a: vec3f) -> vec3f { let t = round(atan2(a.z, a.x) * 64.0) / 64.0; return vec3f(cos(t), 0.0, sin(t)); }
 @fragment
 fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  let w = input.vW; let dwx = dpdx(w) * finer(); let dwy = dpdy(w) * finer(); let rnd = noise1(vec2u(input.position.xy), frame.count.x, 0u);
+  let wr = input.vW; let w = wr + floor(frame.camPos.xyz / 32.0) * 32.0; let dwx = dpdx(wr) * finer(); let dwy = dpdy(wr) * finer(); // (counted from near the camera: far from the middle of the map, differences between two pixels would drown in rounding)
+  let rnd = noise1(vec2u(input.position.xy), frame.count.x, 0u);
   let vel = velocityOf(w, w); let dist = length(w - frame.camPos.xyz); let rd = (w - frame.camPos.xyz) / dist;
   if (input.vId < 0.0) { // roof
     let B = bldgs[u32(-input.vId - 0.5)]; let seed = B.info >> 16u; var gn = normalize(cross(dwy, dwx)); if (dot(gn, rd) > 0.0) { gn = -gn; }
     let part = u32(round((-input.vId - floor(-input.vId + 0.04)) / 0.08)); // what pitchedRoof() in city.ts says it is: 0 roof, 1 to 3 the wall of a gable, 4 its boards, 5 a pane
     if (part != 0u) {
-      let along = normalize(cross(vec3f(0.0, 1.0, 0.0), gn)); let q = vec2f(dot(w, along), w.y); let qx = vec2f(dot(dwx, along), dwx.y); let qy = vec2f(dot(dwy, along), dwy.y);
+      let along = steady(cross(vec3f(0.0, 1.0, 0.0), gn)); let q = vec2f(dot(w, along), w.y); let qx = vec2f(dot(dwx, along), dwx.y); let qy = vec2f(dot(dwy, along), dwy.y);
       var s = Surf(unpackRgb(B.trim) * 0.92, 0.6, vec3f(0.0, 0.0, 1.0), 0.0, vec3f(0.0), CLS_STD, 1.0, 1.0);
       if (part <= 3u) { gPaint = homeRgb(B, part - 1u) | 0x1000000u; s = cladding(B.info & 15u, B, seed, q.x, q.y + 3.0, qx, qy, abs(qx) + abs(qy)); gPaint = 0u; }
       else if (part == 5u) { s = Surf(vec3f(0.018, 0.022, 0.028), 0.12, s.n, 0.0, vec3f(0.0), CLS_STD, 1.0, 1.0); }
       s.n = normalize(along * s.n.x + vec3f(0.0, s.n.y, 0.0) + gn * s.n.z); s = applyWeather(s, w, s.n, 0.65, length(dwx)); return writeSurf(s, s.n, vel);
     }
     if (abs(gn.y) < 0.96) { // pitched: shingles, or standing-seam metal on domes and mansards
-      let kind = (B.info >> 10u) & 7u; let along = normalize(cross(vec3f(0.0, 1.0, 0.0), gn)); let up = cross(gn, along); let q = vec2f(dot(w, along), dot(w, up)); let qx = vec2f(dot(dwx, along), dot(dwx, up)); let qy = vec2f(dot(dwy, along), dot(dwy, up)); let f = abs(qx) + abs(qy);
+      let kind = (B.info >> 10u) & 7u; let level = cross(vec3f(0.0, 1.0, 0.0), gn); let along = steady(level); let up = cross(gn, normalize(level)); let q = vec2f(dot(w, along), w.y / up.y); let qx = vec2f(dot(dwx, along), dot(dwx, up)); let qy = vec2f(dot(dwy, along), dot(dwy, up)); let f = abs(qx) + abs(qy);
       var s = Surf(vec3f(0.05), 0.85, gn, 0.0, vec3f(0.0), CLS_STD, 1.0, 1.0); let r = hash1(seed, 72u);
       if (kind >= 3u && r < 0.45) { let seam = boxcov(fract(q.x / 0.5) * 0.5, 0.0, 0.035, f.x, 0.5); s.albedo = mix(vec3f(0.17, 0.31, 0.25), vec3f(0.24, 0.27, 0.25), fbm2(q * vec2f(1.2, 0.25))) * (1.0 - 0.35 * seam); s.rough = 0.6; s.metal = 0.2; }
       else {
