@@ -200,7 +200,7 @@ export class Driving {
   }
   /** Walls, posts, trees, furniture and other vehicles. */
   private meet(h: number): void {
-    const m = this.motion!, C = this.city.collider, D = this.discs, r = this.r, car = m instanceof Car; this.city.loose?.strike(m, car ? m.mx : m.x, car ? m.mz : m.z, m.y, m.yaw, this.own!.hl, this.own!.hw, car ? this.roof : 1.9, !car, this.hands.gas + this.hands.brake > 0.2, 2 / RATE, this.knocks); let s = Math.sin(m.yaw), c = Math.cos(m.yaw), x0 = car ? m.mx : m.x, z0 = car ? m.mz : m.z;
+    const m = this.motion!, C = this.city.collider, D = this.discs, r = this.r, car = m instanceof Car; this.city.loose?.strike(m, car ? m.mx : m.x, car ? m.mz : m.z, m.y, m.yaw, this.own!.hl, this.own!.hw, car ? this.roof : 1.9, !car, this.hands.gas + this.hands.brake > 0.2, 2 / RATE, this.knocks, this.own!.id); let s = Math.sin(m.yaw), c = Math.cos(m.yaw), x0 = car ? m.mx : m.x, z0 = car ? m.mz : m.z;
     for (let i = 0; i < D.length; i += 2) { const f = D[i]!, b = D[i + 1]!, x = x0 - s * f + c * b, z = z0 - c * f - s * b, [nx, nz] = C.move(x, z, 0, 0, r, m.y + 0.26, m.y), dx = nx - x, dz = nz - z, d = Math.hypot(dx, dz); if (d < 0.002) continue; this.knock(x - (dx / d) * r, z - (dz / d) * r, dx / d, dz / d, Math.min(d, 0.3), 0, 0); s = Math.sin(m.yaw); c = Math.cos(m.yaw); x0 = car ? m.mx : m.x; z0 = car ? m.mz : m.z; }
     this.shove.step(h, m, this.own!);
   }

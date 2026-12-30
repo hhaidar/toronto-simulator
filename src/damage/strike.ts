@@ -37,6 +37,7 @@ const shift = (l: readonly Blow[], H: Hull, q: V): number => { const o: V = [0, 
 export function strike(b: Base, w: Wreck, hits: readonly Hit[]): Snap[] {
   const p = b.plan, H = p.hull, snaps: Snap[] = [], had = new Set(out(p, w)), S = w.parts, say = (part: Snap['part'], kind: Break, hard: number, at: readonly number[], gone = false): void => { snaps.push({ part, kind, hard: Math.min(1, Math.max(0.15, hard)), x: at[0]!, y: at[1]!, z: at[2]!, gone }); };
   const set = (k: Part, s: State): boolean => { if ((S[k] ?? 0) >= s) return false; S[k] = s; return true; };
+  /** A bumper neither falls off nor hangs down while it is squeezed. */ const keep = (k: Part, was: State): void => { (w.held ??= {})[k] ??= was; };
   for (const hit of hits) {
     const ends = Math.abs(hit.nz) > 0.7, front = ends && hit.nz > 0, rear = ends && !front, most = front ? Math.min(FRONT, 0.78 * (H.zF - p.nose[0]!)) : rear ? Math.min(REAR, 0.7 * (p.rear[0]! - H.zR)) : SIDE * Math.min(1.2, H.hw / 0.92), loud = hit.v / 16;
     const d = Math.min(most, depth(hit.e, 2 * hit.w, hit.stiff * (ends ? (rear ? SOFT_REAR : 1) : SOFT_SIDE))); let { x, z } = hit; const w0 = Math.min(hit.w, ends ? H.hw : H.hl);
@@ -48,7 +49,7 @@ export function strike(b: Base, w: Wreck, hits: readonly Hit[]): Snap[] {
     say('panel', 'crunch', d * 2.2, at);
     if (p.ends && ends) {
       const [bumper, lid, has] = front ? (['bumperF', 'hood', !!p.hood] as const) : (['bumperR', 'trunk', !!p.trunk] as const), was = S[bumper] ?? 0, bent = S[lid] ?? 0;
-      if (o.d > (front ? 0.36 : 0.34) || (was && was < 3 && d > 0.1)) { if (set(bumper, 3)) say(bumper, 'plasticpart', 0.4 + loud * 0.6, [0, 0.5, z], true); } else if (o.d > 0.15 && !was) { S[bumper] = side; say(bumper, 'crack', 0.3 + loud * 0.5, at); }
+      if (o.d > (front ? 0.36 : 0.34) || (was && was < 3 && d > 0.1)) { if (set(bumper, 3)) { keep(bumper, was); say(bumper, 'crack', 0.4 + loud * 0.6, at); } } else if (o.d > 0.15 && !was) { S[bumper] = side; keep(bumper, 0); say(bumper, 'crack', 0.3 + loud * 0.5, at); }
       if (has) { if (bent && ((d > 0.26 && before > 0.22) || o.d >= most - 0.005) && set(lid, 3)) say(lid, 'metalpart', 0.5 + loud * 0.5, [0, H.mid, z * 0.7], true); else if (!bent && o.d > (front ? 0.2 : 0.16)) { S[lid] = 1; say(lid, 'crunch', o.d * 2, [0, H.mid, z * 0.8]); } }
     }
     if (front && o.d > 0.24) { if (!S.screen) w.star = Math.max(-0.9, Math.min(0.9, x * 0.7 + (hit.seed - 0.5) * 0.9)); if (set('screen', o.d > 0.46 ? 2 : 1)) say('screen', 'crack', 0.4 + o.d, [w.star * 0.5, H.mid + 0.4, H.zF + 0.6]); }
@@ -59,4 +60,8 @@ export function strike(b: Base, w: Wreck, hits: readonly Hit[]): Snap[] {
     for (const k of out(p, w)) if (!had.has(k) && p.panes[k]!.kind === 'side') { had.add(k); say('pane', 'glass', 0.45 + loud * 0.4, p.panes[k]!.at); }
   }
   return snaps;
+}
+/** There is room again: lets go of what was only held by what pressed on it. Returns what comes off now, and what one has seen of it until then. */
+export function free(w: Wreck, parts: readonly Part[]): Partial<Record<Part, State>> {
+  const off: Partial<Record<Part, State>> = {}, H = w.held; if (!H) return off; for (const k of parts) { const as = H[k]; if (as === undefined) continue; delete H[k]; if (w.parts[k] === 3) off[k] = as; } if (!Object.keys(H).length) delete w.held; return off;
 }

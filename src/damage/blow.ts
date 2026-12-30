@@ -15,7 +15,9 @@ export interface Blow {
 export type State = 0 | 1 | 2 | 3;
 export const PARTS = ['bumperF', 'bumperR', 'hood', 'trunk', 'mirrorL', 'mirrorR', 'lampFL', 'lampFR', 'lampRL', 'lampRR', 'screen', 'back', 'sideFL', 'sideFR', 'sideRL', 'sideRR', 'tyreFL', 'tyreFR', 'tyreRL', 'tyreRR'] as const;
 export type Part = (typeof PARTS)[number];
-export interface Wreck { blows: Blow[]; parts: Partial<Record<Part, State>>; /** where the windscreen was hit first, -1 to 1 */ star: number }
+export interface Wreck { blows: Blow[]; parts: Partial<Record<Part, State>>; /** where the windscreen was hit first, -1 to 1 */ star: number; /** Has broken loose, but whatever hit it still presses it on: to the eye it stays as it was until there is room, see `free` in strike.ts. */ held?: Partial<Record<Part, State>> }
+/** What one sees of a part. */
+export const shown = (w: Wreck, k: Part): State => w.held?.[k] ?? w.parts[k] ?? 0;
 export const whole = (): Wreck => ({ blows: [], parts: {}, star: 0.3 });
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);

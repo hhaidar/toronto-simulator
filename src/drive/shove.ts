@@ -202,7 +202,7 @@ export class Shove {
     b.vx += (-b.s * dl - b.c * dt) * b.im; b.vz += (-b.c * dl + b.s * dt) * b.im; b.w += q.f * dt * b.ii;
   }
   /** Signs, bins and chairs give way to it as they do to the visitor's own car, before they would hold it like a wall. */
-  private knock(l: Slide, h: number): void { const b = l.b, L = this.city.loose; if (!L || !b.im || Math.hypot(b.vx, b.vz) + Math.abs(b.w) < 0.3) return; L.strike(this.ram.of(b), b.x + b.s * b.cg, b.z + b.c * b.cg, b.y, b.yaw, b.hl, b.hw, l.o.type === VT.Cyclist ? 1.1 : ROOF[l.o.type] ?? 1.5, l.o.type === VT.Cyclist, false, h, this.ears); }
+  private knock(l: Slide, h: number): void { const b = l.b, L = this.city.loose; if (!L || !b.im || Math.hypot(b.vx, b.vz) + Math.abs(b.w) < 0.3) return; L.strike(this.ram.of(b), b.x + b.s * b.cg, b.z + b.c * b.cg, b.y, b.yaw, b.hl, b.hw, l.o.type === VT.Cyclist ? 1.1 : ROOF[l.o.type] ?? 1.5, l.o.type === VT.Cyclist, false, h, this.ears, l.o.id); }
   private walls(l: Slide): void {
     const b = l.b, C = this.city.collider, D = l.discs, r = l.r + NEAR; b.walls.length = 0;
     for (let i = 0; i < D.length; i += 2) { const f = D[i]!, e = D[i + 1]!, x = b.x - b.s * f + b.c * e, z = b.z - b.c * f - b.s * e, [px, pz] = C.move(x, z, 0, 0, r, b.y + 0.26, b.y), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); if (d < 1e-4) continue; const nx = dx / d, nz = dz / d; b.walls.push(nx, nz); this.touch(b, WALL, x - nx * l.r, z - nz * l.r, -nx, -nz, RUB, NEAR - d); }

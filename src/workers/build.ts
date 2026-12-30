@@ -13,7 +13,7 @@ import type { Part, Wreck } from '../damage/blow.ts';
 import type { V } from '../damage/crush.ts';
 import { type Base, baseOf } from '../damage/parts.ts';
 import { type Piece, shape } from '../damage/shape.ts';
-import { type Hit, lampsOf, type Snap, strike } from '../damage/strike.ts';
+import { free, type Hit, lampsOf, type Snap, strike } from '../damage/strike.ts';
 import { buildFinest } from '../models/vehicles/finest.ts';
 import { buildVehicle, type ModelId, type VehicleModel } from '../models/vehicles/index.ts';
 import { buildBvh, primsOf } from '../render/bvh.ts';
@@ -51,7 +51,7 @@ export type PackedVehicle = Omit<VehicleModel, 'lods'> & { lods: ReturnType<type
 export interface PackedProps { props: (Omit<PropModel, 'id' | 'lods'> & { id: PropId; lods: ReturnType<typeof packGeo>[] })[]; /** in the order of TRUCK_IDS */ shut: ReturnType<typeof packGeo>[][]; failed: string[]; mats: ReturnType<typeof materialTable> }
 export interface PackedSigns { tiles: PackedTile[]; pages: string[]; pageSize: number; glazing: Glazing; mats: ReturnType<typeof materialTable>; /** see signs-near.ts */ near: Float32Array<ArrayBuffer>; /** What hangs on posts and can come loose from the tiles, see world/cuts.ts. */ cuts: CutList | null }
 /** For the job `damage`: this vehicle has been hit. Without hits only its whole body is made ready. */
-export interface Dent { id: ModelId; fine: boolean; wreck: Wreck; hits: Hit[] }
+export interface Dent { id: ModelId; fine: boolean; wreck: Wreck; hits: Hit[]; /** Nothing presses on these any more, see `held`. */ free?: Part[] }
 export interface Dented { wreck: Wreck; snaps: Snap[]; lods: ReturnType<typeof packGeo>[]; pieces: (Omit<Piece, 'geo'> & { geo: ReturnType<typeof packGeo> })[]; /** Metres that nose and tail are shorter now. */ short: [number, number]; lamps: Partial<Record<string, V>>; /** without an engine in front */ quiet: boolean; /** only with the first answer */ mats: ReturnType<typeof materialTable> | null }
 /** Whole bodies that something has happened to, kept for the next time; the job `damage` is the only one whose worker stays. */ const bases = new Map<string, Base>(); let told = 0;
 export interface PackedMap { sim: PackedSim; lake: Survey }
@@ -79,9 +79,9 @@ const JOBS: Record<string, (arg: any) => Reply | Promise<Reply>> = {
   /** The one that the visitor drives. */
   finest(id: ModelId) { const geo = packGeo(buildFinest(id)); return { value: { geo, mats: materialTable() }, transfer: buffersOf(geo) }; },
   /** A vehicle that has been hit: what breaks, its new body, and what comes off. */
-  damage({ id, fine, wreck, hits }: Dent) {
+  damage({ id, fine, wreck, hits, free: loose = [] }: Dent) {
     const key = `${id}|${fine}`; let b = bases.get(key); if (!b) { bases.set(key, (b = baseOf(id, fine))); if (bases.size > 12) bases.delete(bases.keys().next().value!); }
-    const snaps = strike(b, wreck, hits), whole = !wreck.blows.length && !Object.keys(wreck.parts).length, s = whole ? { lods: [], pieces: [] } : shape(b, wreck, snaps.filter((q) => q.gone).map((q) => q.part as Part)), lods = s.lods.map(packGeo), pieces = s.pieces.map((q) => ({ ...q, geo: packGeo(q.geo) })), by = (z: number): number => wreck.blows.reduce((m, q) => (Math.sign(-q.nz) === z && Math.abs(q.nz) > 0.7 ? Math.max(m, q.d * Math.min(1, q.w / 0.5)) : m), 0), n = materialTable().length;
+    const snaps = strike(b, wreck, hits), off = free(wreck, loose), whole = !wreck.blows.length && !Object.keys(wreck.parts).length, s = whole ? { lods: [], pieces: [] } : shape(b, wreck, [...snaps.filter((q) => q.gone).map((q) => q.part as Part), ...(Object.keys(off) as Part[])], off), lods = s.lods.map(packGeo), pieces = s.pieces.map((q) => ({ ...q, geo: packGeo(q.geo) })), by = (z: number): number => wreck.blows.reduce((m, q) => (Math.sign(-q.nz) === z && Math.abs(q.nz) > 0.7 ? Math.max(m, q.d * Math.min(1, q.w / 0.5)) : m), 0), n = materialTable().length;
     const value: Dented = { wreck, snaps, lods, pieces, short: [by(-1), by(1)], lamps: lampsOf(b), quiet: b.plan.quiet, mats: told === n ? null : materialTable() }; told = n; return { value, transfer: [...lods, ...pieces.map((q) => q.geo)].flatMap(buffersOf) };
   },
   /** Shop signs cut into tiles, with the signs of the streets between them. `clear` = ground taken over by landmarks. */
