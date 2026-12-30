@@ -17,7 +17,7 @@ import { assembled, type ModelId } from '../src/models/vehicles/index.ts';
 import { VM } from '../src/models/vehicles/kit/mats.ts';
 
 /** Pixels per metre while it is looked at, and units per metre in what is written. */ const FINE = 120, UNIT = 40;
-/** What is smaller than this, in square metres, is not drawn, and holes of that size are closed; white has to be larger, half a word on a door looks like dirt. */ const SPECK = 0.006, WORD = 0.014;
+/** What is smaller than this, in square metres, is not drawn; white has to be larger, half a word on a door looks like dirt. And holes of that size are closed: a thin letter is one, and has to stay beside the others of its word. */ const SPECK = 0.006, WORD = 0.014, HOLE = 0.0035;
 /** How far a line may leave the true one, in units. */ const LOOSE = 0.4;
 /** Dark parts, glass, and the light and the shade on paint. */ const DARK = '#1d2024', GLASS = '#5b7384', SHINE = 'rgb(255 255 255 / .3)', SHADE = 'rgb(0 0 0 / .26)';
 const RIDES: readonly [id: string, model: ModelId | 'share' | 'ebike'][] = [['sedan', 'sedan'], ['hatchback', 'hatch'], ['old-hatchback', 'tallhatch'], ['SUV', 'suv'], ['black-SUV', 'chauffeur'], ['pickup', 'pickup'], ['electric-sedan', 'electric'], ['electric-crossover', 'crossover'], ['electric-fastback', 'fastback'], ['sports-car', 'supergt'], ['supercar', 'supercar'], ['purrari', 'purrari'], ['van', 'van'], ['truck', 'boxtruck'], ['taxi', 'taxi'], ['bus', 'bus'], ['patrol-car', 'police'], ['ambulance', 'ambulance'], ['fire-engine', 'fireengine'], ['share', 'share'], ['ebike', 'ebike']];
@@ -46,9 +46,9 @@ function look(g: Geo, bike: boolean): View {
 }
 
 /** Takes away what is too small to be seen, and closes holes of that size. */
-function clean(on: Uint8Array, w: number, h: number, least: number): Uint8Array {
+function clean(on: Uint8Array, w: number, h: number, least: number, hole: number): Uint8Array {
   const out = on.slice(), seen = new Uint8Array(w * h), todo: number[] = [];
-  for (let s = 0; s < out.length; s++) { if (seen[s]) continue; const v = out[s]!, l = [s]; seen[s] = 1; todo.push(s); while (todo.length) { const k = todo.pop()!, x = k % w; for (const q of [x ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < out.length && !seen[q] && out[q] === v) { seen[q] = 1; l.push(q); todo.push(q); } } if (l.length < least) for (const k of l) out[k] = 1 - v; }
+  for (let s = 0; s < out.length; s++) { if (seen[s]) continue; const v = out[s]!, l = [s]; seen[s] = 1; todo.push(s); while (todo.length) { const k = todo.pop()!, x = k % w; for (const q of [x ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < out.length && !seen[q] && out[q] === v) { seen[q] = 1; l.push(q); todo.push(q); } } if (l.length < (v ? least : hole)) for (const k of l) out[k] = 1 - v; }
   return out;
 }
 type P = [number, number];
@@ -71,7 +71,7 @@ function write(r: P[]): string {
   const l = [...thin(pts.slice(0, at + 1), LOOSE / k).slice(0, -1), ...thin([...pts.slice(at), pts[0]!], LOOSE / k).slice(0, -1)].map(([x, y]) => [Math.round(x * k), Math.round(y * k)] as P).filter((p, i, a) => { const q = a[(i + a.length - 1) % a.length]!; return p[0] !== q[0] || p[1] !== q[1]; }); if (l.length < 3) return '';
   let d = `M${l[0]![0]} ${l[0]![1]}`, was = ''; for (let i = 1; i < l.length; i++) { const x = l[i]![0] - l[i - 1]![0], y = l[i]![1] - l[i - 1]![1], c = !y ? 'h' : !x ? 'v' : 'l', num = c === 'h' ? `${x}` : c === 'v' ? `${y}` : `${x}${y < 0 ? '' : ' '}${y}`; d += c === was ? `${num.startsWith('-') ? '' : ' '}${num}` : c + num; was = c; } return `${d}z`;
 }
-const trace = (on: Uint8Array, v: View, least = SPECK): string => rings(clean(on, v.w, v.h, least * FINE * FINE), v.w, v.h).map(write).join('');
+const trace = (on: Uint8Array, v: View, least = SPECK): string => rings(clean(on, v.w, v.h, least * FINE * FINE, HOLE * FINE * FINE), v.w, v.h).map(write).join('');
 
 interface Picture { w: number; h: number; art: string }
 function picture(g: Geo, bike: boolean): Picture {
