@@ -425,7 +425,7 @@ function over(k: Look, b: Body, g: Geo, side: Side): void {
   const mid: CrestPt[] = Array.from({ length: 90 }, (_, i) => { const z = mix(zb, za, i / 89); return { ...s.over(0, z), u: z }; });
   const across = (z: number, from: number, to: number) => { const n = [6, 4, 2][lod]!; for (let i = 0; i <= n; i++) { const t = i / n, x = mix(from, to, from > to ? t * t : 1 - (1 - t) * (1 - t)); if (Math.abs(x - from) > 1e-6 || !from) if (Math.abs(x - to) > 1e-6 || !to) edge.push({ q: [x, z], hit: s.over(x, z) }); } };
   if (b.cut.R !== undefined) across(b.cut.R, cr[cr.length - 1]!.p[0], 0);
-  simplify(mid, [finer(0.0018), 0.006, d.len > 5.5 ? 0.03 : 0.024][lod]!, [finer(k.span ?? 0.26), k.span ?? 0.55, 6][lod]!).slice(1, -1).forEach((h) => edge.push({ q: [0, h.p[2]], hit: h }));
+  simplify(mid, [finer(0.0018), 0.006, d.len > 5.5 ? 0.03 : 0.024][lod]!, [finer(k.span ?? 0.26), k.span ?? 0.55, 6][lod]!).slice(1, -1).forEach((h) => edge.push({ q: [0, h.p[2]] })); // (no `hit`: what crosses the centreline then lies on the sheet itself and not on the chord between two of these, which left a notch in the middle of every steep rear window)
   if (b.cut.F !== undefined) across(b.cut.F, 0, cr[0]!.p[0]);
   const p = new Patch((x, z) => s.over(x, z), edge), fill: V2[] = [], pitch = near ? finer(k.pitchTop ?? 0.18) : Math.max(0.4, k.span ?? 0); if (k.paint.body === VM.paint) p.seam = VM.seam;
   const cols = lod < 2 ? along(cr.map((h) => h.p[2]), za + 0.05, zb - 0.05, pitch) : [];
