@@ -43,6 +43,8 @@ export const SHEETS = {
     { half: 200, line: [-3200, 4700, -2560, 4700, -1991, 4773, -1442, 4657, -600, 4480] }, // the Gardiner Expressway and Lake Shore Boulevard
     { half: 190, line: [-1900, 3990, -2700, 4010] }, // Richmond, Adelaide and Eastern as far as Parliament Street, where they come down
     { half: 130, line: [-2430, 1757, -1860, 1745, 150, 1775] }, // Bloor Street East and the Danforth
+    { half: 130, line: [-936, 108, -943, 399, -1067, 591, -1303, 986, -1512, 1387, -1671, 1691, -1625, 1884, -1497, 2352, -1447, 2539, -1537, 2841, -1532, 3865, -1531, 4050] }, // Broadview Avenue, both sides of it, from Pottery Road to Eastern Avenue
+    { half: 170, line: [-1960, 560, -1960, 760] }, // the Brick Works with the slope behind them
     { half: 200, line: [1264, -500, 1275, -1166, 1266, -2425, 1290, -2700, 1400, -4500] }, // Don Mills Road
     { half: 330, line: [760, -2050, 1100, -2050] }, // the Science Centre
     { half: 115, line: [1595, -1480, 1568, -2400, 1600, -2800, 1625, -3050] }, // between Don Mills Road and the parkway, so that Eglinton Avenue, Wynford and St Dennis Drive go through

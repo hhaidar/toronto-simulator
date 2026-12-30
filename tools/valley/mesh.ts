@@ -14,6 +14,7 @@ import { shelve } from './ledges.ts';
 import { banks, relief, reliefAt } from './relief.ts';
 import { digPonds, packPonds, type Pond } from './ponds.ts';
 import { dig, packRivers, type Station } from './river.ts';
+import { terrace } from './terraces.ts';
 import { bank, type Track } from './tracks.ts';
 
 /** The bed lies that much below the road; banks fall and rise that steeply, a ditch's width from the pavement where the land is higher. */
@@ -50,6 +51,7 @@ export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Sp
   const tol = new Float32Array(n); for (let o = 0; o < n; o++) { h[o] = Math.min(cut[o]!, Math.max(fill[o]!, h[o]!)); tol[o] = near[o]! < 9 || Math.abs(h[o]!) < 0.8 ? FINE : ROUGH; }
   // apart from the river nothing is lower than the lake, or the lake would stand there
   for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (h[o]! < LAKE_Y - 0.1) h[o] = Math.max(h[o]!, LAKE_Y + 0.3 - riseAt(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL)); }
+  const held = terrace(h, near, tol, DITCH, FINE); console.log(`valley: the ground cut back to the floor of ${held} houses that stand on a slope`);
   bank(h, near, tol, ways, street, FINE); dig(h, near, tol, water, open); digPonds(h, near, tol, still); shelve(h, near, tol, FINE); return { h, tol };
 }
 

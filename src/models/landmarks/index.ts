@@ -77,6 +77,7 @@ import { rom } from './rom.ts';
 import { CAMPUS_NORTH } from './campus-north.ts';
 import { UOFT_CAMPUS } from './uoft-campus.ts';
 import { chesterHill } from './chester-hill.ts';
+import { riverdalePark } from './riverdale-park.ts';
 import { northern } from '../../shared/northern.ts';
 import { downtown, onSheet } from '../../shared/sheets.ts';
 import { moved } from './northern.ts';
@@ -102,4 +103,4 @@ export const LANDMARKS: LandmarkDef[] = [...downtown([
   hockeyHall, roundhouse, railwayPark, locomotives, canadaLife, fourSeasons, royalAlexandra, princessOfWales, tiffLightbox, walkOfFame, queenSpadina,
   queen299, cbcCentre, fire332, paiDuncan, toNeQueen, adelaide257, scotiabankTheatre, railyard, ...PETROL_STATIONS, ...THE_WELL, waveDeck, harbourTerrace, unionBuilding, dundasVideo, frontJohn, conventionFront, meridianHall, artsCentre, ...TMU, loblaws, ...CHURCHES_WEST, badiali, rolSanPlace, kingsPlace, cheesePlace, bangPlace, terroniPlace, banhPlace, gustoPlace, senatorPlace,
   ...WEST_SIDE.filter((l) => l.x > WORLD.minX), ...BENTWAY,
-]), ...northern([legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS], moved), ...NORTHERN_OWN, ...onSheet('valley', [...WYNFORD, ...DON_MILLS, ...FERRAND, chesterHill])];
+]), ...northern([legislature, queensPark, rom, ...CAMPUS_NORTH, ...UOFT_CAMPUS], moved), ...NORTHERN_OWN, ...onSheet('valley', [...WYNFORD, ...DON_MILLS, ...FERRAND, chesterHill, riverdalePark])];

@@ -4,6 +4,7 @@
  */
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { CHESTER } from '../../src/shared/lookout.ts';
+import { levelAt, LEVELS } from '../../src/shared/riverdale-park.ts';
 import { V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { disc, Field, inter, offset, polySet, union, type Line, type Paths } from '../data/streets-geom.ts';
 
@@ -16,8 +17,17 @@ const LEDGES: Ledge[] = [{ ring: [...edge], road: union(disc(x, z, turn), polySe
 /** Outlines of all of them; of their asphalt. */
 export const ledges = (): Paths => union(...LEDGES.map((l) => polySet([[l.ring]]))), ledgeRoads = (): Paths => inter(union(...LEDGES.map((l) => l.road)), offset(ledges(), 6));
 
+/** Grounds for play down in the valley (src/shared/riverdale-park.ts) lie level as far beyond their edge as the next point of the grid is away; from there a bank leads back to the slope. */
+function grade(h: Float32Array, near: Float32Array, tol: Float32Array): void {
+  const REACH = V_CELL * 1.15, FAR = 16, BANK = 0.5, all = LEVELS.map((l) => ({ l, f: new Field(polySet([[[...l.ring]]])) })), xs = LEVELS.flatMap((l) => l.ring.filter((_, i) => !(i & 1))), zs = LEVELS.flatMap((l) => l.ring.filter((_, i) => i & 1));
+  for (let j = Math.floor((Math.min(...zs) - FAR - WORLD.minZ) / V_CELL); j < (Math.max(...zs) + FAR - WORLD.minZ) / V_CELL; j++) for (let i = Math.floor((Math.min(...xs) - FAR - WORLD.minX) / V_CELL); i < (Math.max(...xs) + FAR - WORLD.minX) / V_CELL; i++) {
+    const x = WORLD.minX + i * V_CELL, z = WORLD.minZ + j * V_CELL, o = j * V_W + i; let best = FAR, own = null as (typeof all)[number] | null; for (const q of all) { const d = q.f.inside(x, z) ? 0 : q.f.near(x, z, FAR).d; if (d < best) { best = d; own = q; } } if (!own || near[o]! < 2.6) continue;
+    const y = levelAt(own.l, x, z), slack = Math.max(0, best - REACH) * BANK; h[o] = Math.max(y - slack, Math.min(y + slack, h[o]!)); if (best < REACH + V_CELL) tol[o] = 0.012;
+  }
+}
 /** Level ground below them, and as far beyond their edge as the next point of the grid is away. */
 export function shelve(h: Float32Array, near: Float32Array, tol: Float32Array, fine: number): void {
+  grade(h, near, tol);
   for (const l of LEDGES) {
     const wide = new Field(offset(polySet([[l.ring]]), V_CELL * 1.05)); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.ring.length; i += 2) { a = Math.min(a, l.ring[i]!); c = Math.max(c, l.ring[i]!); b = Math.min(b, l.ring[i + 1]!); d = Math.max(d, l.ring[i + 1]!); }
     for (let j = Math.max(0, Math.floor((b - WORLD.minZ) / V_CELL) - 4); j < Math.min(V_H, (d - WORLD.minZ) / V_CELL + 4); j++) for (let i = Math.max(0, Math.floor((a - WORLD.minX) / V_CELL) - 4); i < Math.min(V_W, (c - WORLD.minX) / V_CELL + 4); i++) {

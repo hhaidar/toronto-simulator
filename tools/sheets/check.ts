@@ -14,7 +14,7 @@ import { SHEETS } from '../../src/shared/sheets.ts';
 const ROOT = resolve(import.meta.dir, '../..'), wrong: string[] = [];
 /** Files whose tables need no guard. A folder ends in a slash. */
 const FREE: Record<string, string> = {
-  'src/shared/lookout.ts': 'the Chester Hill Lookout, asked for only by files of the Don Valley sheet',
+  'src/shared/lookout.ts': 'the Chester Hill Lookout, asked for only by files of the Don Valley sheet', 'src/shared/riverdale-park.ts': 'the pool, the rinks and the courts of Riverdale Park East, asked for only there too',
   'src/models/landmarks/': 'reached through LANDMARKS, GROUNDS, BEDS, SCREEN_PANELS and OWN_SIGNS, which are guarded (look 2)',
   'src/models/fair/': 'the fair only stands where fairStands() says so, sim/fairdays.ts, and that asks for DOWNTOWN', 'src/world/fair.ts': 'as above', 'src/app/places.ts': 'the places name their sheet', 'src/shared/encounter-places.ts': 'the places name their sheet',
   'src/shared/joints.ts': 'every way over names its two sheets', 'src/shared/spans.ts': 'bridges of the Don Valley, asked for behind VALLEY', 'src/shared/sheets.ts': 'the sheets themselves, each in metres of its own',

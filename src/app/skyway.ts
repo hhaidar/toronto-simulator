@@ -9,7 +9,7 @@ import { BARRIER_HIGH as HIGH, BARRIER_TOP as CREST, Elevated, type Ribbon, SIDE
 
 /** How far above and below somebody's feet a road counts as the one they are on: a long bus on a ramp has its ends that much higher and lower. */ const ABOVE = 0.75, BELOW = 0.95;
 /** Lower than this the city's own ground does, and no parapets stand yet. */ const FLAT = 0.02, OPEN = 0.35;
-/** Half the thickness of the barrier. */ const BAR = 0.3, CELL = 8, key = (x: number, z: number): number => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
+/** Half the thickness of the barrier, and how far below its foot the lower of two roads may lie: it is a wall down to there (src/world/expressway.ts). */ const BAR = 0.3, DOWN = 1.9, CELL = 8, key = (x: number, z: number): number => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
 /** Whoever jumps draws their legs up: their soles may be this far below the top of the barrier, and they get over all the same. */ const TUCK = 0.42;
 /** Metres that the middle may be off the road and still count: the outer face of a parapet. */ const LIP = 0.3;
 
@@ -78,7 +78,7 @@ export class Skyway {
     // A vehicle is held as by a wall. Whoever is on foot is held as long as their soles are too low for it; coming down beside it they are moved out little by little, not all at once. Where the two roads differ in height it
     // stands on the lower one: whoever walks on the higher one is no closer to its top for that.
     const bars = this.bars.at(x, z), road = r <= 0.6 && bars.length && this.look(x, z, feet) ? this.y : -Infinity;
-    for (const s of bars) { const [ex, ez, d, y] = off(s, x, z), up = feet - (r > 0.6 ? y : Math.max(y, Math.min(road, y + TUCK))), R = (r + BAR) * (r > 0.6 ? (up > 0.85 || up < -1.05 ? 0 : 1) : up < -1.3 ? 0 : Math.max(0, Math.min(1, (HIGH - TUCK - up) / 0.3))); if (d < R && d > 1e-6) { x += (ex / d) * (R - d); z += (ez / d) * (R - d); hit = true; } }
+    for (const s of bars) { const [ex, ez, d, y] = off(s, x, z), up = feet - (r > 0.6 ? y : Math.max(y, Math.min(road, y + TUCK))), R = (r + BAR) * (r > 0.6 ? (up > 0.85 || up < -DOWN ? 0 : 1) : up < -DOWN ? 0 : Math.max(0, Math.min(1, (HIGH - TUCK - up) / 0.3))); if (d < R && d > 1e-6) { x += (ex / d) * (R - d); z += (ez / d) * (R - d); hit = true; } }
     out[0] = x - x0; out[1] = z - z0; return hit;
   }
 }

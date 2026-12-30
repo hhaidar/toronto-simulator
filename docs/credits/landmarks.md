@@ -605,3 +605,5 @@ Chester Hill Lookout, the power line and the railway bridge below it (`src/model
 ## St. Lawrence Centre for the Arts
 
 Written for this project (`src/models/landmarks/arts-centre.ts`). Outline and heights from the City's 3-D massing of 2026 (Open Government Licence – Toronto); concrete, canopy, windows and signs after street pictures of April and August 2026, which were only looked at. The painting along Scott Street, the bills and what stands in the lobby are our own and stand in for the real ones.
+
+Riverdale Park East, the pool, the rinks and the tennis courts (`src/models/landmarks/riverdale-park.ts`, `src/shared/riverdale-park.ts`): outlines, fences, gates and the way of the slide © OpenStreetMap contributors, ODbL; colours, boards, railings and the lanes are guessed, no photograph was used.

@@ -4,6 +4,7 @@
  */
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { LEVELS } from '../../src/shared/riverdale-park.ts';
 import { valleyAt, valleyNow } from '../../src/shared/valley.ts';
 import { areas } from '../data/streets-ground.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
@@ -23,7 +24,7 @@ const woods = land((t) => t.natural === 'wood' || t.landuse === 'forest'), rough
 const lawns = diff(land((t) => (t.leisure === 'park' && !WILD_PARKS.test(t.name ?? '')) || /^(cemetery|recreation_ground|village_green)$/.test(t.landuse ?? '') || /^(golf_course|garden|playground|dog_park|track|sports_centre|schoolyard)$/.test(t.leisure ?? '')), woods, rough, meadow);
 /** The same, but only where the ground is level and as high as the streets: nobody takes a mower up the banks of the parkway, down beside it or behind a works yard. */
 const level = diff(land((t) => /^(grass|residential|commercial|retail|industrial|religious|farmland|construction)$/.test(t.landuse ?? '') || /^(school|university|college|hospital|parking)$/.test(t.amenity ?? '')), woods, rough, meadow);
-const hard = land((t) => t.leisure === 'pitch' || t.leisure === 'track' || t.leisure === 'swimming_pool' || t.amenity === 'parking' || !!t.building);
+const hard = union(land((t) => t.leisure === 'pitch' || t.leisure === 'track' || t.leisure === 'swimming_pool' || t.amenity === 'parking' || !!t.building), polySet(LEVELS.map((l) => [[...l.ring]])));
 /** Pitches where one plays on grass, which is most of them down here: not those of asphalt or plastic. */
 const fields = land((t) => t.leisure === 'pitch' && /soccer|baseball|softball|cricket|rugby|football|hockey|frisbee|multi/.test(t.sport ?? 'multi') && !/artificial|asphalt|concrete|tartan|clay|sand|rubber|acrylic/.test(t.surface ?? ''));
 /** The bare half of a ball diamond, around the corner where the batter stands: the one right angle between two long sides. */

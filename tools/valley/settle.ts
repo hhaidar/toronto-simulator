@@ -9,10 +9,11 @@ import { FacadeStyle, type BuildingRec, type BuildingsFile, type StreetsFile } f
 import { setLand } from '../../src/shared/rise.ts';
 import { VALLEY, valleyAt } from '../../src/shared/valley.ts';
 import { halls, oldFronts, quietStreets } from './fronts.ts';
+import { along, LEVEL as WAS, terraceOf } from './terraces.ts';
 
 if (!VALLEY) throw new Error('only for SHEET=valley');
 
-const HERE = 'public/data/valley/buildings.json', WAS = 'data/raw/valley/buildings-level.json', STEP = 3;
+const HERE = 'public/data/valley/buildings.json';
 const file = (await Bun.file(HERE).json()) as BuildingsFile & { settled?: true };
 if (!file.settled) { mkdirSync('data/raw/valley', { recursive: true }); await Bun.write(WAS, JSON.stringify(file)); } else if (!existsSync(WAS)) throw new Error(`${HERE} is settled already and ${WAS} is gone: run tools/data/buildings.ts again`);
 const level = (await Bun.file(WAS).json()) as BuildingsFile; setLand(await Bun.file('public/data/valley/rise.json').json());
@@ -24,8 +25,8 @@ const boxes = list.map((b) => box(b.outer)), CELL = 60, cells = new Map<string, 
 const up = list.map((_, i) => i), root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; }, join = (a: number, b: number): void => { up[root(a)] = root(b); };
 const byId = new Map<string, number>(); list.forEach((b, i) => { if (!b.osm) return; const j = byId.get(b.osm); if (j === undefined) byId.set(b.osm, i); else join(i, j); });
 list.forEach((b, i) => { if (b.y0 < 0.5) return; const [x0, z0, x1, z1] = boxes[i]!, spots = [[(x0 + x1) / 2, (z0 + z1) / 2], ...Array.from({ length: Math.min(8, b.outer.length / 2) }, (_, k) => { const o = Math.floor((k * b.outer.length) / 2 / Math.min(8, b.outer.length / 2)) * 2; return [b.outer[o]! + ((x0 + x1) / 2 - b.outer[o]!) * 0.02, b.outer[o + 1]! + ((z0 + z1) / 2 - b.outer[o + 1]!) * 0.02]; })] as [number, number][]; for (const [x, z] of spots) for (const j of cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) if (j !== i && list[j]!.y0 < b.y0 - 0.1 && inside(list[j]!.outer, x, z)) join(i, j); });
-// the ground along every outline; a hall down in the valley that is built against a slope has its floor where most of it stands, not at the top of the slope
-const under = list.map((b) => { const all: number[] = []; let lo = 0, hi = -Infinity; const r = b.outer; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const L = Math.hypot(r[i]! - r[j]!, r[i + 1]! - r[j + 1]!), n = Math.max(1, Math.ceil(L / STEP)); for (let k = 0; k < n; k++) { const y = valleyAt(r[j]! + ((r[i]! - r[j]!) * k) / n, r[j + 1]! + ((r[i + 1]! - r[j + 1]!) * k) / n); if (y < lo) lo = y; if (y > hi) hi = y; all.push(y); } } if (hi < -3 && hi - lo > 5) hi = all.sort((p, q) => p - q)[Math.floor(all.length * 0.45)]!; return [lo, hi] as const; });
+// the ground along every outline: a house stands on the highest of it, but one that is built into a slope on the floor that was cut for it there (terraces.ts)
+const cut = terraceOf(), under = list.map((b) => { const all = along(b.outer, valleyAt); return [Math.min(0, ...all), cut(b) ?? Math.max(...all)] as const; });
 const floor = new Map<number, number>(); list.forEach((b, i) => { if (b.y0 > 0.5) return; const k = root(i), hi = under[i]![1]; floor.set(k, Math.max(floor.get(k) ?? -Infinity, hi)); });
 const r2 = (v: number) => Math.round(v * 100) / 100, feet: BuildingRec[] = []; let down = 0, most = 0;
 const out = list.map((b, i): BuildingRec => {

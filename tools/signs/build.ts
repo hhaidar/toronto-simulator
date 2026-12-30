@@ -45,7 +45,7 @@ const server = Bun.serve({
     idle = 0; const p = decodeURIComponent(new URL(q.url).pathname);
     if (p === '/') return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/client.js"></script>', { headers: { 'content-type': 'text/html' } });
     if (p === '/client.js') return new Response(js.code, { headers: { 'content-type': 'text/javascript' } });
-    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? (DOWNTOWN ? 7 : 4)), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
+    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? (DOWNTOWN ? 7 : SHEET.id === 'valley' ? 3 : 4)), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
     if (p.startsWith('/font/')) { const d = FONTS.find((x) => x.file === p.slice(6)); return d ? new Response(Bun.file(fontPath(d))) : new Response('', { status: 404 }); }
     if (p === '/buildings') return new Response(Bun.file(src));
     if (p === '/doors') return new Response(Bun.file(listFor(join(ROOT, 'tools/data/shops-doors'))));

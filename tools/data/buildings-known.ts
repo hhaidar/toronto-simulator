@@ -148,6 +148,9 @@ const TABLE: Known[] = [
   k('w229484871', 'mid_brick', c(88, 70, 63), c(70, 78, 82), c(52, 50, 50), { look: { bayW: 2.6, balcony: 0.12 } }),
   k('w228919634', 'office_stone', c(202, 206, 209), c(72, 84, 94), c(120, 126, 130), { look: { use: 4, floorH: 4.6, groundH: 5.4, bayW: 2.2 } }),
   k('w105805331', 'classic', c(208, 193, 160), c(60, 58, 54), c(216, 204, 176), hall(5.2, 5.6, 2.5, 3)),
+  // Danforth Avenue: the drugstore behind shop windows. Bayview Avenue beside the parkway: the car dealer's hall, silver metal with wide panes. Eastern Avenue: a workshop of brick
+  k('w440120364', 'podium', c(206, 198, 184), c(96, 112, 120), c(66, 68, 70), { look: { use: 3, floorH: 3.2, groundH: 4.1, bayW: 3.4 } }),
+  k('w195220790', 'podium', c(186, 191, 195), c(86, 106, 118), c(70, 74, 78), { look: { use: 3, floorH: 4.6, groundH: 5, bayW: 4.4 } }), k('w796670857', 'mid_brick', c(134, 80, 62)),
   // Eglinton and Don Mills: the block of folded glass, and the station's wedge of glass in a white frame
   curtain('w1418991792', c(140, 162, 176), { look: { style: 0, floorH: 4.1, bayW: 1.8 } }, c(204, 212, 216)), k('w1312355645', 'office_glass', c(228, 231, 230), c(128, 166, 170), WHITE, { look: { use: 5, floorH: 8, groundH: 8, bayW: 2.2 } }),
 ];

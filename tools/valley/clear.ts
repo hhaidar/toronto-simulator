@@ -8,12 +8,12 @@
 import type { BuildingsFile, StreetsFile } from '../../src/shared/city-types.ts';
 import type { ExtrasFile } from '../../src/world/extras-types.ts';
 import type { RoadSignsFile } from '../../src/world/roadsigns-types.ts';
-import { VALLEY } from '../../src/shared/valley.ts';
+import { VALLEY, valleyAt } from '../../src/shared/valley.ts';
 import { ARMS, loadScene } from '../data/extras/scene.ts';
 import { loadSite } from '../data/extras/site.ts';
 import { drive, Ways } from '../data/drive-clear.ts';
 import { F } from '../../src/sim/lanes.ts';
-import { buffer, closing, diff, disc, fromPath, inter, pieces, PointGrid, polySet, polysToSet, r2, setArea, shoelace, toPolys, union, type Paths } from '../data/streets-geom.ts';
+import { buffer, closing, diff, disc, Field, fromPath, inter, pieces, PointGrid, polySet, polysToSet, r2, setArea, shoelace, toPolys, union, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 
 if (!VALLEY) throw new Error('only for SHEET=valley');
@@ -24,6 +24,7 @@ type Things = ReturnType<typeof scene.planted>;
 const fine = (l: Things): boolean => way.free(l) && bikes.free(l), said: string[] = [];
 /** Somewhere to stand: no street, no wall, no path. */
 const ground = (x: number, z: number, wall: number): boolean => !site.road.inside(x, z) && site.road.near(x, z, 0.35).d === Infinity && !site.solid.inside(x, z) && site.solid.near(x, z, wall).d === Infinity;
+const bridges = new Field(polysToSet(s.decks.filter((d) => d.kind === 'bridge').map((d) => d.poly))), /** Beside a bridge, where the ground lies far below the street. */ below = (x: number, z: number): boolean => valleyAt(x, z) < -1 && !bridges.inside(x, z);
 
 const around = (l: readonly number[]): [number, number, number, number] => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]!); b = Math.max(b, l[i]!); c = Math.min(c, l[i + 1]!); d = Math.max(d, l[i + 1]!); } return [a, b, c, d]; };
 /** Metres from a point to a wall. */
@@ -56,7 +57,7 @@ s.furniture.forEach((q, i) => {
 });
 s.lamps.forEach((q, i) => {
   const [x, z] = q; if (!near(x, z, 2)) return; const [ax, az] = away(x, z), d = Math.min(...[...axis.within(x, z, 3)].map((p) => p.d)), need = 1.3 + 0.14 + 0.5; if (d >= need) return; const least = (u: number, v: number): number => Math.min(99, ...[...axis.within(u, v, 4)].map((p) => p.d)); let px = r2(x + ax * (need - d)), pz = r2(z + az * (need - d));
-  if (least(px, pz) < need - 0.06) { let far = Infinity; for (let r = 2; r < 9 && far === Infinity; r += 0.5) for (let k = 0; k < 24; k++) { const u = x + Math.cos(k * Math.PI / 12) * r, v = z + Math.sin(k * Math.PI / 12) * r; if (least(u, v) > need + 0.4 && ground(u, v, 0.8)) { far = r; px = r2(u); pz = r2(v); break; } } if (far === Infinity) { gone.lamps.add(i); return; } } // it stood between two lanes
+  if (least(px, pz) < need - 0.06) { let far = Infinity; for (let r = 2; r < 9 && far === Infinity; r += 0.5) for (let k = 0; k < 24; k++) { const u = x + Math.cos(k * Math.PI / 12) * r, v = z + Math.sin(k * Math.PI / 12) * r; if (least(u, v) > need + 0.4 && ground(u, v, 0.8) && (below(x, z) || !below(u, v))) { far = r; px = r2(u); pz = r2(v); break; } } if (far === Infinity) { gone.lamps.add(i); return; } } // it stood between two lanes
   q[0] = px; q[1] = pz; said.push(`lamp ${i} by ${Math.hypot(px - x, pz - z).toFixed(2)} m`);
 });
 
