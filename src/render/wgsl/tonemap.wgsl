@@ -28,9 +28,10 @@ fn agx(c0: vec3f) -> vec3f {
   let i = mat3x3f(vec3f(1.19687900512017, -0.0528968517574562, -0.0529716355144438), vec3f(-0.0980208811401368, 1.15190312990417, -0.0980434501171241), vec3f(-0.0990297440797205, -0.0989611768448433, 1.15107367264116));
   return sat3(i * c);
 }
-/** Red light stays red. The film turns every colour pale that is brighter than it can take: a brake lamp, however red, would be pink by day and white at night. So whatever is nothing but red hardly grows beyond a glowing red;
-    how strong it is one sees by the glow around it. */
-fn redLight(c: vec3f) -> vec3f { let most = 1.7; let pure = smoothstep(0.8, 0.97, 1.0 - max(c.g, c.b) / max(c.r, 1e-4)); if (c.r <= most || pure <= 0.0) { return c; } return c * mix(1.0, (most + 0.6 * log(c.r / most)) / c.r, pure); }
+/** Red light stays red. The film turns every colour pale that is brighter than it can take, and makes it paler still where anything else falls on the lens: a brake lamp, however red, would be pink by day and white at night.
+    So light that is next to nothing but red, and stronger than what the sun makes of red paint, gets its colour after the film: how much of it is such light, and the glowing red that it has then, a little hotter where it is strong. */
+fn redLight(c: vec3f) -> f32 { return smoothstep(0.68, 0.88, 1.0 - max(c.g, c.b) / max(c.r, 1e-4)) * smoothstep(4.2, 6.5, c.r); }
+fn glowing(r: f32) -> vec3f { let k = sat(log2(max(r, 1.0)) / 6.0); return vec3f(0.88 + 0.12 * sat(k * 2.5), 0.07 + 0.15 * k, 0.06 + 0.09 * k); }
 // The upscaled picture may still be smaller than the screen: then its curves go through its pixels instead of straight lines (Catmull-Rom, five taps)
 fn smooth_(uv: vec2f, size: vec2f) -> vec3f {
   let sp = uv * size; let t1 = floor(sp - 0.5) + 0.5; let f = sp - t1; let w0 = f * (-0.5 + f * (1.0 - 0.5 * f)); let w1 = 1.0 + f * f * (-2.5 + 1.5 * f); let w2 = f * (0.5 + f * (2.0 - 1.5 * f)); let w3 = f * f * (-0.5 + 0.5 * f);
@@ -60,7 +61,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let particles = textureSampleLevel(fx, fxSampler, uv, 0.0); col = col * (1.0 - sat(particles.a)) + particles.rgb * ex;
   let b = textureSampleLevel(bloom, bloomSampler, uv, 0.0).rgb * ex; col = mix(col, b, 0.045 + 0.035 * frame.sunDir.w + 0.05 * frame.wx1.y);
   let q = (uv - 0.5) * vec2f(size.x / size.y * 0.72, 1.0); col *= 1.0 - uniform.grade.y * smoothstep(0.25, 1.05, dot(q, q) * 1.9);
-  col = agx(redLight(col)); let l1 = lum(col); col *= 1.0 + uniform.punch * pow(l1, 1.2) * (1.0 - pow(min(l1, 1.0), 3.2)); let blue = smoothstep(0.03, 0.2, col.b - col.r) * smoothstep(-0.02, 0.07, col.b - col.g); col = max(mix(vec3f(lum(col)), col, 1.0 + uniform.azure * blue), vec3f(0.0)); let g = noise1(vec2u(input.position.xy), frame.count.x, 17u) - 0.5; col += g * uniform.grade.z * (0.35 + 0.65 * (1.0 - lum(col)));
+  let lamp = redLight(col); let glow = glowing(col.r); col = agx(col); let l1 = lum(col); col *= 1.0 + uniform.punch * pow(l1, 1.2) * (1.0 - pow(min(l1, 1.0), 3.2)); let blue = smoothstep(0.03, 0.2, col.b - col.r) * smoothstep(-0.02, 0.07, col.b - col.g); col = mix(max(mix(vec3f(lum(col)), col, 1.0 + uniform.azure * blue), vec3f(0.0)), glow, lamp); let g = noise1(vec2u(input.position.xy), frame.count.x, 17u) - 0.5; col += g * uniform.grade.z * (0.35 + 0.65 * (1.0 - lum(col)));
   col = sat3(col); if (uniform.look.w > 0.0) { col = mix(col, textureSampleLevel(was, wasSampler, uv, 0.0).rgb, uniform.look.w); }
   out.color = vec4f(col, 1.0); return out;
 }

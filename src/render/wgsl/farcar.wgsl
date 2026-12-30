@@ -71,7 +71,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   } else if ((m.flags & 2u) != 0u) { s.metal = 1.0; s.cls = CLS_GLASS; s.albedo = vec3f(0.055); s.emissive = m.color * frame.amb.rgb * 0.35; if (((FAR_ROOMY >> type_) & 1u) != 0u) { s.emissive += vec3f(1.0, 0.86, 0.66) * 0.16 * night; } }
   else if ((m.flags & 4u) != 0u) { s.cls = CLS_COAT; s.metal = coatPaint(m.metal); s.rough = 0.035 + 0.25 * smoothstep(0.35, 0.8, m.rough); }
   if (max(m.emis.x, max(m.emis.y, m.emis.z)) > 0.0) { // the lamps, as emitGain() in uber.wgsl has them; from where they are smaller than a pixel farlamps.wgsl takes over
-    let blink = step(0.5, fract(frame.camPos.w * 1.35 + input.vSeed * 7.0)); let lit = f32(farLit(input.vKind, night)); let brake = mix(2.1, 0.75, night) * f32(on & 1u); var e = 0.0;
+    let blink = step(0.5, fract(frame.camPos.w * 1.35 + input.vSeed * 7.0)); let lit = f32(farLit(input.vKind, night)); let brake = mix(3.2, 0.8, night) * f32(on & 1u); var e = 0.0;
     switch (ch) { case 0u: { e = dim; } case 1u: { e = night * 0.55; } case 2u: { e = max(lit * mix(0.4, 0.5, night), mix(0.24, 0.08, night)); } case 3u: { e = dim * (0.10 + 0.25 * night * lit) + brake; } case 4u: { e = mix(3.4, 0.6, night) * blink * f32((on >> 1u) & 1u); } case 5u: { e = mix(3.4, 0.6, night) * blink * f32((on >> 2u) & 1u); } case 6u: { e = dim * f32((on >> 3u) & 1u); } case 14u: { e = brake; } default: {} }
     s.emissive += m.emis * e * smoothstep(0.35, 0.12, fp);
   }

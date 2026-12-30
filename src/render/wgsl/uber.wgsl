@@ -339,7 +339,7 @@ fn chasing(at: f32, how: f32, t: f32, fp: f32) -> vec3f {
   return vec3f(0.55 + 0.45 * sin(at * 0.4 + 1.3 * t));
 }
 fn emitGain(ch: u32, I: Inst, phase: f32) -> f32 {
-  let night = frame.sunDir.w; let t = frame.camPos.w; let dim = mix(1.0, 0.22, night); let blink = step(0.5, fract(t * 1.35 + I.seed * 7.0)); let braking = mix(2.1, 0.75, night) * f32((I.bits >> 1u) & 1u);
+  let night = frame.sunDir.w; let t = frame.camPos.w; let dim = mix(1.0, 0.22, night); let blink = step(0.5, fract(t * 1.35 + I.seed * 7.0)); let braking = mix(3.2, 0.8, night) * f32((I.bits >> 1u) & 1u);
   switch (ch) {
     case 0u: { return dim; }
     case 1u: { return night * 0.55 * step(0.012, I.seed); }
