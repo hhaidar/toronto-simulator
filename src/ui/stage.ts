@@ -36,7 +36,7 @@ const share = (w: number): number => (w / Math.max(...Object.values(RIDE_PICTURE
 export class Stage {
   readonly root: HTMLElement; private readonly menu: HTMLElement; open = false; private side: Side = 'vehicles'; private back: Element | null = null;
   private readonly tabs: HTMLButtonElement[]; private readonly pages: HTMLElement[]; private readonly scroll: HTMLElement; private due = 0; private stale = true;
-  private readonly jam: HTMLButtonElement; private readonly going: HTMLElement; private readonly fJam: Flag; private readonly home: HTMLButtonElement; private readonly way = new Txt('');
+  private readonly jam: HTMLButtonElement; private readonly going: HTMLElement; private readonly home: HTMLButtonElement; private readonly way = new Txt('');
   // vehicles
   private drives = false; private paint = 'any'; private last: HTMLButtonElement | null = null; private readonly where: HTMLButtonElement[]; private readonly paints: HTMLButtonElement[]; private readonly rides = new Map<Ride, HTMLButtonElement>();
   private readonly said = new Txt(''); /** What a click will do, until there is something to say about the last one. */ private readonly hint: HTMLElement; private readonly fNo: Flag; private readonly away: HTMLButtonElement; private readonly out = new Txt('');
@@ -51,7 +51,7 @@ export class Stage {
   constructor(private readonly api: SimApi, private readonly act: StageActions) {
     const S = api.stage;
     // at the top, whatever page is open
-    this.jam = toggle('The Toronto Experience', (on) => void this.crowd(on), CALM); this.jam.classList.add('th-jam'); this.jam.prepend(svg(ICON.jam)); this.going = this.jam.querySelector('small')!; this.fJam = new Flag(this.jam, 'is-busy');
+    this.jam = toggle('The Toronto Experience', (on) => { this.api.setGridlock(on); this.stale = true; }, CALM); this.jam.classList.add('th-jam'); this.jam.prepend(svg(ICON.jam)); this.going = this.jam.querySelector('small')!;
     this.home = el('button', 'th-plain th-home-way', { type: 'button' }, svg(ICON.back), el('span', '', null, 'Back to ', el('b', '', null, this.way.node))); this.home.addEventListener('click', () => void this.elsewhere(() => act.tell(S.back().text))); this.home.hidden = true;
 
     // vehicles
@@ -120,8 +120,6 @@ export class Stage {
     }
   }
 
-  /** The switch moves first. */
-  private async crowd(on: boolean): Promise<void> { if (this.fJam.value) return; this.fJam.set(true); mark(this.jam, 'aria-checked', on); await painted(); this.api.setGridlock(on); this.fJam.set(false); this.stale = true; }
   /** The card goes first. */
   private async elsewhere(go: () => void): Promise<void> { this.act.leave(''); await painted(); go(); }
 

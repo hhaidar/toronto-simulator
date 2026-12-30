@@ -34,7 +34,7 @@ export interface Spot {
 export class Jams {
   readonly spots: Spot[] = []; /** Works in the street, which close lanes for days: nothing else happens beside them. */ works: { close(): void; closed(el: number): boolean } | null = null;
   readonly state = new Uint8Array(MAX); readonly kind = new Uint8Array(MAX); readonly spot = new Int32Array(MAX); /** Lane that is closed. */ readonly el = new Int32Array(MAX).fill(-1);
-  /** Seconds in this state, and how long the cause lasts. */ readonly age = new Float32Array(MAX); readonly hold = new Float32Array(MAX);
+  /** Seconds in this state, and how long the cause lasts. */ readonly age = new Float32Array(MAX); readonly hold = new Float32Array(MAX); /** It began in gridlock. */ private readonly extra = new Uint8Array(MAX);
   private readonly car = new Int32Array(MAX * CARS).fill(-1); private readonly carId = new Uint32Array(MAX * CARS);
   /** Lanes behind the spot, and how far each is up the street. */ private readonly lane = new Int32Array(MAX * LANES); private readonly far = new Float32Array(MAX * LANES); private readonly lanes = new Uint8Array(MAX);
   /** Half hour of the calendar, draws in it so far, seconds since the last one. */ private slot = -1; private turn = 0; private since = 0;
@@ -87,11 +87,13 @@ export class Jams {
   // ------------------------------------------------------------------------------------------------ one jam
 
   /** At once. */ private get most(): number { return this.ctx.grid ? MAX : USUAL; }
+  /** Gridlock is over: those that came with it go one after the other, and time runs four times as fast for them (`tend`). */
+  fewer(): void { for (let k = 0, q = 0; k < MAX; k++) if (this.extra[k]) { if (this.state[k] === STATE.Due) this.state[k] = STATE.Free; else if (this.state[k] === STATE.On) this.hold[k] = Math.min(this.hold[k]!, this.age[k]! + 8 + 12 * q++); } }
   /** Called with the lane where one begins (far.ts). */ onLane: ((l: number) => void) | null = null;
   /** Starts one at block i, whatever the calendar says. */
   begin(i: number, kind: number, hold: number, fresh = false): number {
     let k = 0; while (k < this.most && this.state[k]) k++; if (k === this.most) return -1; const q = this.spots[i]!, n = this.net; if (q.s1 < q.s0) kind = JAM.Queue;
-    this.kind[k] = kind; this.spot[k] = i; this.hold[k] = hold; this.age[k] = 0; this.car.fill(-1, k * CARS, (k + 1) * CARS); this.upstream(k);
+    this.kind[k] = kind; this.spot[k] = i; this.hold[k] = hold; this.age[k] = 0; this.extra[k] = this.ctx.grid ? 1 : 0; this.car.fill(-1, k * CARS, (k + 1) * CARS); this.upstream(k);
     // beside tracks it is the kerb lane, so that the streetcars get by; elsewhere sometimes the other one
     let el = q.el; if (kind !== JAM.Van && !q.tram && this.rnd.next() < 0.3 && n.left[el]! >= 0) { el = n.left[el]!; while (q.fast && n.left[el]! >= 0) el = n.left[el]!; } this.el[k] = el; this.onLane?.(el); if (n.right[el]! >= 0) this.onLane?.(n.right[el]!); if (n.left[el]! >= 0) this.onLane?.(n.left[el]!);
     this.state[k] = STATE.On; if (kind !== JAM.Queue && !this.put(k, fresh)) this.state[k] = STATE.Due; return k;
@@ -145,7 +147,7 @@ export class Jams {
     if (held) tr.reopen(el); this.state[k] = STATE.Ease; this.age[k] = 0;
   }
   private step(k: number, dt: number): void {
-    const tr = this.tr, c = this.ctx, q = this.spots[this.spot[k]!]!, age = (this.age[k] = this.age[k]! + dt), away = hypot(q.x - c.cx, q.z - c.cz) > GONE;
+    const tr = this.tr, c = this.ctx, q = this.spots[this.spot[k]!]!, age = (this.age[k] = this.age[k]! + (this.extra[k] && !c.grid ? 4 * dt : dt)), away = hypot(q.x - c.cx, q.z - c.cz) > GONE;
     if (this.state[k] === STATE.Due) { if (away || age > 45) { this.state[k] = STATE.Free; return; } if (this.catch(k) || (age > 12 && this.put(k, false))) { if (this.kind[k] === JAM.Crash && this.car[k * CARS + 1]! < 0) this.kind[k] = JAM.Stall; this.state[k] = STATE.On; this.age[k] = 0; } return; }
     if (this.state[k] === STATE.On && (this.kind[k] === JAM.Van || this.kind[k] === JAM.Queue) && this.siren(k)) this.hold[k] = Math.min(this.hold[k]!, age + 8); // whoever delivers makes room for a siren
     if (this.state[k] === STATE.On) { const v = this.car[k * CARS]!, lost = this.kind[k] !== JAM.Queue && !(tr.alive[v] && tr.id[v] === this.carId[k * CARS]); if (away || lost || age > this.hold[k]!) this.release(k); return; }

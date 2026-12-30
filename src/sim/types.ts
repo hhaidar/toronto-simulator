@@ -52,7 +52,7 @@ export const DIMS: readonly VehicleDim[] = [
 /** Bits of VehicleState.lights. Blink bits mean "indicator in use"; flashing at ~1.5 Hz is up to the shader, and both together are the hazard lights. */
 export const LIGHT = { Head: 1, Brake: 2, Left: 4, Right: 8, Interior: 16, /** the light bar, without a sound */ Beacon: 32, /** roof sign of a taxi: lit = free */ Sign: 64, /** not a lamp: it has been seen from afar before (far.ts), so it does not come up out of nothing */ Known: 128 } as const;
 /** Bits of VehicleState.flags. */
-export const VFLAG = { /** cargo door of a van or box truck; it takes a moment to open and to close */ Open: 1, /** nobody inside (parked cars never have anybody) */ Empty: 2, /** the siren is heard from here */ Siren: 4, /** the cabin door on the right, on the left: the rear one of a taxi, the front one of a van or box truck */ DoorR: 8, DoorL: 16, /** a taxi with exactly one passenger, behind on the right, behind the driver */ FareR: 32, FareL: 64, /** a police officer on a bicycle */ Patrol: 128 } as const;
+export const VFLAG = { /** cargo door of a van or box truck; it takes a moment to open and to close */ Open: 1, /** nobody inside (parked cars never have anybody) */ Empty: 2, /** the siren is heard from here */ Siren: 4, /** the cabin door on the right, on the left: the rear one of a taxi, the front one of a van or box truck */ DoorR: 8, DoorL: 16, /** a taxi with exactly one passenger, behind on the right, behind the driver */ FareR: 32, FareL: 64, /** a police officer on a bicycle */ Patrol: 128, /** on its way out of the picture: there are too many (surge.ts) */ Leaves: 256 } as const;
 /** Those for the passengers of a taxi, by Traffic.hired or Kerb.fare. */
 export const SEATED = [0, 0, VFLAG.FareR, VFLAG.FareL] as const;
 /** PedState.action. */
@@ -81,7 +81,7 @@ export interface VehicleState {
   /** Front wheel angle in radians, positive = left (same sense as yaw). The front section of a streetcar has no such wheels: there it is how far the pantograph is pressed down by a low wire (m). */ steer: Float32Array;
   /** 0..1 palette pick. */ tint: Float32Array;
   lights: Uint8Array;
-  /** VFLAG */ flags: Uint8Array;
+  /** VFLAG */ flags: Uint16Array;
 }
 export interface PedState {
   count: number;
@@ -106,7 +106,7 @@ export interface SimCamera { x: number; y: number; z: number; yaw: number }
 export function makeVehicleState(n: number): VehicleState {
   return {
     count: 0, id: new Uint32Array(n), type: new Uint8Array(n), x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), yaw: new Float32Array(n),
-    pitch: new Float32Array(n), rock: new Float32Array(n), roll: new Float32Array(n), speed: new Float32Array(n), dist: new Float32Array(n), steer: new Float32Array(n), tint: new Float32Array(n), lights: new Uint8Array(n), flags: new Uint8Array(n),
+    pitch: new Float32Array(n), rock: new Float32Array(n), roll: new Float32Array(n), speed: new Float32Array(n), dist: new Float32Array(n), steer: new Float32Array(n), tint: new Float32Array(n), lights: new Uint8Array(n), flags: new Uint16Array(n),
   };
 }
 export function makePedState(n: number): PedState {

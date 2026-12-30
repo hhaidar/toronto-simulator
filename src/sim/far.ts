@@ -11,7 +11,7 @@ import { CF, CONN, F, LANE, RULE, TURN, type Net } from './lanes.ts';
 import { DENSE, TIGHT, creep } from './gridlock.ts';
 import { AMBER, GREEN, type Signals } from './signals.ts';
 import type { Ctx } from './ctx.ts';
-import type { Traffic } from './traffic.ts';
+import { RT, type Traffic } from './traffic.ts';
 import { CAR_DENSITY, cars, homeward, onRoads, pickCar, taxiPlace } from './demand.ts';
 import { older } from './older.ts';
 import { EXOTIC, rare } from './rare.ts';
@@ -21,6 +21,7 @@ import { Rand, clamp, hypot, looking, still } from './util.ts';
 /** Seconds between two looks at a lane. */ const BEAT = 0.25;
 /** Times are handed to the graphics chip in 1/1024 s, sixteen bits of them. */ export const TICK = 1024, WRAP = 64;
 /** Metres from the camera within which a lane is always simulated in detail, and up to where it may be. */ const NEAR = 95, FAR = 470;
+/** Gridlock begins or ends while everybody is out (surge.ts): so fast the wave runs outwards in which the streets fill up or empty, m/s, and so wide it is, metres: a lane is looked at twenty times in it. */ const WAVE = 700, SURF = 3500;
 /** Streets a few hundred metres away carry this much less than those one stands in, and a jam draws so many fewer there: with all of it the lights no longer let everybody through, and the queues grow back to the camera. */ const CITY = 0.82, THIN = 0.3, CALM = 0.85;
 /** Seconds that it takes to get over into the next lane; the same number stands in farplace.wgsl. */ export const SWAY = 2.4;
 /** Gridlock: so many metres around the camera every street is full. */ const FULL = 800;
@@ -67,6 +68,7 @@ export class Far {
   /** Told about buses that change over. */ onBus: ((by: number) => void) | null = null;
 
   /** Gridlock: share of a full street that those further away get, because there is not room for everybody. */ private fit = 1; private packedNear = 0; private packedFar = 0;
+  /** How far the wave has come in which it begins or ends, metres from the camera, 0 = there is none; and where it is over. */ private tide = 0; private shore = 0; /** Lanes on which nobody has to go any more: whoever drives onto one of them later belongs there. */ private readonly thinned: Uint8Array; /** The streets around the camera are still filling: for so long the detailed simulation takes over no others. */ brim = false;
 
   /** `many`: there may be gridlock (gridlock.ts), so there has to be room for as many as possible. */
   constructor(readonly net: Net, readonly sig: Signals, readonly ctx: Ctx, readonly tr: Traffic, seed: number, many = false) {
@@ -90,7 +92,7 @@ export class Far {
     }
     this.giveS = new Int32Array(n.n + 1); for (let i = 0; i < n.n; i++) this.giveS[i + 1] = this.giveS[i]! + rows[i]!.length; this.give = Int32Array.from(rows.flat());
     const into: number[][] = Array.from({ length: n.n }, () => []), mates: number[] = []; this.mateS = new Int32Array(n.n + 1); for (const c of el) if (n.kind[c] === CONN) into[n.to[c]!]!.push(c); for (let c = 0; c < n.n; c++) { if (n.kind[c] === CONN && this.gid[c]! >= 0) for (const o of into[n.to[c]!]!) if (n.from[o] !== n.from[c]) mates.push(o); this.mateS[c + 1] = mates.length; } this.mate = Int32Array.from(mates);
-    this.busy = new Float64Array(n.streets.nodes.length); this.stuck = new Float32Array(n.n); this.gate = new Int32Array(tr.cap); this.calm = new Float32Array(n.n).fill(1); this.first = new Int32Array(this.busy.length); this.firstW = new Float32Array(this.busy.length); this.firstT = new Float64Array(this.busy.length).fill(-1e9);
+    this.busy = new Float64Array(n.streets.nodes.length); this.stuck = new Float32Array(n.n); this.need = new Float32Array(n.n); this.seen = new Uint32Array(n.n); this.thinned = new Uint8Array(n.n); this.gate = new Int32Array(tr.cap); this.calm = new Float32Array(n.n).fill(1); this.first = new Int32Array(this.busy.length); this.firstW = new Float32Array(this.busy.length); this.firstT = new Float64Array(this.busy.length).fill(-1e9);
     const N = (this.cap = Math.min(16384, many ? 16384 : Math.ceil(sum * 1.25) + 256, Math.ceil(sum * 4) + 256)), i32 = () => new Int32Array(N).fill(-1), f32 = () => new Float32Array(N);
     this.lane = i32(); this.prev = i32(); this.conn = i32(); this.ahead = i32(); this.behind = i32(); this.s = new Float64Array(N); this.t = new Float64Array(N); this.v = f32(); this.a = f32(); this.len = f32(); this.stopS = f32(); this.stood = f32(); this.line = new Int16Array(N).fill(-1); this.piece = new Int16Array(N); this.tint = f32(); this.pace = f32(); this.wait = f32(); this.type = new Uint8Array(N); this.flags = new Uint8Array(N); this.go = new Uint8Array(N);
     this.free = new Int32Array(N); this.freeN = N; for (let i = 0; i < N; i++) this.free[i] = N - 1 - i;
@@ -248,7 +250,7 @@ export class Far {
   private drive(i: number, l: number, lead: number, slick: number, o: number, m: number, ds: number, V: Float32Array, dt: number): void {
     const n = this.net, s = this.s[i]!, v = this.v[i]!, L = n.len[l]!, c = this.conn[i]!, in_ = s > L && c >= 0, d = L - s; let vmax: number, gap = 1e9, u = 0, flags = 0, halt = 1e9;
     if (in_) { const k = Math.min(n.pn[c]! - 1, Math.max(0, Math.round((s - L) / n.ds[c]!))); vmax = V[n.p0[c]! + k]!; } else vmax = V[o + Math.min(m - 1, Math.max(0, Math.round(s / ds)))]!;
-    vmax = Math.max(1.5, Math.min(vmax, n.limit[in_ ? n.to[c]! : l]! * 1.12) * this.pace[i]! * (1 - 0.3 * slick)); if (this.ctx.grid && n.limit[l]! > 15) vmax = Math.min(vmax, creep(s + n.cx[l]! * this.hx(l) - L / 2, this.now + 7 * n.idx[l]!)); const big = this.len[i]! > 7, amax = (big ? 1.05 : 1.75) * (1 - 0.45 * slick), s0 = 2.1;
+    vmax = Math.max(1.5, Math.min(vmax, n.limit[in_ ? n.to[c]! : l]! * 1.12) * this.pace[i]! * (1 - 0.3 * slick)); if (this.ctx.grid && n.limit[l]! > 15) vmax = Math.min(vmax, creep(s + n.cx[l]! * this.hx(l) - L / 2, this.now + 7 * n.idx[l]!)); if (this.tr.hush < vmax && this.line[i]! < 0) vmax = Math.max(1.5, this.tr.hush); const big = this.len[i]! > 7, amax = (big ? 1.05 : 1.75) * (1 - 0.45 * slick), s0 = 2.1;
     if (lead >= 0) { const w = this.s[lead]!; if (!(w - this.len[lead]! > L + 1 && this.conn[lead] !== c)) { gap = w - this.len[lead]! - s; u = this.v[lead]!; } } // (one that has turned off is no longer in the way)
     if (this.tr.elN[l]! && !in_) for (let e = this.tr.elRear[l]!; e >= 0; e = this.tr.enAhead[e]!) { const w = this.tr.enV[e]!, g = this.tr.odo[w]! - this.tr.enBase[e]! - s; if (g < 0) continue; const h = g - this.tr.len[w]!; if (h < gap) { gap = h; u = this.tr.vel[w]!; } break; } // streetcars
     if (!in_ && this.dug) { const q = this.barrels(l), h = q - 1.5 - s; if (q && h > -1 && h < 90) { halt = Math.max(0.02, h); if (h + s0 < gap) { gap = Math.max(0.2, h + s0); u = 0; } } }
@@ -351,6 +353,52 @@ export class Far {
     const r = this.rnd, L = this.net.len[l]!, want = this.want(l), more = 2 * Math.max(0, L / Math.max(want, 0.1) - 6.9); for (let i = this.rear[l]!, up = -1; i >= 0; i = up) { up = this.ahead[i]!; if (this.line[i]! < 0) this.remove(i); }
     for (let s = L - 0.8 - 1.5 * r.next(), k = Math.floor(want + r.next()); k > 0 && s > 5; k--) { if (!this.open(l, s)) { s -= 6; continue; } const i = this.newcomer(l, s, 0); if (i < 0) return; if (s < this.len[i]!) { this.remove(i); return; } s -= this.len[i]! + 2 + more * r.next(); }
   }
+
+  // ------------------------------------------------------------------------------------------------ gridlock begins or ends while everybody is out
+
+  /** Every street wants another number from now on. In those around the camera surge.ts sees to it; out here it runs outwards as a wave. */
+  turn(): void {
+    const c = this.ctx, n = this.net, count = (): void => { this.packedNear = this.packedFar = this.sum = 0; for (const l of this.lanes) this.pull(l); }; this.hourly(); count(); if (c.grid) { this.fits(); count(); }
+    this.packedNear = this.packedFar = 0; this.all = this.sum; this.sum = 0; this.cursor = 0; this.nextClose.length = 0; this.closeWant = this.closeHas = 0; this.stuck.fill(0);
+    if (c.grid) { // as many streets in detail as there will be room for once they are full; whoever drives on the others comes over to us
+      const by = this.close.filter((l) => this.owner[l] === 2).map((l) => [this.away(l), l] as const).sort((a, b) => a[0] - b[0]); let sum = 0; this.reach = NEAR;
+      for (const [d, l] of by) { if ((sum += this.most(l)) > this.budget * 0.85) break; this.reach = Math.max(NEAR, d); } for (const [d, l] of by) if (d > this.reach) this.settle(l, true);
+    }
+    this.close.length = 0; for (const l of this.lanes) if (this.owner[l] === 2) this.close.push(l);
+    this.thinned.fill(0); this.tide = 1; this.shore = 0; for (const l of this.lanes) this.shore = Math.max(this.shore, hypot(n.cx[l]! - c.cx, n.cz[l]! - c.cz) + SURF);
+  }
+  /** It is over, wherever it is. Was it still on its way? */ settled(): boolean { const on = this.tide > 0; this.tide = 0; return on; }
+  /** The city stands still, so nobody sees how fast somebody goes: from now on everybody almost stands, and leaves room for others. */
+  slow(): void { for (let i = 0; i < this.hi; i++) if (this.lane[i]! >= 0) { this.step(i); this.v[i] = Math.min(this.v[i]!, 1); this.a[i] = 0; this.put(i); } }
+  /** Metres that v, one of those in detail, needs at its speed so that it need not brake hard for whoever turns up in front of it; a streetcar all the more. */
+  takes(v: number): number { const U = this.tr.vel[v]!; return this.tr.tram[v]! >= 0 ? 4 + 1.5 * U + (U * U) / 2.6 : 2.2 + 1.1 * U + (U * U) / 5.2; }
+  /** Would somebody whose front is at s of a lane of ours stand in nobody's way there, of those in detail: streetcars, and whoever is about to leave it? */
+  private vacant(l: number, s: number, len: number): boolean { const tr = this.tr; for (let e = tr.elRear[l]!; e >= 0; e = tr.enAhead[e]!) { const w = tr.enV[e]!, f = tr.odo[w]! - tr.enBase[e]!; if (s > f - tr.len[w]! - 2 && s - len < f + this.takes(w)) return false; } return true; }
+  /** So much of it lies on a lane further along their way, by lane, and when that was looked up. */ private readonly need: Float32Array; private readonly seen: Uint32Array; private look = 0; private looked = -1;
+  private along(): void { const tr = this.tr, n = this.net, now = ++this.look; for (let v = 0; v < tr.hi; v++) if (tr.alive[v]) { const q = this.takes(v); let d = n.len[tr.el[v]!]! - tr.odo[v]! + tr.base[v]!; for (let k = 0; k < RT && d < q; k++) { const R = tr.route[v * RT + k]!; if (R < 0) break; this.need[R] = this.seen[R] === now ? Math.max(this.need[R]!, q - d) : q - d; this.seen[R] = now; d += n.len[R]!; } } }
+  /** Metres at the start of lane t that those need who are on their way there across a junction, or too fast to stop before it, whoever looks after them. */
+  coming(t: number): number {
+    const n = this.net, tr = this.tr; if (this.looked !== this.ctx.frame) { this.looked = this.ctx.frame; this.along(); } let sum = 0, most = this.seen[t] === this.look ? this.need[t]! : 0; for (let k = n.inS[t]!; k < n.inS[t + 1]!; k++) {
+      const c = n.inL[k]!, l = n.from[c]!; if (l < 0) continue; const C = n.len[c]!, L = n.len[l]!;
+      for (let i = this.front[l]!; i >= 0 && (this.s[i]! > L || this.go[i]); i = this.behind[i]!) if (this.conn[i] === c) { const v = this.v[i]!; sum += this.len[i]! + 2.2; most = Math.max(most, 2.2 + 0.9 * v + (v * v) / 6 - (L + C - this.s[i]!)); }
+      for (const el of [c, l]) for (let e = tr.elFront[el]!, q = 0; e >= 0 && q < 4; e = tr.enBehind[e]!, q++) { const w = tr.enV[e]!; if (!tr.enGhost[e] && tr.el[w] === el && (el === c || (tr.commit[w] && tr.route[w * RT] === c))) sum += tr.len[w]! + 2.2; }
+    }
+    return Math.max(sum, most);
+  }
+  /** How many a lane that wants `want` has: one that wants half a car has one or none. */
+  goal(l: number, want: number): number { return Math.floor(want + ((l * 0.61803) % 1)); }
+  /** The wave passes over lane l: newcomers stand in line from its end back until it is full, or whoever is too many goes. */
+  private flood(l: number): void {
+    const n = this.net, c = this.ctx, r = this.rnd, d = hypot(n.cx[l]! - c.cx, n.cz[l]! - c.cz); if (d > this.tide || d < this.tide - SURF) return; const L = n.len[l]!, want = this.want(l), over = this.n[l]! - this.goal(l, want);
+    if (!c.grid) { if (this.thinned[l]) return; if (over <= 0) this.thinned[l] = 1; for (let k = Math.min(over, 1 + (this.n[l]! >> 2)); k > 0; k--) { let i = this.rear[l]!; for (let q = r.int(Math.max(1, this.n[l]!)); q > 0 && this.ahead[i]! >= 0; q--) i = this.ahead[i]!; if (this.line[i]! < 0) this.remove(i); } return; }
+    if (over >= 0) return; const more = 2 * Math.max(0, L / Math.max(want, 0.1) - 6.9), keep = this.coming(l); let k = Math.min(-over, 1 + Math.floor(L / 60)), at = L - 0.8 - 1.5 * r.next();
+    for (let i = this.front[l]!; k > 0; i = this.behind[i]!) { // in every gap between whoever is ahead of it and whoever comes up behind and has to be able to stop
+      if (i >= 0) this.step(i); const v = i < 0 ? 0 : this.v[i]!, from = i < 0 ? keep : this.s[i]! + 2.1 + 0.3 * v + (v * v) / (this.line[i]! < 0 ? 9 : 5);
+      while (k > 0 && at - 4 > from) { if (!this.open(l, at) || !this.vacant(l, at, 5)) { at -= 3; continue; } const j = this.newcomer(l, at, 0); if (j < 0) return; const len = this.len[j]!; if (at - len < from || !this.vacant(l, at, len)) { this.remove(j); break; } at -= len + 2 + more * r.next(); k--; }
+      if (i < 0) return; at = Math.min(at, this.s[i]! - this.len[i]! - 2 - 0.4 * v - more * r.next());
+    }
+  }
+
   /** Somebody on a full lane changes to the emptier one beside it, where nobody sees that it happens all at once. */
   private aside(l: number): void {
     const n = this.net, L = n.len[l]!; let to = -1, best = this.n[l]! - this.want(l) - 2; for (const m of [n.left[l]!, n.right[l]!]) if (m >= 0 && this.owner[m] === 1 && this.n[m]! - this.want(m) < best) { best = this.n[m]! - this.want(m); to = m; } if (to < 0) return;
@@ -372,11 +420,11 @@ export class Far {
   call(l: number): void { for (const m of this.side(l)) if (this.owner[m] === 1) this.toNear(m); }
   /** Where the city stands still nobody moves, comes or goes, but whoever goes on in it must not get to streets that are still ours: they change hands as quickly as ever. */
   update(dt: number): void {
-    const halt = (this.halt = dt > 0 && still(dt)), beat = halt ? 0 : BEAT; this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * looking(dt)) / BEAT)); this.strays(); this.runTrams(halt);
+    const halt = (this.halt = dt > 0 && still(dt)), beat = halt ? 0 : BEAT; this.hourly(); const N = this.lanes.length, tr = this.tr, many = Math.min(N, Math.ceil((N * looking(dt)) / BEAT)); this.strays(); this.runTrams(halt); if (this.tide && (this.tide += WAVE * this.ctx.real) > this.shore) this.tide = 0; // (it runs on however slowly time goes)
     for (let q = 0; q < many; q++) {
-      const l = this.lanes[this.cursor]!; if (++this.cursor >= N) { this.cursor = 0; const old = this.close; this.close = this.nextClose; this.nextClose = old; old.length = 0; this.closeLack = 1 - this.closeHas / Math.max(1, this.closeWant); this.closeWant = this.closeHas = 0; this.all = this.sum; this.sum = 0; this.fits(); const near = tr.count - tr.trams - this.bikes, room = this.budget - this.bikes * 0.6; this.reach = clamp(this.reach + (near > room ? -9 : near < room * 0.88 ? 4 : 0), NEAR, FAR); }
+      const l = this.lanes[this.cursor]!; if (++this.cursor >= N) { this.cursor = 0; const old = this.close; this.close = this.nextClose; this.nextClose = old; old.length = 0; this.closeLack = 1 - this.closeHas / Math.max(1, this.closeWant); this.closeWant = this.closeHas = 0; this.all = this.sum; this.sum = 0; this.fits(); const near = tr.count - tr.trams - this.bikes, room = this.budget - this.bikes * 0.6; this.reach = clamp(this.reach + (near > room ? -9 : near < room * 0.88 && !this.brim ? 4 : 0), NEAR, FAR); }
       this.pull(l); this.settle(l, false); if (this.owner[l] !== 1) { this.nextClose.push(l); this.closeWant += this.most(l); this.closeHas += tr.elN[l]!; this.stuck[l] = this.standing(l) ? this.stuck[l]! + beat : Math.max(0, this.stuck[l]! - 4 * beat); tr.need[l] = clamp((this.want(l) + 0.6) / (tr.elN[l]! + 0.6), 0.3, 3); continue; }
-      tr.need[l] = this.packed(l) ? 0.08 : clamp((this.want(l) + 0.6) / (this.n[l]! + 0.6), 0.2, 3); if (halt) continue; this.balance(l, BEAT, false); if (this.front[l]! >= 0) this.visit(l);
+      if (this.tide) this.flood(l); tr.need[l] = this.packed(l) ? 0.08 : clamp((this.want(l) + 0.6) / (this.n[l]! + 0.6), 0.2, 3); if (halt) continue; this.balance(l, BEAT, false); if (this.front[l]! >= 0) this.visit(l);
     }
     this.halt = false;
   }

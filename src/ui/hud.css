@@ -581,7 +581,6 @@
 .th-jam[aria-checked='true'] small { color: inherit; }
 .th-jam[aria-checked='true'] i { background: #16191C; border-color: #16191C; }
 .th-jam[aria-checked='true'] i::after { background: #F5B83D; }
-.th-jam.is-busy { cursor: progress; }
 .th-home-way { min-width: 0; justify-self: start; max-width: 100%; margin-left: calc(var(--s2) * -1); font-weight: 500; }
 .th-home-way span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .th-home-way b { font-weight: 650; }

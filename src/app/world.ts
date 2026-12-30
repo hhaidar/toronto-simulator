@@ -399,7 +399,7 @@ export class World {
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean; /** At the wheel: other vehicles are met as boxes there, not as things to climb on. */ driving?: boolean; /** The map or a menu lies over the street. */ covered?: boolean; /** Seconds for the visitor, however slowly time goes in the city: 0 in photo mode. */ real?: number; /** The city stands still, but the visitor goes on. */ still?: boolean }, lodScale: number): void {
     /* what comes in as somebody gets near does so in their time */ const real = cam.real ?? dt; this.setSeason(env.season); this.night = env.night; const r = this.renderer, s = this.sim;
     if (s) {
-      if (dt > 0) { this.greet(cam); s.update(dt, cam, env); this.metro?.move(dt, env.hour, cam); }
+      if (dt > 0) { this.greet(cam); s.update(dt, cam, env, real); this.metro?.move(dt, env.hour, cam); }
       this.encounters?.step(s as unknown as Town, env, dt, cam);
       if (cam.walking) { this.solidCars(s.vehicles, cam); this.trucks?.solid(this.collider.movers, cam); this.stands?.solid(this.collider.movers, cam); this.knocked?.solid(this.collider.movers, cam); const to = this.carry?.(dt); if (to) { cam.x = to.x; cam.y = to.y; cam.z = to.z; cam.yaw = to.yaw; } } else if (cam.driving) { this.collider.movers.length = 0; this.trucks?.solid(this.collider.movers, cam); this.stands?.solid(this.collider.movers, cam); }
       if (this.riders) this.riders.others = this.tower?.rooms || this.tower?.foot ? (o, n, end) => (this.tower!.rooms ? guestsUpThere(o, n, end, env.hour, env.time) : guestsBelow(o, n, end, env.hour)) : (o, n, end) => this.rinks.people(o, this.skaters.people(o, this.roofBars.people(o, this.dk.people(o, this.metro?.folk ? this.metro.people(o, n, end) : n, end, cam, lodScale, this.crowd), end, env, cam, lodScale), end, env, cam, lodScale), end, env, cam, lodScale); if (this.riders && this.tower) { const rest = this.riders.others!; this.riders.others = (o, n, end) => this.tower!.people(o, rest(o, n, end), end, cam, lodScale); } if (this.crowd) this.crowd.side = (this.metro?.renderer.metro.state ?? 0) === 2 ? -1 : 0;
@@ -451,7 +451,7 @@ export interface SimLike {
   prepare(cam: { x: number; y: number; z: number; yaw: number; pitch: number }, env: EnvState): Promise<void>;
   readonly vehicles: VehicleState; readonly peds: PedState; readonly events: { kind: string; x: number; z: number }[];
   signalAt(node: number, edge: number): 0 | 1 | 2 | 3; walkAt(node: number, edge: number): 0 | 1 | 2;
-  update(dt: number, cam: { x: number; y: number; z: number; yaw: number }, env: EnvState): void; setPlayer(x: number, z: number, high?: boolean): void;
+  update(dt: number, cam: { x: number; y: number; z: number; yaw: number }, env: EnvState, /** Seconds for the visitor. */ real?: number): void; setPlayer(x: number, z: number, high?: boolean): void;
   /** Shop doors that stand open for somebody. */ readonly entries?: Entries | null; /** Hot dog carts and who works and buys there. */ readonly stalls?: Stalls; /** Well-known places to eat, their lines and guests. */ readonly eateries?: Eateries; readonly works?: Works | null; /** Animals, among them the raccoon in a bin. */ readonly wild: { readonly den: Den; /** False where there is no IKEA. */ callDarwin(): boolean } | null;
   /** Blankets on the grass, see RUG in sim/spare.ts. */ readonly rugs: Float32Array; onRug(k: number): boolean;
   /** Bridges under which the streetcars' wire hangs lower. */ lowWires(low: readonly (readonly number[])[]): void;
@@ -461,7 +461,7 @@ export interface SimLike {
   /** Who is angry at the way the visitor drives. */ readonly scolding?: readonly { id: number; at: [number, number, number] }[];
   /** Who waves goodbye outside a club. */ readonly nights?: { avoid(things: readonly (readonly number[])[]): void; readonly waves: readonly { id: number; at: [number, number, number]; t: number }[] } | null; /** What dogs leave behind. */ readonly heaps?: Heaps;
   /** How many are out, see CitySim.dose. */ dose(busy: number, folks: number, cars: number, people: number, now: boolean): void;
-  /** The Toronto Experience, see sim/gridlock.ts. Everybody outside is exchanged at once. */ gridlock(on: boolean): void; /** Where a vehicle may stand that comes out of nothing. */ readonly berths: Pick<Berths, 'put' | 'street'>;
+  /** The Toronto Experience, see sim/gridlock.ts. The streets fill or empty within some seconds. */ gridlock(on: boolean): void; /** Where a vehicle may stand that comes out of nothing. */ readonly berths: Pick<Berths, 'put' | 'street'>;
   /** Who stays out of bars, see wardrobe.ts. */ abstains: ((id: number) => boolean) | null;
   /** Called when the clock was moved and everybody outside is about to be exchanged. */ onChange: (() => void) | null;
 }

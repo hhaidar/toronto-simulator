@@ -199,7 +199,7 @@ export class Simulation implements SimApi {
   private crowded(): void { const c = this.crowding, s = this.state.crowd; s.auto = c.auto; s.people = c.level('people'); s.vehicles = c.level('vehicles'); }
   private chosen(): void { this.crowded(); this.recrowd = 0.4; const c = this.crowding; this.save('to.crowd', c.auto ? `auto@${c.room},${c.room}` : `own@${c.level('people')},${c.level('vehicles')}`); this.changed(); }
   setCrowd(k: 'people' | 'vehicles', share: number): void { this.crowding.set(k, share); this.chosen(); }
-  /** Everybody outside is exchanged at once, which is a cut and takes most of a second. */
+  /** Everybody stays where they are, and within some seconds the streets around them fill or empty. */
   setGridlock(on: boolean): void { if (on === this.state.gridlock) return; this.state.gridlock = on; this.save('to.gridlock', on ? 'on' : 'off'); if (this.state.ready) this.world.sim?.gridlock(on); this.changed(); }
   setPace(p: number): void { this.state.pace = Math.min(1, Math.max(0, p)); this.changed(); }
   setCrowdAuto(on: boolean): void { this.crowding.auto = on; if (!on) this.crowding.wish.people = this.crowding.wish.vehicles = Math.min(this.crowding.room, this.crowding.ceiling); this.chosen(); }

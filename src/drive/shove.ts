@@ -165,7 +165,7 @@ export class Shove {
   private loosen(q: Other): boolean {
     const s = this.city.sim!, v = s.vehicles, i = q.at, all = s.own.list; if (all.length >= MOST && !all.some((o) => o.id === q.id) && !all.some((o) => !o.driven && !o.loose && Math.hypot(o.x - q.b.x, o.z - q.b.z) > AWAY)) { q.may = false; return false; } // (another one would have to vanish in plain view)
     const o = s.takeover.loosen(q.id); if (!o) { q.may = false; return false; } q.gone = true; const d = DIMS[o.type]!, b = q.b, manned = !(o.flags & VFLAG.Empty), l = v.lights[i]!;
-    o.x = b.x; o.z = b.z; o.pitch = v.pitch[i]!; o.rock = v.rock[i]!; o.roll = v.roll[i]!; if (manned) { o.flags |= v.flags[i]! & ~(VFLAG.Siren | VFLAG.Open); o.lights = (l & ~LIGHT.Known) | LIGHT.Brake; }
+    o.x = b.x; o.z = b.z; o.pitch = v.pitch[i]!; o.rock = v.rock[i]!; o.roll = v.roll[i]!; if (manned) { o.flags |= v.flags[i]! & ~(VFLAG.Siren | VFLAG.Open | VFLAG.Leaves); o.lights = (l & ~LIGHT.Known) | LIGHT.Brake; }
     b.vx = o.vx; b.vz = o.vz; b.w = 0; b.im = 1 / o.mass; b.ii = 1 / o.turns; const front = d.length / 2 - d.overhang, rear = front - d.wheelbase, rise = Math.tan(o.pitch), r = Math.min(0.5, d.width * 0.27), hl = d.length / 2 - r, hw = d.width / 2 - r, n = Math.ceil((2 * hl) / 0.36), discs: number[] = []; for (let k = 0; k <= n; k++) { const a = -hl + (2 * hl * k) / n; discs.push(a, -hw, a, hw); if ((k === 0 || k === n) && hw > r) discs.push(a, 0); }
     const w: Slide = { o, b, manned, front, rear, yF: o.y + rise * front, yR: o.y + rise * rear, vF: 0, vR: 0, tilt: 0, rockV: 0, rollV: 0, grip: this.grip(o.x, o.z, o.y), still: 0, age: 0, discs, r, wet: 0, drag: 0, lean: 0 }; b.slide = w; w.wet = this.barred(w); this.slides.push(w); this.crowd(); return true;
   }

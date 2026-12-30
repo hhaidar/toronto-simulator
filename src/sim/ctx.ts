@@ -9,7 +9,7 @@ import type { SimCamera, SimEvent, SimEventKind } from './types.ts';
 /** From this height of the eye on (m) nothing counts as hidden behind a block: whoever drives on the raised expressway looks over the yards and low roofs beside it, and along its own deck. */ const OVER = 6.5;
 export class Ctx {
   /** Simulation clock in seconds; also drives the traffic lights. */ clock = 0;
-  dt = 0; frame = 0;
+  dt = 0; frame = 0; /** Seconds that the same step takes the visitor, however slowly time goes in the city. */ real = 0;
   // camera
   x = 0; y = 0; z = 0; fx = 0; fz = -1;
   /** Where the crowd is centred: the camera, pushed forward when looking down from a height. */ cx = 0; cz = 0;

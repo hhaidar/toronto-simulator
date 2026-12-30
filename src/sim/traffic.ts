@@ -133,6 +133,7 @@ export class Traffic {
   /** Path sample: x, y, z, tangent x, tangent z. */ readonly P = new Float64Array(5);
   /** Leader: gap, speed. */ private readonly L = new Float64Array(2); /** The same for everybody, from the last step. */ private readonly gapTo: Float32Array; private readonly leadV: Float32Array;
   readonly load: CrossLoad; /** The Toronto Experience, see gridlock.ts; null on an ordinary day. */ grid: Gridlock | null = null;
+  /** While it begins or ends (surge.ts): no car goes faster than this, m/s; and since when somebody has been on their way out of the picture, seconds, 0 = they stay. */ hush = INF; readonly leaving: Float32Array;
   /** Allowed speed per sample of the network, for cars, heavy vehicles and bikes. */ private readonly bends: readonly Float32Array[];
   /** Hook: fills route[] for streetcars. */ tramRoute: ((v: number) => void) | null = null;
   /** Called when a vehicle reaches the end of the world. */ onExit: ((v: number) => void) | null = null;
@@ -141,7 +142,7 @@ export class Traffic {
   constructor(readonly net: Net, readonly sig: Signals, readonly ctx: Ctx, cap: number, seed: number) {
     const n = (this.cap = cap), f32 = () => new Float32Array(n), f64 = () => new Float64Array(n), i32 = () => new Int32Array(n), u8 = () => new Uint8Array(n);
     this.rnd = new Rand(seed);
-    this.alive = u8(); this.came = u8(); this.id = new Uint32Array(n); this.type = u8(); this.tint = f32();
+    this.alive = u8(); this.came = u8(); this.id = new Uint32Array(n); this.type = u8(); this.tint = f32(); this.leaving = f32();
     this.el = i32().fill(-1); this.odo = f64(); this.base = f64(); this.vel = f32(); this.acc = f32(); this.ask = f32(); this.len = f32(); this.wid = f32(); this.wb = f32(); this.oh = f32();
     this.T = f32(); this.s0 = f32(); this.amax = f32(); this.bcom = f32(); this.pace = f32(); this.care = f32(); this.hot = new Uint8Array(n); this.rage = f32(); this.sore = f32(); this.hurt = f32(); this.them = f32(); this.horn = f32(); this.honks = new Uint8Array(n); this.fits = new Uint8Array(n);
     this.route = new Int32Array(n * RT).fill(-1); this.want = i32().fill(-1); this.hold = f64(); this.commit = i32(); this.goT = f64(); this.halted = u8(); this.haltT = f64(); this.wait = f32(); this.duo = u8(); this.wake = f64(); this.laneT = f64();
@@ -214,7 +215,7 @@ export class Traffic {
     const v = this.slotFree[--this.slotFreeN]!, d = DIMS[type]!, r = this.rnd;
     this.tram[v] = line; this.tramPos[v] = pos; if (line >= 0) this.trams++;
     if (v >= this.hi) this.hi = v + 1;
-    this.count++; this.alive[v] = 1; this.came[v] = 0; this.id[v] = this.nextId++; this.type[v] = type; this.tint[v] = r.next();
+    this.count++; this.alive[v] = 1; this.came[v] = 0; this.leaving[v] = 0; this.id[v] = this.nextId++; this.type[v] = type; this.tint[v] = r.next();
     this.len[v] = length || d.length; this.wid[v] = d.width; this.wb[v] = d.wheelbase; this.oh[v] = d.overhang;
     const heavy = type === VT.Bus || type === VT.BoxTruck || type === VT.FireEngine || type === VT.TramFront, bike = type === VT.Cyclist;
     this.care[v] = r.next();
@@ -819,8 +820,9 @@ export class Traffic {
     if (this.moor[v]) lim = Math.min(lim, Math.sqrt(4.3 * 4.3 + 2 * 1.3 * Math.max(0, this.berth[v]! - this.curve[v]! - 1 - this.odo[v]!)));
     const lock = Math.abs(this.steer[v]!); if (lock > 0.05) lim = Math.min(lim, Math.max(1.6, Math.sqrt((1.2 * ride.side * this.wb[v]!) / Math.tan(lock)))); // and no faster than the front wheels are turned
     let v0 = Math.min(lim, n.limit[E]! * this.pace[v]!) * (1 - 0.32 * slick);
-    if (this.type[v] === VT.Cyclist) v0 = Math.min(v0, 11.1 * this.pace[v]!);
+    if (this.type[v] === VT.Cyclist) v0 = Math.min(v0, 11.1 * this.pace[v]!); const road = v0;
     if (this.grid && n.limit[E]! > 15) { const q = this.yaw[v]!; v0 = Math.min(v0, creep(-Math.sin(q) * this.x[v]! - Math.cos(q) * this.z[v]!, this.ctx.clock + 7 * n.idx[E]!)); }
+    if (this.hush < INF && this.tram[v]! < 0 && v !== this.urgent && this.type[v] !== VT.Cyclist) v0 = Math.min(road, Math.max(Math.min(v0, this.hush), V * 0.75)); // (whoever is much faster eases off, instead of standing on the brakes)
     if (this.give[v]) v0 = Math.min(v0, this.give[v] === 2 ? 0.01 : 4); else if (v === this.urgent && this.dodge < -0.4) v0 = Math.min(v0, this.bias[v]! - this.dodge > 0.12 ? 3 : 6.5);
     this.leader(v);
     const T = this.T[v]! * (1 + 0.6 * slick), gap = this.L[0]!;

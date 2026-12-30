@@ -33,6 +33,7 @@ import type { Prebuilt } from './prebuilt.ts';
 import { Signals } from './signals.ts';
 import { Eateries } from './eateries.ts';
 import { Stalls } from './stalls.ts';
+import { PARKED, Surge } from './surge.ts';
 import { Traffic } from './traffic.ts';
 import { Patrol } from './patrol.ts';
 import { Yield } from './yield.ts';
@@ -83,8 +84,8 @@ export class CitySim {
     const nights = entries && folk.posts.clubs.length ? new Nights(folk.posts.clubs, entries, folk, ctx, seed) : null; yield;
     const stalls = new Stalls(streets, folk, ctx, seed), eateries = new Eateries(folk, ctx, seed); yield; const hall = new GreatHall(folk, ctx, seed), platforms = new Platforms(folk, ctx, trains, seed); yield;
     const wild = new Wildlife(streets, ctx, opts.solid ?? [], seed, false); yield* wild.lay(streets, opts.solid ?? [], seed); const heaps = new Heaps(folk, made?.doors ?? null, ctx); wild.dogs.heaps = heaps; yield;
-    const yields = new Yield(net, ctx, traffic), patrol = new Patrol(net, ctx, traffic, flow, seed); yield;
-    return { net, sig, ctx, traffic, far, flow, trams, buses, jams, kerb, parked, trains, walk, works, folk, entries, loads, fares, visits, nights, stalls, eateries, hall, platforms, wild, heaps, yields, patrol, trail: new Trail(streets, net, sig, ctx, traffic, seed) };
+    const yields = new Yield(net, ctx, traffic), patrol = new Patrol(net, ctx, traffic, flow, seed); yield; const locks = new Gridlock(net, traffic); yield;
+    return { locks, net, sig, ctx, traffic, far, flow, trams, buses, jams, kerb, parked, trains, walk, works, folk, entries, loads, fares, visits, nights, stalls, eateries, hall, platforms, wild, heaps, yields, patrol, trail: new Trail(streets, net, sig, ctx, traffic, seed) };
   }
   /** The same as `new CitySim`, but lets the browser draw and react in between. */
   static async create(streets: StreetsFile, opts: SimOptions): Promise<CitySim> { return new CitySim(streets, opts, await inTurns(CitySim.parts(streets, opts))); }
@@ -95,6 +96,7 @@ export class CitySim {
     this.entries = parts.entries; this.loads = parts.loads; this.fares = parts.fares; this.visits = parts.visits; this.nights = parts.nights; this.stalls = parts.stalls; this.eateries = parts.eateries; this.hall = parts.hall; this.platforms = parts.platforms; this.wild = parts.wild; this.heaps = parts.heaps; this.yields = parts.yields; this.patrol = parts.patrol; this.trail = parts.trail;
     this.own = new Owned(ctx, parts.parked); traffic.own = this.own; parts.folk.own = this.own; parts.trail.own = this.own;
     this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb); this.berths = new Berths(traffic, parts.flow, this.own, this.vehicles, this.peds);
+    this.locks = parts.locks; this.surge = new Surge(traffic, parts.far, parts.flow, this.vehicles, this.peds, opts.seed);
     traffic.onExit = (v) => { if (traffic.tram[v]! >= 0) this.trams.exit(v); else this.flow.remove(v); };
     ctx.clock = 1000 + (opts.seed % 97) * 7; this.fair = new FairDays(streets, traffic.side, parts.walk);
   }
@@ -120,7 +122,8 @@ export class CitySim {
   relieve(id: number): Own | null { return this.takeover.relieve(id); }
   setPlayer(x: number, z: number, high = false): void { this.ctx.px = x; this.ctx.pz = z; this.ctx.playerHigh = high; this.ctx.playerOn = Math.abs(x) < 1e5 && Math.abs(z) < 1e5; }
 
-  update(dt: number, cam: SimCamera, env: EnvState): void {
+  /** `dt`: seconds in the city; `real`: seconds for the visitor, however slowly time goes there. */
+  update(dt: number, cam: SimCamera, env: EnvState, real = looking(dt)): void {
     const c = this.ctx, jump = hypot(cam.x - this.lastX, cam.z - this.lastZ);
     this.lastX = cam.x; this.lastZ = cam.z;
     if (dt > 0) {
@@ -131,9 +134,9 @@ export class CitySim {
     }
     this.fair.update(env); if (!this.started || jump > 90) { atOnce(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
     const steps = Math.min(6, Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6))), h = Math.min(dt, MAX_STEP * 6) / steps;
-    c.begin(h, cam, env);
+    c.begin(h, cam, env); c.real = Math.min(0.1, real) / steps;
     for (let i = 0; i < steps; i++) { if (i) c.step(h); this.step(h); }
-    this.pack(); if (this.far.arrived.length) this.untangle();
+    if (dt > 0) this.surge.update(h * steps, c.real * steps); this.pack(); if (this.far.arrived.length) this.untangle();
     this.wild.update(h * steps, this.peds, this.vehicles); this.heaps.update(h * steps);
   }
   private step(dt: number): void {
@@ -144,7 +147,7 @@ export class CitySim {
   async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.fair.update(env); this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
   /** Fill the surroundings at once, with everybody already on their way. */
   private *warm(cam: SimCamera, env: EnvState): Generator<undefined, void> {
-    const c = this.ctx, SECONDS = 24, h = 0.1;
+    const c = this.ctx, SECONDS = 24, h = 0.1; if (this.surge.end()) this.farHour = -1; // (the streets further out are neither full nor empty yet)
     c.begin(0, cam, env); c.quiet = true; this.traffic.side.tick(c.hour); this.works?.begin(this.folk); yield; this.works?.close(); this.flow.budget = this.far.budget = this.moving(); this.far.gather(); this.trams.giveBack(); yield; const h0 = this.farHour; if (h0 < 0 || Math.abs(((c.hour - h0 + 36) % 24) - 12) > 0.4) { yield* this.far.filling(h0 < 0 ? 60 : 25); this.farHour = c.hour; } yield;
     c.clock -= SECONDS; this.far.shift(-SECONDS); this.sig.tick(c.clock);
     this.trams.fill(); yield; this.far.arrived.length = 0; this.flow.fill(() => { this.far.resettle(); this.jams.fill(); }); this.part(); yield; this.patrol.reset(); this.kerb?.fill(); this.trains.fill(); this.trail.fill(); this.hall.expect(); this.platforms.expect(); this.nights?.prepare(); yield; this.folk.fill(); yield; this.nights?.fill(); this.stalls.fill(); this.eateries.fill(); this.loads?.fill(); this.fares?.fill(); this.visits?.fill(); this.hall.fill(); this.platforms.fill(); this.works?.fill(); yield;
@@ -163,11 +166,10 @@ export class CitySim {
     if (now && this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
   }
 
-  private locks: Gridlock | null = null;
-  /** The Toronto Experience, on or off (gridlock.ts). Everybody is exchanged at once. */
+  private readonly locks: Gridlock; /** How it begins and ends. */ readonly surge: Surge;
+  /** The Toronto Experience, on or off (gridlock.ts). Nobody is exchanged for it: within some seconds more and more come, or those who are too many go (surge.ts). */
   gridlock(on: boolean): void {
-    if (on === this.ctx.grid) return; this.ctx.grid = on; this.traffic.grid = on ? (this.locks ??= new Gridlock(this.net, this.traffic)) : null; this.traffic.oneIn = on ? FURIOUS : ONE_IN; this.flow.budget = this.far.budget = this.moving();
-    if (this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
+    if (on === this.ctx.grid) return; this.ctx.grid = on; this.traffic.grid = on ? this.locks : null; this.traffic.oneIn = on ? FURIOUS : ONE_IN; this.flow.budget = this.far.budget = this.moving(); if (!on) this.jams.fewer(); if (this.started) this.surge.begin(on);
   }
 
   /**
@@ -185,7 +187,7 @@ export class CitySim {
   }
   private readonly gone: number[] = []; /** The same while the streets are being filled. */ private part(): void { if (this.far.arrived.length) { this.pack(); this.untangle(); } }
   private pack(): void {
-    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.floor(this.maxVehicles * this.share * (this.ctx.grid ? 1.25 : 1));
+    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.min(max, Math.floor(this.maxVehicles * this.share * (this.ctx.grid ? 1.25 : 1)));
     o.rock.fill(0); o.roll.fill(0); o.flags.fill(0); let n = this.own.write(o, this.trams.write(o, 0), max);
     for (let v = 0; v < tr.hi && n < max; v++) {
       if (!tr.alive[v] || tr.tram[v]! >= 0) continue;
@@ -194,10 +196,10 @@ export class CitySim {
       if (tr.duo[v]) o.flags[n] = VFLAG.Patrol; if (tr.came[v]) l |= LIGHT.Known;
       l |= tr.warn[v]!; if (v === tr.urgent) { l |= LIGHT.Beacon | LIGHT.Head; o.flags[n] = VFLAG.Siren; }
       if (t === VT.Taxi) { if (!tr.hired[v]) l |= LIGHT.Sign; else o.flags[n] = SEATED[tr.hired[v]!]!; }
-      o.lights[n] = l; n++;
+      if (tr.leaving[v]) o.flags[n] = o.flags[n]! | VFLAG.Leaves; o.lights[n] = l; n++;
     }
     n = this.trail.write(o, this.trains.write(o, n, max), max); if (this.kerb) n = this.kerb.write(o, n, max); if (this.works) n = this.works.write(o, n, max);
-    this.parked.update(Math.max(0, usual - n), this.refill); this.refill = false;
+    this.parked.update(Math.max(0, (this.surge.way === 1 ? Math.min(usual, Math.floor(max * PARKED)) : usual) - n), this.refill, c.grid ? max - n : undefined); this.refill = false;
     o.count = this.parked.write(o, n, max); this.folk.write(this.peds);
   }
 }
