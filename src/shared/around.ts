@@ -23,7 +23,7 @@ export interface Around {
 /** A map of nothing, far away from everything. */
 const NONE: Field = [90000, 90000, 2, 4, 4];
 
-export const AROUNDS: Record<SheetId, Around> = {
+export const AROUNDS: Record<Exclude<SheetId, 'east'>, Around> = {
   downtown: {
     wide: [-7200, -7200, 8, 1800, 1552], fine: [-2600, 1040, 2, 2300, 1360], plan: [-4480, -4480, 2.5, 3456, 2560], boxes: [-4600, -4600, 7, -7000, -7000, 4.5], far: [-6540, -6540, 6540, 2600], reach: 7600, bare: null,
     trees: [-5200, -3600, 5600, 4600], strand: 1000, own: [-7000, -1400, 7000, 9000], shore: [-3940, 520, 2.5, 2048, 256], lake: [-3400, 400, 12.5, 512, 288], skyline: [-3960, 560, 25, 207, 40], quays: 960,
@@ -65,7 +65,7 @@ export const AROUNDS: Record<SheetId, Around> = {
   },
 };
 /** Of the sheet that is loaded. */
-export const AROUND = AROUNDS[SHEET.id as SheetId];
+export const AROUND = AROUNDS[SHEET.id as keyof typeof AROUNDS];
 /** Where the tracks and motorways of the square end and those around it take over. Downtown they leave in the west and in the east only. */
 export const WAYS_RIM: readonly number[] = EAST || SHEET.pieces ? [WAYS_END.west, -Infinity, SHEETS.city.maxX + 240, Infinity, ...SHEETS.city.pieces.slice(1).flatMap((p) => [p[0] - 240, -Infinity, p[2] + 240, Infinity])] : [WAYS_END.west, DOWNTOWN ? -Infinity : WORLD.minZ - 240, WAYS_END.east, DOWNTOWN ? Infinity : WORLD.maxZ + 240];
 

@@ -6,13 +6,13 @@ import { EDGE_CELL, EDGE_RIM, EDGE_SIDE } from '../world/ready-rings.ts';
 import { TILE } from '../world/ready-ground.ts';
 import { READY } from '../world/ready.ts';
 import { type Half, HALVES } from '../shared/halves.ts';
-import { EAST_X } from '../shared/sheets.ts';
+import { EASTERN } from '../shared/sheets.ts';
 
 /** Pieces that differ from part to part. */ const OWN = /#include "(part|concrete|road|viaduct)"/g;
 /** The same shader for part `k`. */
 export const ofPart = (src: string, k: number): string => (k ? src.replace(OWN, `#include "$1.${k}"`) : src);
 
-/** Is a place `p` one of the second part? The few metres around the ramp to Lake Shore Boulevard (EARLY) are all asphalt, where nothing grows. */ const SEAM = `p.x > ${EAST_X.toFixed(1)}`;
+/** Is a place `p` one of the second part (`behindSeam`)? */ const SEAM = `(${EASTERN.map(({ x, z0, z1 }) => `(${[`p.x > ${x.toFixed(1)}`, ...(z0 > -1e5 ? [`p.y > ${z0.toFixed(1)}`] : []), ...(z1 < 1e5 ? [`p.y < ${z1.toFixed(1)}`] : [])].join(' && ')})`).join(' || ')})`;
 const v2 = (x: number, z: number): string => `vec2f(${x.toFixed(2)}, ${z.toFixed(2)})`;
 /** The constants of a part; `IN_VALLEY`: it is drawn as the valley of the Don is, wherever that differs from downtown. */
 export function partWgsl(h: Half): string {

@@ -5,13 +5,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { BuildingsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
-import { V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { SHEET } from '../../src/shared/sheets.ts';
+import { V_BOX, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { baked } from '../lib/where.ts';
 
 /** Only down in the valley, and only where the ground falls by more than that along the outline. */ const LOW = -3, FALL = 5;
 /** Level ground around such a house, metres from its walls; how steep the bank behind it is; so much lower than the floor the ground lies. */ const YARD = 5.5, BANK = 0.95, SILL = 0.12;
-/** The buildings as the survey has them, before settle.ts moves them down. */ export const LEVEL = 'data/raw/valley/buildings-level.json';
-const FILE = 'data/raw/valley/terraces.json', STEP = 3;
+const DIR = `data/raw/${SHEET.folder}`, FILE = `${DIR}terraces.json`, STEP = 3;
+/** The buildings as the survey has them, before settle.ts moves them down. */ export const LEVEL = `${DIR}buildings-level.json`;
 
 /** Heights along an outline, a place every few metres. */
 export function along(r: readonly number[], at: (x: number, z: number) => number): number[] {
@@ -25,15 +26,15 @@ const key = (b: { osm?: string; outer: readonly number[] }): string => `${b.osm 
 /** Cuts them into the ground `h`; `near`: metres to the next road, and nearer than `keep` nothing is touched. Says how many there are. */
 export function terrace(h: Float32Array, near: Float32Array, tol: Float32Array, keep: number, fine: number): number {
   const now = JSON.parse(readFileSync(baked('buildings.json'), 'utf8')) as BuildingsFile & { settled?: true }, list = (now.settled && existsSync(LEVEL) ? (JSON.parse(readFileSync(LEVEL, 'utf8')) as BuildingsFile) : now).buildings, floors: Record<string, number> = {}, was = h.slice();
-  const at = (x: number, z: number): number => { const u = Math.max(0, Math.min(V_W - 1.001, (x - WORLD.minX) / V_CELL)), v = Math.max(0, Math.min(V_H - 1.001, (z - WORLD.minZ) / V_CELL)), i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, o = j * V_W + i; return (was[o]! * (1 - p) + was[o + 1]! * p) * (1 - q) + (was[o + V_W]! * (1 - p) + was[o + V_W + 1]! * p) * q; };
+  const at = (x: number, z: number): number => { const u = Math.max(0, Math.min(V_W - 1.001, (x - V_BOX.minX) / V_CELL)), v = Math.max(0, Math.min(V_H - 1.001, (z - WORLD.minZ) / V_CELL)), i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, o = j * V_W + i; return (was[o]! * (1 - p) + was[o + 1]! * p) * (1 - q) + (was[o + V_W]! * (1 - p) + was[o + V_W + 1]! * p) * q; };
   for (const b of list) {
     if (b.y0 > 0.5) continue; const r = b.outer, own = along(r, at), floor = floorOn(own); if (floor === null) continue; floors[key(b)] = Math.round(floor * 100) / 100; let a = Infinity, c = -Infinity, d = Infinity, e = -Infinity; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]!); c = Math.max(c, r[i]!); d = Math.min(d, r[i + 1]!); e = Math.max(e, r[i + 1]!); }
-    const far = YARD + (Math.max(...own) - floor + 6) / BANK, I = (x: number): number => (x - WORLD.minX) / V_CELL, J = (z: number): number => (z - WORLD.minZ) / V_CELL;
+    const far = YARD + (Math.max(...own) - floor + 6) / BANK, I = (x: number): number => (x - V_BOX.minX) / V_CELL, J = (z: number): number => (z - WORLD.minZ) / V_CELL;
     for (let j = Math.max(0, Math.floor(J(d - far))); j <= Math.min(V_H - 1, J(e + far)); j++) for (let i = Math.max(0, Math.floor(I(a - far))); i <= Math.min(V_W - 1, I(c + far)); i++) {
-      const o = j * V_W + i, m = apart(r, WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL); if (m > far) continue; if (m < YARD + V_CELL) tol[o] = fine; const top = floor - SILL + Math.max(0, m - YARD) * BANK; if (h[o]! <= top || near[o]! < keep) continue; h[o] = top; tol[o] = fine;
+      const o = j * V_W + i, m = apart(r, V_BOX.minX + i * V_CELL, WORLD.minZ + j * V_CELL); if (m > far) continue; if (m < YARD + V_CELL) tol[o] = fine; const top = floor - SILL + Math.max(0, m - YARD) * BANK; if (h[o]! <= top || near[o]! < keep) continue; h[o] = top; tol[o] = fine;
     }
   }
-  mkdirSync('data/raw/valley', { recursive: true }); writeFileSync(FILE, JSON.stringify(floors)); return Object.keys(floors).length;
+  mkdirSync(DIR, { recursive: true }); writeFileSync(FILE, JSON.stringify(floors)); return Object.keys(floors).length;
 }
 /** Metres from an outline, zero inside of it. */
 function apart(r: readonly number[], x: number, z: number): number {

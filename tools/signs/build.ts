@@ -17,7 +17,7 @@ import { flags, launch, relay } from '../lib/browser.ts';
 import { bundle } from '../lib/bundle.ts';
 import { ensureFonts, fontCredits, fontPath, FONTS } from './fonts.ts';
 import { BAKED, listFor } from '../lib/where.ts';
-import { DOWNTOWN, SHEET, SIGN_PAGES } from '../../src/shared/sheets.ts';
+import { DOWNTOWN, SHEET, SHEETS, SIGN_PAGES } from '../../src/shared/sheets.ts';
 
 const ROOT = resolve(import.meta.dir, '../..'), { f } = flags(), t0 = performance.now(), say = (s: string) => console.log(`[${((performance.now() - t0) / 1000).toFixed(1).padStart(5)} s] ${s}`);
 const TEX = f.out ? join(f.out, 'textures') : join(ROOT, 'public/textures'), DATA = f.out ? join(f.out, 'data') : BAKED, PAGE = 4096, BUDGET = 219_900;
@@ -45,7 +45,7 @@ const server = Bun.serve({
     idle = 0; const p = decodeURIComponent(new URL(q.url).pathname);
     if (p === '/') return new Response('<!doctype html><meta charset="utf-8"><script type="module" src="/client.js"></script>', { headers: { 'content-type': 'text/html' } });
     if (p === '/client.js') return new Response(js.code, { headers: { 'content-type': 'text/javascript' } });
-    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? (DOWNTOWN ? 7 : SHEET.id === 'valley' ? 3 : 4)), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
+    if (p === '/options') return Response.json({ maxPages: Number(f.pages ?? (DOWNTOWN ? 7 : SHEET === SHEETS.valley ? 3 : 4)), fonts: FONTS, screensOnly: !!f.screens, ...(f.shops ? { only: f.shops.split(',').map(Number) } : {}) });
     if (p.startsWith('/font/')) { const d = FONTS.find((x) => x.file === p.slice(6)); return d ? new Response(Bun.file(fontPath(d))) : new Response('', { status: 404 }); }
     if (p === '/buildings') return new Response(Bun.file(src));
     if (p === '/doors') return new Response(Bun.file(listFor(join(ROOT, 'tools/data/shops-doors'))));
@@ -61,7 +61,7 @@ const server = Bun.serve({
 const { page, close } = await launch({ width: 800, height: 600 }), errors = relay(page, true);
 try {
   const watch = setInterval(() => { if (errors.length) over(errors[0]); else if (++idle > 300) over('the page stopped answering'); }, 1000);
-  try { await page.goto(`http://localhost:${server.port}/${DOWNTOWN ? '' : `?sheet=${SHEET.id}`}`); await end; } finally { clearInterval(watch); }
+  try { await page.goto(`http://localhost:${server.port}/${DOWNTOWN ? '' : `?sheet=${SHEET === SHEETS.east ? 'east' : SHEET.id}`}`); await end; } finally { clearInterval(watch); }
   await Promise.all(jobs);
 } catch (e) { for (const p of ready) rmSync(`${p}.part`, { force: true }); throw e; } finally { await close(); server.stop(true); }
 const publish = () => { for (const p of ready.splice(0)) renameSync(`${p}.part`, p); };

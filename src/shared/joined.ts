@@ -28,14 +28,14 @@ const byName = (a: Record<string, number[][]>, b: Record<string, number[][]>, xi
 const later = (v: number, by: number): number => (v < 0 ? v : v + by);
 
 /** What the second part knows of the first one: [its crossing, that of the first part] which are the same. */
-export type Tied = StreetsFile & { ties?: [number, number][]; /** Fingerprint of the lamps of either part, see lampsKey. */ lampKeys?: string };
+export type Tied = StreetsFile & { ties?: [number, number][]; /** The same for the sidewalks. */ walkTies?: [number, number][]; /** Fingerprint of the lamps of either part, see lampsKey. */ lampKeys?: string };
 
 function streets(a: Tied, b: Tied): Tied {
-  a.lampKeys = `${lampsKey(a.lamps)}+${lampsKey(b.lamps)}`; const same = new Map(b.ties ?? []), at = new Int32Array(b.nodes.length), edges = a.edges.length, walks = a.walkNodes.length;
+  a.lampKeys = `${lampsKey(a.lamps)}+${lampsKey(b.lamps)}`; const same = new Map(b.ties ?? []), at = new Int32Array(b.nodes.length), edges = a.edges.length, feet = new Map(b.walkTies ?? []);
   b.nodes.forEach((n, i) => { const t = same.get(i), own = n.edges.map((e) => e + edges); if (t !== undefined) { at[i] = t; a.nodes[t]!.edges.push(...own); return; } n.x += DX; n.z += DZ; n.edges = own; at[i] = a.nodes.push(n) - 1; });
   const node = (i: number): number => (i < 0 ? i : at[i]!);
   for (const e of b.edges) { run(e.pts); e.a = node(e.a); e.b = node(e.b); a.edges.push(e); }
-  for (const n of b.walkNodes) { n.x += DX; n.z += DZ; a.walkNodes.push(n); } for (const w of b.walkEdges) { w.a += walks; w.b += walks; if (w.node !== undefined) w.node = node(w.node); if (w.edge !== undefined) w.edge = later(w.edge, edges); a.walkEdges.push(w); }
+  const step = b.walkNodes.map((n, i) => { const t = feet.get(i); if (t !== undefined) return t; n.x += DX; n.z += DZ; return a.walkNodes.push(n) - 1; }); for (const w of b.walkEdges) { w.a = step[w.a]!; w.b = step[w.b]!; if (w.node !== undefined) w.node = node(w.node); if (w.edge !== undefined) w.edge = later(w.edge, edges); a.walkEdges.push(w); }
   for (const k of ['road', 'sidewalk', 'plaza', 'grass', 'lot', 'lake', 'pool', 'boardwalk', 'sand', 'sites'] as const) { const l = (b as unknown as Record<string, Poly[]>)[k]; if (l) { l.forEach(poly); (a as unknown as Record<string, Poly[]>)[k] = add((a as unknown as Record<string, Poly[]>)[k], l); } }
   for (const d of b.decks) poly(d.poly); add(a.decks, b.decks); b.markings.forEach(mark); add(a.markings, b.markings);
   for (const k of ['tram', 'rail', 'low', 'trails'] as const) { const l = (b as unknown as Record<string, number[][]>)[k]; if (l) (a as unknown as Record<string, number[][]>)[k] = add((a as unknown as Record<string, number[][]>)[k], l.map((r) => run(r))); }

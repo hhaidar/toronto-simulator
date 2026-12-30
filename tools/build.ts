@@ -25,7 +25,7 @@ import { ROOMS, roomsOf, SIZED, smallCopy, SQUARES, squaresOf, TWICE } from './l
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'dist'), PUB = join(ROOT, 'public');
 /** Inputs of `bun run textures:pack` and of the sign atlas; the app never asks for them. */
-const SKIP = ['textures/pbr', 'fonts', /* half of a map, which only tools/sheets/join.ts reads */ 'data/north'].map((p) => join(PUB, p));
+const SKIP = ['textures/pbr', 'fonts', /* parts of maps, which only tools/sheets/join.ts and join-east.ts read */ 'data/north', 'data/east'].map((p) => join(PUB, p));
 /** The page or the home screen of a phone asks for these by name. */
 const PLAIN = ['manifest.webmanifest', 'assets/icon.png'];
 const t = performance.now(), mark = (d: Uint8Array | string): string => new Bun.CryptoHasher('sha256').update(d).digest('hex').slice(0, 8), files: Record<string, string> = {};

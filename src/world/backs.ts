@@ -35,12 +35,13 @@ const BACKS: Record<number, [number, number, number]> = {
 
 /** Null where the wall has no such ground floor: upper parts, lobbies, slivers. `front` = the wall faces a street; walls with shops ask nobody. */
 export function groundFloor(b: BuildingRec, edge: number, len: number, front: boolean): GroundFloor | null {
+  const own = b.bays?.[edge]; if (own) return readFloor(b, len, own); // (told by the tool that made this house)
   if (b.tier !== 0 || b.y0 >= 1 || len < 1.9 || b.style === S.Mechanical || b.y1 - b.y0 < 2.5 || b.groundH < 2.4 || isLobby(b, front)) return null;
   const n = bayCount(b, len), w = len / n, home = b.style === S.BrickHouse && front, m = Math.min(n, bayRound(home)), R = rng(Math.imul(b.seed + 1, 0x9e3779b1) ^ Math.imul(edge + 1, 7919)), bays = new Array<number>(m).fill(BAY.Bare);
   if (home) { // one door to a house, doors of neighbours side by side
     if (n === 1) bays[0] = len > 1.5 && R() < 0.3 ? BAY.Door : BAY.Window;
     else {
-      const alone = len < 9.6, unit = alone ? n : Math.max(2, Math.min(4, Math.round(5.4 / w))), units = alone ? 1 : Math.max(1, Math.round(m / unit)), flip = R() < 0.5 ? 1 : 0, middle = alone && n % 2 === 1 && n > 2 && R() < 0.45;
+      const alone = len < 9.6 || b.row?.n === 1, unit = alone ? n : Math.max(2, Math.min(4, Math.round(5.4 / w))), units = alone ? 1 : Math.max(1, Math.round(m / unit)), flip = R() < 0.5 ? 1 : 0, middle = alone && n % 2 === 1 && n > 2 && R() < 0.45;
       for (let k = 0; k < units; k++) { const a = Math.floor((k * m) / units), z = Math.floor(((k + 1) * m) / units) - 1; for (let i = a; i <= z; i++) bays[i] = BAY.Window; bays[middle ? (n - 1) / 2 : (k + flip) % 2 ? z : a] = BAY.Door; }
     }
     return { n, w, bays, front: true, raised: false };

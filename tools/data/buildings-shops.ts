@@ -91,7 +91,7 @@ export function findFrontage(buildings: BuildingRec[], streets: Street[]): Front
 // --------------------------------------------------------------------------------------------------- shopping streets
 
 const PRIME: [RegExp, number][] = [
-  [/^Yonge Street/, 1], [/^Queen Street West/, 1], [/^Spadina Avenue/, 0.95], [/^Dundas Street West/, 0.9], [/^King Street West/, 0.85], [/^Queen Street East/, 0.8], [/^King Street East/, 0.8], [/^Church Street/, 0.8], [/^Front Street/, 0.75],
+  [/^Yonge Street/, 1], [/^Queen Street West/, 1], [/^Spadina Avenue/, 0.95], [/^Dundas Street West/, 0.9], [/^King Street West/, 0.85], [/^Queen Street East/, 0.8], [/^King Street East/, 0.8], [/^Church Street/, 0.8], [/^Front Street/, 0.75], [/^Parliament Street/, 0.8],
   [/^Dundas Street East/, 0.65], [/^John Street/, 0.7], [/^Wellington Street/, 0.55], [/^Adelaide Street/, 0.55], [/^Richmond Street/, 0.55], [/^The Esplanade/, 0.7], [/^(Kensington|Augusta) Avenue/, 1], [/^Baldwin Street/, 0.8], [/^St\. Andrew Street/, 0.8],
   [/^Market Street/, 0.9], [/^Jarvis Street/, 0.45], [/^Elm Street/, 0.6], [/^Gerrard Street/, 0.55], [/^Bay Street/, 0.45], [/^Dundas Square/, 1], [/^Edward Street/, 0.4], [/^Peter Street/, 0.55], [/^Blue Jays Way/, 0.6], [/^Mercer Street/, 0.4], [/^Colborne Street/, 0.5],
   [/^Queens Quay/, 0.6], [/^Bremner/, 0.45], [/^Fort York/, 0.45], [/^York Street/, 0.4], [/^Simcoe Street/, 0.25], [/^Victoria Street/, 0.35], [/^McCaul Street/, 0.4], [/^Sherbourne Street/, 0.35], [/^Shuter Street/, 0.3], [/^Bathurst/, 0.6], [/^Huron Street/, 0.15], [/^Duncan Street/, 0.35], [/^Temperance Street/, 0.5], [/^Portland/, 0.6],

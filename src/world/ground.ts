@@ -11,7 +11,7 @@ import { pavedBy } from '../shared/southing.ts';
 import { LAND_CELL, landPieces, riseAt } from '../shared/rise.ts';
 import { DIVE, DIVE_LINES, GATE_X, RAIL_TOP, VIADUCT_X, banked, bedAt, bedLines, bedPieces, bedRun, bedSpans, diveAt, diving, girdered } from '../shared/rail.ts';
 import { bends, trackless } from '../shared/rail-bends.ts';
-import { LAND_FINE, EARLY, EAST_X, PART } from '../shared/sheets.ts';
+import { LAND_FINE, PART, SEAMS } from '../shared/sheets.ts';
 import { FOLDS, isHilly, landAt } from '../shared/land.ts';
 import { DOWNTOWN } from '../shared/sheets.ts';
 import type { Poly, StreetsFile } from '../shared/city-types.ts';
@@ -182,7 +182,7 @@ function shared(tri: readonly number[], into: (piece: number[], c: Cell) => void
 /** What lies under a point, by the maps of all parts. On its own, because a function made inside buildGround would keep alive everything that was made there. */
 export const finder = (...kinds: Uint8Array[]) => (x: number, z: number): number => { const k = halfAt(x, z), i = texelOf(HALVES[k]!, x, z); return i < 0 ? K.Outer : (kinds[k]?.[i] ?? K.Outer) & KIND_MASK; };
 /** Along the seam of a map that is put together from two the ground goes on in the other one: [x, x, z, z] in metres of this part. */
-const SEAM: readonly (readonly [number, number, number, number])[] = !PART ? [] : ([[EAST_X, EAST_X, -1e5, 1e5], [EARLY.x, EARLY.x, EARLY.z0, EARLY.z1], [EARLY.x, EAST_X, EARLY.z0, EARLY.z0], [EARLY.x, EAST_X, EARLY.z1, EARLY.z1]] as const).map(([a, b, c, d]) => [a - PART!.dx, b - PART!.dx, c - PART!.dz, d - PART!.dz] as const);
+const SEAM: readonly (readonly [number, number, number, number])[] = !PART ? [] : SEAMS.map(([x0, z0, x1, z1]) => [x0 - PART!.dx, x1 - PART!.dx, z0 - PART!.dz, z1 - PART!.dz] as const);
 const alongSeam = (x0: number, z0: number, x1: number, z1: number): boolean => SEAM.some(([a, b, c, d]) => Math.min(x0, x1) > a - 0.6 && Math.max(x0, x1) < b + 0.6 && Math.min(z0, z1) > c - 0.6 && Math.max(z0, z1) < d + 0.6);
 
 /** `pits`: openings that landmarks need in the pavement, such as stairs to the subway. */

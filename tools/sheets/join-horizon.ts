@@ -1,6 +1,6 @@
 /**
  * SHEET=city bun tools/sheets/join-horizon.ts        data/city/horizon.json: how far its houses reach above the land that lies below them there
- * SHEET=toronto bun tools/sheets/join-horizon.ts     data/city/horizon.json + data/valley/horizon.json → data/toronto/horizon.json, in the metres of the whole map
+ * SHEET=toronto bun tools/sheets/join-horizon.ts     data/city/horizon.json + data/east/horizon.json → data/toronto/horizon.json, in the metres of the whole map
  *
  * The houses that stand around the city and the valley of the Don together: those of either that the other one does not build itself. How far up they reach was worked out from the edge of the map they
  * come from; between the two maps, and beyond the outer edge of the whole, the land lies otherwise there.
@@ -21,7 +21,7 @@ if (SHEET.id === 'city') { // its houses were measured on three maps (join.ts), 
   for (const b of file.blocks) { const e = EDGE[b.from!]; if (!e) throw new Error('join.ts comes first, it says where each house was measured'); const [x, z] = mid(b.outer), up = riseAt(clamp(x, e[0], e[2]), clamp(z, e[1], e[3])) - riseAt(x, z); most = Math.max(most, Math.abs(up)); b.y1 = r1(Math.max(12, b.y1 + up)); delete b.from; } file.blocks.forEach((b, i) => { if (b.n === i) delete b.n; });
   await Bun.write(join(DATA, 'city/horizon.json'), JSON.stringify(file)); console.log(`horizon: ${file.blocks.length} houses, moved up or down by ${most.toFixed(1)} m at most`); process.exit(0);
 }
-if (SHEET.id !== 'toronto') throw new Error('run it with SHEET=city or SHEET=toronto'); setLand(joinLand(city, await read<RiseFile>('valley/rise.json')));
+if (SHEET.id !== 'toronto') throw new Error('run it with SHEET=city or SHEET=toronto'); setLand(joinLand(city, await read<RiseFile>('toronto/east/rise.json')));
 /** The land below a house of the city as the city's own map has it. */
 const own = joinSquares(city), C = SHEETS.city, below = (x: number, z: number): number => planeAt(own, city.cols, city.rows, clamp((x - C.minX + 160) / city.cell, 0, city.cols - 1), clamp((z - C.minZ + 160) / city.cell, 0, city.rows - 1));
 /** The land that a house beyond the edge of the valley's map was measured against: the nearest there is on it. */

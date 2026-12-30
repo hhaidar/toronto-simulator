@@ -83,10 +83,10 @@ export class Trams {
   }
   private trySpawn(q: number, careful: boolean): boolean {
     if (!this.routes.length) return false; const r = this.routes[q]!, l = this.net.lines[q]!, c = this.ctx, tr = this.tr, D = this.spacing(q); if (this.n >= this.cap || !l.el.length) return false;
-    if (this.rnd.next() > this.routes[q]!.weight * 2) return false;
+    if (this.rnd.next() > this.routes[q]!.weight * 2 || (this.far && l.again)) return false; const lo = l.again ? l.at[l.again[1]]! : 0, all = l.again ? l.at[l.again[0]]! - lo : r.n;
     // which part of the line is in reach?
     const g = 64; let count = 0, s = -1;
-    for (let k = 0; k < g; k++) { const i = Math.floor(((k + this.rnd.next()) * r.n) / g), d = hypot(r.x[i]! - c.cx, r.z[i]! - c.cz); if (d > REACH - 60 || (this.far && i > 45)) continue; count++; if (this.rnd.next() * count < 1) s = i; }
+    for (let k = 0; k < g; k++) { const i = Math.floor(lo + ((k + this.rnd.next()) * all) / g), d = hypot(r.x[i]! - c.cx, r.z[i]! - c.cz); if (d > REACH - 60 || (this.far && i > 45)) continue; count++; if (this.rnd.next() * count < 1) s = i; }
     if (s < 0) return false;
     let k = 0; while (k < l.el.length - 1 && l.at[k + 1]! <= s) k++;
     if (this.net.kind[l.el[k]!] === CONN) { k++; if (k >= l.el.length) return false; s = l.at[k]!; }
@@ -148,7 +148,8 @@ export class Trams {
   update(dt: number): void {
     const tr = this.tr, c = this.ctx;
     for (let i = this.n - 1; i >= 0; i--) {
-      const v = this.car[i]!, q = tr.tram[v]!, s = this.along(v), stop = tr.stopIdx[v]!, ph = this.phase[i]!;
+      const v = this.car[i]!, q = tr.tram[v]!, w = this.net.lines[q]!.again; if (w && tr.tramPos[v]! >= w[0]) { tr.tramPos[v] = tr.tramPos[v]! - w[0] + w[1]; tr.tramRoute!(v); this.nextStop(v, this.along(v) + 2); } // once round
+      const s = this.along(v), stop = tr.stopIdx[v]!, ph = this.phase[i]!;
       if ((c.frame + i * 7) % 30 === 0) {
         const mid = hypot(tr.x[v]! - c.cx, tr.z[v]! - c.cz); if (mid > REACH + 40 && (this.far ? this.net.kind[tr.el[v]!] !== CONN : c.hidden(tr.x[v]!, tr.z[v]!, 60, 520))) { const k = tr.tramPos[v]!, at = tr.odo[v]! - tr.base[v]!, w = tr.vel[v]!; this.leave(i); this.far?.addTram(q, k, at, w); continue; }
         if (s > this.routes[q]!.n - 4) { this.leave(i); continue; }

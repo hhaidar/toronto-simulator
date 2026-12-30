@@ -8,6 +8,7 @@ import { fetchLines } from '../shared/lines.ts';
 import { FENCE_W, PART, RISE, STANDS, TREAD, type HomesFile, type Stand } from './homes-types.ts';
 import type { Objects } from './objects.ts';
 import type { Relief } from './relief.ts';
+import { LAND, SPART, STEP } from './suburb-types.ts';
 
 /** Null when the city has none. */
 export async function fetchHomes(): Promise<HomesFile | null> { try { return await fetchLines<HomesFile>('/data/homes.json'); } catch { return null; } }
@@ -35,6 +36,11 @@ export function homeSolids(h: HomesFile, c: { circle(x: number, z: number, r: nu
   for (const [k, x, y, z, yaw, a = 0, b = 0, piers = 0] of h.parts as [number, number, number, number, number, number?, number?, number?][]) {
     if (k === PART.Wall) c.block(shape(`wall ${a.toFixed(1)} ${b.toFixed(2)} ${piers}`, () => heights([[-a / 2, a / 2, -0.13, 0.13, b], ...([-1, 1] as const).filter((e) => piers & (e < 0 ? 1 : 2)).map((e): [number, number, number, number, number] => [e * (a / 2 - 0.16) - 0.2, e * (a / 2 - 0.16) + 0.2, -0.2, 0.2, b + 0.17])])), x, y, z, yaw);
     else if (k === PART.Steps) c.block(shape(`steps ${a.toFixed(1)}`, () => heights([[-a / 2, a / 2, -0.42, 0, RISE], [-a / 2, a / 2, -0.42 - TREAD, -0.42, RISER * 2], [-a / 2, a / 2, -0.42 - 2 * TREAD, -0.42 - TREAD, RISER], [a / 2 - CELL, a / 2, -0.42 - 2 * TREAD, 0, RAIL]])), x, y, z, yaw);
+    else if (k === SPART.Stoop) { if (b > 0.2) c.block(shape(`stoop ${a.toFixed(1)} ${b.toFixed(2)}`, () => heights([[-a / 2, a / 2, -LAND, 0, b], [-a / 2, a / 2, -LAND - STEP, -LAND, (b * 2) / 3], [-a / 2, a / 2, -LAND - 2 * STEP, -LAND - STEP, b / 3]])), x, y, z, yaw); }
+    else if (k === SPART.Post) c.circle(x, z, b / 2 + 0.06);
+    else if (k === SPART.Carport || k === SPART.Hood || k === SPART.Pump) { // their posts, the pumps
+      const C = Math.cos(yaw), S = Math.sin(yaw), n = k === SPART.Carport && a > 5 ? 3 : 2, w = k === SPART.Pump ? a * 0.48 : a - (k === SPART.Hood ? 0.24 : 0.5), v = k === SPART.Pump ? 0 : -b + 0.14; if (k === SPART.Hood && piers < 2) continue; for (let i = 0; i < n; i++) { const u = (i / (n - 1) - 0.5) * w; c.circle(x + u * C + v * S, z - u * S + v * C, k === SPART.Pump ? 0.55 : 0.12); }
+    }
   }
 }
 

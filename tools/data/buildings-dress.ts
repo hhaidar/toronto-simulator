@@ -12,6 +12,7 @@ import { findFrontage, LET, retail, type Street } from './buildings-shops.ts';
 import { floatLook, lookFor, mechanicalLook, podiumLook, zoneOf, type Look, type Site } from './buildings-style.ts';
 import type { OsmBuilding, OsmIndex } from './buildings-tags.ts';
 import { TOWERS, type Part, type Tower } from './buildings-towers.ts';
+import { ST_JAMES_TOWN } from './buildings-stjamestown.ts';
 import type { Skin } from '../../src/shared/skin.ts';
 
 /** What both tables say about a building; without an `arch` the map's tags decide what it is made of. */
@@ -69,7 +70,7 @@ function group(all: Block[], idx: OsmIndex, log: (s: string) => void): Group[] {
   const plain = new Map<string, Worn>(), groups = new Map<string, Group>(), alien = new Set<string>(), site = newSites(all), spots = SPOTS.map((s) => ({ ...s, known: s.known as Worn, plain: s.known as Worn })), alone: Tower[] = [];
   for (const k of KNOWN) for (const id of k.ids) plain.set(id, k);
   const known = new Map(plain);
-  for (const w of TOWERS) {
+  for (const w of [...TOWERS, ...ST_JAMES_TOWN]) {
     for (const id of w.ids?.split(' ') ?? []) { known.set(id, over(known.get(id), w)); if (!idx.list.some((o) => o.id === id)) log(`!! tower ${id} ${w.name ?? ''} is not on the map`); }
     if (w.at) { const s = spots.find((q) => Math.hypot(q.x - w.at![0], q.z - w.at![1]) < 12); if (s) s.known = over(s.known, w); else alone.push(w); }
   }

@@ -17,7 +17,7 @@
 
 ## The city
 
-- **Place**: 38 km² in one piece, from Dufferin Street to the Danforth and from the lake to Dupont Street, and up the Don Valley to Lawrence Avenue, with 31,000 buildings and the shops of December 2026
+- **Place**: 43 km² in one piece, with more than 40,000 buildings and the shops of December 2026: downtown from Dufferin Street to the Don and north to Dupont Street, Rosedale, Cabbagetown, Regent Park and the Distillery District, the Danforth, and the valley of the Don with its parkway up to Don Mills and Lawrence Avenue
 - **Life**: streetcars, a working subway, rush hours, dog walkers, patios and nights out
 - **Light and weather**: every hour and every season, from clear mornings to fog, thunder and first snow
 - **Sound**: traffic, crowds, birds and rain, mixed live

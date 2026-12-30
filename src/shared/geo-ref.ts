@@ -9,7 +9,7 @@
  * The street grid of Toronto is rotated ~16.7 degrees anticlockwise from true north. The world is
  * rotated by the same amount so streets run along X/Z, which keeps bounding boxes tight for ray tracing.
  */
-import { EAST, SHEET, type Sheet, SHEETS } from './sheets.ts';
+import { EAST, EAST_X, PART, SHEET, type Sheet, SHEETS } from './sheets.ts';
 
 export const GEO = {
   lat0: SHEET.lat0,
@@ -40,16 +40,28 @@ const mPerLon = 111412.84 * Math.cos(GEO.lat0 * D2R) - 93.5 * Math.cos(3 * GEO.l
 const S = Math.sin(GEO.gridNorthBearing * D2R);
 const C = Math.cos(GEO.gridNorthBearing * D2R);
 
+/**
+ * The valley with the town before it (`east` in sheets.ts) is only ever seen joined to downtown, which counts its metres from elsewhere, and a degree is not equally long there: moved by the whole number of metres
+ * between the two maps the valley's streets would lie two metres too far east and one too far north at the seam. So everything is laid out where downtown has it there, and gets back to the valley's own metres
+ * over the next `FADE`. What the valley's tables name by hand lies farther away, but for the expressway, which was laid out for the seam from the start (tools/valley/align.ts).
+ */
+const FITS = SHEET === SHEETS.east || PART?.of === 'east', FADE = 400;
+export function fit(x: number, z: number): [number, number] {
+  const { dx, dz } = SHEETS.toronto.parts[1], t = FITS ? Math.min(1, 1 - (x + dx - EAST_X) / FADE) : 0; if (t <= 0) return [x, z];
+  const k = t * t * (3 - 2 * t), [a, b] = framed(SHEETS.downtown, ...unframed(SHEETS.valley, x, z)); return [x + (a - dx - x) * k, z + (b - dz - z) * k];
+}
+
 /** WGS84 lat/lon (degrees) to world [x, z] (metres). */
 export function toWorld(lat: number, lon: number): [number, number] {
   const e = (lon - GEO.lon0) * mPerLon;
   const n = (lat - GEO.lat0) * mPerLat;
   // unit grid-north in (e,n) is (S,C); unit grid-east is (C,-S)
-  return [e * C - n * S, -(e * S + n * C)];
+  return fit(e * C - n * S, -(e * S + n * C));
 }
 
 /** World [x, z] (metres) to WGS84 [lat, lon] (degrees). */
 export function toLatLon(x: number, z: number): [number, number] {
+  if (FITS) { let u = x, v = z; for (let i = 0; i < 4; i++) { const [a, b] = fit(u, v); u += x - a; v += z - b; } [x, z] = [u, v]; }
   const gn = -z;
   const e = x * C + gn * S;
   const n = -x * S + gn * C;

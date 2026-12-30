@@ -9,7 +9,7 @@ import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
 import { page } from '../shared/behind.ts';
 import { onOther } from '../shared/geo-ref.ts';
 import { noteLighter } from '../shared/lighter.ts';
-import { EAST, SHEETS, sheetWith, type Sheet } from '../shared/sheets.ts';
+import { EAST, SHEETS, lighterWith, type Sheet } from '../shared/sheets.ts';
 import { addressOf } from '../ui/areas.ts';
 import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
@@ -69,7 +69,7 @@ const stands = (s: Sheet, x: number, z: number): boolean => x > s.minX + RIM && 
 }));
 /** The smaller map that has this place, and where it is on it; where none of them has it, the nearest of the well-known places. Null: this page does not show the whole city. */
 export function lighter(spot?: Seat): { id: string; spot?: Seat } | null {
-  if (!EAST) return null; if (!spot) return { id: sheetWith(new URLSearchParams(location.search).get('place') ?? '')?.id ?? SHEETS.downtown.id };
+  if (!EAST) return null; if (!spot) return { id: lighterWith(new URLSearchParams(location.search).get('place') ?? '')?.id ?? SHEETS.downtown.id };
   const on = (q: Seat): { id: string; spot: Seat } | null => { for (const s of [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] as Sheet[]) { const [x, z] = onOther(q.x, q.z, s); if (stands(s, x, z)) return { id: s.id, spot: { ...q, x, z, .../* whoever was in a subway station there comes up to the street */ (s.id === SHEETS.downtown.id ? {} : { deck: undefined, level: undefined }) } }; } return null; };
   const far = (p: Spot): number => Math.hypot(p.x - spot.x, p.z - spot.z); let to = on(spot); if (!to) for (const p of [...PLACES].sort((a, b) => far(a) - far(b))) if ((to = on(p))) break; return to ?? { id: SHEETS.downtown.id };
 }

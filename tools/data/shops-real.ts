@@ -35,7 +35,7 @@ const KITCHEN: ReadonlySet<ShopType> = new Set(['cafe', 'tea', 'bakery', 'sweets
 const SLIM = 3.25, PAD = 0.3, MOST = 60;
 
 const PRIME: [RegExp, number][] = [
-  [/^(yonge st|queen st w|kensington ave|augusta ave|dundas sq|spadina ave|dundas st w|ossington ave)$/, 1], [/^(king st [we]|queen st e|church st|baldwin st|st andrew st|market st|john st|the esplanade|front st e)$/, 0.8], [/^(dundas st e|elm st|gerrard st [we]|front st w|wellington st [we]|adelaide st w|richmond st w|peter st|blue jays way|queens quay [we]|jarvis st|bay st|temperance st|colborne st|bathurst st|east liberty st|hanna ave|lynn williams st|atlantic ave|jefferson ave|fraser ave|liberty st)$/, 0.5],
+  [/^(yonge st|queen st w|kensington ave|augusta ave|dundas sq|spadina ave|dundas st w|ossington ave)$/, 1], [/^(king st [we]|queen st e|church st|parliament st|baldwin st|st andrew st|market st|john st|the esplanade|front st e)$/, 0.8], [/^(dundas st e|elm st|gerrard st [we]|front st w|wellington st [we]|adelaide st w|richmond st w|peter st|blue jays way|queens quay [we]|jarvis st|bay st|temperance st|colborne st|bathurst st|east liberty st|hanna ave|lynn williams st|atlantic ave|jefferson ave|fraser ave|liberty st)$/, 0.5],
 ];
 /** How much of a shopping street this is, 0..1. */
 const retail = (key: string): number => PRIME.find(([re]) => re.test(key))?.[1] ?? 0;

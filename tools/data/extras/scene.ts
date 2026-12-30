@@ -62,7 +62,7 @@ const NONE: ExtrasFile = { version: 1, lamps: '', wires: [], wooden: [], poles: 
 /** `streets`: another map than the published one. */
 export async function loadScene(streets?: StreetsFile): Promise<Scene> {
   await layLand();
-  const [buildings, signs, extras] = await Promise.all([read<BuildingsFile>('buildings.json'), read<SignsFile>('signs.json'), (await Bun.file(baked('extras.json')).exists()) ? read<ExtrasFile>('extras.json') : NONE]); streets = streets ? structuredClone(streets) : await read<StreetsFile>('streets.json'); const surveyed = streets.trees.length; moreTrees(streets, buildings);
+  const [buildings, signs, extras] = await Promise.all([read<BuildingsFile>('buildings.json'), (await Bun.file(baked('signs.json')).exists()) ? read<SignsFile>('signs.json') : { pages: [], pageSize: 1, signs: [] }, (await Bun.file(baked('extras.json')).exists()) ? read<ExtrasFile>('extras.json') : NONE]); streets = streets ? structuredClone(streets) : await read<StreetsFile>('streets.json'); const surveyed = streets.trees.length; moreTrees(streets, buildings);
   let things: Thing[] = []; const add = (what: string, of: string, m: Mesh, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = sx, pitch = 0): void => { if (m.idx.length) things.push({ what, of, mesh: m, x, y, z, yaw, pitch, sx, sy }); };
 
   const marks = LANDMARKS.map((d) => ({ d, b: d.build() })), taken = marks.flatMap((m) => m.d.clear), prims = new PrimList(), height = new Float32Array(HF_W * HF_H), cleared = (b: { outer: number[] }) => insideAny(taken, b.outer);

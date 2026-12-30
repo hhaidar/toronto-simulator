@@ -95,6 +95,9 @@ const ALL: readonly Spot[] = [
   { id: 'leaside', sheet: 'valley', name: 'Leaside Bridge', also: ['Millwood Road', 'Overlea', 'Thorncliffe Park'], blurb: 'A long steel bridge of 1927 over the wide floor of the valley.', x: -283.4, z: -330, yaw: 0.98, pitch: -0.13 },
   { id: 'queeneast', sheet: 'valley', name: 'Queen Street Viaduct', also: ['Riverside', 'Queen East', 'Time and a clock'], blurb: 'Where Queen Street crosses the river, the railway and the parkway in one stride.', x: -1889.2, z: 3772.2, yaw: 0, pitch: 0 },
   { id: 'riverstreet', sheet: 'valley', name: 'River Street', also: ['Regent Park', 'River and Dundas', 'Lower River Street', 'Corktown'], blurb: 'Old brick and new towers above the Don, from Gerrard down to King.', x: -2090.6, z: 3396, yaw: 0.37, pitch: 0.16 },
+  // the town between downtown and the valley: only the whole city has it (no phone does), so these are in metres of downtown
+  { id: 'distillery', sheet: 'toronto', name: 'Distillery District', also: ['Gooderham and Worts', 'Trinity Street', 'Mill Street', 'Still Dancing', 'Whisky'], blurb: 'Lanes of old brick between the malt houses of 1859, and not one car.', x: 1764, z: 99, yaw: 3.14, pitch: 0.08 },
+  { id: 'cabbagetown', sheet: 'toronto', name: 'Cabbagetown', also: ['Parliament Street', 'Winchester Street', 'Winchester Hotel', 'Riverdale Farm', 'Necropolis'], blurb: 'Rows of Victorian brick around the old hotel at Parliament and Winchester.', x: 1554, z: -1730, yaw: -2.36, pitch: 0.16 },
 ];
 const sheetOf = (p: Spot): string => p.sheet ?? SHEETS.downtown.id;
 /** Is it on the sheet that is loaded? The whole city has the places of downtown, of the north and of the valley. */

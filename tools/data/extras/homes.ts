@@ -60,7 +60,7 @@ export async function frontYards(site: Site, ways: ExtrasFile): Promise<HomesFil
   // ---- the fronts, and which of them stand in one row
   const fronts: Front[] = [], start = new PointGrid<Front>(4);
   for (const w of walls) {
-    const g = readFloor(w.b, w.L, w.word); if (!g?.front) continue; const x = w.x0 + (w.dx * w.L) / 2, z = w.z0 + (w.dz * w.L) / 2; if (x < WORLD.minX - 60 || x > WORLD.maxX + 60 || z < WORLD.minZ - 60 || z > WORLD.maxZ + 60) continue;
+    const g = w.b.bays ? null : readFloor(w.b, w.L, w.word); if (!g?.front) continue; const x = w.x0 + (w.dx * w.L) / 2, z = w.z0 + (w.dz * w.L) / 2; if (x < WORLD.minX - 60 || x > WORLD.maxX + 60 || z < WORLD.minZ - 60 || z > WORLD.maxZ + 60) continue;
     const n = Math.max(2, Math.ceil(w.L / 0.5) + 1), along = Array.from({ length: n }, (_, i) => Math.min(w.L - 0.33, Math.max(0.33, (i * w.L) / (n - 1))));
     const f: Front = { off: 0, w, g, yaw: yawOf(w.nx, w.nz), holes: openings(w.b, g), homes: [], raised: false, next: null, prev: null, steps: along.map((u) => reach(w, u, LANE_STEPS, true, 3.4)), yards: along.map((u) => reach(w, u, LANE_YARD, false, 8)), lawn: along.map((u) => green(w, u)) }; fronts.push(f); start.add(w.x0, w.z0, f);
   }

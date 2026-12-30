@@ -5,6 +5,7 @@
  */
 import { rng } from '../../src/core/geo.ts';
 import { FacadeStyle, type BuildingRec, type RGB, type StreetsFile } from '../../src/shared/city-types.ts';
+import { zoneOf } from '../data/buildings-style.ts';
 
 /** South of this line the streets are the old ones; largest ground of a shop house in m², and its height. */
 const OLD = 900, GROUND = 340, TALL = 13;
@@ -29,6 +30,30 @@ export function quietStreets(list: BuildingRec[], s: StreetsFile): number {
     b.groundH = Math.min(3.2, Math.max(2.6, b.y1 - 0.8)); b.floorH = 3; delete b.skin; delete b.coat; n++;
   }
   return n;
+}
+
+/** The old streets between Rosedale and the lake. Width of a house in a row, and up to which width a front is one house. */
+const TERRACES = /^(cabbagetown|corktown|moss|garden|jamestown|regent|oldtown)$/, UNIT = 5.4, ONE = 9.6;
+/**
+ * Roofs of the houses west of the Don from before 1910: a ridge along the street and a pointed gable over the bay of every house (`row` in city-types.ts), instead of a flat lid wherever the outline is no plain rectangle. A long outline is
+ * a row of houses that got one brick or another. In Rosedale each house stands alone, far back from its street, and has one front door. Changes the buildings in place.
+ */
+export function gables(list: BuildingRec[], s: StreetsFile): { rows: number; villas: number } {
+  const C = 60, near = new Map<string, number[]>(); let rows = 0, villas = 0;
+  for (const e of s.edges) if (!e.elev && !/motorway|service|pedestrian/.test(e.cls)) for (let i = 2; i < e.pts.length; i += 2) { const ax = e.pts[i - 2]!, az = e.pts[i - 1]!, dx = e.pts[i]! - ax, dz = e.pts[i + 1]! - az, m = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 5)); for (let k = 0; k <= m; k++) { const x = ax + (dx * k) / m, z = az + (dz * k) / m, c = `${Math.floor(x / C)},${Math.floor(z / C)}`; (near.get(c) ?? near.set(c, []).get(c)!).push(x, z); } }
+  for (const b of list) {
+    if (b.style !== FacadeStyle.BrickHouse || b.y0 > 0.5 || b.row || b.holes?.length || b.crest || b.y1 < 5 || b.y1 > 14.5) continue; const o = b.outer, n = o.length / 2; let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += o[i * 2]! / n; cz += o[i * 2 + 1]! / n; }
+    const zone = zoneOf(cx, cz), villa = zone === 'rosedale'; if (!villa && !TERRACES.test(zone)) continue; const r = rng(b.seed * 11 + 5), turn = o.reduce((q, _, i) => (i & 1 ? q : q + o[i]! * o[(i + 3) % (n * 2)]! - o[(i + 2) % (n * 2)]! * o[i + 1]!), 0) > 0 ? 1 : -1;
+    /** Outer edge e: its length, how far it looks towards the nearest street, and how far that is. */
+    const side = (e: number): { L: number; faces: number; far: number } => { const j = (e + 1) % n, ax = o[e * 2]!, az = o[e * 2 + 1]!, dx = o[j * 2]! - ax, dz = o[j * 2 + 1]! - az, L = Math.hypot(dx, dz) || 1, mx = ax + dx / 2, mz = az + dz / 2; let far = 60, faces = 0; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = near.get(`${Math.floor(mx / C) + u},${Math.floor(mz / C) + v}`) ?? []; for (let k = 0; k < l.length; k += 2) { const d = Math.hypot(l[k]! - mx, l[k + 1]! - mz); if (d < far) { far = d; faces = (((l[k]! - mx) * dz - (l[k + 1]! - mz) * dx) * turn) / L / d; } } } return { L, faces, far }; };
+    let front = -1, best = 0; for (const e of villa && !b.frontage.length ? Array.from({ length: n }, (_, i) => i) : b.frontage) { const q = side(e); if (q.L < 3.2 || q.faces < 0.6) continue; const w = q.L * q.faces - q.far * 0.4; if (front < 0 || w > best) { front = e; best = w; } } if (front < 0) continue;
+    const { L } = side(front), j = (front + 1) % n, dx = (o[j * 2]! - o[front * 2]!) / L, dz = (o[j * 2 + 1]! - o[front * 2 + 1]!) / L; let D = 0; for (let i = 0; i < n; i++) D = Math.max(D, Math.abs((o[i * 2]! - o[front * 2]!) * dz - (o[i * 2 + 1]! - o[front * 2 + 1]!) * dx)); if (D < 4.5) continue;
+    if (villa) { b.frontage = [front]; b.bayW = Math.round(Math.max(2.1 + r() * 0.5, L / 6) * 100) / 100; if (b.roof && n === 4 && r() < 0.5) { villas++; continue; } b.roof = 1; b.row = { e: front, n: 1, gables: r() < 0.72 ? 1 : 0, deep: Math.round(Math.min(D, 15) * 10) / 10 }; villas++; continue; }
+    const homes = L < ONE ? 1 : Math.min(15, Math.round(L / UNIT)); if (homes === 1 && b.roof && n === 4 && D > L && r() < 0.35) continue; // (a cottage with its end to the street)
+    const w = L / homes, all = (1 << homes) - 1; b.bayW = Math.round((w / Math.max(2, Math.round(w / 1.85))) * 1000) / 1000; b.roof = 1; b.row = { e: front, n: homes, gables: r() < 0.7 ? all : homes === 1 ? 0 : all & 0b101010101010101, deep: Math.round(Math.min(D, 8.2 + r() * 1.6) * 10) / 10 }; rows++;
+    if (homes > 1) { const other = (): RGB => (r() < 0.62 ? (b.wall.map((v) => Math.max(20, Math.min(240, Math.round(v * (0.9 + r() * 0.2))))) as RGB) : b.coat ? [...PAINT[Math.floor(r() * PAINT.length)]![0]] : [...HOUSE[Math.floor(r() * HOUSE.length)]!]); b.skin = { ...b.skin, tone: other(), tone2: other() }; }
+  }
+  return { rows, villas };
 }
 
 /** Changes the buildings in place; how many became brick, and how many were painted. */

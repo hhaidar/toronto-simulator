@@ -4,6 +4,7 @@
  */
 import { fromNorth } from '../../src/shared/northern.ts';
 import { DOWNTOWN, NORTHERN } from '../../src/shared/sheets.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import type { FacadeStyleId, RGB } from '../../src/shared/city-types.ts';
 import { FacadeStyle as F } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
@@ -21,14 +22,25 @@ export const Use = { Office: 0, Home: 1, Hotel: 2, Retail: 3, Civic: 4, Other: 5
 
 export type Zone =
   | 'financial' | 'cityplace' | 'harbour' | 'southcore' | 'entertainment' | 'queenwest' | 'chinatown' | 'grange' | 'hospital'
-  | 'civic' | 'yonge' | 'garden' | 'moss' | 'oldtown' | 'eastbay';
+  | 'civic' | 'yonge' | 'garden' | 'moss' | 'oldtown' | 'eastbay'
+  | 'rosedale' | 'jamestown' | 'cabbagetown' | 'regent' | 'corktown' | 'donlands';
 
 /** North of downtown, along its streets: Yonge at x 616, Church at 920, Bay at 390, Spadina at -800, Bloor at z 5, College at 1040. Brick houses around the university, offices and shops along Yonge, Bay and Bloor. */
 function zoneNorth(x: number, z: number): Zone {
   if (z > 1050) return x > 930 ? 'garden' : x > 560 ? 'yonge' : x > 250 ? 'civic' : x > -260 ? 'hospital' : 'grange'; if (Math.abs(x - 616) < 75 && z > -330) return 'yonge';
   if (Math.abs(z - 5) < 75 && x > -330 && x < 960) return 'civic'; if (Math.abs(x - 390) < 90 && z > 0) return 'civic'; return z < -70 || x < 0 ? 'grange' : 'garden';
 }
+/**
+ * Between downtown and the Don, in metres of the valley: villas above the ravines, the concrete slabs of the sixties around Wellesley Street, brick rows as far as Gerrard Street, Regent Park with the blocks of its second
+ * building, brick again in Corktown, warehouses along King and Front, and the new quarter on the flats of the river. Nothing for what lies farther east.
+ */
+function zoneTown(x: number, z: number): Zone | null {
+  if (z < 1905 - Math.max(0, x + 2760) * 0.35) return x < -2150 ? 'rosedale' : null; if (x > (z < 3050 ? -2150 : z < 3640 ? -2080 : -1950)) return null; const west = x < -2766;
+  if (z < 2333) return west ? 'jamestown' : 'cabbagetown'; if (z < 3035) return west && z > 2790 ? 'garden' : 'cabbagetown'; if (z < 3640) return west ? 'moss' : 'regent';
+  if (x > -2440 && z > 3950) return 'donlands'; return z > 3905 && x < -2766 ? 'oldtown' : 'corktown';
+}
 export function zoneOf(x: number, z: number): Zone {
+  if (VALLEY) { const q = zoneTown(x, z); if (q) return q; }
   if (NORTHERN && (!DOWNTOWN || z < -1460)) return zoneNorth(...fromNorth(x, z));
   if (z > 270) {
     if (x > 400) return 'eastbay';
@@ -153,10 +165,11 @@ export function archetype(s: Site, r: Rand): Arch {
   if (b === 'hotel' || t.tourism === 'hotel') return h > 90 && (glassy || r() < 0.4) ? 'condo_glass' : h < 28 && brick ? 'warehouse' : 'hotel';
   if (/^(apartments|residential)$/.test(b)) {
     if (h < 11) return s.retail ? 'victorian' : brick || r() < 0.7 ? 'house' : 'mid_brick';
-    if (h < 26) return brick ? 'mid_brick' : s.zone === 'entertainment' || s.zone === 'eastbay' ? (r() < 0.6 ? 'podium' : 'condo_brick') : r() < 0.6 ? 'mid_brick' : 'condo_precast';
-    if (h < 50) return brick ? 'condo_brick' : s.zone === 'oldtown' || s.zone === 'garden' || s.zone === 'moss' ? (r() < 0.55 ? 'condo_brick' : 'slab') : r() < 0.5 ? 'condo_glass' : 'condo_precast';
+    if (h < 26) return brick ? 'mid_brick' : /entertainment|eastbay|regent|donlands/.test(s.zone) ? (r() < 0.6 ? 'podium' : 'condo_brick') : r() < 0.6 ? 'mid_brick' : 'condo_precast';
+    if (s.zone === 'jamestown' && h < 100) return brick ? 'condo_brick' : 'slab';
+    if (h < 50) return brick ? 'condo_brick' : /cabbagetown|rosedale/.test(s.zone) || s.zone === 'oldtown' || s.zone === 'garden' || s.zone === 'moss' ? (r() < 0.55 ? 'condo_brick' : 'slab') : r() < 0.5 ? 'condo_glass' : 'condo_precast';
     if (year && year < 1985) return 'slab';
-    if (h < 78 && /moss|garden|grange|hospital|chinatown/.test(s.zone) && !glassy) return r() < 0.6 ? 'slab' : 'condo_precast';
+    if (h < 78 && /moss|garden|grange|hospital|chinatown|cabbagetown|rosedale/.test(s.zone) && !glassy) return r() < 0.6 ? 'slab' : 'condo_precast';
     return 'condo_glass';
   }
   if (/^(office|commercial)$/.test(b) || t.office) {
@@ -164,7 +177,7 @@ export function archetype(s: Site, r: Rand): Arch {
     if (stone) return 'classic';
     if (brick) return h > 11 ? 'warehouse' : 'victorian';
     if (h > 26) return s.zone === 'financial' ? (r() < 0.6 ? 'office_stone' : 'office_bronze') : r() < 0.5 ? 'office_stone' : 'office_glass';
-    if (h > 12) return /entertainment|queenwest|chinatown/.test(s.zone) ? 'warehouse' : r() < 0.5 ? 'office_stone' : 'podium';
+    if (h > 12) return /entertainment|queenwest|chinatown|corktown/.test(s.zone) ? 'warehouse' : r() < 0.5 ? 'office_stone' : 'podium';
     return s.retail ? 'victorian' : 'podium';
   }
   if (b === 'retail') return h < 15 && s.area < 900 ? 'victorian' : 'podium';
@@ -174,20 +187,22 @@ export function archetype(s: Site, r: Rand): Arch {
   if (stone) return 'classic';
   if (brick) return h > 40 ? 'condo_brick' : h > 11.5 && s.area > 260 ? 'warehouse' : s.retail ? 'victorian' : 'house';
   if (h < 15.5) {
-    if (/financial|southcore|harbour|cityplace|eastbay/.test(s.zone)) return s.area < 60 ? 'garage' : s.area > 1500 ? (s.retail || r() < 0.5 ? 'podium' : 'blank') : r() < 0.8 ? 'podium' : 'office_stone';
+    if (s.zone === 'rosedale') return s.area < 900 ? 'house' : 'mid_brick'; // villas
+    if (/financial|southcore|harbour|cityplace|eastbay|donlands/.test(s.zone)) return s.area < 60 ? 'garage' : s.area > 1500 ? (s.retail || r() < 0.5 ? 'podium' : 'blank') : r() < 0.8 ? 'podium' : 'office_stone';
     if (s.area > 1500) return s.retail || r() < 0.5 ? 'podium' : 'blank';
     if (s.retail) return 'victorian';
-    if (/chinatown|grange|moss|garden|queenwest/.test(s.zone)) return s.area < 420 ? 'house' : 'mid_brick';
+    if (s.zone === 'corktown') return s.area < 260 ? 'house' : h > 7 && r() < 0.6 ? 'warehouse' : 'mid_brick';
+    if (/chinatown|grange|moss|garden|queenwest|jamestown|cabbagetown|regent/.test(s.zone)) return s.area < 420 ? 'house' : 'mid_brick';
     return h > 9 ? (r() < 0.65 ? 'warehouse' : 'podium') : r() < 0.6 ? 'victorian' : 'podium';
   }
   if (h < 45) {
-    if (/entertainment|queenwest|oldtown|chinatown/.test(s.zone)) return h < 32 && s.area > 300 && r() < 0.72 ? 'warehouse' : r() < 0.5 ? 'condo_brick' : h > 30 ? 'condo_glass' : 'podium';
+    if (/entertainment|queenwest|oldtown|chinatown|corktown/.test(s.zone)) return h < 32 && s.area > 300 && r() < 0.72 ? 'warehouse' : r() < 0.5 ? 'condo_brick' : h > 30 ? 'condo_glass' : 'podium';
     if (/financial|civic|yonge/.test(s.zone)) return r() < 0.45 ? 'classic' : 'office_stone';
-    if (/moss|garden|grange|hospital/.test(s.zone)) return r() < 0.5 ? 'mid_brick' : 'slab';
+    if (/moss|garden|grange|hospital|jamestown|cabbagetown|rosedale/.test(s.zone)) return r() < 0.5 ? 'mid_brick' : 'slab';
     return r() < 0.5 ? 'condo_brick' : 'podium';
   }
   if (/financial/.test(s.zone)) return r() < 0.55 ? 'office_glass' : 'office_stone';
-  if (/moss|garden|hospital/.test(s.zone) && h < 75) return 'slab';
+  if (/moss|garden|hospital|jamestown|cabbagetown|rosedale/.test(s.zone) && h < 75) return 'slab';
   return 'condo_glass';
 }
 

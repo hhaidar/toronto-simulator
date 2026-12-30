@@ -1,10 +1,12 @@
 /** Decides what hangs on every shopfront: context (street, district, house number), design by trade and building, spacing. */
 import { north, northern } from '../../src/shared/northern.ts';
 import { DOWNTOWN, downtown, NORTHERN, SHEET, type SheetId } from '../../src/shared/sheets.ts';
-import type { BuildingsFile, ShopKind, StreetsFile } from '../../src/shared/city-types.ts';
+import type { BuildingRec, BuildingsFile, ShopKind, StreetsFile } from '../../src/shared/city-types.ts';
 import { FacadeStyle } from '../../src/shared/city-types.ts';
 import { rng } from '../../src/core/geo.ts';
 import { shopDoor } from '../../src/shared/shops.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
+import { hash1 } from '../../src/world/passengers.ts';
 import { signBand } from '../../src/world/signs.ts';
 import { lookOf } from './brands.ts';
 import { branded, brandBlade, HOUSE } from './branded.ts';
@@ -131,10 +133,12 @@ export function planCity(b: BuildingsFile, streets: StreetsFile | null, o: { onl
     if (b.shops[i]!.type === 'vacant') continue; // whoever was here has taken the sign along; the notice in the window is part of the front
     const rec = { ...b.shops[i]!, u0: span[0], u1: span[1] }, bl = b.buildings[rec.b]!, pl = place[i]!, name = names[i]!, house = HOUSE.find(([b, own]) => bl.name && b.test(bl.name) && !own.test(name))?.[2], look = house ?? (rec.real ? lookOf(name, pl.x, pl.z) : undefined), chain = !!look || isChain(name) || (rec.real && (seen.get(name) ?? 0) > 1), seed = chain ? hash(name, 5) : hash(name, Math.round(pl.x * 3 + pl.z * 7)), r = rng(seed), parts = splitName(name), H = bl.y1, sb = signBand(bl.groundH, H), band = { y0: sb.y0, y1: Math.min(sb.y1, sb.y0 + 1.42) }, W = rec.u1 - rec.u0, rank = rankAt(pl.district, pl.street, pl.x, pl.z);
     if (W < 1.6) continue; if (look?.up !== undefined) { band.y0 = look.up; band.y1 = Math.min(look.up + 1.42, H - 0.1); } const roof = look?.out ?? roofOver(b, inside, i, span, band); if (roof === null || band.y1 - band.y0 < 0.4) continue;
+    // on the band of a plaza a shop has a box of its own, narrower than the shop and with letters to be read from the road: planned small, hung large
+    const plaza = VALLEY && roof !== undefined && roof > 1 && bl.use === 3 && bl.osm !== undefined && !bl.hall && look?.out === undefined, tall = band.y1 - band.y0, wide = plaza ? clamp(W * (0.62 + 0.2 * hash1(rec.b * 7 + i, 3)), Math.min(W - 0.4, 3.2), tall > 1.4 ? 14 : 9.5) : W, K = plaza ? clamp(Math.min(tall / 0.8, wide / 3.9), 1, 2.6) : 1, foot = band.y0; if (K > 1) band.y1 = foot + tall / K;
     const heritage = heritageOf(bl.style), glassTower = bl.style === FacadeStyle.GlassCurtain || bl.style === FacadeStyle.GlassCondo || bl.style === FacadeStyle.GoldGlass || bl.style === FacadeStyle.SteelGridDark;
     const sub: Sub = subOf(name, rec.kind, rec.type), zhOK = !look && (parts.zh ? rank > 0 : !rec.real && !chain && pl.district === 'chinatown'); // a real shop shows Chinese only when it has a Chinese name
     D.setTrade(rec.kind, sub);
-    const s: D.Shop = { i, name, parts, sub, kind: rec.kind, chain, real: rec.real, W, y0: band.y0, y1: band.y1, heritage, district: pl.district, street: pl.street, number: numbers[i]!, type: rec.type ?? '', H, seed, rank };
+    const s: D.Shop = { i, name, parts, sub, kind: rec.kind, chain, real: rec.real, W: plaza ? wide / K : W, y0: band.y0, y1: band.y1, heritage, district: pl.district, street: pl.street, number: numbers[i]!, type: rec.type ?? '', H, seed, rank };
     const ring = bl.outer, k1 = ((rec.e + 1) % (ring.length / 2)) * 2, ex = ring[rec.e * 2]!, ez = ring[rec.e * 2 + 1]!, tx = (ring[k1]! - ex) / pl.L, tz = (ring[k1 + 1]! - ez) / pl.L;
     /** Would something reaching `out` metres from the wall between a and b stay clear of the buildings? */
     const free = (a: number, c: number, out: number) => { for (const u of [a, (a + c) / 2, c]) for (const o of [0.35, out]) if (solid(ex + tx * u - tz * o, ez + tz * u + tx * o)) return false; return true; };
@@ -143,7 +147,7 @@ export function planCity(b: BuildingsFile, streets: StreetsFile | null, o: { onl
     const bladeP = (heritage > 0.5 ? 0.55 : 0.2) * ({ chinatown: 1.25, yonge: 1.2, financial: 0.35, kensington: 1.2, queenwest: 1.25, village: 1.2 }[pl.district] ?? 1) * (FOOD.test(rec.kind) || rec.kind === 'beauty' ? 1.15 : rec.kind === 'office' || rec.kind === 'bank' ? 0.35 : 1) * [0.15, 0.4, 0.6, 1.1, 1.3][rank]!;
     const left = r() < 0.5, bu = left ? rec.u0 + 0.2 : rec.u1 - 0.2, clash = lastBlade.b === rec.b && lastBlade.e === rec.e && Math.abs(bu - lastBlade.u) < 1.9;
     let blade = r() < bladeP && W > 3 && !clash && pl.L > 2.4 && roof === undefined && free(bu, bu, 1.05);
-    const m0 = left && blade ? 0.42 : 0.1, m1 = !left && blade ? 0.42 : 0.1, u0 = rec.u0 + m0, w = W - m0 - m1;
+    const m0 = left && blade ? 0.42 : 0.1, m1 = !left && blade ? 0.42 : 0.1, u0 = plaza ? rec.u0 + W / 2 - wide / K / 2 : rec.u0 + m0, w = plaza ? wide / K : W - m0 - m1;
 
     // candidate designs: draw several, keep the one that differs most from what hangs next door
     const wt = new Map<Id, number>();
@@ -194,7 +198,7 @@ export function planCity(b: BuildingsFile, streets: StreetsFile | null, o: { onl
     }
     if (rank > 0 && ((rec.kind === 'office' && r() < 0.6) || (rec.kind === 'hotel' && r() < 0.6))) items.push({ t: 'vinyl', s: D.plaque(s, r), u: rec.u0 + 0.36, y: 1.72, w: 0.52, h: 0.34, face: 'metal' });
     if (roof !== undefined) { // under a canopy or on its front edge: only what lies flat, and no lamps on arms
-      for (let k = items.length - 1; k >= 0; k--) { const q = items[k]!; if (q.t === 'box' || q.t === 'cut' || q.t === 'slab') q.z += roof; else if (q.t !== 'vinyl') items.splice(k, 1); }
+      for (let k = items.length - 1; k >= 0; k--) { const q = items[k]!; if (q.t === 'box' || q.t === 'cut' || q.t === 'slab') { if (plaza) { const c = rec.u0 + W / 2; items[k] = { ...q, u: c + (q.u - c) * K, y: foot + (q.y - foot) * K, w: q.w * K, h: q.h * K, d: q.d * Math.sqrt(K), z: q.z * K + roof }; } else q.z += roof; } else if (q.t !== 'vinyl') items.splice(k, 1); }
     }
     if (second.plain.has(i)) { const plain = made.items.filter((q) => q.t === 'slab'); if (plain.length) out.push({ shop: i, number: '', made, items: plain, name, district: pl.district, rank }); continue; }
     out.push({ shop: i, number: numbers[i]!, made, items, name, district: pl.district, rank });
@@ -267,7 +271,7 @@ function freeSpans(b: BuildingsFile, solid: (x: number, z: number) => boolean, g
   return out;
 }
 /** What stands or hangs at this place at the height of the signs: the building with the lowest underside; with `ground` only those that stand on it. */
-type Inside = (x: number, z: number, ground?: boolean) => { y0: number; y1: number } | null;
+type Inside = (x: number, z: number, ground?: boolean) => BuildingRec | null;
 function insideTest(b: BuildingsFile): Inside {
   const C = 32, grid = new Map<number, number[]>(), key = (i: number, j: number) => i * 4096 + j, cell = (v: number) => Math.floor((v + 4096) / C);
   b.buildings.forEach((q, n) => {
@@ -275,7 +279,7 @@ function insideTest(b: BuildingsFile): Inside {
     for (let i = cell(x0); i <= cell(x1); i++) for (let j = cell(z0); j <= cell(z1); j++) { const k = key(i, j); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(n); }
   });
   return (x, z, ground) => {
-    let low: { y0: number; y1: number } | null = null;
+    let low: BuildingRec | null = null;
     for (const n of grid.get(key(cell(x), cell(z))) ?? []) { const q = b.buildings[n]!, r = q.outer; if ((ground && q.y0 >= 2.5) || (low && low.y0 <= q.y0)) continue; let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const zi = r[i + 1]!, zj = r[j + 1]!; if (zi > z !== zj > z && x < ((r[j]! - r[i]!) * (z - zi)) / (zj - zi) + r[i]!) inside = !inside; } if (inside) low = q; }
     return low;
   };
@@ -286,9 +290,10 @@ function insideTest(b: BuildingsFile): Inside {
  */
 function roofOver(b: BuildingsFile, inside: Inside, shop: number, [u0, u1]: [number, number], band: { y0: number; y1: number }): number | null | undefined {
   const s = b.shops[shop]!, r = b.buildings[s.b]!.outer, m = r.length / 2, j = (s.e + 1) % m, x = r[s.e * 2]!, z = r[s.e * 2 + 1]!, dx = r[j * 2]! - x, dz = r[j * 2 + 1]! - z, L = Math.hypot(dx, dz) || 1, tx = dx / L, tz = dz / L, at = (u: number, o: number) => inside(x + tx * u - tz * o, z + tz * u + tx * o);
-  const us = [0.04, 0.27, 0.5, 0.73, 0.96].map((f) => u0 + (u1 - u0) * f), over = us.map((u) => at(u, 0.16)).filter((q) => q && q.y0 >= 2.5) as { y0: number; y1: number }[]; if (!over.length) return undefined;
+  const us = [0.04, 0.27, 0.5, 0.73, 0.96].map((f) => u0 + (u1 - u0) * f), over = us.map((u) => at(u, 0.16)).filter((q) => q && q.y0 >= 2.5) as BuildingRec[]; if (!over.length) return undefined;
   const low = over.reduce((a, c) => (c.y0 < a.y0 ? c : a)); if (low.y0 - 0.05 - band.y0 >= 0.4) { band.y1 = Math.min(band.y1, low.y0 - 0.05); return 0; }
   const out = us.map((u) => { let o = 0.2; while (o < 8 && at(u, o)) o += 0.04; return o; }), far = Math.max(...out); if (far >= 8 || far - Math.min(...out) > 0.3) return null;
+  const h = low.y1 - low.y0; if (VALLEY && far > 1 && low.use === 3 && low.style === FacadeStyle.Blank && h > 1.2 && h < 9) { band.y0 = low.y0 + (h > 1.9 ? h * 0.3 : 0.12); band.y1 = Math.min(low.y1 - (h > 1.9 ? h * 0.14 : 0.12), band.y0 + 2.1); return far; } // the band of a plaza (tools/valley/suburb-plazas.ts)
   band.y0 = low.y0 + 0.08; band.y1 = Math.min(low.y1 - 0.06, low.y0 + 0.95); return far;
 }
 export function colourGap(a: string, b: string): number {

@@ -9,7 +9,7 @@ import type { RoadEdge, StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import type { RiseFile } from '../../src/shared/rise.ts';
 import { underHigh } from '../../src/shared/spans.ts';
-import { setValley, spanned, valleyAt, VALLEY, type ValleyFile } from '../../src/shared/valley.ts';
+import { V_BOX, setValley, spanned, valleyAt, VALLEY, type ValleyFile } from '../../src/shared/valley.ts';
 import { layoutOf } from '../../src/sim/lanes.ts';
 import { BOARD, boardLines, boardSize, plateSize } from '../../src/world/roadsigns-types.ts';
 import { r2, r3 } from '../data/streets-geom.ts';
@@ -28,7 +28,7 @@ const on = (e: RoadEdge, at: number): Spot => { for (let i = 2; ; i += 2) { cons
 const from = (ni: number): RoadEdge[] => s.nodes[ni]!.edges.map((i) => s.edges[i]!).filter((e) => e.a === ni), into = (ni: number): RoadEdge[] => s.nodes[ni]!.edges.map((i) => s.edges[i]!).filter((e) => e.b === ni);
 /** The parkway `d` metres before (d > 0) or after a node. */
 const along = (ni: number, d: number): Spot | null => { for (let g = 0; g < 30; g++) { const e = (d > 0 ? into(ni) : from(ni)).find(isMain); if (!e) return null; const L = length.get(e)!; if (Math.abs(d) <= L) return on(e, d > 0 ? L - d : -d); d -= Math.sign(d) * L; ni = d > 0 ? e.a : e.b; } return null; };
-const inside = (p: Spot): boolean => Math.min(p.x - WORLD.minX, WORLD.maxX - p.x, p.z - WORLD.minZ, WORLD.maxZ - p.z) > 40;
+const inside = (p: Spot): boolean => Math.min(p.x - V_BOX.minX, WORLD.maxX - p.x, p.z - WORLD.minZ, WORLD.maxZ - p.z) > 40;
 const gantries: number[][] = [], boards: NonNullable<StreetsFile['boards']> = [], told: string[] = [], masts = s.masts ?? [], place = (p: Spot, o: number): [number, number] => [p.x - p.dz * o, p.z + p.dx * o];
 /** Whether a road other than `but` runs at a place, less than `r` metres beside its edge and between two heights. */
 const road = (x: number, z: number, r: number, y0: number, y1: number, but?: RoadEdge): boolean => low.some((g) => { if (g === but) return false; const c = beside(g.pts, x, z); if (c.s < -1 || c.s > length.get(g)! + 1 || Math.abs(c.o) > g.width / 2 + r) return false; const y = on(g, Math.max(0, c.s)).y; return y > y0 && y < y1; });

@@ -1,5 +1,6 @@
 /** Streetcar tracks and the railway (streets-tracks.ts makes the lines), and what streets need to know about them. */
 import { WORLD } from '../../src/shared/geo-ref.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
 import { cutToBand } from '../lib/core.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { city } from './streets-fetch.ts';
@@ -88,7 +89,7 @@ export function newPlatforms(osm: Osm, edges: GEdge[], sv: Survey): number {
 export function reservations(net: Network, tram: Line[]): void {
   const dense = tram.map((l) => resample(l, 2)), seen = new Set<string>();
   const near = new PointGrid<[number, number, number]>(12);
-  dense.forEach((q, i) => { for (let k = 0; k < q.length; k += 2) { const a = Math.max(0, k - 2), b = Math.min(q.length - 2, k + 2), ex = q[b]! - q[a]!, ez = q[b + 1]! - q[a + 1]!, m = Math.hypot(ex, ez) || 1; near.add(q[k]!, q[k + 1]!, [ex / m, ez / m, i]); } });
+  dense.forEach((q, i) => { for (let k = 0; k < q.length; k += 2) { const a = Math.max(0, k - 2), b = Math.min(q.length - 2, k + 2), ex = q[b]! - q[a]!, ez = q[b + 1]! - q[a + 1]!, m = Math.hypot(ex, ez) || 1; near.add(q[k]!, q[k + 1]!, [ex / m, ez / m, i * 1000 + (VALLEY ? k >> 7 : 0)]); } }); // (in pieces: behind a loop the same line comes back as the other direction)
   const E = net.edges.length;
   for (let ei = 0; ei < E; ei++) {
     const e = net.edges[ei]!, key = `${Math.min(e.a, e.b)}/${Math.max(e.a, e.b)}`;

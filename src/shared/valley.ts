@@ -5,7 +5,7 @@
  * Heights stand on a grid of 5 m. Large even parts are few large triangles: right-angled ones, halved again and again where the land needs it, so a triangle's corners always lie on the grid
  * and the longest side of one runs along that of its neighbour. The file says which are halved (a bit each, in the order of the walk) and the height of each corner in use.
  */
-import { behindSeam, EAST, SHEET, SHEETS } from './sheets.ts';
+import { behindSeam, EAST, EAST_X, RAVINE, SHEET, SHEETS } from './sheets.ts';
 
 /** The map of the valley by itself has one, and that of the whole city, on its eastern side. */
 export const VALLEY = SHEET.id === 'valley' || EAST;
@@ -25,9 +25,10 @@ export const bankAt = (z: number): [back: number, wide: number] => { const t = M
 export const V_CELL = 5, V_TILE = 128, V_W = (V_BOX.maxX - V_BOX.minX) / V_CELL + 1, V_H = (V_BOX.maxZ - V_BOX.minZ) / V_CELL + 1;
 /** North of this line no water is the lake: rivers and ponds have a height of their own. */
 export const INLAND = 4560 + V_DZ;
-/** How much of its depth the valley has at a place: all of it, except towards the edge of the sheet, where it ends in the flat plan that surrounds it: soon in the east and west, where only a slope lies there, and slowly in the north, where the parkway comes in. */
+/** How much of its depth the valley has at a place: all of it, except towards the edge of the sheet, where it ends in the flat plan that surrounds it: soon in the east, where only a slope lies there, and slowly in the north, where the parkway comes in. In the west it ends at the seam with downtown, whose own land takes over there (joined-land.ts); only the ravine of Rosedale Valley Road starts a little earlier, and gets deep no faster than a road can fall. */
 const ends = (m: number, over: number): number => { const t = Math.max(0, Math.min(1, m / over)); return t * t * (3 - 2 * t); };
-export const LOW_FREE = (x: number, z: number): number => ends(Math.min(x - V_BOX.minX, V_BOX.maxX - x) - 12, 88) * ends(z - V_BOX.minZ - 15, 385) * ends(V_BOX.maxZ - z - 15, 260);
+const FALL = 343, AROUND = 360, west = (x: number, z: number): number => { const { dx, dz } = SHEETS.toronto.parts[1]!, u = x - V_DX + dx, v = z - V_DZ + dz, road = ends(v - RAVINE.z0 + AROUND, 60) * ends(RAVINE.z1 + AROUND - v, 60); return ends(u - EAST_X, 100) * (1 - road) + Math.max(0, Math.min(1, (u - RAVINE.x) / FALL)) * road; };
+export const LOW_FREE = (x: number, z: number): number => west(x, z) * ends(V_BOX.maxX - x - 12, 88) * ends(z - V_BOX.minZ - 15, 385) * ends(V_BOX.maxZ - z - 15, 260);
 /** Heights in metres, below zero nearly everywhere (roads climb a little above the streets here and there); empty until `setValley`. */
 export let valley: Float32Array | null = null;
 /** Corners of the triangles (numbers of the grid), three each, only those that reach below the streets. */

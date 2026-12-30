@@ -8,6 +8,7 @@ import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { SHEET } from '../shared/sheets.ts';
 import { FacadeStyle, RoofKind, type BuildingRec, type BuildingsFile, type RGB } from '../shared/city-types.ts';
 import { PART_STEP, rowRoof } from './rowroofs.ts';
+import { lowRoof } from './lowroofs.ts';
 import type { PlacedShop } from './fronts.ts';
 import { packSkin } from '../shared/skin.ts';
 import { groundFloor, packFloor } from './backs.ts';
@@ -64,7 +65,7 @@ function homeOf(b: BuildingRec, e: number): number {
 
 /** Splits a pitched building into walls up to the eaves and a roof surface [x, y, z, …] in triangles. Null = keep it flat. */
 function pitchedRoof(b: BuildingRec): { eave: number; tris: number[]; parts?: number[]; solid?: number } | null {
-  if (b.row) return rowRoof(b);
+  if (b.eaves) return lowRoof(b); if (b.row) return rowRoof(b);
   const r = b.outer, n = r.length / 2; if (!b.roof || b.holes?.length || n < 3) return null;
   let area = 0, cx = 0, cz = 0; for (let i = 0, j = n - 1; i < n; j = i++) { area += r[j * 2]! * r[i * 2 + 1]! - r[i * 2]! * r[j * 2 + 1]!; cx += r[i * 2]! / n; cz += r[i * 2 + 1]! / n; } area = Math.abs(area) / 2;
   // tightest bounding rectangle over the edge directions

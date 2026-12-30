@@ -8,7 +8,7 @@ import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt, setLand, type RiseFile } from '../../src/shared/rise.ts';
-import { setValley, spanned, V_CELL, valleyAt, type ValleyFile } from '../../src/shared/valley.ts';
+import { V_BOX, setValley, spanned, V_CELL, valleyAt, type ValleyFile } from '../../src/shared/valley.ts';
 import { baked } from '../lib/where.ts';
 import { groundAt, STANDIN } from './ground.ts';
 
@@ -35,7 +35,7 @@ for (let i = 1; i + 1 < line.length; i++) {
 }
 const mid = (l: number[], q: number): number => { const v = l.map(Math.abs).sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(v.length * q))]!; };
 console.log(['', 'how far off, half of the places / nine of ten:', ...[...off].map(([k, l]) => `  ${k}: ${mid(l, 0.5).toFixed(2)} / ${mid(l, 0.9).toFixed(2)} m (${l.length})`)].join('\n'));
-const low: number[] = [], high: number[] = [], far: [number, number, number][] = []; for (let z = WORLD.minZ + MARGIN; z < WORLD.maxZ - MARGIN; z += V_CELL * 2) for (let x = WORLD.minX + MARGIN; x < WORLD.maxX - MARGIN; x += V_CELL * 2) { const real = groundAt(x, z); if (!within(x, z) || Number.isNaN(real) || spanned(x, z)) continue; const y = valleyAt(x, z), d = SHORE + riseAt(x, z) + y - real; (y < -0.5 ? low : high).push(d); if (Math.abs(d) > 5) far.push([d, x, z]); }
+const low: number[] = [], high: number[] = [], far: [number, number, number][] = []; for (let z = WORLD.minZ + MARGIN; z < WORLD.maxZ - MARGIN; z += V_CELL * 2) for (let x = V_BOX.minX + MARGIN; x < WORLD.maxX - MARGIN; x += V_CELL * 2) { const real = groundAt(x, z); if (!within(x, z) || Number.isNaN(real) || spanned(x, z)) continue; const y = valleyAt(x, z), d = SHORE + riseAt(x, z) + y - real; (y < -0.5 ? low : high).push(d); if (Math.abs(d) > 5) far.push([d, x, z]); }
 const share = (l: number[], m: number): string => `${((l.filter((d) => Math.abs(d) < m).length / l.length) * 100).toFixed(1)} %`; for (const [k, l] of [['the valley', low], ['the table land', high]] as const) console.log(`all of ${k}: half within ${mid(l, 0.5).toFixed(2)} m, nine tenths within ${mid(l, 0.9).toFixed(2)} m, ${share(l, 1)} within 1 m, ${share(l, 3)} within 3 m (${l.length} places)`);
 const spots = new Map<string, [number, number]>(); for (const [d, x, z] of far) { const k = `${Math.round(x / 200) * 200}, ${Math.round(z / 200) * 200}`, v = spots.get(k) ?? [0, 0]; spots.set(k, [v[0] + 1, Math.abs(d) > Math.abs(v[1]) ? d : v[1]]); }
 console.log(`more than 5 m off at ${far.length} places, most of them near: ${[...spots].sort((a, b) => b[1][0] - a[1][0]).slice(0, 8).map(([k, [n, d]]) => `(${k}) ${n}, up to ${d.toFixed(0)} m`).join('; ')}`);

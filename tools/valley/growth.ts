@@ -5,7 +5,7 @@
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { LEVELS } from '../../src/shared/riverdale-park.ts';
-import { valleyAt, valleyNow } from '../../src/shared/valley.ts';
+import { V_BOX, valleyAt, valleyNow } from '../../src/shared/valley.ts';
 import { areas } from '../data/streets-ground.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
 import { buffer, diff, disc, Field, fromPath, inter, offset, polySet, tidy, union, type Line } from '../data/streets-geom.ts';
@@ -18,7 +18,7 @@ const ROADSIDE = 4.4, VERGE = 1.5, PATH = 1.3, RAILSIDE = 3.4;
 const WILD_PARKS = /Brick Works|Lower Don|Todmorden Mills|Moore Park Ravine|Crothers|Taylor Creek|Ravine|Greenbelt|Cottonwood|Charles Sauriol|Milne|Rainbow|Warden|Wetland|Marsh/i;
 
 const hollow = await valleyMask(), osm = await loadOsm(), s = (await Bun.file(baked('streets.json')).json()) as StreetsFile;
-const box = polySet([[[WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.minZ, WORLD.maxX, WORLD.maxZ, WORLD.minX, WORLD.maxZ]]]), near = (p: ReturnType<typeof areas>) => inter(union(...p.map((a) => a.set)), box), land = (pick: (t: Record<string, string>) => boolean) => near(areas(osm, pick));
+const box = polySet([[[V_BOX.minX, WORLD.minZ, WORLD.maxX, WORLD.minZ, WORLD.maxX, WORLD.maxZ, V_BOX.minX, WORLD.maxZ]]]), near = (p: ReturnType<typeof areas>) => inter(union(...p.map((a) => a.set)), box), land = (pick: (t: Record<string, string>) => boolean) => near(areas(osm, pick));
 const woods = land((t) => t.natural === 'wood' || t.landuse === 'forest'), rough = land((t) => t.natural === 'scrub' || t.natural === 'wetland'), meadow = land((t) => t.natural === 'grassland' || t.landuse === 'meadow' || t.landuse === 'brownfield'), wet = land((t) => t.natural === 'water' || !!t.water || t.waterway === 'riverbank');
 /** Looked after by somebody: mown, planted, paved or built on. */
 const lawns = diff(land((t) => (t.leisure === 'park' && !WILD_PARKS.test(t.name ?? '')) || /^(cemetery|recreation_ground|village_green)$/.test(t.landuse ?? '') || /^(golf_course|garden|playground|dog_park|track|sports_centre|schoolyard)$/.test(t.leisure ?? '')), woods, rough, meadow);

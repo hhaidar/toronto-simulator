@@ -1,7 +1,7 @@
 /** Things every part of the simulation needs each frame: clock, weather, camera, what can be seen, event list. */
 import type { StreetsFile } from '../shared/city-types.ts';
 import { PIECES } from '../shared/core.ts';
-import { EAST, EAST_X } from '../shared/sheets.ts';
+import { EAST, EAST_X, EASTERN } from '../shared/sheets.ts';
 import { inValley, VALLEY } from '../shared/valley.ts';
 import { Season, type SeasonId, type EnvState } from '../shared/env.ts';
 import { weekdayOf } from '../shared/calendar.ts';
@@ -39,7 +39,7 @@ export class Ctx {
     // Streets, squares, parks and water are open to view; the inside of a block is assumed to be built up.
     const m = (this.open = new Mask(2));
     for (const l of [s.road, s.plaza, s.grass, s.lot, s.lake, s.pool, s.boardwalk]) for (const p of l) if (!EAST || !inValley(p.outer[0]!, p.outer[1]!)) m.fill(p);
-    m.grow(3); if (!EAST) { m.tight(); return; }
+    m.grow(3); if (!EAST) { m.tight(); return; } for (const { x, z0, z1 } of EASTERN) if (x < EAST_X) m.fill({ outer: [x, z0, EAST_X, z0, EAST_X, z1, x, z1] }); // (what lies there before the seam is no block of the city)
     // Where the map has both, everything is marked that nobody can look through.
     m.turn(PIECES.filter((p) => !p.band).map((p) => [p.minX - 60, p.minZ - 60, Math.min(EAST_X, p.maxX + 60), p.maxZ + 60] as const)); for (const outer of solid) if (inValley(outer[0]!, outer[1]!)) m.fill({ outer }); m.tight(); this.clear = false;
   }

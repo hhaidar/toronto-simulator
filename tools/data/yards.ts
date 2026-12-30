@@ -53,10 +53,14 @@ export async function seen(f: Frame): Promise<Seen> {
     const [ax, ay] = at(i0, j0), [bx, by] = at(i1 - 1, j0), [cx, cy] = at(i0, j1 - 1), wi = Math.max(1, i1 - 1 - i0), hj = Math.max(1, j1 - 1 - j0); // over 340 m the grid of the photo is straight to a millimetre
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const s = (i - i0) / wi, t = (j - j0) / hj, u = ax + (bx - ax) * s + (cx - ax) * t, v = ay + (by - ay) * s + (cy - ay) * t, p = Math.max(0, Math.min(W - 2, Math.floor(u))), q = Math.max(0, Math.min(H - 2, Math.floor(v))), k = u - p, l = v - q, o = (q * W + p) * K, d = o + W * K, mix = (c: number) => (data[o + c]! * (1 - k) + data[o + K + c]! * k) * (1 - l) + (data[d + c]! * (1 - k) + data[d + K + c]! * k) * l, z = j * f.w + i; out.ir[z] = mix(0); out.r[z] = mix(1); out.g[z] = mix(2); }
   }
+  await greenNow(f, out.now); return out;
+}
+/** How green the satellite saw every place of the frame in August 2026: (infrared − red) / (infrared + red), × 127 + 128. */
+export async function greenNow(f: Frame, now: Uint8Array = new Uint8Array(f.w * f.h)): Promise<Uint8Array> {
   const band = async (b: string) => { const m = await Bun.file(join(RAW, `s2-summer-${b}.json`)).json() as { e0: number; n0: number; res: number; w: number; h: number }; return { ...m, d: new Uint16Array(await Bun.file(join(RAW, `s2-summer-${b}.bin`)).arrayBuffer()) }; }, red = await band('B04'), ir = await band('B08');
   const S = 20, nx = Math.ceil(f.w / S) + 1, nz = Math.ceil(f.h / S) + 1, coarse = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const [e, m] = utm(f.x0 + i * S * f.cell, f.z0 + j * S * f.cell), o = Math.floor((red.n0 - m) / red.res) * red.w + Math.floor((e - red.e0) / red.res), a = ir.d[o]!, b = red.d[o]!; coarse[j * nx + i] = (a - b) / (a + b + 1); }
-  for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) { const u = i / S, v = j / S, p = Math.floor(u), q = Math.floor(v), k = u - p, l = v - q, o = q * nx + p; out.now[j * f.w + i] = Math.max(0, Math.min(255, 128 + 127 * ((coarse[o]! * (1 - k) + coarse[o + 1]! * k) * (1 - l) + (coarse[o + nx]! * (1 - k) + coarse[o + nx + 1]! * k) * l))); }
-  return out;
+  for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) { const u = i / S, v = j / S, p = Math.floor(u), q = Math.floor(v), k = u - p, l = v - q, o = q * nx + p; now[j * f.w + i] = Math.max(0, Math.min(255, 128 + 127 * ((coarse[o]! * (1 - k) + coarse[o + 1]! * k) * (1 - l) + (coarse[o + nx]! * (1 - k) + coarse[o + nx + 1]! * k) * l))); }
+  return now;
 }
 
 /** Another sheet, for which the sharp pictures were never fetched: the coarse ones of the same flight, 1.6 m a pixel. Lawns of a few metres are found in them, narrow strips are not. */

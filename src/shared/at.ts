@@ -8,13 +8,11 @@ let page = typeof document === 'undefined' ? '' : document.baseURI;
 const BAKED = ART_PAGE === 'art' ? /^\/data\/(?!art\.)([a-z]+(?:-\d+)?\.(?:json|png|bin))$/ : /^\/data\/([a-z]+(?:-\d+)?\.(?:json|png|bin))$/;
 /** Most files of a map that is put together from others come in two halves (joined.ts). Of these there is one, that of the first part or of the second: the other has nothing of the kind. */
 const FIRST = /^\/data\/(metro|murals|market-art|yards(-\d+)?)\./, SECOND = /^\/data\/(woods|meadow)\./;
-/** Nothing in these lies near the seam: they were not cut (tools/sheets/join-east.ts), and are the same as on the valley's own map. */
-const UNCUT = /^\/data\/(rise|metro|parks|patios|footholds|woods|meadow)\./;
 /** Of these either part has its own. */ const EITHER = /^\/data\/(streets|buildings|homes|parking|fences|patios|extras|roadsigns|signs|parks|thicket|footholds)\./;
 /** All that is fetched for one file of the map: path, and folder if it is not that of the sheet. Two where a map is put together from others; the heights of the city and of the valley go by different names. */
-export const halvesOf = (path: string, s: Sheet = SHEET): (readonly [path: string, folder?: string])[] => (!s.parts ? [[path]] : path === '/data/land.json' ? [[path, SHEETS.city.folder], ['/data/rise.json', SHEETS.valley.folder]] : EITHER.test(path) ? s.parts.map((p) => [path, p.folder] as const) : [[path]]);
+export const halvesOf = (path: string, s: Sheet = SHEET): (readonly [path: string, folder?: string])[] => (!s.parts ? [[path]] : path === '/data/land.json' ? [[path, s.parts[0]!.folder], ['/data/rise.json', s.parts[1]!.folder]] : EITHER.test(path) ? s.parts.map((p) => [path, p.folder] as const) : [[path]]);
 const folderOf = (path: string, s: Sheet): string => (s.parts && FIRST.test(path) ? s.parts[0]!.folder : s.parts && SECOND.test(path) ? s.parts[1]!.folder : s.folder);
-export const dataPath = (path: string, s: Sheet = SHEET, folder = folderOf(path, s)): string => { const f = folder === SHEETS.toronto.parts[1]!.folder && UNCUT.test(path) ? SHEETS.valley.folder : folder; return f ? path.replace(BAKED, `/data/${f}$1`) : path; };
+export const dataPath = (path: string, s: Sheet = SHEET, folder = folderOf(path, s)): string => (folder ? path.replace(BAKED, `/data/${folder}$1`) : path);
 /** What a file is called in a finished build: a new content has a new name, so a browser may keep what it has for good. */
 export const marked = (path: string, mark: string): string => `f/${path.replace(/(\.\w+)$/, `.${mark}$1`)}`;
 /** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet and which land is meant, before anything in them is worked out; it stands behind a #, so that a browser takes the same file for every sheet. */

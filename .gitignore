@@ -6,3 +6,4 @@ data/raw/
 .wrangler/
 
 /public/data/north/
+/public/data/east/

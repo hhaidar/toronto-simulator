@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
-import { WORLD } from '../../src/shared/geo-ref.ts';
+import { V_BOX } from '../../src/shared/valley.ts';
 import type { Network, Survey } from '../data/streets-graph.ts';
 import { Field, lineLen, pointAt, project, resample, reverse, simplifyLine, union, type Line } from '../data/streets-geom.ts';
 
@@ -98,7 +98,7 @@ export function align(net: Network, sv: Survey): { mains: number; ramps: number 
   nodes.forEach((n, i) => { if (n.ground || widest(i, (g) => mainOf.has(g))) return; const e = widest(i, () => true); if (e) put(i, e); });
   for (const e of rest) { const [a, b] = tails.get(e)!; e.pts = [...a, ...simplifyLine(eased(e.pts, 4, 3), 0.015), ...b]; }
   // at the seam the expressway and the ramp beside it lie lane for lane where they lie on the map of downtown, and get back to their own place along the next two hundred metres
-  const seam = (JSON.parse(readFileSync(new URL('../../public/data/streets.json', import.meta.url), 'utf8')) as StreetsFile).edges.filter((e) => e.elev && !e.back && e.cls === 'motorway').map((e) => ({ e, pts: e.pts.map((v, i) => (i % 2 ? v + 4320 : v - 4320)) })), HOLD = WORLD.minX + 100, BACK = 200;
+  const seam = (JSON.parse(readFileSync(new URL('../../public/data/streets.json', import.meta.url), 'utf8')) as StreetsFile).edges.filter((e) => e.elev && !e.back && e.cls === 'motorway').map((e) => ({ e, pts: e.pts.map((v, i) => (i % 2 ? v + 4320 : v - 4320)) })), HOLD = V_BOX.minX + 100, BACK = 200;
   /** From the middle of a road to that of its innermost lane; of a ramp: its middle. */
   const first = (g: { width: number; fwd: number }): number => (g.fwd < 2 ? 0 : -g.width / 2 + (g.width > g.fwd * LANE + 1 ? INNER + LANE / 2 : g.width / g.fwd / 2));
   for (const e of low) {

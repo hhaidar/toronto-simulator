@@ -108,7 +108,7 @@ export class Net {
   readonly lanesOf: Int32Array[];
   /** Bounding circle per element. */ cx: Float32Array; cz: Float32Array; cr: Float32Array;
 
-  /** Streetcar lines as chains of elements; `at` = metres along the route at the start of each, plus the end of the last. */ readonly lines: { el: Int32Array; at: Float64Array }[] = [];
+  /** Streetcar lines as chains of elements; `at` = metres along the route at the start of each, plus the end of the last. `again`: a line that goes round is at piece [0] where it was at piece [1] before. */ readonly lines: { el: Int32Array; at: Float64Array; again?: readonly [number, number] }[] = [];
 
   /** Whatever follows from the rest: lanes that the build has laid out come without it (ways.ts). */
   again(): void {
@@ -254,6 +254,8 @@ export class Net {
     }
     const ids = new Map(els.map((e, i) => [e, i]));
     for (const c of chains) this.lines.push({ el: Int32Array.from(c.map((q) => ids.get(q.el)!)), at: Float64Array.from([...c.map((q) => q.a), c.length ? c[c.length - 1]!.b : 0]) });
+    // (the whole streetcar has to be on the line already where it starts anew)
+    this.lines.forEach((l, i) => { const ring = routes[i]!.ring ?? 0; if (!ring) return; for (let b = 0; b < l.el.length; b++) if (l.at[b]! > 45 && els[l.el[b]!]!.kind === LANE) for (let a = l.el.length - 1; a > b; a--) if (l.el[a] === l.el[b] && Math.abs(l.at[a]! - l.at[b]! - ring) < 1.5) { l.again = [a, b]; return; } });
     this.nLanes = nLanes;
 
     // --- freeze
@@ -798,6 +800,15 @@ export class Net {
     const dist = hypot(p1x - p0x, p1z - p0z), phi = Math.abs(Math.atan2(h0x * h1z - h0z * h1x, h0x * h1x + h0z * h1z));
     if (dist < 0.3) return [p0x, p0z, p0x + h0x * 0.3, p0z + h0z * 0.3];
     const back = phi > 2.6 && dist > 2 ? this.turnBack(p0x, p0z, h0x, h0z, p1x, p1z, bike) : null; if (back) return back;
+    if (!bike && phi > 0.9 && b.flag & F.Tram && inValley(p0x, p0z)) {
+      // a lane that begins in the bend of its rails: whoever turns into it first comes in line with the street, or the turn would swing out over the far corner
+      const g = along(b.pts, Math.min(14, polyLength(b.pts) / 2)), det = h0x * h1z - h0z * h1x, dg = h0x * g[3] - h0z * g[2], t = ((p1x - p0x) * h1z - (p1z - p0z) * h1x) / det, tg = ((p1x - p0x) * g[3] - (p1z - p0z) * g[2]) / dg;
+      if (tg > 3 && t - tg > 3) {
+        const mx = h1x + g[2], mz = h1z + g[3], m = 9 / (hypot(mx, mz) || 1), qx = p1x - mx * m, qz = p1z - mz * m, first = this.path(a, { ...b, flag: 0, pts: [qx, qz, qx + g[2] * 4, qz + g[3] * 4] }, turn, bike), rest: number[] = [];
+        for (let i = 1; i <= 16; i++) { const s = i / 16, r = 1 - s, c0 = r * r * r, c1 = 3 * r * r * s, c2 = 3 * r * s * s, c3 = s * s * s; rest.push(qx * c0 + (qx + g[2] * 3.4) * c1 + (p1x - h1x * 3.4) * c2 + p1x * c3, qz * c0 + (qz + g[3] * 3.4) * c1 + (p1z - h1z * 3.4) * c2 + p1z * c3); }
+        return relax(resample([...first, ...rest], 0.5), 4);
+      }
+    }
     if (phi > 0.2) {
       const det = h0x * h1z - h0z * h1x, t = ((p1x - p0x) * h1z - (p1z - p0z) * h1x) / det, u = ((p1x - p0x) * h0z - (p1z - p0z) * h0x) / det; // p0 + t h0 = p1 - (-u) h1
       const rest = -u;

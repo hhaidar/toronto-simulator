@@ -31,6 +31,7 @@ export const FENCES: readonly FenceKind[] = [
   /** Hired panels with a blue frame round land that waits for its building. */ { id: 'panel', weave: WEAVE.Mesh, trim: TRIM_.Frame, post: 2.9, r: 0.019, paint: [0.09, 0.21, 0.42], gloss: 0.22, cloth: GALV, reach: 300 },
   /** The rods of the veil on the Prince Edward Viaduct (veil.ts), and the few thicker ones on the side of the street. */ { id: 'veil', weave: WEAVE.Bars, trim: TRIM_.Lit, post: 6.1, r: 0.0065, bar: 0.0065, gap: 0.127, paint: [0.66, 0.69, 0.7], gloss: 0.5, reach: 900 }, { id: 'veil-wide', weave: WEAVE.Bars, post: 6.1, r: 0.0085, bar: 0.0085, gap: 1.525, paint: [0.6, 0.62, 0.62], gloss: 0.4, reach: 300 },
   /** Net of a tennis court, with its white band. */ { id: 'net', weave: WEAVE.Mesh, post: 99, r: 0.03, paint: [0.8, 0.8, 0.78], gloss: 0.12, cloth: [0.035, 0.037, 0.04], reach: 260 },
+  /** Rails of grey wood on round posts: the paddocks of Riverdale Farm. */ { id: 'paddock', weave: WEAVE.Rails, post: 2.4, r: 0.06, bar: 0.05, gap: 0.36, paint: [0.4, 0.365, 0.32], gloss: 0.04, reach: 300 },
 ];
 /** A run that stands on the ground, on a hill and in a hollow too, and not on the wall of a bridge. */
 export const grounded = (q: readonly number[]): boolean => Math.max(q[3]! - landAt(q[2]!, q[4]!), q[6]! - landAt(q[5]!, q[7]!)) < 1;
@@ -54,4 +55,5 @@ export interface FenceLine {
   /** Kept free on both sides of walking lines and of driveways, metres. */ path?: number; drive?: number; /** shortest piece worth standing */ min?: number;
   /** Leaf that stands open at the openings. */ gate?: string; /** there has to be a way in */ door?: boolean; seed?: number; /** how near to a kerb, and to another fence, it may stand */ kerb?: number; near?: number;
   /** Stands only where this many metres lie open on its inner side. */ yard?: number;
+  /** It may also stand where the map draws no lawn: on the slopes of the valley. */ slope?: boolean;
 }

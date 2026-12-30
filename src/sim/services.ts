@@ -4,7 +4,7 @@
  * `bun tools/data/tram-lines.ts` lists what became of each and fails if one is missing.
  */
 import type { StreetsFile } from '../shared/city-types.ts';
-import { EAST_X, NORTHERN, SHEET } from '../shared/sheets.ts';
+import { NORTHERN, SHEET, SHEETS } from '../shared/sheets.ts';
 import { VALLEY } from '../shared/valley.ts';
 import { boundsOf, hypot, polyLength, within, wrap } from './util.ts';
 
@@ -18,7 +18,7 @@ export interface Service {
   /** Share of the usual number of cars: lines that share a street share the cars too. */ share: number;
   /** Runs beyond the edge of today's map; the check does not miss it. */ outside?: true;
   /** Longest way off the streets from one leg to the next (m), if it is more than usual: the loop of a station. */ loop?: number;
-  /** Begins east of this x: on the joined map a line comes twice, there is a gap between the city and the valley. */ from?: number;
+  /** Goes round between two loops and never leaves the map; behind this leg the first destination holds again. */ ring?: number;
 }
 const DOWNTOWN: readonly Service[] = [
   { no: '501', legs: [['Queen Street', 'W']], to: 'Long Branch', share: 1 },
@@ -60,7 +60,22 @@ const EAST: readonly Service[] = [
   { no: '506', legs: [['Gerrard Street', 'W']], to: 'High Park', share: 1 },
   { no: '506', legs: [['Gerrard Street', 'E']], to: 'Main Street Stn', share: 1 },
 ];
-export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : SHEET.parts ? [...WHOLE, ...EAST.map((s) => ({ ...s, from: EAST_X + 60 }))] : VALLEY ? EAST : NORTHERN ? WHOLE : DOWNTOWN;
+/** With the town before the river: round the loop beside the Distillery District, and by Parliament Street to Carlton Street. */
+const TOWN: readonly Service[] = [
+  ...EAST.filter((s) => s.no !== '504A' && s.no !== '506'),
+  { no: '504A', legs: [['King Street', 'E'], ['Sumach Street', 'S'], ['Cherry Street', 'S'], ['Cherry Street', 'N'], ['Sumach Street', 'N'], ['King Street', 'W']], to: 'Distillery', back: 'Dundas West Stn', turn: 2, share: 0.6 },
+  { no: '506', legs: [['Gerrard Street', 'W'], ['Parliament Street', 'N'], ['Carlton Street', 'W']], to: 'High Park', share: 1 },
+  { no: '506', legs: [['Carlton Street', 'E'], ['Parliament Street', 'S'], ['Gerrard Street', 'E']], to: 'Main Street Stn', share: 1 },
+];
+/** All of it in one piece: what ended at the edge between them goes on. The 504B has its loops at both ends of the map now. */
+const JOINED: readonly Service[] = [
+  ...TOWN.filter((s) => s.no !== '504B' && s.no !== '506'),
+  { no: '504B', legs: [['King Street', 'W'], ['Dufferin Street', 'S'], ['Dufferin Street', 'N'], ['King Street', 'E'], ['Queen Street', 'E'], ['Broadview Avenue', 'N'], ['Broadview Avenue', 'S'], ['Queen Street', 'W'], ['King Street', 'W']], to: 'Dufferin Gate', back: 'Broadview Stn', turn: 1, ring: 5, loop: 280, share: 0.6 },
+  { no: '506', legs: [['Gerrard Street', 'W'], ['Parliament Street', 'N'], ['Carlton Street', 'W'], ['College Street', 'W']], to: 'High Park', share: 1 },
+  { no: '506', legs: [['College Street', 'E'], ['Carlton Street', 'E'], ['Parliament Street', 'S'], ['Gerrard Street', 'E']], to: 'Main Street Stn', share: 1 },
+  ...WHOLE.filter((s) => +s.no > 506),
+];
+export const SERVICES: readonly Service[] = SHEET.id === 'queenspark' ? NORTH : SHEET.parts ? JOINED : SHEET === SHEETS.east ? TOWN : VALLEY ? EAST : NORTHERN ? WHOLE : DOWNTOWN;
 /** Is this edge a part of the street? 'Lower Spadina Avenue' and 'King Street East' are. */
 export const isStreet = (name: string | undefined, street: string): boolean => !!name && (name.startsWith(street) || name.startsWith(`Lower ${street}`));
 

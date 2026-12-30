@@ -6,7 +6,7 @@ import { onRiverdale } from '../../src/shared/spans.ts';
 import { beyond } from '../../src/shared/core.ts';
 import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt } from '../../src/shared/rise.ts';
-import { V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { V_BOX, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { lineLen, type Line } from '../data/streets-geom.ts';
 import { wayLine, type Osm } from '../data/streets-osm.ts';
@@ -25,7 +25,7 @@ const EDGE = 0.7, TOP = 0.2;
 /** Where a trail goes through under a ramp together with the railway beside it: x, z, metres around. */ const PASS = [[-1878, 3920, 45]] as const;
 const SAME = 3, /** nobody crosses the parkway: what the map leads through below it ends at its banks */ SAME_FAST = 8, /** so far beside a road a line is no higher than the road, but for this much per metre */ BESIDE = 7, CLIMB = 0.3, /** and so far from its edge it stays level with it, for the ground has a point only every 5 m */ LEVEL = 3, /** a trail is brought down to a road right beside it from as high up as this */ DOWN = 16, SUNK = { rail: 0.155, old: 0.155, trail: 0.05 } as const;
 const heightAt = (e: Edge, s: number): number => { if (!e.elev) return 0; let run = 0; for (let k = 1; k < e.elev.length; k++) { const L = Math.hypot(e.pts[k * 2]! - e.pts[k * 2 - 2]!, e.pts[k * 2 + 1]! - e.pts[k * 2 - 1]!); if (s <= run + L) return e.elev[k - 1]! + (e.elev[k]! - e.elev[k - 1]!) * Math.max(0, (s - run) / (L || 1)); run += L; } return e.elev.at(-1)!; };
-const RAILS = /^(rail|disused)$/, TRAILS = /^(Riverdale Park (Crossing|Viaduct)|Lower Don|East Don Trail|Don Trail|Taylor Creek Trail|Wilket Creek Trail|Bayview Multi-Use Trail|Don Mills Trail|Ravine Beltline Trail)/;
+const RAILS = /^(rail|disused)$/, TRAILS = /^(Riverdale Park (Crossing|Viaduct)|Lower Don|East Don Trail|Don Trail|Taylor Creek Trail|Wilket Creek Trail|Bayview Multi-Use Trail|Don Mills Trail|Ravine Beltline Trail|Park Drive Reservation Trail|Milkman's Lane)/;
 
 export function tracks(osm: Osm, low: readonly Edge[], flat: readonly Edge[], log: (s: string) => void): Track[] {
   // pieces of the map, joined end to end
@@ -92,12 +92,12 @@ export function bank(h: Float32Array, near: Float32Array, tol: Float32Array, all
   const best = new Map<number, [d: number, y: number, open: boolean, soft: number, x: number, z: number]>(), R = 34;
   for (const t of all) { let run = 0; for (let i = 1; i < t.elev.length; i++) {
     const x0 = t.pts[i * 2 - 2]!, z0 = t.pts[i * 2 - 1]!, x1 = t.pts[i * 2]!, z1 = t.pts[i * 2 + 1]!, y0 = t.elev[i - 1]!, y1 = t.elev[i]!, dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), s0 = run; run += L; if (L < 1e-6) continue; const open = t.open.some(([a, b]) => s0 + L / 2 > a && s0 + L / 2 < b);
-    for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + R - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - R - WORLD.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + R - WORLD.minX) / V_CELL); k++) {
-      const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, q = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * q, z - z0 - dz * q) - t.half - 0.7, o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * q, open, t.kind === 'trail' ? 0.5 : 0.62, x0 + dx * q, z0 + dz * q]);
+    for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + R - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - R - V_BOX.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + R - V_BOX.minX) / V_CELL); k++) {
+      const x = V_BOX.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, q = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * q, z - z0 - dz * q) - t.half - 0.7, o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * q, open, t.kind === 'trail' ? 0.5 : 0.62, x0 + dx * q, z0 + dz * q]);
     }
   } }
   for (const [o, [d, y, open, slope, bx, bz]] of best) {
-    if (near[o]! < 1.6) continue; const x = WORLD.minX + (o % V_W) * V_CELL, z = WORLD.minZ + Math.floor(o / V_W) * V_CELL;
+    if (near[o]! < 1.6) continue; const x = V_BOX.minX + (o % V_W) * V_CELL, z = WORLD.minZ + Math.floor(o / V_W) * V_CELL;
     if (open) { if (d < 5) h[o] = Math.min(h[o]!, y - 1.6); continue; } const flat = y > -0.2 && y < TOP + 0.02, bed = flat ? 0 : y - TOP - 0.12, [lo, hi] = banks(bed, d, 2.2, 0.6, slope, h[o]!, bed - reliefAt(bx, bz)), to = Math.min(hi, Math.max(lo, h[o]!)), k = Math.min(1, (near[o]! - 1.6) / 6), v = h[o]! + (to - h[o]!) * (d < 0.4 ? 1 : k);
     if (v > 0 && v > h[o]! && street(x, z)) continue; h[o] = v; if (d < 7) tol[o] = Math.min(tol[o]!, fine); if (d < 1.5) near[o] = Math.min(near[o]!, 2.7 + Math.max(0, d)); // (the river leaves the bed alone)
   }

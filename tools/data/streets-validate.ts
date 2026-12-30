@@ -176,7 +176,7 @@ export function validate(f: StreetsFile, buildings?: BuildingsFile, few = 6, pit
 
 if (import.meta.main) {
   const root = resolve(import.meta.dir, '../..'), args = process.argv.slice(2), all = args.includes('--all'), path = resolve(args.find((a) => /\.json$/.test(a)) ?? baked('streets.json')), bp = baked('buildings.json');
-  const v = validate(JSON.parse(readFileSync(path, 'utf8')) as StreetsFile, existsSync(bp) ? (JSON.parse(readFileSync(bp, 'utf8')) as BuildingsFile) : undefined, all ? 9999 : 6, VALLEY ? await (await import('../valley/mesh.ts')).valleyMask() : await sunk()), mb = statSync(path).size / 1048576;
+  const file = JSON.parse(readFileSync(path, 'utf8')) as StreetsFile, mesh = VALLEY ? await import('../valley/mesh.ts') : null, v = validate(file, existsSync(bp) ? (JSON.parse(readFileSync(bp, 'utf8')) as BuildingsFile) : undefined, all ? 9999 : 6, mesh ? union(await mesh.valleyMask(), mesh.levelRoads(file)) : await sunk()), mb = statSync(path).size / 1048576;
   if (mb > 12) v.errors.push(`file is ${mb.toFixed(2)} MB, the limit is 12`);
   console.log(v.stats, `${mb.toFixed(2)} MB`);
   for (const w of v.warnings) console.log('  warning', w);

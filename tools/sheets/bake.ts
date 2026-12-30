@@ -1,7 +1,7 @@
 /**
- * bun tools/sheets/bake.ts queenspark | north | city | valley | toronto [step]     all data of one sheet of the map, in the order in which one step needs what another has made; from that step on, if one is given. Some seven minutes, a quarter of an hour for the northern half.
- * `city` is joined out of downtown and `north`, so `north` comes first; then only what looks at the whole of it is worked out anew. The one map of computers, `toronto`, is `city` and `valley` cut to fit each other at the seam,
- * and what lies around both: it comes last, after every change of either, and takes half a minute.
+ * bun tools/sheets/bake.ts queenspark | north | city | valley | east | toronto [step]     all data of one sheet of the map, in the order in which one step needs what another has made; from that step on, if one is given. Some seven minutes, a quarter of an hour for the northern half.
+ * `city` is joined out of downtown and `north`, so `north` comes first; then only what looks at the whole of it is worked out anew. `east` is the valley with the town between it and downtown, `valley` the same without it, for phones.
+ * The one map of computers, `toronto`, is `city` and `east` cut to fit each other at the seam, and what lies around both: it comes last, after every change of either, and takes half a minute.
  * Needs the crops of the raw data for that sheet (data/raw, tools/lib/where.ts). Writes to public/data/<sheet>/ and public/textures/signs-<sheet>*.webp and stops at the first step that fails.
  */
 import { join } from 'node:path';
@@ -11,7 +11,9 @@ const ROOT = join(import.meta.dir, '../..'), [sheet = '', from] = process.argv.s
 /** The northern half is only ever shown joined to downtown, and gets its heights there (join-land.ts). */
 if (sheet === 'north') STEPS.splice(STEPS.indexOf('rise'), 1);
 /** The Don Valley has ground of its own (tools/valley), and no rails, patios of streetcars or gardens seen from above yet. `bun tools/valley/fetch.ts` has to have run once. */
-if (sheet === 'valley') STEPS.splice(0, STEPS.length, 'buildings', 'valley/lie', 'valley/skyline', 'streets', 'lane-room', 'valley/guard', 'valley/cover', 'valley/aside', 'valley/boards', 'valley/woods', 'valley/rows', 'valley/settle', 'valley/trim', 'valley/plan', 'valley/clear', 'benches', 'tram-lines', 'tram-room', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'extras --first', 'fences', 'valley/courts', 'extras', 'valley/clear --late', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket', 'valley/meadow');
+if (sheet === 'valley' || sheet === 'east') STEPS.splice(0, STEPS.length, 'buildings', 'valley/lie', 'valley/skyline', 'streets', 'lane-room', 'valley/guard', 'valley/cover', 'valley/aside', 'valley/boards', 'valley/woods', 'valley/rows', 'valley/settle', 'valley/suburbs', 'valley/trim', 'valley/plan', 'valley/clear', 'benches', 'tram-lines', 'tram-room', 'supports', 'roadsigns', 'parking', 'patios', 'signs', 'extras --first', 'fences', 'valley/courts', 'extras', 'valley/clear --late', 'harbour', 'ways', 'town', 'parks', 'bare', 'footholds', 'thicket', 'valley/meadow');
+/** What lies around it comes with the whole, its banners are those of the valley, and the trees of its gardens are only planted here, where no phone has to carry them. */
+if (sheet === 'east') { for (const s of ['harbour', 'ways', 'town', 'bare']) STEPS.splice(STEPS.indexOf(s), 1); STEPS.splice(STEPS.indexOf('valley/suburbs') + 1, 0, 'valley/crowns'); await Bun.write(join(ROOT, 'public/data/east/art.json'), Bun.file(join(ROOT, 'public/data/valley/art.json'))); }
 if (!(sheet in SHEETS) || sheet === 'downtown') { console.error(`which sheet? ${Object.keys(SHEETS).filter((s) => s !== 'downtown').join(', ')}`); process.exit(1); }
 let first = from ? STEPS.indexOf(from) : 0; if (first < 0) { console.error(`steps: ${STEPS.join(', ')}`); process.exit(1); }
 // The joined map cuts the streets of `city` at the seam (join-east.ts): whatever began in the middle after that would work on streets with a strip missing.

@@ -34,7 +34,7 @@ export const FLAG = { Brake: 1, Left: 2, Right: 4, /** taxi: free */ Sign: 8 } a
 /** A whole streetcar, five sections in one piece: from half a kilometre on nobody sees the joints. (The number belongs to a locomotive, which never drives on a street.) */
 export const TRAM = VT.Loco; const TRAM_LEN = 30.2;
 /** What the streetcars' timetable knows (trams.ts). `join`: one of ours, on piece k of line q, becomes a detailed one. */
-interface Timetable { routes: readonly { n: number; rimStart: boolean; rimEnd: boolean }[]; stops: readonly Float64Array[]; spacing(q: number): number; join(q: number, k: number, s: number, v: number): boolean }
+interface Timetable { routes: readonly { x: Float32Array; z: Float32Array; n: number; rimStart: boolean; rimEnd: boolean }[]; stops: readonly Float64Array[]; spacing(q: number): number; join(q: number, k: number, s: number, v: number): boolean }
 
 export class Far {
   readonly cap: number; /** Slots in use are below this index. */ hi = 0; count = 0;
@@ -222,7 +222,7 @@ export class Far {
   private tram(i: number): void {
     const n = this.net, dt = this.now - this.t[i]!, q = this.line[i]!, l = n.lines[q]!, r = this.table!.routes[q]!; this.step(i); let e = this.lane[i]!, s = this.s[i]!, c = this.conn[i]!, k = this.piece[i]!; const L = n.len[e]!;
     if (l.at[k]! + (Math.min(s, L) / L) * (l.at[k + 1]! - l.at[k]!) > r.n - (r.rimEnd ? 6 : 72) || (s > L && c < 0)) { this.remove(i); return; }
-    if (s > L) { const C = n.len[c]!; if (s > L + C) { k += 2; const to = l.el[k]; if (to === undefined) { this.remove(i); return; } this.unlink(i); this.prev[i] = c; this.piece[i] = k; this.s[i] = s = s - L - C; this.go[i] = 0; this.wait[i] = 0; this.link(i, to); e = to; this.conn[i] = c = l.el[k + 1] ?? -1; this.berth(i, 0); } }
+    if (s > L) { const C = n.len[c]!; if (s > L + C) { k += 2; if (l.again && k >= l.again[0]) k -= l.again[0] - l.again[1]; const to = l.el[k]; if (to === undefined) { this.remove(i); return; } this.unlink(i); this.prev[i] = c; this.piece[i] = k; this.s[i] = s = s - L - C; this.go[i] = 0; this.wait[i] = 0; this.link(i, to); e = to; this.conn[i] = c = l.el[k + 1] ?? -1; this.berth(i, 0); } }
     const p = n.p0[e]! + clamp(Math.round(s / n.ds[e]!), 0, n.pn[e]! - 1), d = hypot(n.X[p]! - this.ctx.cx, n.Z[p]! - this.ctx.cz); if (d < 530 && s <= n.len[e]! && (s > TRAM_LEN + 1 || d < 450) && this.table!.join(q, k, s, this.v[i]!)) { this.remove(i); return; } if (d < 300 && this.unseen(e, s)) { this.remove(i); return; }
     if (this.stopS[i]! - s < 1.2 && this.v[i]! < 0.2 && (this.stood[i] = this.stood[i]! + dt) > 17) this.berth(i, s + 5);
     this.drive(i, e, this.ahead[i]!, this.ctx.slick, n.p0[e]!, n.pn[e]!, n.ds[e]!, n.V, dt); this.put(i);
@@ -239,11 +239,14 @@ export class Far {
   }
   /** All of them anew, spread along their lines as the hour has it. */
   private fillTrams(): void {
-    const T = this.table; if (!T) return; while (this.rails.length) this.remove(this.rails[0]!); T.routes.forEach((r, q) => { if (!this.net.lines[q]?.el.length) return; const D = T.spacing(q); for (let at = (r.rimStart ? 5 : 75) + this.rnd.next() * D; at < r.n - (r.rimEnd ? 40 : 110); at += D * this.rnd.range(0.85, 1.15)) this.startTram(q, at, 90); this.nextCar[q] = this.now + (this.rnd.next() * D) / 5; });
+    const T = this.table; if (!T) return; while (this.rails.length) this.remove(this.rails[0]!); T.routes.forEach((r, q) => { const l = this.net.lines[q]; if (!l?.el.length) return; const D = T.spacing(q), [from, to] = l.again ? [l.at[l.again[1]]!, l.at[l.again[0]]!] : [r.rimStart ? 5 : 75, r.n - (r.rimEnd ? 40 : 110)]; for (let at = from + this.rnd.next() * D; at < to; at += D * this.rnd.range(0.85, 1.15)) this.startTram(q, at, 90); this.nextCar[q] = this.now + (this.rnd.next() * D) / 5; });
   }
   private runTrams(halt = false): void {
     const T = this.table; if (!T) return; for (let j = this.rails.length - 1; j >= 0; j--) { const i = this.rails[j]!; if (i !== undefined && (halt ? (j + this.trial) % 15 === 0 : this.now - this.t[i]! >= BEAT)) this.tram(i); }
-    const q = this.trial++ % T.routes.length; if (halt) return; const l = this.net.lines[q]!; if (this.now > this.nextCar[q]! && l.el.length) { const D = T.spacing(q); this.nextCar[q] = this.now + (D / 5) * this.rnd.range(0.8, 1.2); const p = this.net.p0[l.el[0]!]!; if (hypot(this.net.X[p]! - this.ctx.cx, this.net.Z[p]! - this.ctx.cz) > 620) this.startTram(q, T.routes[q]!.rimStart ? 5 : 75, 60); }
+    const q = this.trial++ % T.routes.length; if (halt) return; const l = this.net.lines[q]!; if (this.now > this.nextCar[q]! && l.el.length) { const D = T.spacing(q); this.nextCar[q] = this.now + (D / 5) * this.rnd.range(0.8, 1.2);
+      // a line that goes round only gets one where some are missing, anywhere
+      if (l.again) { const lo = l.at[l.again[1]]!, all = l.at[l.again[0]]! - lo, at = lo + this.rnd.next() * all, r = T.routes[q]!; let has = 0; for (const i of this.rails) if (this.line[i] === q) has++; for (let v = 0; v < this.tr.hi; v++) if (this.tr.alive[v] && this.tr.tram[v] === q) has++; if (has < (all / D) * 0.8 && hypot(r.x[Math.floor(at)]! - this.ctx.cx, r.z[Math.floor(at)]! - this.ctx.cz) > 620) this.startTram(q, at, 60); return; }
+      const p = this.net.p0[l.el[0]!]!; if (hypot(this.net.X[p]! - this.ctx.cx, this.net.Z[p]! - this.ctx.cz) > 620) this.startTram(q, T.routes[q]!.rimStart ? 5 : 75, 60); }
   }
   private trial = 0;
 

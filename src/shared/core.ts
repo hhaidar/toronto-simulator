@@ -12,10 +12,10 @@ function pieces(s: Sheet, dx = 0, dz = 0): Piece[] {
     const l = line.map((v, i) => v + (i & 1 ? dz : dx)); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]!); b = Math.min(b, l[i + 1]!); c = Math.max(c, l[i]!); d = Math.max(d, l[i + 1]!); }
     return { line: l, half, box: [a - half, b - half, c + half, d + half] as const };
   }) ?? null;
-  return s.pieces?.map(([a, b, c, d]) => ({ minX: a + dx, minZ: b + dz, maxX: c + dx, maxZ: d + dz, band: null })) ?? [{ minX: s.minX + dx, minZ: s.minZ - (s.north ?? 0) + dz, maxX: s.maxX + dx, maxZ: s.maxZ + dz, band }];
+  return s.pieces?.map(([a, b, c, d], i) => ({ minX: a + dx, minZ: b + dz, maxX: c + dx, maxZ: d + dz, band: i ? null : band })) ?? [{ minX: s.minX + dx, minZ: s.minZ - (s.north ?? 0) + dz, maxX: s.maxX + dx, maxZ: s.maxZ + dz, band }];
 }
 /** All of them, as another thread can take them too. */
-export const PIECES: readonly Piece[] = SHEET.parts ? SHEET.parts.flatMap((p) => pieces(SHEETS[p.of], p.dx, p.dz)) : pieces(SHEET);
+export const PIECES: readonly Piece[] = SHEET.parts ? [...SHEET.parts.flatMap((p) => pieces(SHEETS[p.of], p.dx, p.dz)), ...(SHEET.laps ?? []).map(([minX, minZ, maxX, maxZ]) => ({ minX, minZ, maxX, maxZ, band: null }))] : pieces(SHEET);
 /** Whether less than the whole rectangle is modelled. */
 export const BAND = PIECES.length > 1 || PIECES[0]!.band !== null;
 

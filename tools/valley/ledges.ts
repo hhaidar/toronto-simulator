@@ -5,7 +5,7 @@
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { CHESTER } from '../../src/shared/lookout.ts';
 import { levelAt, LEVELS } from '../../src/shared/riverdale-park.ts';
-import { V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { V_BOX, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { disc, Field, inter, offset, polySet, union, type Line, type Paths } from '../data/streets-geom.ts';
 
 interface Ledge {
@@ -30,8 +30,8 @@ export function shelve(h: Float32Array, near: Float32Array, tol: Float32Array, f
   grade(h, near, tol);
   for (const l of LEDGES) {
     const wide = new Field(offset(polySet([[l.ring]]), V_CELL * 1.05)); let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.ring.length; i += 2) { a = Math.min(a, l.ring[i]!); c = Math.max(c, l.ring[i]!); b = Math.min(b, l.ring[i + 1]!); d = Math.max(d, l.ring[i + 1]!); }
-    for (let j = Math.max(0, Math.floor((b - WORLD.minZ) / V_CELL) - 4); j < Math.min(V_H, (d - WORLD.minZ) / V_CELL + 4); j++) for (let i = Math.max(0, Math.floor((a - WORLD.minX) / V_CELL) - 4); i < Math.min(V_W, (c - WORLD.minX) / V_CELL + 4); i++) {
-      const o = j * V_W + i; tol[o] = fine; if (near[o]! > 1 && wide.inside(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL)) h[o] = 0;
+    for (let j = Math.max(0, Math.floor((b - WORLD.minZ) / V_CELL) - 4); j < Math.min(V_H, (d - WORLD.minZ) / V_CELL + 4); j++) for (let i = Math.max(0, Math.floor((a - V_BOX.minX) / V_CELL) - 4); i < Math.min(V_W, (c - V_BOX.minX) / V_CELL + 4); i++) {
+      const o = j * V_W + i; tol[o] = fine; if (near[o]! > 1 && wide.inside(V_BOX.minX + i * V_CELL, WORLD.minZ + j * V_CELL)) h[o] = 0;
     }
   }
 }

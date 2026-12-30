@@ -8,12 +8,12 @@
  * the waves mirror. Both cost next to nothing when no water is in view.
  */
 import * as pc from 'playcanvas';
-import { VALLEY, valleyNow } from '../../shared/valley.ts';
+import { inValley, VALLEY, valleyNow } from '../../shared/valley.ts';
 import { AROUND, edges } from '../../shared/around.ts';
 import type { EnvState } from '../../shared/env.ts';
 import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
 import { bedAt } from '../../shared/rail.ts';
-import { DOWNTOWN, EAST_X } from '../../shared/sheets.ts';
+import { DOWNTOWN } from '../../shared/sheets.ts';
 import type { StreetsFile } from '../../shared/city-types.ts';
 import type { Packer } from '../bc.ts';
 import type { Renderer } from '../renderer.ts';
@@ -122,7 +122,7 @@ export class Lake {
   /** Brooks and ponds inland that lie in walls of their own like the lake: x0, z0, x1, z1. */ private brooks: number[][] = [];
   /** From the street water shows up to this many metres away: farther off houses hide it. Downtown it lies in the south only, on other sheets it may be a brook in some corner; the lower Don reaches the harbour well north of that line. */
   private byWater(x: number, z: number): boolean {
-    if (DOWNTOWN && (z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120)) return true; if (this.brooks.some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0! - x, 0, x - x1!), Math.max(z0! - z, 0, z - z1!)) < 400)) return true; if (DOWNTOWN && !(VALLEY && x > EAST_X)) return false; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
+    if (DOWNTOWN && (z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120)) return true; if (this.brooks.some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0! - x, 0, x - x1!), Math.max(z0! - z, 0, z - z1!)) < 400)) return true; if (DOWNTOWN && !inValley(x, z)) return false; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
   }
 
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }): void {

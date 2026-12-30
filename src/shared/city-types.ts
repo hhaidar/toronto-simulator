@@ -31,6 +31,19 @@ export const RoofKind = { Flat: 0, Gable: 1, Hip: 2, Dome: 3, Mansard: 4 } as co
 
 export type RGB = [number, number, number];
 
+/** Low roof of a house in the suburbs. Places are metres along its first wall (u) and into the house from there (v). */
+export interface Eaves {
+  /** Rise over run, above 0.3: what is flatter counts as a flat roof with gravel. */ p: number;
+  /** How far the eaves reach out over the walls. */ o: number;
+  /** Which free ends are gables: 1 the front, 2 on the right for whoever looks out, 4 the back, 8 on the left; the others are hipped. */ g?: number;
+  /** Sides, counted like those of `g`, where the roof ends at the wall of a higher part of the house. */ x?: number;
+  /** Outline under the roof as u, v, … where it covers more than this one record, a garage beside the house for example. */ ring?: number[];
+  /** The gables are painted boards instead of the wall's own material. */ boards?: true;
+  /** … or have its second (1) or third (2) colour. */ tone?: 1 | 2;
+  /** Chimney: u, v, width, depth, least height above the edge of the roof. */ stack?: number[];
+  /** Dormers that look to the front: u and width of each. */ dorm?: number[];
+}
+
 export interface BuildingRec {
   name?: string;
   /** Source ids, e.g. "w123456" (OSM way) – lets landmarks suppress generic versions. */
@@ -69,6 +82,10 @@ export interface BuildingRec {
    * `skin.tone2`, then again from the start. With a `roof` they get one ridge along the street and a small gable each; `gables` = one bit per house that has one.
    */
   row?: { e: number; n: number; gables?: number; /** depth of the main house below the ridge, metres; behind it the roof is flat */ deep?: number };
+  /** A low roof with wide eaves (src/world/lowroofs.ts); the walls then end below it at y1, and the first wall of `outer` runs along the front. */
+  eaves?: Eaves;
+  /** Ground floor of each wall of `outer`, as `packFloor` of src/world/backs.ts writes it; 0 = drawn from the seed there. */
+  bays?: number[];
   /** Nothing is scattered over this roof: it has a top of its own (src/models/landmarks/tower-tops.ts) or shows plain glass. */
   bare?: true;
   /** Room behind the glazed ground floor where there is no shop: a name out of ROOM_ORDER (rooms.ts). Default: a plain lobby. */

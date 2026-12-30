@@ -11,6 +11,8 @@ import { downtown } from '../shared/sheets.ts';
 
 /** Streets listed as cycle tracks in the City's cycling network (open data); Bay, Beverley, Yonge and the rest are listed as painted lanes. */
 const TRACK = /^((Adelaide|Richmond) Street (East|West)|University Avenue|Blue Jays Way|Gerrard Street East|(Lower )?(Sherbourne|Simcoe) Street|Peter Street|Shuter Street|The Esplanade|Wellington Street West|York Street)$/;
+/** Where streetcars share a street with bicycles, from Parliament Street over the Don, there is paint only: kerbs would stand in the outer lane. */
+const PAINTED = 'Gerrard Street East';
 /** Built with a low kerb that bicycles can ride over, without posts. */
 const NO_POSTS = 'Sherbourne Street';
 /** Metres: one kerb and one post, from the line into the lane, free at the start and at the end of a block, around crossings and stops. */
@@ -42,7 +44,7 @@ export interface TrackPiece { kind: 'kerb' | 'post'; x: number; z: number; yaw: 
 
 export function cycleTrack(s: StreetsFile): TrackPiece[] {
   const out: TrackPiece[] = [], rand = (x: number, z: number) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
-  const roads = s.edges.filter((e) => e.bike && TRACK.test(e.name)), cross = s.walkEdges.filter((e) => e.kind === 1).map((e) => [s.walkNodes[e.a]!, s.walkNodes[e.b]!] as const);
+  const roads = s.edges.filter((e) => e.bike && TRACK.test(e.name) && !(e.tram && e.name === PAINTED)), cross = s.walkEdges.filter((e) => e.kind === 1).map((e) => [s.walkNodes[e.a]!, s.walkNodes[e.b]!] as const);
   const free = (x: number, z: number) => !ENGINES.some((b) => x > b[0] && z > b[1] && x < b[2] && z < b[3]) && !s.stops.some((q) => q.kind !== 'subway' && Math.hypot(q.x - x, q.z - z) < STOP) && !cross.some(([a, b]) => Math.abs(a.x - x) < 40 && Math.abs(a.z - z) < 40 && off(x, z, a.x, a.z, b.x, b.z) < CROSSING);
   for (const m of s.markings) {
     if (m.t !== 0 || m.w !== 0.15 || m.dash) continue; // the inner line of a cycle lane

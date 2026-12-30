@@ -4,7 +4,7 @@ import { POLES_FROM } from '../../src/shared/masts.ts';
 import type { Deck } from '../data/streets-ground.ts';
 import type { StreetsFile } from '../../src/shared/city-types.ts';
 import { WORLD } from '../../src/shared/geo-ref.ts';
-import { spanned, valleyAt } from '../../src/shared/valley.ts';
+import { V_BOX, spanned, valleyAt } from '../../src/shared/valley.ts';
 import { lineLen, pointAt, r2, r3, type Line } from '../data/streets-geom.ts';
 import type { Network } from '../data/streets-graph.ts';
 import { beside, isMain, type Edge } from './align.ts';
@@ -49,7 +49,7 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   const row = (x: number, z: number, nx: number, nz: number, half: number, top: number, over = true): boolean => {
     const at = (o: number): [number, number] => [x + nx * o, z + nz * o], fits = (o: number): boolean => clear(...at(o), top, 1.9) && !(over && top > 1 && (street(...at(o), 1.6) || street(...at(o), 1.2, tracks))), want = half < 6 ? [0] : half < 11 ? [-half * 0.55, half * 0.55] : [-half * 0.72, 0, half * 0.72], legs: number[] = [];
     for (const o of want) { const d = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].find((d) => fits(o + d) && Math.abs(o + d) < half + 4.5 && legs.every((l) => o + d - l > 3)); if (d === undefined) { if (want.length === 3 && !o) continue; if (want.length === 1) { for (const w of [half + 1.5, half + 3, half + 4.5]) if (fits(-w) && fits(w)) { legs.push(-w, w); break; } if (legs.length) continue; } return false; } legs.push(o + d); }
-    const feet = legs.map((o) => valleyAt(...at(o))); if (feet.some((f) => f > top - 2.2)) return false; const wide = Math.max(half, ...legs.map((o) => Math.abs(o) + 1.3)); let low = false; if (over && top > 1) for (let o = -wide; o <= wide; o += 1.5) if (street(...at(o), 0.3) || !clear(...at(o), top, 0.3)) low = true;
+    const feet = legs.map((o) => valleyAt(...at(o))); if (feet.some((f) => f > top - 2.2)) return false; const wide = Math.max(half, ...legs.map((o) => Math.abs(o) + 1.3)); let low = false; if (over && top > 1) for (let o = -wide; o <= wide; o += 1.5) if (street(...at(o), 0.3) || street(...at(o), 0.3, tracks) || !clear(...at(o), top, 0.3)) low = true;
     supports.push([r2(x), r2(z), r3(nx), r3(nz), r2(top + (low ? 1.1 : 0)), r2(wide), ...legs.flatMap((o, i) => [r2(o), r2(feet[i]! - 0.4)])]); return true; };
   const along = (p: Line, L: number, half: number, top: (s: number) => number): void => { let last = -Infinity; for (let s = 6; s < L - 6; s += 2) { if (s - last < 28) continue; const q = pointAt(p, s); if (row(q.x, q.z, -q.dz, q.dx, half, top(s))) last = s; } };
   for (const e of low) along(e.pts, len.get(e)!, e.width / 2, (s) => heightAt(e, s) - 1.7);
@@ -62,6 +62,6 @@ export function furnish(net: Network, decks: readonly Deck[]): Fittings {
   } }
   // high masts beside the parkway, now on its one side and now on the other, where nothing passes over them
   const lawn = (x: number, z: number, y: number): boolean => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => !spanned(x + a!, z + b!) && !underHigh(x + a!, z + b!, 4) && !decks.some((d) => inside(d, x + a!, z + b!))) && Math.abs(valleyAt(x, z) - y) < 4.5 && !low.some((g) => { const q = box.get(g)!; if (x < q[0] - 20 || x > q[2] + 20 || z < q[1] - 20 || z > q[3] + 20) return false; const c = beside(g.pts, x, z); return c.s > -2 && c.s < len.get(g)! + 2 && Math.abs(c.o) < g.width / 2 + 2.6; });
-  for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 8; s < L - 8; s += 4) { const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 3.6, x = q.x - q.dz * o, z = q.z + q.dx * o; if ((z > POLES_FROM - 40 && z < 3900) || Math.min(x - WORLD.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) < 60 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 92) || !lawn(x, z, y)) continue; lit.push([x, z]); masts.push([r2(x), r2(valleyAt(x, z)), r2(z), r2(Math.atan2(q.dz, -q.dx))]); } }
+  for (const e of low.filter(isMain)) { const L = len.get(e)!; for (let s = 8; s < L - 8; s += 4) { const q = pointAt(e.pts, s), y = heightAt(e, s), o = e.width / 2 + 3.6, x = q.x - q.dz * o, z = q.z + q.dx * o; if ((z > POLES_FROM - 40 && z < 3900) || Math.min(x - V_BOX.minX, WORLD.maxX - x, z - WORLD.minZ, WORLD.maxZ - z) < 60 || lit.some(([a, b]) => Math.hypot(a - x, b - z) < 92) || !lawn(x, z, y)) continue; lit.push([x, z]); masts.push([r2(x), r2(valleyAt(x, z)), r2(z), r2(Math.atan2(q.dz, -q.dx))]); } }
   return { barriers, deckPaint: { lines: [], marks: [] }, masts, supports };
 }

@@ -4,8 +4,9 @@
  */
 import { LAKE_Y, WORLD } from '../../src/shared/geo-ref.ts';
 import { riseAt, type RiseFile } from '../../src/shared/rise.ts';
-import { V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
-import { diff, type Field, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
+import { V_BOX, V_CELL, V_H, V_TILE, V_W, setValley, valley, walkValley, type ValleyFile } from '../../src/shared/valley.ts';
+import type { StreetsFile } from '../../src/shared/city-types.ts';
+import { buffer, diff, type Field, lineLen, polySet, tidy, union, type Line, type Paths } from '../data/streets-geom.ts';
 import { baked } from '../lib/where.ts';
 import type { Edge } from './align.ts';
 import type { Span } from './heights.ts';
@@ -38,8 +39,8 @@ export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Sp
     for (let i = 1; i < e.elev!.length; i++) {
       const x0 = e.pts[i * 2 - 2]!, z0 = e.pts[i * 2 - 1]!, x1 = e.pts[i * 2]!, z1 = e.pts[i * 2 + 1]!, y0 = e.elev![i - 1]!, y1 = e.elev![i]!, dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), s0 = run; run += L; if (L < 1e-6) continue;
       const open = own.some(([a, b]) => s0 + L / 2 > a && s0 + L / 2 < b), deep = Math.max(Math.abs(y0), Math.abs(y1)); if (deep < 0.01 && L > 200) continue;
-      for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + R - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - R - WORLD.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + R - WORLD.minX) / V_CELL); k++) {
-        const x = WORLD.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half - wide(s0 + L * t)[-(x - x0) * dz + (z - z0) * dx > 0 ? 1 : 0]!, o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * t, open, x0 + dx * t, z0 + dz * t]);
+      for (let j = Math.max(0, Math.ceil((Math.min(z0, z1) - R - WORLD.minZ) / V_CELL)); j <= Math.min(V_H - 1, (Math.max(z0, z1) + R - WORLD.minZ) / V_CELL); j++) for (let k = Math.max(0, Math.ceil((Math.min(x0, x1) - R - V_BOX.minX) / V_CELL)); k <= Math.min(V_W - 1, (Math.max(x0, x1) + R - V_BOX.minX) / V_CELL); k++) {
+        const x = V_BOX.minX + k * V_CELL, z = WORLD.minZ + j * V_CELL, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (L * L))), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half - wide(s0 + L * t)[-(x - x0) * dz + (z - z0) * dx > 0 ? 1 : 0]!, o = j * V_W + k; if (d > R) continue; const b = best.get(o); if (b && b[0] <= d) continue; best.set(o, [d, y0 + (y1 - y0) * t, open, x0 + dx * t, z0 + dz * t]);
       }
     }
     for (const [o, [d, y, open, x, z]] of best) {
@@ -50,7 +51,7 @@ export function carve(low: readonly Edge[], spans: ReadonlyMap<Edge, readonly Sp
   }
   const tol = new Float32Array(n); for (let o = 0; o < n; o++) { h[o] = Math.min(cut[o]!, Math.max(fill[o]!, h[o]!)); tol[o] = near[o]! < 9 || Math.abs(h[o]!) < 0.8 ? FINE : ROUGH; }
   // apart from the river nothing is lower than the lake, or the lake would stand there
-  for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (h[o]! < LAKE_Y - 0.1) h[o] = Math.max(h[o]!, LAKE_Y + 0.3 - riseAt(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL)); }
+  for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (h[o]! < LAKE_Y - 0.1) h[o] = Math.max(h[o]!, LAKE_Y + 0.3 - riseAt(V_BOX.minX + i * V_CELL, WORLD.minZ + j * V_CELL)); }
   const held = terrace(h, near, tol, DITCH, FINE); console.log(`valley: the ground cut back to the floor of ${held} houses that stand on a slope`);
   bank(h, near, tol, ways, street, FINE); dig(h, near, tol, water, open); digPonds(h, near, tol, still); shelve(h, near, tol, FINE); return { h, tol };
 }
@@ -79,7 +80,7 @@ export function packed(h: Float32Array, tol: Float32Array): ArrayBuffer {
 export function hollow(h: Float32Array, least = 0.05): Paths {
   const PW = V_W + 2, PH = V_H + 2, pad = new Float32Array(PW * PH); for (let j = 0; j < V_H; j++) pad.set(h.subarray(j * V_W, (j + 1) * V_W), (j + 1) * PW + 1); // (one row more all around, level: so every outline closes, along the edge of the map if it has to)
   const f = (o: number): number => Math.abs(pad[o]!) - least, next = new Map<string, [string, number, number]>(), rings: Line[] = [];
-  const at = (a: number, b: number): [string, number, number] => { const [p, q] = a < b ? [a, b] : [b, a], u = f(p), t = Math.max(0.001, Math.min(0.999, u / (u - f(q)))), X = (o: number) => Math.max(WORLD.minX, Math.min(WORLD.maxX, WORLD.minX + ((o % PW) - 1) * V_CELL)), Z = (o: number) => Math.max(WORLD.minZ, Math.min(WORLD.maxZ, WORLD.minZ + (Math.floor(o / PW) - 1) * V_CELL)); return [`${p},${q}`, X(p) + (X(q) - X(p)) * t, Z(p) + (Z(q) - Z(p)) * t]; };
+  const at = (a: number, b: number): [string, number, number] => { const [p, q] = a < b ? [a, b] : [b, a], u = f(p), t = Math.max(0.001, Math.min(0.999, u / (u - f(q)))), X = (o: number) => Math.max(V_BOX.minX, Math.min(WORLD.maxX, V_BOX.minX + ((o % PW) - 1) * V_CELL)), Z = (o: number) => Math.max(WORLD.minZ, Math.min(WORLD.maxZ, WORLD.minZ + (Math.floor(o / PW) - 1) * V_CELL)); return [`${p},${q}`, X(p) + (X(q) - X(p)) * t, Z(p) + (Z(q) - Z(p)) * t]; };
   const tri = (a: number, b: number, c: number): void => { // (clockwise as seen from above: the hollow lies to one side of each piece)
     const n = (f(a) > 0 ? 1 : 0) + (f(b) > 0 ? 1 : 0) + (f(c) > 0 ? 1 : 0); if (n === 0 || n === 3) return; for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]] as const) { if (n === 1 && f(p) > 0) { const s = at(p, q), e = at(p, r); next.set(s[0], e); start.set(s[0], s); } if (n === 2 && f(p) <= 0) { const s = at(p, r), e = at(p, q); next.set(s[0], e); start.set(s[0], s); } }
   };
@@ -102,3 +103,5 @@ export async function lay(low: readonly Edge[], bridges: ReadonlyMap<Edge, reado
 export async function bridged(spans: Line[]): Promise<void> { const rise = (await Bun.file(baked('rise.json')).json()) as RiseFile & { valley: ValleyFile }; rise.valley.spans = spans; await Bun.write(baked('rise.json'), JSON.stringify(rise)); setValley(rise.valley); }
 /** Where the ground of the streets makes room for the valley, as `lay` has said it: read from what is baked. */
 export async function valleyMask(): Promise<Paths> { setValley(((await Bun.file(baked('rise.json')).json()) as RiseFile & { valley: ValleyFile }).valley); return hollow(valley!); }
+/** A road of the valley that comes up to a street is the ground itself for its last metres: nothing else lies there. */
+export const levelRoads = (s: Pick<StreetsFile, 'edges'>): Paths => union(...s.edges.flatMap((e) => (e.elev ?? []).flatMap((y, i, l) => (i && Math.min(Math.abs(y), Math.abs(l[i - 1]!)) < 0.6 ? [buffer([e.pts.slice(i * 2 - 2, i * 2 + 2)], e.width / 2, 'round')] : []))));

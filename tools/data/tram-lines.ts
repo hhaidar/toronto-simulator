@@ -25,18 +25,19 @@ const passed = (r: Route): Map<string, number> => { const m = new Map<string, nu
 const all = routes.map((r) => ({ r, by: passed(r) }));
 console.log(`\n${routes.length} lines`);
 for (const { r, by } of all) {
-  console.log(`  ${r.line.padEnd(5)}${r.signs.map((q) => q.to).join(', back ').padEnd(34)}${String(r.n).padStart(6)} m  ${String(r.stops.length).padStart(2)} stops  ${r.rimStart ? 'edge' : 'tunnel'} to ${r.rimEnd ? 'edge' : 'tunnel'}  ${r.weight < 0.5 ? 'rare  ' : ''}${[...by].filter(([, m]) => m > 60).sort((a, b) => b[1] - a[1]).map(([n, m]) => `${n} ${m}`).join(', ')}`);
+  console.log(`  ${r.line.padEnd(5)}${r.signs.map((q) => q.to).join(', back ').padEnd(34)}${String(r.n).padStart(6)} m  ${String(r.stops.length).padStart(2)} stops  ${r.ring ? `round, ${r.ring} m` : `${r.rimStart ? 'edge' : 'tunnel'} to ${r.rimEnd ? 'edge' : 'tunnel'}`}  ${r.weight < 0.5 ? 'rare  ' : ''}${[...by].filter(([, m]) => m > 60).sort((a, b) => b[1] - a[1]).map(([n, m]) => `${n} ${m}`).join(', ')}`);
   let off = 0, where = ''; for (let i = 0; i < r.n; i++) { const x = r.x[i]!, z = r.z[i]!; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) used.add(spot(x + a * 2, z + b * 2)); let d = 9; for (const q of rails.get(key(Math.floor(x / G), Math.floor(z / G))) ?? []) d = Math.min(d, away(q, x, z)); if (d > 0.6) { off++; where ||= at(x, z); } }
   if (off > 45) bad.push(`${r.line} leaves the rails for ${off} m, first at ${where}`);
 }
-const done = new Set<Route>(); // (on the joined map a line comes twice, once on either side of the gap)
 for (const v of SERVICES) {
-  const it = all.find(({ r }) => r.line === v.no && r.signs[0]!.to === v.to && r.weight >= 0.5 && !done.has(r) && r.x[0]! >= (v.from ?? -Infinity)); if (it) done.add(it.r); if (!it) { if (v.outside) console.log(`  ${v.no.padEnd(5)}${v.to}: outside this map`); else bad.push(`${v.no} to ${v.to} is missing`); continue; }
+  const it = all.find(({ r }) => r.line === v.no && r.signs[0]!.to === v.to && r.weight >= 0.5); if (!it) { if (v.outside) console.log(`  ${v.no.padEnd(5)}${v.to}: outside this map`); else bad.push(`${v.no} to ${v.to} is missing`); continue; }
   for (const [name] of v.legs) { const m = [...it.by].reduce((q, [n, w]) => (isStreet(n, name) ? q + w : q), 0); if (m < 90) bad.push(`${v.no} to ${v.to} hardly runs on ${name}: ${m} m`); }
 }
+/** Rails that lie there for detours only, for most of their length. */
+const SPARE = new Set(['Dufferin Street', 'Parliament Street']);
 const bare = new Map<string, number>(), sum = new Map<string, number>();
 for (const l of s.tram) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2]! - l[i]!, dz = l[i + 3]! - l[i + 1]!, L = Math.hypot(dx, dz); for (let u = 2; u < L; u += 5) { const x = l[i]! + (dx * u) / L, z = l[i + 1]! + (dz * u) / L, n = street(x, z, dx / L, dz / L) || 'no street'; sum.set(n, (sum.get(n) ?? 0) + 5); if (!used.has(spot(x, z))) bare.set(n, (bare.get(n) ?? 0) + 5); } }
 console.log(`\ntracks that no line uses: ${[...bare].filter(([, m]) => m > 150).sort((a, b) => b[1] - a[1]).map(([n, m]) => `${n} ${m} of ${sum.get(n)} m`).join(', ')}`);
-for (const [n, m] of bare) if (SERVICES.some((v) => !v.outside && v.legs.some(([q]) => isStreet(n, q) && q !== 'Dufferin Street')) && m > sum.get(n)! * 0.25 && m > 150) bad.push(`${m} of ${sum.get(n)} m of track on ${n} without a line`);
+for (const [n, m] of bare) if (SERVICES.some((v) => !v.outside && v.legs.some(([q]) => isStreet(n, q) && !SPARE.has(q))) && m > sum.get(n)! * 0.25 && m > 150) bad.push(`${m} of ${sum.get(n)} m of track on ${n} without a line`);
 console.log(bad.length ? `\nWRONG\n   ${bad.join('\n   ')}` : '\nevery line runs');
 process.exit(bad.length ? 1 : 0);

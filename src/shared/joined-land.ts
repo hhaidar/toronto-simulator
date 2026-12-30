@@ -14,7 +14,7 @@ const NORTH = SHEETS.city.minZ - 60, OVER = 100;
 const ease = (v: number): number => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
 
 export function joinLand(city: LandFile, valley: RiseFile): RiseFile {
-  const { dx, dz } = SHEETS.toronto.parts[1]!, own = joinSquares(city), X0 = SHEETS.city.minX - 160, Z0 = SHEETS.city.minZ - 160, cx = city.cols - 1, cz = city.rows - 1, VX = SHEETS.valley.minX + dx, VZ = SHEETS.valley.minZ + dz, [ox, oz] = PART ? [PART.dx, PART.dz] : [0, 0];
+  const { dx, dz } = SHEETS.toronto.parts[1]!, own = joinSquares(city), X0 = SHEETS.city.minX - 160, Z0 = SHEETS.city.minZ - 160, cx = city.cols - 1, cz = city.rows - 1, VX = SHEETS.east.minX + dx, VZ = SHEETS.east.minZ + dz, [ox, oz] = PART ? [PART.dx, PART.dz] : [0, 0];
   const cm = new Float32Array(LAND_COLS * LAND_ROWS), clamp = (v: number, most: number): number => Math.min(Math.max(v, 0), most);
   const west = (x: number, z: number): number => own[Math.round(clamp((z - Z0) / city.cell, cz)) * city.cols + Math.round(clamp((x - X0) / city.cell, cx))]!, east = (x: number, z: number): number => planeAt(valley.cm, valley.cols, valley.rows, clamp((x - VX) / valley.cell, valley.cols - 1), clamp((z - VZ) / valley.cell, valley.rows - 1)) / 100;
   /** The city's northern edge without its small ups and downs, which would go on as furrows for five kilometres. */
@@ -26,10 +26,10 @@ export function joinLand(city: LandFile, valley: RiseFile): RiseFile {
     }
     cm[o] = h * 100;
   }
-  return { cell: city.cell, cols: LAND_COLS, rows: LAND_ROWS, base: city.base, cm, ...(PART?.of === 'valley' ? { valley: valley.valley } : { level: city.level, fronts: city.fronts, ...(PART || !valley.valley ? {} : { valley: movedValley(valley.valley, dx, dz) }) }) };
+  return { cell: city.cell, cols: LAND_COLS, rows: LAND_ROWS, base: city.base, cm, ...(PART?.of === 'east' ? { valley: valley.valley } : { level: city.level, fronts: city.fronts, ...(PART || !valley.valley ? {} : { valley: movedValley(valley.valley, dx, dz) }) }) };
 }
 
 /** The heights of this map, or of the whole one around the part that a worker builds. `path`: the file of a map that has one of its own. */
 export async function fetchLand(path: string): Promise<RiseFile | LandFile | null> {
-  if (!WHOLE && !SHEET.parts) return fetchLines<RiseFile | LandFile>(path); const [a, b] = await Promise.all([fetchLines<LandFile>('/data/land.json', SHEETS.city.folder), fetchLines<RiseFile>('/data/rise.json', SHEETS.valley.folder)]); return joinLand(a, b);
+  if (!WHOLE && !SHEET.parts) return fetchLines<RiseFile | LandFile>(path); const [a, b] = await Promise.all([fetchLines<LandFile>('/data/land.json', SHEETS.toronto.parts[0]!.folder), fetchLines<RiseFile>('/data/rise.json', SHEETS.toronto.parts[1]!.folder)]); return joinLand(a, b);
 }

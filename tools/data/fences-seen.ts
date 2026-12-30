@@ -30,4 +30,8 @@ export const LOTS: readonly { osm: number; kind: 'chain' | 'chain-cloth' | 'fenc
 export const GARDENS: Readonly<Record<string, readonly ('iron' | 'picket' | 'brick')[]>> = {
   /** white pickets and a low railing before the old houses, photograph of 2007 */ 'Kensington Avenue': ['picket', 'iron'],
   /** Mackenzie House at number 82: black railing round its lawn, photograph of 2009 */ 'Bond Street': ['iron'],
+  /** Cabbagetown, whose guides all speak of the iron railings before its gardens */
+  'Metcalfe Street': ['iron'], 'Winchester Street': ['iron'], 'Sackville Street': ['iron'], 'Sumach Street': ['iron'], 'Amelia Street': ['iron'], 'Spruce Street': ['iron'],
+  'Aberdeen Avenue': ['iron'], 'Salisbury Avenue': ['iron'], 'Geneva Avenue': ['iron'], 'Wellesley Avenue': ['iron'], 'Laurier Avenue': ['iron'], 'Rawlings Avenue': ['iron'],
+  'Nasmith Avenue': ['iron'], 'Flagler Street': ['iron'], 'Gifford Street': ['iron'], 'Berkeley Street': ['iron'], 'Seaton Street': ['iron'],
 };

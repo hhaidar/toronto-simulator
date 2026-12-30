@@ -18,6 +18,7 @@ export interface Route {
   /** Share of forks at which it goes straight on; side branches run less often. */ weight: number;
   /** Stops: arc length of the front bumper, dwell happens there. */ stops: number[];
   /** Number of the service; '' for trains. */ line: string;
+  /** Metres once round, on a line without an end. It is given a little more than that: the last part lies on the first. */ ring?: number;
   /** What the display says from which metre on: whoever turns round in a loop has another destination afterwards. */ signs: { from: number; to: string }[];
 }
 
@@ -70,7 +71,7 @@ function mateSide(ix: TrackIndex, t: number, i: number, dir: number): number {
 /** Follow the tracks from the end of piece t0; at a fork take the straightest branch, or the `branch`-th at a forced one, or the one that leads where the `guide` wants to go. */
 function walk(ix: TrackIndex, t0: number, i0: number, dir0: number, branch: number, rim: (x: number, z: number) => boolean, right = true, guide?: Guide): { pts: number[]; forks: number } {
   let t = t0, i = i0, dir = dir0, forks = 0, ox = 0, oz = 0, fade = 1e9, x = ix.line[t]![i * 2]!, z = ix.line[t]![i * 2 + 1]!; const pts = [x, z];
-  for (let guard = 0; guard < 16000; guard++) {
+  for (let guard = 0, most = guide ? 26000 : 16000; guard < most; guard++) {
     const yaw = ix.yaw(t, i, dir), left = dir > 0 ? ix.len(t) - 1 - i : i;
     if (guard % 2 === 0 || left < 3) {
       const own = left < 55 && left >= 6 && deadEnd(ix, t, dir, rim) ? 1.1 : left >= 6 ? Math.abs(wrap(ix.yaw(t, i, dir, Math.min(LOOK, left)) - yaw)) : 9; let best: Hit | null = null, bd = own - 0.045; const turns: { h: Hit; w: number }[] = [];
@@ -131,6 +132,10 @@ function keepsRight(ix: TrackIndex, p: number[]): boolean {
   }
   return l > n * 0.3 && r <= Math.max(1, n * 0.05);
 }
+/** How far a line overlaps itself that goes round (m). */
+const LAP = 420;
+/** After how many metres somebody who walks along here is on the same track again, 0 if never. */
+function lap(p: number[]): number { for (let m = 1000; m + 60 < p.length / 2; m++) if (hypot(p[m * 2 + 120]! - p[120]!, p[m * 2 + 121]! - p[121]!) < 0.01 && hypot(p[m * 2 + 140]! - p[140]!, p[m * 2 + 141]! - p[141]!) < 0.01) return m; return 0; }
 /** Corners taken: places where the heading swings by more than 60° within 35 m. */
 function corners(p: number[]): number {
   let c = 0;
@@ -152,25 +157,27 @@ export function tramRoutes(s: StreetsFile): Route[] {
   /** Points of the lines laid so far and whose they are, in cells of 2 m. */
   const laid = new Map<number, number[]>(), cell = (x: number, z: number) => Math.floor(x / 2) * 65536 + Math.floor(z / 2);
   const known = (x: number, z: number): number => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const c = laid.get(cell(x + a * 2, z + b * 2)); if (c) for (let k = 0; k < c.length; k += 3) if (hypot(c[k]! - x, c[k + 1]! - z) < 1) return c[k + 2]!; } return -1; };
-  const lay = (p: number[], line: string, signs: Route['signs'], weight: (fresh: number) => number): void => {
+  const lay = (p: number[], line: string, signs: Route['signs'], weight: (fresh: number) => number, ring = 0): void => {
     // stops stand to the right of the track they serve
     const n = p.length / 2, stops: number[] = []; let fresh = 0;
     for (const h of halts) { let b = 0, d = 81; for (let k = 0; k < n; k++) { const q = (p[k * 2]! - h.x) ** 2 + (p[k * 2 + 1]! - h.z) ** 2; if (q < d) { d = q; b = k; } } if (d > 80 || b < 2 || b > n - 3) continue; const dx = p[b * 2 + 2]! - p[b * 2 - 2]!, dz = p[b * 2 + 3]! - p[b * 2 - 1]!, o = (-(h.x - p[b * 2]!) * dz + (h.z - p[b * 2 + 1]!) * dx) / (hypot(dx, dz) || 1); if (o < 1 || o > 8.8) continue; stops.push(b); if (known(p[b * 2]!, p[b * 2 + 1]!) < 0) fresh++; }
     stops.sort((q, w) => q - w);
-    const q = relax(p, 3), r: Route = { x: new Float32Array(n), z: new Float32Array(n), n, rimStart: rim(p[0]!, p[1]!), rimEnd: rim(p[n * 2 - 2]!, p[n * 2 - 1]!), weight: weight(fresh), stops, line, signs };
+    const q = relax(p, 3), r: Route = { x: new Float32Array(n), z: new Float32Array(n), n, rimStart: ring > 0 || rim(p[0]!, p[1]!), rimEnd: ring > 0 || rim(p[n * 2 - 2]!, p[n * 2 - 1]!), weight: weight(fresh), stops, line, signs, ...(ring ? { ring } : {}) };
     for (let k = 0; k < n; k++) { r.x[k] = q[k * 2]!; r.z[k] = q[k * 2 + 1]!; const c = cell(q[k * 2]!, q[k * 2 + 1]!), l = laid.get(c); if (l) l.push(q[k * 2]!, q[k * 2 + 1]!, out.length); else laid.set(c, [q[k * 2]!, q[k * 2 + 1]!, out.length]); }
     out.push(r);
   };
-  // 1. the lines of the plan, from the edge of the map or the tunnel to the edge or the tunnel
+  // 1. the lines of the plan, from the edge of the map or the tunnel to the edge or the tunnel; those that go round, from wherever a piece of track begins
   for (const v of SERVICES) {
-    if (!new Guide(s, v.legs).known) continue; const west = v.from ?? -Infinity; let best: number[] | null = null, signs: Route['signs'] = [];
+    if (!new Guide(s, v.legs).known) continue; let best: number[] | null = null, signs: Route['signs'] = [], ring = 0;
     ix.line.forEach((l, t) => { for (const dir of [1, -1]) {
-      const i = dir > 0 ? 0 : l.length / 2 - 1, x = l[i * 2]!, z = l[i * 2 + 1]!; if (x < west || (!rim(x, z) && !(portal(x, z) && deadEnd(ix, t, -dir, rim)))) continue;
+      const i = dir > 0 ? 0 : l.length / 2 - 1, x = l[i * 2]!, z = l[i * 2 + 1]!; if (v.ring ? ring > 0 : !rim(x, z) && !(portal(x, z) && deadEnd(ix, t, -dir, rim))) continue;
       const g = new Guide(s, v.legs, v.loop); if (![0, 6, 12].some((d) => { const j = i + dir * Math.min(d, ix.len(t) - 1); return g.on(0, l[j * 2]!, l[j * 2 + 1]!, ix.yaw(t, j, dir)); })) continue;
-      const p = walk(ix, t, i, dir, 0, rim, true, g).pts, n = p.length; if (g.next || n < 640 || (best && best.length >= n) || !(rim(p[n - 2]!, p[n - 1]!) || portal(p[n - 2]!, p[n - 1]!)) || !keepsRight(ix, p)) continue;
+      const all = walk(ix, t, i, dir, 0, rim, true, g).pts, round = v.ring ? lap(all) : 0, p = round ? all.slice(0, (round + LAP) * 2) : all, n = p.length;
+      if (v.ring) { if (g.next || !round || n < (round + LAP) * 2 || !keepsRight(ix, p)) continue; best = p; ring = round; const at = (k: number): number => Math.round((g.to[k]! + g.from[k + 1]!) / 2); signs = [{ from: 0, to: v.to }, { from: at(v.turn!), to: v.back! }, { from: at(v.ring), to: v.to }]; continue; }
+      if (g.next || n < 640 || (best && best.length >= n) || !(rim(p[n - 2]!, p[n - 1]!) || portal(p[n - 2]!, p[n - 1]!)) || !keepsRight(ix, p)) continue;
       best = p; signs = [{ from: 0, to: v.to }]; if (v.back !== undefined) signs.push({ from: Math.round((g.to[v.turn!]! + g.from[v.turn! + 1]!) / 2), to: v.back });
     } });
-    if (best) lay(best, v.no, signs, () => v.share);
+    if (best) lay(best, v.no, signs, () => v.share, ring);
   }
   // 2. starts of the others: every end that does not run into another piece; from an end in the open the line is followed back as well
   const found: { p: number[]; forced: number; turns: number }[] = [];

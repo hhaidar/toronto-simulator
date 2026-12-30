@@ -11,7 +11,7 @@ export interface ReadyPart { /** as in `folderOf` */ name: string; /** of all th
 /** Everything that the result depends on: the program with all that it imports, and the files of the map. */
 async function inputs(): Promise<string> {
   const h = new Bun.CryptoHasher('sha256'), r = await Bun.build({ entrypoints: [TOOL, WAYS, SIGNS, PLANTS, FLEET, STREETS, RAYS], target: 'bun', loader: { '.wgsl': 'text' }, external: ['sharp'] }); if (!r.success) throw new Error(r.logs.map(String).join('\n')); for (const o of r.outputs) h.update(await o.text());
-  for (const f of ['', 'city', 'valley', 'toronto'].flatMap((d) => (d ? all(join(ROOT, 'public/data', d)) : readdirSync(join(ROOT, 'public/data')).sort().map((f) => join(ROOT, 'public/data', f)).filter((f) => statSync(f).isFile())))) { h.update(relative(ROOT, f)); h.update(readFileSync(f)); } for (const f of readdirSync(join(ROOT, 'public/textures')).filter((q) => /^signs/.test(q)).sort()) { h.update(f); h.update(readFileSync(join(ROOT, 'public/textures', f))); } return h.digest('hex').slice(0, 16);
+  for (const f of ['', 'city', 'toronto'].flatMap((d) => (d ? all(join(ROOT, 'public/data', d)) : readdirSync(join(ROOT, 'public/data')).sort().map((f) => join(ROOT, 'public/data', f)).filter((f) => statSync(f).isFile())))) { h.update(relative(ROOT, f)); h.update(readFileSync(f)); } for (const f of readdirSync(join(ROOT, 'public/textures')).filter((q) => /^signs/.test(q)).sort()) { h.update(f); h.update(readFileSync(join(ROOT, 'public/textures', f))); } return h.digest('hex').slice(0, 16);
 }
 export async function readyParts(): Promise<ReadyPart[]> {
   const key = await inputs(), make = async (of: string, tool = TOOL, ...arg: string[]): Promise<ReadyPart> => {

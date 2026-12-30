@@ -10,7 +10,8 @@
 import { WORLD } from '../../src/shared/geo-ref.ts';
 import { LAND } from '../../src/shared/land-box.ts';
 import { LAND_CELL, LAND_COLS, LAND_ROWS, type RiseFile } from '../../src/shared/rise.ts';
-import { LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
+import { behindSeam, EAST_X, SHEETS } from '../../src/shared/sheets.ts';
+import { V_BOX, LOW_FREE, V_CELL, V_H, V_W } from '../../src/shared/valley.ts';
 import { loadOsm, wayLine } from '../data/streets-osm.ts';
 import { baked } from '../lib/where.ts';
 import { groundAt } from './ground.ts';
@@ -65,21 +66,22 @@ const file: RiseFile = { cell: LAND_CELL, cols: LAND_COLS, rows: LAND_ROWS, base
 const { riseAt, setLand } = await import('../../src/shared/rise.ts'); setLand(file);
 
 // ---- the valley: what lies lower than the table, joined to something large; it begins at nothing along its rim, and ends so at the edge of the sheet
-const EDGE = 0.7, raw = new Float32Array(V_W * V_H); for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const x = WORLD.minX + i * V_CELL, z = WORLD.minZ + j * V_CELL, h = groundAt(x, z); raw[j * V_W + i] = Number.isNaN(h) ? 0 : h - SHORE - riseAt(x, z); }
+const EDGE = 0.7, raw = new Float32Array(V_W * V_H); for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const x = V_BOX.minX + i * V_CELL, z = WORLD.minZ + j * V_CELL, h = groundAt(x, z); raw[j * V_W + i] = Number.isNaN(h) ? 0 : h - SHORE - riseAt(x, z); }
 const V = new Float32Array(raw.length); { const n = raw.slice(); for (let j = 1; j < V_H - 1; j++) for (let i = 1; i < V_W - 1; i++) { let s = 0; const o = j * V_W + i; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += raw[o + b * V_W + a]! * (a && b ? 1 : a || b ? 2 : 4); n[o] = s / 16; } for (let o = 0; o < V.length; o++) V[o] = Math.min(0, n[o]! + EDGE * Math.max(0, Math.min(1, 1 + (n[o]! + EDGE) / 4))); }
 { // how far it is to the next street, and from there on down no steeper than the steepest slopes of the real one
-  const D = new Float32Array(V.length).fill(1e6); for (const [x, z] of streets) { const i = Math.round((x - WORLD.minX) / V_CELL), j = Math.round((z - WORLD.minZ) / V_CELL); if (i >= 0 && j >= 0 && i < V_W && j < V_H) D[j * V_W + i] = 0; }
+  const D = new Float32Array(V.length).fill(1e6); for (const [x, z] of streets) { const i = Math.round((x - V_BOX.minX) / V_CELL), j = Math.round((z - WORLD.minZ) / V_CELL); if (i >= 0 && j >= 0 && i < V_W && j < V_H) D[j * V_W + i] = 0; }
+  { const { dx, dz } = SHEETS.toronto.parts[1]!; for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W && V_BOX.minX + i * V_CELL + dx <= EAST_X; i++) if (!behindSeam(V_BOX.minX + i * V_CELL + dx, WORLD.minZ + j * V_CELL + dz)) D[j * V_W + i] = 0; } // (where the joined map goes on into downtown everything lies level, as beside a street)
   const by = (o: number, q: number, d: number): void => { if (D[q]! + d < D[o]!) D[o] = D[q]! + d; }, S = V_CELL, Q = V_CELL * Math.SQRT2;
   for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) { const o = j * V_W + i; if (i) by(o, o - 1, S); if (j) { by(o, o - V_W, S); if (i) by(o, o - V_W - 1, Q); if (i < V_W - 1) by(o, o - V_W + 1, Q); } } for (let j = V_H - 1; j >= 0; j--) for (let i = V_W - 1; i >= 0; i--) { const o = j * V_W + i; if (i < V_W - 1) by(o, o + 1, S); if (j < V_H - 1) { by(o, o + V_W, S); if (i < V_W - 1) by(o, o + V_W + 1, Q); if (i) by(o, o + V_W - 1, Q); } }
   for (let o = 0; o < V.length; o++) V[o] = Math.min(0, Math.max(V[o]!, -Math.max(0, D[o]! - 13) * 0.95));
 }
 const seen = new Uint8Array(V.length); let kept = 0, dropped = 0;
 for (let s = 0; s < V.length; s++) { if (seen[s] || !V[s]) continue; const all = [s]; seen[s] = 1; let deep = 0; for (let k = 0; k < all.length; k++) { const o = all[k]!, i = o % V_W; deep = Math.min(deep, V[o]!); for (const q of [i ? o - 1 : -1, i < V_W - 1 ? o + 1 : -1, o - V_W, o + V_W]) if (q >= 0 && q < V.length && V[q] && !seen[q]) { seen[q] = 1; all.push(q); } } if (all.length * V_CELL * V_CELL < 12000 || deep > -3.5) { for (const o of all) V[o] = 0; dropped++; } else kept++; }
-for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) V[j * V_W + i]! *= LOW_FREE(WORLD.minX + i * V_CELL, WORLD.minZ + j * V_CELL);
+for (let j = 0; j < V_H; j++) for (let i = 0; i < V_W; i++) V[j * V_W + i]! *= LOW_FREE(V_BOX.minX + i * V_CELL, WORLD.minZ + j * V_CELL);
 await Bun.write(RELIEF, V);
 
 let area = 0, deep = 0; for (const v of V) if (v) { area += (V_CELL * V_CELL) / 1e6; deep = Math.min(deep, v); } const off = streets.filter(([x, z]) => x > WORLD.minX && x < WORLD.maxX && z > WORLD.minZ && z < WORLD.maxZ).map(([x, z]) => Math.abs(groundAt(x, z) - SHORE - riseAt(x, z))).sort((a, b) => a - b);
 let steep = 0; for (let j = 0; j < LAND_ROWS; j++) for (let i = 1; i < LAND_COLS; i++) steep = Math.max(steep, Math.abs(lift[j * LAND_COLS + i]! - lift[j * LAND_COLS + i - 1]!) / LAND_CELL);
 console.log(`table land 0 to ${Math.max(...lift).toFixed(1)} m over ${SHORE} m, steepest ${(steep * 100).toFixed(1)} %; streets off it by ${off[off.length >> 1]!.toFixed(2)} m (half of them), ${off[Math.floor(off.length * 0.9)]!.toFixed(2)} m (nine of ten)`);
 console.log(`valley: ${area.toFixed(2)} km² in ${kept} pieces, ${dropped} small ones left out, down to ${deep.toFixed(1)} m`);
-if (process.argv.includes('--show')) for (let z = WORLD.minZ; z <= WORLD.maxZ; z += 320) { let s = String(z).padStart(6); for (let x = WORLD.minX; x <= WORLD.maxX; x += 320) s += `${riseAt(x, z).toFixed(0)}`.padStart(5) + `${V[Math.round((z - WORLD.minZ) / V_CELL) * V_W + Math.round((x - WORLD.minX) / V_CELL)]!.toFixed(0)}`.padStart(4); console.log(s); }
+if (process.argv.includes('--show')) for (let z = WORLD.minZ; z <= WORLD.maxZ; z += 320) { let s = String(z).padStart(6); for (let x = V_BOX.minX; x <= WORLD.maxX; x += 320) s += `${riseAt(x, z).toFixed(0)}`.padStart(5) + `${V[Math.round((z - WORLD.minZ) / V_CELL) * V_W + Math.round((x - V_BOX.minX) / V_CELL)]!.toFixed(0)}`.padStart(4); console.log(s); }

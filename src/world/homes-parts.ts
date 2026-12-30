@@ -7,6 +7,7 @@ import { defineMaterial } from '../core/materials.ts';
 import { Kit, type Lod } from '../models/props/kit.ts';
 import { text } from '../models/props/lettering.ts';
 import { PART, RISE, TREAD, type HomesFile } from './homes-types.ts';
+import { SUBURB, type Part } from './suburb-parts.ts';
 
 type Row = [kind: number, x: number, y: number, z: number, yaw: number, a?: number, b?: number, c?: number, tint?: number];
 /** What stands in a tile. */ export interface Plot { x: number; z: number; list: Row[] }
@@ -24,7 +25,6 @@ const bands = (c: number): [number, number, number] => [c & 255, (c >> 8) & 255,
 /** Things that come in a few colours have a material for each. */
 const painted = (kind: string, c: number, rough: number, tex?: 'concrete'): number => defineMaterial(`yard.${kind}.${c}`, { color: bands(c).map((v) => v / 255) as [number, number, number], rough, ...(tex ? { tex } : { coat: rough < 0.5 ? 0.4 : 0 }) });
 
-type Part = (k: Kit, a: number, b: number, c: number, tint: number, seed: number) => void;
 const slabs = (k: Kit, len: number, wide: number, tint: number): void => { k.mat(painted('slab', tint, 0.9, 'concrete')); if (!k.near) { k.box(0, 0.011, -len / 2, wide, 0.026, len, 0, 'y'); return; } const n = Math.max(1, Math.round(len / 1.25)), l = len / n; for (let i = 0; i < n; i++) k.box(0, 0.011, -(i + 0.5) * l, wide, 0.026, l - 0.012, 0.007, 'y'); };
 const paved = (k: Kit, len: number, wide: number): void => { k.mat(D.paver).box(0, 0.011, -len / 2, wide - 0.2, 0.026, len, 0, 'yxX'); k.mat(D.border); for (const s of [-1, 1]) k.box(s * (wide / 2 - 0.05), 0.013, -len / 2, 0.1, 0.032, len, k.near ? 0.005 : 0, 'y'); };
 /** Broken stone: rows of one or two pieces, no two alike. */
@@ -35,6 +35,7 @@ const flags = (k: Kit, len: number, wide: number, tint: number, seed: number): v
 };
 
 const BUILD: Record<number, Part> = {
+  ...SUBURB,
   [PART.Path]: (k, a, b, c, tint, seed) => { if (c === 1) paved(k, a, b); else if (c === 2) flags(k, a, b, tint, seed); else slabs(k, a, b, tint); },
   [PART.Wall]: (k, a, h, piers, tint) => {
     k.mat(brick(tint)).slab(0, 0, h - 0.07, 0, a, 0.2, 0, 'yY').mat(D.coping); const n = k.near ? Math.max(1, Math.round(a / 0.9)) : 1; for (let i = 0; i < n; i++) k.slab(((i + 0.5) / n - 0.5) * a, h - 0.07, h, 0, a / n - (n > 1 ? 0.008 : 0), 0.27, 0.012, 'y');
@@ -69,7 +70,7 @@ export function plotsOf(h: HomesFile): Plot[] {
   } return [...tiles.values()];
 }
 /** How far a tile reaches around its middle, from which height to which: enough for all that is in it. */
-export function boundsOf({ x: X, z: Z, list }: Plot): [r: number, lo: number, hi: number] { let r = 0, lo = Infinity, hi = -Infinity; for (const [, x, y, z, , a = 0, b = 0] of list) { r = Math.max(r, Math.hypot(x - X, z - Z) + Math.min(60, a) + 1.2); lo = Math.min(lo, y - 0.4); hi = Math.max(hi, y + Math.min(4, b) + 1.8); } return [r, lo, hi]; }
+export function boundsOf({ x: X, z: Z, list }: Plot): [r: number, lo: number, hi: number] { let r = 0, lo = Infinity, hi = -Infinity; for (const [kind, x, y, z, , a = 0, b = 0] of list) { r = Math.max(r, Math.hypot(x - X, z - Z) + Math.min(60, a) + 1.2); lo = Math.min(lo, y - 0.4); hi = Math.max(hi, y + (SUBURB[kind] ? 4 : Math.min(4, b) + 1.8)); } return [r, lo, hi]; }
 /** Puts a tile together the way it looks from near by (0), from across the street or from the next corner. */
 export function grow({ x: X, z: Z, list }: Plot, lod: Lod): Geo {
   const k = new Kit(lod); for (const [kind, x, y, z, yaw, a = 0, b = 0, c = 0, tint = 0] of list) { const s = Math.sin(x * 12.9 + z * 78.2) * 43758.5, seed = s - Math.floor(s); k.move(x - X, y, z - Z, (q) => BUILD[kind]!(q, a, b, c, tint, seed), yaw); } return k.g;

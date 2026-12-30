@@ -5,7 +5,7 @@
  */
 import type { BuildingsFile, RoadClass, RoadEdge, ShopKind, StreetsFile } from '../shared/city-types.ts';
 import { WORLD } from '../shared/geo-ref.ts';
-import { DOWNTOWN, EAST_X, SHEET, SHEETS } from '../shared/sheets.ts';
+import { behindSeam, DOWNTOWN, SHEET, SHEETS } from '../shared/sheets.ts';
 import { aloft, type Place, type Stand } from './api.ts';
 import { shortStreet } from './format.ts';
 import type { Named } from './citymap.ts';
@@ -63,7 +63,7 @@ const TALL: Record<string, number> = { traffic_post: 0.12, street_sign_pole: 0.1
 /** Cells of the skyline, metres. */
 const C = 4;
 /** The parts of the joined map, each with its own towers: 0 downtown, 1 the north, 2 the east. Any other map is one part. */
-const part = (x: number, z: number): 0 | 1 | 2 => (!DOWNTOWN ? 0 : SHEET.parts && x > EAST_X ? 2 : z < SHEETS.downtown.minZ ? 1 : 0);
+const part = (x: number, z: number): 0 | 1 | 2 => (!DOWNTOWN ? 0 : SHEET.parts && behindSeam(x, z) ? 2 : z < SHEETS.downtown.minZ ? 1 : 0);
 export class Gazetteer {
   readonly entries: Entry[] = []; /** All words said about each of the places. */ private told: string[][] = [];
   private readonly houses: House[] = []; private readonly corners: Corner[] = []; private readonly shops: Shop[] = [];

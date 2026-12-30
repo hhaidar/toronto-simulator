@@ -3,10 +3,13 @@
  *   bun tools/data/parking.ts        after streets.ts and buildings.ts
  */
 import { baked } from '../lib/where.ts';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BuildingsFile, MarkingRec, StreetsFile, Poly } from '../../src/shared/city-types.ts';
 import type { ParkingFile } from '../../src/shared/parking-types.ts';
 import { CURB_H, WORLD } from '../../src/shared/geo-ref.ts';
+import { VALLEY } from '../../src/shared/valley.ts';
+import { SUBURBS } from '../valley/suburb-file.ts';
 import { readOsm } from './harbour-osm.ts';
 
 const ROOT = join(import.meta.dir, '../..'), load = async <T>(n: string): Promise<T> => (await Bun.file(baked(n)).json()) as T;
@@ -42,10 +45,13 @@ const blot = (x: number, z: number, a: number, len: number, w: number): void => 
 // ---- surface lots ----
 const SW = 2.6, SL = 5.6, AISLE = 6, MOD = SL * 2 + AISLE;
 const lots = osm.ways.filter((w) => w.closed && w.tags.amenity === 'parking' && !w.tags.building && !/underground|multi-storey|street_side|lane|on_kerb|rooftop/.test(w.tags.parking ?? ''));
+/** Lots before the plazas of the suburbs that the map does not have (tools/valley/suburbs.ts): only where it has none. */
+const known = lots.map((w) => w.pts), added = new Set<object>(), plazas = SUBURBS;
+if (VALLEY && existsSync(plazas)) for (const ring of (JSON.parse(readFileSync(plazas, 'utf8')) as { lots?: number[][] }).lots ?? []) { const w = { ...lots[0]!, id: 0, pts: [...ring, ring[0]!, ring[1]!], tags: { amenity: 'parking', access: 'customers' } }; lots.push(w as never); added.add(w); }
 let n = 0;
 for (const w of lots) {
   const ring = w.pts.slice(0, -2), priv = /private|customers/.test(w.tags.access ?? '');
-  const open = (x: number, z: number): boolean => inRing(ring, x, z) && (asphalt(x, z) || walk(x, z)) && !road(x, z) && !house(x, z) && !grass(x, z);
+  const more = added.has(w), open = (x: number, z: number): boolean => inRing(ring, x, z) && (asphalt(x, z) || (!more && walk(x, z))) && !road(x, z) && !house(x, z) && !grass(x, z) && !(more && (known.some((r) => inRing(r, x, z)) || out.stalls.some((q) => Math.abs(q[0] - x) < 4 && Math.abs(q[1] - z) < 4)));
   let best: { s: [number, number, number, number, number][]; u: [number, number] } | null = null;
   const sides: [number, number][] = []; for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length, dx = ring[j]! - ring[i]!, dz = ring[j + 1]! - ring[i + 1]!; if (Math.hypot(dx, dz) > 8) sides.push([Math.hypot(dx, dz), Math.round((((Math.atan2(dz, dx) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) * 60) / 60]); }
   const angles = [...new Set(sides.sort((a, b) => b[0] - a[0]).map((q) => q[1]))].slice(0, 3);
