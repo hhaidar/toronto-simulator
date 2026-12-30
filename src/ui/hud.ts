@@ -16,6 +16,7 @@ import { framed } from '../shared/behind.ts';
 import { aside } from '../shared/breathe.ts';
 import { WORLD } from '../shared/geo-ref.ts';
 import { Season, type WeatherKind } from '../shared/env.ts';
+import { lightened } from '../shared/lighter.ts';
 import type { HudState, Place, SimApi, Stand } from './api.ts';
 import { openArea } from './areas.ts';
 import { Atlas } from './atlas.ts';
@@ -301,6 +302,7 @@ class Interface implements Hud {
     if (this.inside) return; if (this.over !== 'none') this.go('none');
     this.inside = this.resized = true; this.enteredAt = this.freeSince = performance.now(); // (what fingers use has a size from now on)
     this.fIn.set(true); this.bar.inert = false; this.atlas.leave(); this.wake(this.enteredAt, LINGER + 2500); this.walks(this.api.state);
+    if (lightened()) this.say('The graphics chip had stopped, so this is the lighter map of this part of the city', this.enteredAt, 9000);
     this.api.stage.begin(); if (!already) this.api.enter(); if (this.fTouch.value && fullAtOnce()) full.set(true);
     (document.activeElement as HTMLElement | null)?.blur(); for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', '#0b0f14');
   }

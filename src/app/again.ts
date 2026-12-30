@@ -2,10 +2,14 @@
  * The graphics chip can go away under a page: a new driver, too many other pages. The city does not keep itself a second time in memory (`letGo` in render/gpu.ts),
  * so the page starts anew and puts its visitor back where they were, at the same hour and under the same sky. If that happens again within a quarter of an hour, it stays down and says so: after the third
  * such fault within a few minutes Chrome switches its graphics off, for every page and until it is started again, and that third one must not come from a page that nobody has asked to start.
+ * The whole city in one piece asks the most of a chip. Where it has stopped one, the page comes back with the smaller map of that part of it, the one that phones get (`lighter`).
  */
 import type { Mood, SeasonId, WeatherKind } from '../shared/env.ts';
 import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
 import { page } from '../shared/behind.ts';
+import { onOther } from '../shared/geo-ref.ts';
+import { noteLighter } from '../shared/lighter.ts';
+import { behindSeam, EAST, SHEETS, sheetWith, type Sheet } from '../shared/sheets.ts';
 import { addressOf } from '../ui/areas.ts';
 import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
@@ -59,12 +63,24 @@ export function goOver(sim: Simulation, area: string, spot?: Seat, place = '', p
   const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true, pace }, left: true, url }); page().location.assign(url);
 }
 
+/** Metres from the edge of a smaller map: nearer than that nobody is put down there. */ const RIM = 60;
+/** The smaller map that has this place, and where it is on it; downtown where none of them has it. Null: this page does not show the whole city. */
+export function lighter(spot?: Seat): { id: string; spot?: Seat } | null {
+  if (!EAST) return null; if (!spot) return { id: sheetWith(new URLSearchParams(location.search).get('place') ?? '')?.id ?? SHEETS.downtown.id };
+  for (const s of (behindSeam(spot.x, spot.z) ? [SHEETS.valley] : [SHEETS.downtown, SHEETS.queenspark]) as Sheet[]) {
+    const [x, z] = onOther(spot.x, spot.z, s); if (x < s.minX + RIM || x > s.maxX - RIM || z < s.minZ + RIM || z > s.maxZ - RIM) continue;
+    return { id: s.id, spot: { ...spot, x, z, .../* whoever was in a subway station there comes up to the street */ (s.id === SHEETS.downtown.id ? {} : { deck: undefined, level: undefined }) } };
+  }
+  return { id: SHEETS.downtown.id, spot: PLACES[0]! };
+}
+
 /** Starts the page anew; false where that does not help. Whoever reloads it by hand then still comes back to where they were. */
 export function startAnew(sim: Simulation): boolean {
-  const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN), once = at.length < TRIES;
-  const kept = keep({ at: [...at, now], /* before anybody stands anywhere, the address still says where to go */ visit: sim.player ? seen(sim) : undefined, url: once ? undefined : location.href });
+  const now = Date.now(), at = (read()?.at ?? []).filter((t) => now - t < SPAN), once = at.length < TRIES, /* before anybody stands anywhere, the address still says where to go */ visit = sim.player ? seen(sim) : undefined, less = once ? lighter(visit?.spot) : null;
+  const url = less ? addressOf(less.id, visit ? '' : new URLSearchParams(location.search).get('place') ?? '') : undefined; if (visit && less) visit.spot = less.spot;
+  const kept = keep({ at: [...at, now], visit, url: once ? url : location.href });
   if (!once || !kept) return false; // (without a count it might never stop)
-  page().location.reload(); return true;
+  if (url) { noteLighter(); page().location.assign(url); } else page().location.reload(); return true;
 }
 
 /**
