@@ -104,3 +104,13 @@ export const quay_bench: PropSpec = {
     k.mat(P.red); for (const x of [-0.98, 0.98]) k.prism('x', rib, x - 0.035, x + 0.035, { bevel: k.near ? 0.006 : 0, crease: 50 });
   },
 };
+
+/** A seat cut out of one block of pale stone, for two, with no back to lean on: it lies on a dark plinth that is set back, and a groove runs round it below the edge. */
+export const stone_bench: PropSpec = {
+  lodDist: [14, 45], maxDist: 220, solid: 0.6,
+  build(k) {
+    const W = 1.86, D = 0.52, b = 0.014; k.mat(P.concreteDark).slab(0, 0, 0.07, 0, W - 0.16, D - 0.14, 0, 'yY');
+    if (!k.near) { k.mat(P.stone).slab(0, 0.06, 0.445, 0, W, D, 0); return; }
+    k.mat(P.stone).slab(0, 0.06, 0.352, 0, W, D, b).slab(0, 0.36, 0.445, 0, W, D, b).mat(P.concreteDark).slab(0, 0.345, 0.367, 0, W - 0.02, D - 0.02, 0, 'yY');
+  },
+};

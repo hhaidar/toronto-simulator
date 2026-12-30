@@ -24,5 +24,7 @@ export const PROP_IDS = [
   'bin_steel', 'bin_pedal', 'bin_park',
   // the long bench of Queens Quay West: `bench` in the data with a look of 1
   'quay_bench',
+  // a block of stone without a back: `bench` with a look of 2
+  'stone_bench',
 ] as const;
 export type PropId = (typeof PROP_IDS)[number];

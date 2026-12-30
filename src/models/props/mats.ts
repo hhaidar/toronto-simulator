@@ -72,5 +72,5 @@ export const P = {
   hazard: lit('hazard', [0.75, 0.3, 0.04], [1, 0.36, 0.02], 9, Emit.Night),
   // shared basics
   black: M.paintBlack, white: M.paintWhite, chrome: M.chrome, steel: M.steel, galv: M.galvanised, dark: M.steelDark, rubber: M.rubber, plastic: M.plasticBlack,
-  glass: M.glass, concrete: M.concrete, concreteDark: M.concreteDark, granite: M.granite, soil: M.soil, beacon: M.beacon,
+  glass: M.glass, concrete: M.concrete, concreteDark: M.concreteDark, stone: M.limestone, granite: M.granite, soil: M.soil, beacon: M.beacon,
 };

@@ -29,7 +29,7 @@ export interface Storey {
 
 /** What carries somebody and can be reached with a jump. Posts are only in the way, and so is whatever has a roof over one's head. */
 const CLIMBABLE = new Set([
-  'bench', 'planter', 'news_box', 'mailbox', 'utility_box', 'barrier', 'hotdog_cart', 'food_truck', 'patio_set', 'picnic_table', 'muskoka_chair', 'bollard_dock', 'bike_share', 'bike_ebike', 'bike_dock',
+  'bench', 'stone_bench', 'planter', 'news_box', 'mailbox', 'utility_box', 'barrier', 'hotdog_cart', 'food_truck', 'patio_set', 'picnic_table', 'muskoka_chair', 'bollard_dock', 'bike_share', 'bike_ebike', 'bike_dock',
   'dumpster', 'produce_boxes', 'fruit_stand', 'milk_crates', 'pallets', 'patio_box', 'cardboard', 'busker_spot', 'elephants', 'dreaming_head', 'two_forms', 'cow_a', 'cow_b', 'cow_c', 'dog_fountain', 'mk_minsk', 'mk_kiever',
 ]);
 export const climbable = (id: string): boolean => CLIMBABLE.has(id);

@@ -22,7 +22,7 @@ export { HOARDING_LENGTH, SCAFFOLD_BAY } from './construction.ts';
 
 const specs: Record<PropId, PropSpec> = {
   lamp_cobra: street.lamp_cobra, lamp_globe: street.lamp_globe, park_lamp: street.park_lamp, signal_mast: street.signal_mast, signal_short: street.signal_short, signal_pole: street.signal_pole, signal_ped: street.signal_ped, street_sign_pole: street.street_sign_pole, traffic_post: street.traffic_post, stop_pole: street.stop_pole,
-  hydrant: furn.hydrant, bin: bins.bin, bin_steel: bins.bin_steel, bin_pedal: bins.bin_pedal, bin_park: bins.bin_park, bench: furn.bench, quay_bench: lake.quay_bench, bike_ring: furn.bike_ring, bike_parked: furn.bike_parked, news_box: furn.news_box, mailbox: furn.mailbox, parking_meter: furn.parking_meter,
+  hydrant: furn.hydrant, bin: bins.bin, bin_steel: bins.bin_steel, bin_pedal: bins.bin_pedal, bin_park: bins.bin_park, bench: furn.bench, quay_bench: lake.quay_bench, stone_bench: lake.stone_bench, bike_ring: furn.bike_ring, bike_parked: furn.bike_parked, news_box: furn.news_box, mailbox: furn.mailbox, parking_meter: furn.parking_meter,
   utility_box: furn.utility_box, manhole: furn.manhole, bollard: furn.bollard, planter: tubs.planter, info_kiosk: furn.info_kiosk, flagpole: furn.flagpole,
   transit_shelter: transit.transit_shelter, subway_entrance: transit.subway_entrance, subway_pole: transit.subway_pole,
   hotdog_cart, food_truck: FOOD_TRUCKS.truck_poutine, ...FOOD_TRUCKS, patio_set: vend.patio_set, patio_umbrella: vend.patio_umbrella, sandwich_board: vend.sandwich_board,

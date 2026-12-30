@@ -3,6 +3,7 @@
  * the walls, the cut in the roof, the entrance and the shape of the glass are read off photographs (docs/credits/landmarks.md).
  */
 import { Geo, rng, type V3 } from '../../core/geo.ts';
+import { CURB_H } from '../../shared/geo-ref.ts';
 import { defineMaterial, Emit, M } from '../../core/materials.ts';
 import { ccw, Face, ringCircle, ringOffset, ringRect, shift, skirt, TAU, worldRing } from './kit.ts';
 import { letters, type Sheet } from './letters.ts';
@@ -35,24 +36,47 @@ function wallOf(g: Geo, k: number): void {
   const f = fold(k), us = [...new Set([-f.half, f.half, ...HOLES[k]!.flatMap((h) => [h[0], h[1]])])].sort((a, b) => a - b), vs = [...new Set([0, WAIST, TOP, ...HOLES[k]!.flatMap((h) => [h[2], h[3]])])].sort((a, b) => a - b); g.use(WY.stone);
   for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) { const [a, b, c, d] = [us[i]!, us[i + 1]!, vs[j]!, vs[j + 1]!]; if (!within(k, (a + b) / 2, (c + d) / 2)) g.quad(f.p(a, c), f.p(b, c), f.p(b, d), f.p(a, d)); }
   for (const [a, b, c, d, what] of HOLES[k]!) {
-    if (what === 'cut') { g.face3(f.p(a, c), f.p(a + 3.1, c), f.p(a, d)); g.face3(f.p(b - 2, c), f.p(b, c), f.p(b, d)); continue; }
-    const deep = what === 'hall' ? -5 : -0.7; g.use(WY.stone); g.quad(f.p(a, c), f.p(a, c, deep), f.p(a, d, deep), f.p(a, d)); g.quad(f.p(b, c, deep), f.p(b, c), f.p(b, d), f.p(b, d, deep)); g.quad(f.p(a, d, deep), f.p(b, d, deep), f.p(b, d), f.p(a, d)); if (c > 0.1) g.quad(f.p(a, c), f.p(b, c), f.p(b, c, deep), f.p(a, c, deep));
-    g.use(what === 'hall' ? GL.lobby : GL.dim).quad(f.p(a, c, deep), f.p(b, c, deep), f.p(b, d, deep), f.p(a, d, deep)); g.use(L.frameDark); const n = Math.max(1, Math.round((b - a) / 2.05)); for (let i = 0; i <= n; i++) { const u = a + ((b - a) * i) / n; g.quad(f.p(u - 0.05, c, deep + 0.03), f.p(u + 0.05, c, deep + 0.03), f.p(u + 0.05, d, deep + 0.03), f.p(u - 0.05, d, deep + 0.03)); }
-    if (what === 'hall') { for (const v of [2.6, 5.2]) g.quad(f.p(a, v, deep + 0.03), f.p(b, v, deep + 0.03), f.p(b, v + 0.14, deep + 0.03), f.p(a, v + 0.14, deep + 0.03)); // the canopy: a thin wedge that reaches out to the left
+    g.use(WY.stone); if (what === 'cut') { g.face3(f.p(a, c), f.p(a + 3.1, c), f.p(a, d)); g.face3(f.p(b - 2, c), f.p(b, c), f.p(b, d)); continue; }
+    // the pane is flat, and the front edge of the stone around it follows the fold of the wall
+    const deep = what === 'hall' ? -5 : -0.7, at = (u: number, v: number, e = 0): V3 => f.p(u, v, deep + e + lean(c) + ((lean(d) - lean(c)) * (v - c)) / (d - c) - lean(v)), bends = c < WAIST && d > WAIST ? [c, WAIST, d] : [c, d];
+    for (let i = 1; i < bends.length; i++) { const p = bends[i - 1]!, q = bends[i]!; g.quad(f.p(a, p), at(a, p), at(a, q), f.p(a, q)); g.quad(at(b, p), f.p(b, p), f.p(b, q), at(b, q)); }
+    g.quad(at(a, d), at(b, d), f.p(b, d), f.p(a, d)); if (c > 0.1) g.quad(f.p(a, c), f.p(b, c), at(b, c), at(a, c));
+    g.use(what === 'hall' ? GL.lobby : GL.dim).quad(at(a, c), at(b, c), at(b, d), at(a, d)); g.use(L.frameDark); const n = Math.max(1, Math.round((b - a) / 2.05)), bar = (u0: number, u1: number, v0: number, v1: number, e = 0.03): void => { g.quad(at(u0, v0, e), at(u1, v0, e), at(u1, v1, e), at(u0, v1, e)); };
+    for (let i = 0; i <= n; i++) { const u = a + ((b - a) * i) / n; bar(Math.max(a, u - 0.05), Math.min(b, u + 0.05), c, d); } for (const v of [c, d - 0.1]) bar(a, b, v, v + 0.1);
+    if (what === 'hall') { // two pairs of doors in the middle with long handles, a floor of dark stone; and the canopy: a thin wedge that reaches out to the left
+      for (const v of [2.55, 5.2]) bar(a, b, v, v + 0.14); const w = (b - a) / n; for (const i of [1, 2]) { const u = a + w * (i + 0.5); bar(u - 0.035, u + 0.035, c, 2.55); for (const e of [-0.13, 0.13]) { const p = at(u + e, 0.95, 0.08), q = at(u + e, 1.75, 0.08); g.use(L.alu).cylinder(p, q, 0.016, 0.016, 6, true); } g.use(L.frameDark); }
+      g.use(WY.rim).quad([a, CURB_H + 0.008, B], [b, CURB_H + 0.008, B], [b, CURB_H + 0.008, B - 5], [a, CURB_H + 0.008, B - 5]);
       const lo = 4.5, P = (u: number, y: number, d: number): V3 => [u, y, B + d], q: [number, number][] = [[b, -5], [a, -5], [a - 5.5, 0.4], [b, 3.2]]; g.use(WY.metal); for (const [y, t] of [[lo, 0], [lo + 0.45, 1]] as const) { const r = q.map(([u, d]) => P(u, y, d)); if (t) g.quad(r[3]!, r[0]!, r[1]!, r[2]!); else g.quad(r[0]!, r[3]!, r[2]!, r[1]!); } for (const [i, j] of [[2, 3], [3, 0], [1, 2]] as const) g.quad(P(q[i]![0], lo, q[i]![1]), P(q[j]![0], lo, q[j]![1]), P(q[j]![0], lo + 0.45, q[j]![1]), P(q[i]![0], lo + 0.45, q[i]![1])); }
   }
 }
+/** The roof lies that much below the top of the walls; the roof of the hall for concerts is a crystal of three hexagons, each turned against the one below. */
+const RIM = 0.7, DECK = TOP - RIM, DOME = { x: -12, z: B - CUT.deep - 10.4, rings: [[9, DECK, 1], [6.7, DECK + 3.1, 0], [3.3, DECK + 5.5, 1]] as const };
+const back = (r: readonly number[]): number[] => { const o: number[] = []; for (let i = r.length - 2; i >= 0; i -= 2) o.push(r[i]!, r[i + 1]!); return o; };
 function museum(hi: boolean): Geo {
   const g = new Geo(), o = lean(TOP), a = A + o, b = B + o, z1 = B - CUT.deep; for (let k = 0; k < 4; k++) wallOf(g, k);
-  // the roof with the cut in front of the hall for concerts, and the court in the middle
-  const court = ringRect(-3, -17, 16, 2); g.use(M.concrete).cap([-a, b, CUT.a, b, CUT.a, z1, CUT.b, z1, CUT.b, b, a, b, a, -b, -a, -b], TOP, true, [court]);
+  // the roof behind its rim, with the cut in front of the hall for concerts and the court in the middle
+  const court = ccw(ringRect(-3, -17, 16, 2)), edge = ccw([-a, b, CUT.a, b, CUT.a, z1, CUT.b, z1, CUT.b, b, a, b, a, -b, -a, -b]), inner = ringOffset(edge, -0.8); g.use(WY.stone).cap(edge, TOP, true, [inner]); skirt(g, back(inner), DECK, back(inner), TOP); g.use(M.concrete).cap(inner, DECK, true, [court]);
   const floor = B + lean(CUT.v); g.use(WY.metal); g.quad([CUT.a, CUT.v, floor], [CUT.b, CUT.v, floor], [CUT.b, CUT.v, z1], [CUT.a, CUT.v, z1]); g.quad([CUT.a, CUT.v, z1], [CUT.b, CUT.v, z1], [CUT.b, TOP, z1], [CUT.a, TOP, z1]); g.use(WY.stone); g.quad([CUT.a + 3.1, CUT.v, floor], [CUT.a, CUT.v, z1], [CUT.a, TOP, z1], [CUT.a, TOP, b]); g.quad([CUT.b, CUT.v, z1], [CUT.b - 2, CUT.v, floor], [CUT.b, TOP, b], [CUT.b, TOP, z1]);
-  g.use(WY.metal); const hex = (r: number): number[] => ringCircle(-12, z1 - 7, r, 6, TAU / 12); skirt(g, ccw(hex(9.2)), TOP, ccw(hex(4)), 18.4); g.cap(hex(4), 18.4);
-  if (hi) { g.use(GL.clear); for (const f of Face.ring(court.slice())) { const q = f.back(0); g.quad(q.p(0, 0.1), q.p(q.len, 0.1), q.p(q.len, TOP), q.p(0, TOP)); } g.use(M.limestone).cap(court, 0.12); g.use(WY.metal); for (const [x, z, w, d] of [[19, -22, 9, 14], [-17, -26, 10, 16]] as const) g.box(x, TOP + 0.8, z, w, 1.6, d, 'y'); g.use(WY.stone); for (let i = 0; i < 6; i++) g.box(-14 + i * 5.2, TOP + 0.45, -36, 3.4, 0.9, 5, 'y'); }
+  { const rings = DOME.rings.map(([r, y, t]) => Array.from({ length: 6 }, (_, k): V3 => { const w = ((k + t / 2) / 6) * TAU; return [DOME.x + Math.cos(w) * r, y, DOME.z - Math.sin(w) * r]; })); g.use(WY.metal); for (let j = 0; j < 2; j++) { const lo = rings[j]!, up = rings[j + 1]!, t = DOME.rings[j]![2]; for (let k = 0; k < 6; k++) { const n = (k + 1) % 6, top = up[t ? n : k]!; g.face3(lo[k]!, lo[n]!, top); g.face3(lo[n]!, up[t ? (n + 1) % 6 : n]!, top); } } const r = rings[2]!; for (let k = 1; k < 5; k++) g.face3(r[0]!, r[k]!, r[k + 1]!); }
+  if (hi) {
+    g.use(GL.clear); for (const f of Face.ring(court.slice())) { const q = f.back(0); g.quad(q.p(0, 0.1), q.p(q.len, 0.1), q.p(q.len, DECK + 0.3), q.p(0, DECK + 0.3)); } g.use(M.limestone).cap(court, 0.12); { const c = ringOffset(court, 0.4); g.use(WY.stone).cap(c, DECK + 0.3, true, [court]); skirt(g, c, DECK, c, DECK + 0.3); }
+    g.use(WY.metal); for (const [x, z, w, d] of [[19, -22, 9, 14], [-17, -26, 10, 16]] as const) g.box(x, DECK + 0.8, z, w, 1.6, d, 'y');
+    // six-cornered skylights over the galleries at the back
+    for (const [z, n, x0] of [[-37, 7, -15.6], [-32.4, 4, -7.8]] as const) for (let i = 0; i < n; i++) { const h = ringCircle(x0 + i * 5.2, z, 1.9, 6); g.use(WY.stone).extrude(h, DECK, DECK + 0.75, { top: false }); g.use(WY.frost).cap(h, DECK + 0.75); }
+  }
   return g;
 }
+/** What is left of a line from `a` to `b` where the holes of the wall are cut out of it; `off` says which holes it meets and between which two places. */
+const spare = (a: number, b: number, off: readonly (readonly [number, number])[]): [number, number][] => { let l: [number, number][] = [[a, b]]; for (const [p, q] of off) l = l.flatMap(([u, v]): [number, number][] => [[u, Math.min(v, p)], [Math.max(u, q), v]]).filter(([u, v]) => v - u > 0.03); return l; };
 /** Joints between the slabs, seen from nearby only, and the name beside the entrance. */
-function joints(): Geo { const g = new Geo().use(WY.joint); for (let k = 0; k < 4; k++) { const f = fold(k), n = Math.round((2 * f.half) / 2.4), w = (2 * f.half) / n; for (let j = 0; j < 12; j++) for (let i = 0; i < n; i++) { const a = -f.half + i * w, v = (j * TOP) / 12, m = v + TOP / 24; if (within(k, a + w / 2, m)) continue; g.quad(f.p(a, v, 0.012), f.p(a + w, v, 0.012), f.p(a + w, v + 0.022, 0.012), f.p(a, v + 0.022, 0.012)); const u = a + (j & 1 ? w / 2 : w), t = v + TOP / 12; if (u > f.half - 0.1 || within(k, u, m) || (v < WAIST && t > WAIST)) continue; g.quad(f.p(u - 0.011, v, 0.012), f.p(u + 0.011, v, 0.012), f.p(u + 0.011, t, 0.012), f.p(u - 0.011, t, 0.012)); } } letters(g, fold(0), 'roman', 'AGA KHAN MUSEUM', -9.4, 2.7, 0.42, { depth: 0.04, d: 0.03, face: L.frameDark, tol: 0.03, track: 0.1 }); return g; }
+function joints(): Geo {
+  const g = new Geo().use(WY.joint), rows = 12, tall = TOP / rows; for (let k = 0; k < 4; k++) {
+    const f = fold(k), n = Math.round((2 * f.half) / 2.4), w = (2 * f.half) / n;
+    for (let j = 0; j < rows; j++) { const v = j * tall, t = v + tall, off = HOLES[k]!.filter(([, , c, d]) => v + 0.022 > c && v < d).map(([a, b]) => [a, b] as const); for (const [a, b] of spare(-f.half, f.half, off)) g.quad(f.p(a, v, 0.012), f.p(b, v, 0.012), f.p(b, v + 0.022, 0.012), f.p(a, v + 0.022, 0.012));
+      for (let i = 0; i < n; i++) { const u = -f.half + i * w + (j & 1 ? w / 2 : w); if (u > f.half - 0.1) continue; const cut = HOLES[k]!.filter(([a, b]) => u + 0.011 > a && u - 0.011 < b).map(([, , c, d]) => [c, d] as const); for (const [p, q] of v < WAIST && t > WAIST ? [[v, WAIST], [WAIST, t]] as const : [[v, t]] as const) for (const [c, d] of spare(p, q, cut)) g.quad(f.p(u - 0.011, c, 0.012), f.p(u + 0.011, c, 0.012), f.p(u + 0.011, d, 0.012), f.p(u - 0.011, d, 0.012)); } }
+  }
+  letters(g, fold(0), 'roman', 'AGA KHAN MUSEUM', -9.4, 2.7, 0.42, { depth: 0.04, d: 0.03, face: L.frameDark, tol: 0.03, track: 0.1 }); return g;
+}
 
 const here = worldRing(X, Z, YAW), RING = ccw(ringRect(-A, -B, A, B));
 export const wynfordMuseum: LandmarkDef = {

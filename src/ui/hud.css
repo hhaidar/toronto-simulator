@@ -120,13 +120,10 @@
 .th-blades span:nth-child(2) { margin-left: calc(var(--u) * 1.6); }
 .th-blades sup { margin-left: .28em; }
 
-.th-you, .th-ring { position: absolute; left: 0; top: 0; pointer-events: none; color: var(--red); }
+.th-you { position: absolute; left: 0; top: 0; pointer-events: none; color: var(--red); }
 .th-you { width: calc(var(--u) * 12); height: calc(var(--u) * 12); margin: calc(var(--u) * -6) 0 0 calc(var(--u) * -6); overflow: visible; z-index: 2; }
 .th-you-view { fill: currentColor; opacity: .22; }
 .th-you-arrow { fill: currentColor; stroke: #FFF; stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }
-.th-ring::before { content: ''; position: absolute; width: calc(var(--r, 0px) * 2); height: calc(var(--r, 0px) * 2); left: calc(var(--r, 0px) * -1); top: calc(var(--r, 0px) * -1); border: 2px dashed var(--red); opacity: .8; border-radius: 50%; }
-.th-ring span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) translateY(calc(var(--r, 0px) * -1)); white-space: nowrap; padding: .2em .55em .12em; font-size: var(--t1); font-weight: 650; background: var(--red); color: #FFF; border-radius: .3em; }
-.is-night .th-ring span { color: #16191C; }
 /* the name of what the mouse points at; the cross in the middle for whoever moves the plan with the keys */
 .th-pointed { position: absolute; left: 0; top: 0; width: max-content; margin: calc(var(--u) * 1.1) 0 0 calc(var(--u) * .8); padding: .28em .6em .2em; font-size: var(--t2); font-weight: 600; background: var(--ink); color: var(--plate); border-radius: .3em; opacity: 0; transition: opacity .12s; pointer-events: none; z-index: 4; }
 .th-pointed.is-on { opacity: .94; transition-delay: .1s; }

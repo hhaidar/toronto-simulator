@@ -20,7 +20,7 @@ export interface PlanEvents { /** Somebody chose a point; `close` = metres that 
 export interface Covered { l: number; t: number; r: number; b: number }
 
 /** How far the grid of streets is turned away from the compass, degrees, and where that puts true north. */ const TURN = Math.abs(GEO.gridNorthBearing), TRUE = GEO.gridNorthBearing < 0 ? 'right' : 'left';
-/** Walking pace, metres per minute. */ const PACE = 80; /** The table around the sheet, as a share of it. */ const RIM = 0.03; /** Pixels per metre, as a share of the size of the letters, from where on there is room for names in the middle of the city. */ const ROOMY = 0.0175;
+/** The table around the sheet, as a share of it. */ const RIM = 0.03; /** Pixels per metre, as a share of the size of the letters, from where on there is room for names in the middle of the city. */ const ROOMY = 0.0175;
 const MAX = 6, /** ms of a frame for painting: while the map moves, and at rest */ BUSY = 5, REST = 11;
 /** One drawing of the plan at one size, as far as it is done. */
 interface Layer { s: number; /** device pixels per CSS pixel */ dpr: number; e: HTMLElement; tiles: Map<number, HTMLCanvasElement>; names: Placed[] | null; /** the names are still finding their places */ laying: Generator<void, Placed[]> | null; /** all that the window shows has been painted */ full: boolean }
@@ -35,7 +35,7 @@ export class PlanView {
   scale = 0.4; cx = 0; cz = 0;
   private readonly sheet = el('div', 'th-sheet'); private readonly stage = el('div', 'th-stage', null, this.sheet); private readonly over = el('div', 'th-over'); private readonly markLayer = el('div', 'th-marks');
   private readonly pin = el('div', 'th-pin', { 'aria-hidden': 'true' }); private readonly blades = el('div', 'th-blades'); private readonly cone = el('i', 'th-cone');
-  private readonly you = svg('<svg viewBox="-100 -100 200 200"><path d="M0 0L-52 -66A84 84 0 0 1 52 -66z" class="th-you-view"/><path d="M0 -15L10.5 10.5L0 5L-10.5 10.5z" class="th-you-arrow"/></svg>', 'th-you'); private readonly ring = el('div', 'th-ring', null, el('span', '', null, '5 min on foot'));
+  private readonly you = svg('<svg viewBox="-100 -100 200 200"><path d="M0 0L-52 -66A84 84 0 0 1 52 -66z" class="th-you-view"/><path d="M0 -15L10.5 10.5L0 5L-10.5 10.5z" class="th-you-arrow"/></svg>', 'th-you');
   private readonly lit = svg(`<svg><clipPath id="th-edge"><rect x="${WORLD.minX}" y="${WORLD.minZ}" width="${WORLD.sizeX}" height="${WORLD.sizeZ}"/></clipPath><g clip-path="url(#th-edge)"><path class="th-lit-line"/><path class="th-lit-area"/></g></svg>`, 'th-lit'); private readonly litAll = this.lit.querySelector('g')!; private readonly litLine = this.lit.querySelector<SVGPathElement>('.th-lit-line')!; private readonly litArea = this.lit.querySelector<SVGPathElement>('.th-lit-area')!;
   private readonly cross = svg('<svg viewBox="-20 -20 40 40"><path d="M-14 0H-5M5 0H14M0 -14V-5M0 5V14"/><circle r="1.6"/></svg>', 'th-cross-hair'); private readonly tip = el('div', 'th-pointed', { 'aria-hidden': 'true' }); private readonly tipText = new Txt('');
   private readonly plus: HTMLButtonElement; private readonly minus: HTMLButtonElement;
@@ -47,8 +47,8 @@ export class PlanView {
   private readonly dragging: Flag; private readonly drawn: Flag; /** Names, pole and lines have their places. Until the data of the map is here they would all lie in the corner. */ private readonly laid: Flag; private pointed: { x: number; y: number } | null = null; private seen = '';
 
   constructor(private readonly on: PlanEvents, label: string) {
-    this.pin.append(this.cone, el('i', 'th-foot'), el('i', 'th-post'), this.blades); this.tip.append(this.tipText.node); this.ring.style.display = 'none'; this.pin.hidden = true; this.you.style.display = 'none';
-    this.over.append(this.ring, this.markLayer, this.you, this.pin);
+    this.pin.append(this.cone, el('i', 'th-foot'), el('i', 'th-post'), this.blades); this.tip.append(this.tipText.node); this.pin.hidden = true; this.you.style.display = 'none';
+    this.over.append(this.markLayer, this.you, this.pin);
     this.root = el('div', 'th-plan', { tabindex: 0, role: 'application', 'aria-label': label, 'aria-roledescription': 'map' }, this.stage, this.lit, this.over, this.cross, this.tip);
     const button = (icon: string, t: string, k: number) => { const b = el('button', '', { type: 'button', 'aria-label': t, title: t }, svg(icon)); b.addEventListener('click', () => this.zoom(k)); return b; };
     this.plus = button(ICON.plus, 'Zoom in', 1.7); this.minus = button(ICON.minus, 'Zoom out', 1 / 1.7);
@@ -75,12 +75,12 @@ export class PlanView {
     this.blades.replaceChildren(...signs.map((s) => { const n = splitStreet(s); return el('span', '', null, n.name, n.suffix ? el('sup', '', null, n.suffix) : null); })); this.cone.style.transform = `rotate(${(-at.yaw).toFixed(3)}rad)`; this.dirty = true; this.pinW = this.blades.offsetWidth / 2; this.pinH = this.blades.offsetHeight + this.em * 1.8; this.dodge();
     if (new_ && !reducedMotion()) this.pin.animate([{ opacity: 0, translate: '0 -1.1em' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
   }
-  setYou(on: boolean): void { this.showsYou = on; this.you.style.display = on ? '' : 'none'; if (!on) this.ring.style.display = 'none'; this.meX = NaN; }
+  setYou(on: boolean): void { this.showsYou = on; this.you.style.display = on ? '' : 'none'; this.meX = NaN; }
 
   // --- size and view ------------------------------------------------------------------------------------------------
   resize(w: number, h: number, dpr: number, em: number, covered: Covered): void {
     const new_ = w !== this.w || h !== this.h || dpr !== this.dpr || em !== this.em; this.w = w; this.h = h; this.em = em; this.dpr = Math.min(dpr, HAND || w * h > 3e6 ? 2 : 3); this.cover(covered); if (!new_) return;
-    this.min = Math.min((w - this.covered.l - this.covered.r) / (WORLD.sizeX * (1 + RIM * 2)), (h - this.covered.t - this.covered.b) / (WORLD.sizeZ * (1 + RIM * 2))); this.scale = clamp(this.scale, this.min, MAX); this.ts = this.scale; this.gliding = false; for (const m of this.marks) m.w = 0; this.ringW = 0; this.wipe(); this.clamp();
+    this.min = Math.min((w - this.covered.l - this.covered.r) / (WORLD.sizeX * (1 + RIM * 2)), (h - this.covered.t - this.covered.b) / (WORLD.sizeZ * (1 + RIM * 2))); this.scale = clamp(this.scale, this.min, MAX); this.ts = this.scale; this.gliding = false; for (const m of this.marks) m.w = 0; this.wipe(); this.clamp();
   }
   /** Something else opened or closed over the plan: what was in the middle of the free part stays there. */
   cover(c: Covered): void { this.covered = c; this.mx = (c.l + this.w - c.r) / 2; this.my = (c.t + this.h - c.b) / 2; this.dirty = true; }
@@ -136,19 +136,7 @@ export class PlanView {
   private placed = NaN;
   private placeYou(x: number, z: number, yaw: number): void {
     this.meX = x; this.meZ = z; this.meYaw = yaw; const away = x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ, X = (away ? onSheet(x, WORLD.minX, WORLD.maxX) : x) * this.scale, Y = (away ? onSheet(z, WORLD.minZ, WORLD.maxZ) : z) * this.scale;
-    moved(this.you, +X.toFixed(1), +Y.toFixed(1), ` rotate(${(-yaw).toFixed(3)}rad)`); moved(this.ring, +X.toFixed(1), +Y.toFixed(1)); const r = PACE * 5 * this.scale; this.ring.style.setProperty('--r', `${r.toFixed(1)}px`); this.ring.style.display = r > 40 && !away ? '' : 'none'; const names = this.top?.names; if (r > 40 && names && (names !== this.ringOf || Math.hypot(x - this.ringX, z - this.ringZ) > 15)) { this.ringOf = names; this.ringX = x; this.ringZ = z; const a = this.gap(names, x, z, r); (this.ring.firstElementChild as HTMLElement).style.transform = `translate(-50%,-50%) translate(${(Math.sin(a) * r).toFixed(1)}px,${(-Math.cos(a) * r).toFixed(1)}px)`; }
-  }
-  private ringOf: readonly Placed[] | null = null; private ringX = 0; private ringZ = 0; private ringW = 0; private ringH = 0;
-  /** Where on the circle its label covers no name, or the fewest: the angle from the top, as near to the top as it goes. */
-  private gap(names: readonly Placed[], x: number, z: number, r: number): number {
-    const s = this.scale, e = this.ring.firstElementChild as HTMLElement, c = this.covered, X0 = this.mx + (x - this.cx) * s, Y0 = this.my + (z - this.cz) * s, near = names.filter((n) => Math.abs(Math.hypot(n.x - x, n.z - z) * s - r) < 140); if (!this.ringW) { this.ringW = e.offsetWidth / 2 + 5; this.ringH = e.offsetHeight / 2 + 4; }
-    const W = this.ringW, H = this.ringH; let best = 0, least = Infinity;
-    for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8, 2.2, -2.2, 2.7, -2.7, Math.PI]) {
-      const X = Math.sin(a) * r, Y = -Math.cos(a) * r; if (X0 + X - W < c.l || X0 + X + W > this.w - c.r || Y0 + Y - H < c.t || Y0 + Y + H > this.h - c.b) continue; let hits = 0;
-      for (const m of this.marks) { if (m.gone) continue; const mx = (m.x - x) * s, my = (m.z - z) * s, b = m.box; if ((Math.abs(mx - X) < W + this.em && Math.abs(my - Y) < H + this.em) || (b.length && mx + b[0]! < X + W && mx + b[2]! > X - W && my + b[1]! < Y + H && my + b[3]! > Y - H)) hits += 2; }
-      for (const n of near) { const half = Math.max(...(n.lines ?? [n.text]).map((t) => t.length)) * n.size * 0.32, k = Math.max(1, Math.ceil(half / n.size)), ux = Math.cos(n.angle), uy = Math.sin(n.angle), nx = (n.x - x) * s - X, ny = (n.z - z) * s - Y; for (let i = -k; i <= k; i++) if (Math.abs(nx + (ux * half * i) / k) < W + n.size * 0.5 && Math.abs(ny + (uy * half * i) / k) < H + n.size * 0.6) { hits++; break; } }
-      if (hits < least) { least = hits; best = a; if (!hits) break; }
-    } return best;
+    moved(this.you, +X.toFixed(1), +Y.toFixed(1), ` rotate(${(-yaw).toFixed(3)}rad)`);
   }
 
   // --- the drawing --------------------------------------------------------------------------------------------------
