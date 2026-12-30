@@ -11,7 +11,9 @@ var lampMap: texture_2d<f32>;
 #include "screens_rt"
 #endif
 #include "world"
+#ifndef UPWARD
 #include "groundkinds"
+#endif
 
 /** Colour of programmed lamps, the same as the object shader draws them. */
 fn ledGlow(p: vec3f) -> vec3f { return ledAt(p, frame.camPos.w) * frame.sunDir.w * 0.5; }
@@ -42,11 +44,13 @@ fn lakeColour(d: vec3f) -> vec3f {
   let f = 0.02 + 0.98 * pow5(1.0 - sat(-d.y + 0.06));
   return frame.ambUp.rgb * vec3f(0.018, 0.045, 0.05) + skyAt(normalize(vec3f(d.x, abs(d.y) + 0.08, d.z)), 5.0) * f;
 }
+#ifndef UPWARD
 fn groundAlbedo(p: vec2f) -> vec4f {
   let uv = worldUV(p);
   if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return vec4f(0.05, 0.08, 0.09, select(0.0, 1.0, uv.y > 1.0)); }
   return groundTone(uv);
 }
+#endif
 fn litDiffuse(alb: vec3f, p: vec3f, n: vec3f, ao: f32) -> vec3f {
   let nl = max(dot(n, frame.keyDir.xyz), 0.0);
   var e = frame.keyCol.rgb * nl * fieldSun(p) / PI;
@@ -57,8 +61,11 @@ fn litDiffuse(alb: vec3f, p: vec3f, n: vec3f, ao: f32) -> vec3f {
   return alb * e;
 }
 
-/** Radiance arriving along rd from ro given a BVH result (or NO_HIT). `cone` = tan of the ray footprint's half-angle. */
+/** Radiance arriving along rd from ro given a BVH result (or NO_HIT). `cone` = tan of the ray footprint's half-angle. With UPWARD defined all rays go up, as from water: they never meet the ground, and the program does without the map of it. */
 fn shadeRay(h: Hit, ro: vec3f, rd: vec3f, cone: f32, rnd: f32) -> vec3f {
+#ifdef UPWARD
+  if (h.prim == NO_HIT) { return skyAt(rd, clamp(log2(max(cone, 1e-4) * 1400.0), 0.0, 8.0)); }
+#else
   var tg = 1e9;
   if (rd.y < -1e-4) { tg = (0.05 - ro.y) / rd.y; if (tg < 0.0) { tg = 1e9; } }
   if (h.prim == NO_HIT || tg < h.t) {
@@ -70,6 +77,7 @@ fn shadeRay(h: Hit, ro: vec3f, rd: vec3f, cone: f32, rnd: f32) -> vec3f {
     }
     return mix(c, skyAt(vec3f(rd.x, 0.03, rd.z), 5.0), 1.0 - exp(-tg * (0.00011 + 0.003 * frame.wx1.y)));
   }
+#endif
   let pr = bvhPrims[h.prim]; let kind = (pr.flags >> 1u) & 7u; let p = ro + rd * h.t;
   let fp = cone * h.t + 0.004;
   var c = vec3f(0.0);

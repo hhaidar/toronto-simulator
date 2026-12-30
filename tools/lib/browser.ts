@@ -1,4 +1,4 @@
-/** Shared headless-Chrome launcher (real GPU, WebGPU enabled). Each call gets its own throwaway profile. */
+/** Shared headless-Chrome launcher (real GPU, WebGPU enabled). Each call gets its own throwaway profile. With SOFT=1 before a command everything is worked out on the processor, the graphics chip rests: right, but a picture takes minutes. */
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,20 +28,20 @@ function sweep(): void {
   }
 }
 
-export async function launch(opts: { width?: number; height?: number; uncapped?: boolean; dpr?: number; /** Never give up on an answer, for long tests on a computer that may fall asleep. */ patient?: boolean; /** Pass on what Chrome itself says, such as why a page crashed. */ loud?: boolean } = {}): Promise<{ browser: Browser; page: Page; close: () => Promise<void> }> {
+export async function launch(opts: { width?: number; height?: number; uncapped?: boolean; dpr?: number; /** Never give up on an answer, for long tests on a computer that may fall asleep. */ patient?: boolean; /** Pass on what Chrome itself says, such as why a page crashed. */ loud?: boolean; /** On the processor, without the graphics chip. */ soft?: boolean } = {}): Promise<{ browser: Browser; page: Page; close: () => Promise<void> }> {
   const exe = CANDIDATES.find((p) => existsSync(p));
   if (!exe) throw new Error('Chrome not found. Set CHROME_PATH.');
   sweep();
   const dir = mkdtempSync(join(tmpdir(), 'to-sim-'));
-  const { width = 1600, height = 900, uncapped = false, dpr = 1, patient = false, loud = false } = opts;
+  const { width = 1600, height = 900, uncapped = false, dpr = 1, patient = false, loud = false, soft = !!process.env.SOFT } = opts;
   const browser = await puppeteer.launch({
     executablePath: exe,
     headless: true,
     dumpio: loud,
     userDataDir: dir,
-    protocolTimeout: patient ? 0 : 240_000,
+    protocolTimeout: patient || soft ? 0 : 240_000,
     args: [
-      '--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--use-angle=metal', '--ignore-gpu-blocklist',
+      '--enable-unsafe-webgpu', '--enable-webgpu-developer-features', '--ignore-gpu-blocklist', ...(soft ? ['--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] : ['--use-angle=metal']),
       '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
       ...(loud ? ['--enable-logging=stderr', '--log-level=0'] : []),
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',

@@ -1,4 +1,6 @@
 #include "plain"
+// Some chips hold no more than 16 pictures ready for one program, and with one more every frame would fail: the rays from here never look down, so the map of the ground stays out.
+#define UPWARD
 #include "frame"
 #include "common"
 #include "sky"
