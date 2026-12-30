@@ -64,8 +64,9 @@ export function joinTops(tops: PackedTop[], from: readonly From[]): PackedTop {
     const out = new Uint32Array(tops.reduce((n, t) => n + t.trim[f].count * 12, 0)), chunks: PackedTop['trim']['boxes']['chunks'] = []; let o = 0;
     tops.forEach((t, k) => { const s = t.trim[f], u = new Uint32Array(s.data, 0, s.count * 12); if (from[k]!.houses) for (let i = 9; i < u.length; i += 12) u[i] = u[i]! + from[k]!.houses; out.set(u, o * 12); for (const c of s.chunks) chunks.push({ ...c, first: c.first + o }); o += s.count; }); return { data: out.buffer, count: o, chunks };
   };
-  return { roof: { items: all((t) => t.roof.items), vents: all((t) => t.roof.vents), trees: all((t) => t.roof.trees) }, trim: { boxes: set('boxes'), balconies: set('balconies') }, track: all((t) => t.track) };
+  return { roof: { items: all((t) => t.roof.items), vents: all((t) => t.roof.vents), trees: all((t) => t.roof.trees) }, trim: { boxes: set('boxes'), balconies: set('balconies') }, track: all((t) => t.track), paint: { sheets: one(tops.map((t) => t.paint?.sheets)), marks: one(tops.map((t) => t.paint?.marks)) } };
 }
+const one = (l: (Float32Array | undefined)[]): Float32Array<ArrayBuffer> => { const out = new Float32Array(l.reduce((n, f) => n + (f?.length ?? 0), 0)), u = new Uint32Array(out.buffer); let o = 0; for (const f of l) if (f) { u.set(new Uint32Array(f.buffer, f.byteOffset, f.length), o); o += f.length; } return out; };
 
 /** Walls and houses that light hits go by the numbers they have on the page. */
 function onwards(p: Uint32Array, { walls, houses }: From): void { for (let i = 3; i < p.length; i += 12) { const kind = (p[i]! >> 1) & 7; if (kind === PrimKind.Wall) p[i + 4] = p[i + 4]! + walls; else if (kind === PrimKind.Roof) p[i + 4] = p[i + 4]! + houses; } }

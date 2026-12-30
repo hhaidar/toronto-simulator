@@ -88,7 +88,7 @@ class Plan {
 }
 
 export interface WorksWish {
-  seed: number; /** Roofs: metres above the street at x, z. */ heightAt: (x: number, z: number) => number;
+  seed: number; /** Roofs: metres above the street at x, z. */ heightAt: (x: number, z: number) => number; /** How high the houses are, the first ones of `solid`: on a map whose heights are known finely around the visitor only. */ tops?: ArrayLike<number>;
   /** What else stands in the streets, tables of restaurants, and places around which there should be no works (each x, z, …). */ more?: ArrayLike<number>; tables?: ArrayLike<number>; shun?: ArrayLike<number>;
   /** Also where the camera stands at the start: somebody asked for these very sites. */ everywhere?: boolean;
 }
@@ -305,7 +305,7 @@ class Places {
       const p = this.solid[i]!;
       for (let k = 0; k < p.length; k += 2) {
         const j = (k + 2) % p.length, ax = p[k]! - X, az = p[k + 1]! - Z, bx = p[j]! - X, bz = p[j + 1]! - Z, ta = ax * ux + az * uz, tb = bx * ux + bz * uz, ua = -ax * uz + az * ux, ub = -bx * uz + bz * ux;
-        if (Math.min(ta, tb) > t0 || Math.max(ta, tb) < t1 || Math.abs(ub - ua) > 0.02 * Math.abs(tb - ta)) continue; const at = (t: number): number => ua + ((ub - ua) * (t - ta)) / (tb - ta), u = sg > 0 ? Math.min(at(t0), at(t1)) : Math.max(at(t0), at(t1)); if (u * sg < half - 0.3 || u * sg > half + 1.6) continue; let high = 1e9; for (const f of [0.1, 0.5, 0.9]) { const s = t0 + (t1 - t0) * f, v = u + sg * 1.6; high = Math.min(high, this.w.wish.heightAt(X + ux * s - uz * v, Z + uz * s + ux * v)); } if (high > 9) return { u, high };
+        if (Math.min(ta, tb) > t0 || Math.max(ta, tb) < t1 || Math.abs(ub - ua) > 0.02 * Math.abs(tb - ta)) continue; const at = (t: number): number => ua + ((ub - ua) * (t - ta)) / (tb - ta), u = sg > 0 ? Math.min(at(t0), at(t1)) : Math.max(at(t0), at(t1)); if (u * sg < half - 0.3 || u * sg > half + 1.6) continue; let high = this.w.wish.tops?.[i] ?? 1e9; for (const f of [0.1, 0.5, 0.9]) { const s = t0 + (t1 - t0) * f, v = u + sg * 1.6; high = Math.min(high, this.w.wish.heightAt(X + ux * s - uz * v, Z + uz * s + ux * v)); } if (high > 9) return { u, high };
       }
     }
     return null;

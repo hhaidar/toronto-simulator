@@ -37,6 +37,8 @@ import { seen, type Seen } from '../world/footholds.ts';
 import { buildGround, type GroundData } from '../world/ground.ts';
 import { layGround, type GroundMesh, type Laying } from '../world/ground-mesh.ts';
 import { fetchHomes, homePrims } from '../world/homes.ts';
+import type { ArtFile } from '../world/extras-types.ts';
+import { packRailway, type RailPaint } from '../world/grime-rail.ts';
 import { horizonBuildings, type HorizonFile } from '../world/horizon.ts';
 import { overview, type Overview } from '../world/overview.ts';
 import { shifted } from '../world/shifted.ts';
@@ -80,7 +82,7 @@ type Known = Pick<LandmarkBuild, 'buildings' | 'solid' | 'aloft'> & { far: Bare 
 /** From a worker with a share to the one with the city: first the holes in the ground, then the landmarks as the others know them. */
 type FromShare = { pits: number[][] } | { known: [number, Known][]; mats: readonly Mat[] };
 type Tell = (m: { rings: number[][] } | { site: PackedSite } | { top: PackedTop } | { rays: PackedRays } | { share: PackedShare } | { laid: LaidGround }, t: Transferable[]) => void;
-export interface PackedTop { roof: ReturnType<typeof roofItems>; trim: TrimData; /** Kerbs and posts along the cycle lanes. */ track: TrackPiece[] }
+export interface PackedTop { roof: ReturnType<typeof roofItems>; trim: TrimData; /** Kerbs and posts along the cycle lanes. */ track: TrackPiece[]; /** Paint along the railway, on a map that is joined out of parts. */ paint?: RailPaint }
 
 /** The houses beyond the edge of a map that is put together from parts belong to its last one: their numbers come after all others. */
 const HORIZON = !PART || PART === WHOLE!.parts!.at(-1);
@@ -136,7 +138,7 @@ export interface Spy { heights?: Float32Array; steps: number[]; gone: number[]; 
 export async function build(all: boolean, to: Tell, lean: boolean, shares: readonly MessagePort[] = [], spy?: Spy): Promise<void> {
   const tell = spy ? to : inPlace(to), begin = (): void => { spy?.steps.push(prims.n); };
   tell({ rings: [...LANDMARKS.flatMap((d) => d.clear), ...OWN_SIGNS] }, []); // (at once: the signs wait for it)
-  const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), HORIZON ? maybe<HorizonFile>('/data/horizon.json', WHOLE?.folder) : null, land(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), others = shares.map(hears); files.catch(() => {}); // (awaited below)
+  const files = Promise.all([fetchLines<StreetsFile>('/data/streets.json'), fetchLines<BuildingsFile>('/data/buildings.json'), fetchAllYards(), HORIZON ? maybe<HorizonFile>('/data/horizon.json', WHOLE?.folder) : null, land(lean ? LAND_PHONE : LAND_PATH), maybe<MetroFile>('/data/metro.json'), fetchLines<ParkingFile>('/data/parking.json').catch(() => null), fetchHomes()]), artP = PART ? maybe<ArtFile>('/data/art.json', WHOLE?.folder) : null, others = shares.map(hears); files.catch(() => {}); // (awaited below)
   if (lean) setLand((await files)[4]);
   const failed: string[] = [], raise = (d: LandmarkDef) => { try { const b = d.build(); return [{ d, b, ready: lean ? fine(d, b, true) : null }]; } catch (err) { failed.push(`landmark ${d.id}: ${String(err)}`); return []; } }, first = shares.length ? [] : LANDMARKS.map((d) => (LAND_FINE && !lean && d.late ? null : raise(d))), tops = buildTowerTops();
   const [streets, buildings, yards, horizon, rise, metro, parking, homes] = await files; if (VALLEY && !lean) setSward(await fetchSward().catch(() => null)); const height = new Float32Array(HF_W * HF_H), prims = new PrimList(); setLand(rise); const own = shares.length ? [] : LANDMARKS.flatMap((d, i) => first[i] ?? raise(d)); readyStreets(streets, buildings, yards); if (parking) addParking(streets, parking);
@@ -170,7 +172,7 @@ export async function build(all: boolean, to: Tell, lean: boolean, shares: reado
   const arrays: ArrayBufferView[] = [...(shares.length ? [] : [ground.vertices, ground.indices]), ground.segCells, ground.segIdx, ground.kinds, site.height, ...(site.over ? [site.over.kinds, site.over.far.height, ...site.over.tall.open.map((q) => q[1])] : []), ...walls.chunks.flatMap((c) => [c.positions, c.indices]), ...site.edges.flatMap((e) => [e.at, e.pts, e.inside])], models = [...modelsOf(marks), ...[...site.tops, ...site.express.parts, ...site.tiles, ...site.leds, ...site.names].flatMap((q) => q.lods)];
   tell({ site }, [...new Set([...models.flatMap(buffersOf), ...arrays.map((a) => a.buffer as ArrayBuffer), ground.segs, ...(shares.length ? [] : [ground.marks]), walls.bldg, walls.walls])]); if (lean) rays();
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; }, bridge = belowDecks(streets), above = (x: number, z: number): boolean => { const is = bridge(x, z, 1.5); if (is) spy?.under.push(x, z); return is; };
-  const trim = buildTrim(list, heightAt, (x, z) => x > WORLD.minX - 100 && x < WORLD.maxX + 100 && z > WORLD.minZ - 100 && z < WORLD.maxZ + 100); tell({ top: { roof: roofItems(list, (x, z) => (above(x, z) ? 1e3 : heightAt(x, z))), trim, track: cycleTrack(streets) } }, [trim.boxes.data, trim.balconies.data]);
+  const trim = buildTrim(list, heightAt, (x, z) => x > WORLD.minX - 100 && x < WORLD.maxX + 100 && z > WORLD.minZ - 100 && z < WORLD.maxZ + 100), art = await artP, paint = art ? packRailway(streets, art, heightAt) : undefined; tell({ top: { roof: roofItems(list, (x, z) => (above(x, z) ? 1e3 : heightAt(x, z))), trim, track: cycleTrack(streets), paint } }, [trim.boxes.data, trim.balconies.data]);
 }
 
 /** What the page asks a worker for: the city, or a share of the landmarks. */

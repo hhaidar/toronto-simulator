@@ -45,6 +45,6 @@ export interface Head {
 /** What is known of the city without its houses. Shapes that lie in files of their own have no corners here. */
 export interface Facts {
   rings: number[][]; /** houses of the map that make room for landmarks */ gone: number[]; site: Omit<PackedSite, 'height' | 'city' | 'ground' | 'over' | 'edges' | 'mats'>;
-  ground: Pick<PackedSite['ground'], 'vents' | 'solids'>; /** see Spy in workers/site.ts */ under: number[]; track: PackedTop['track'];
+  ground: Pick<PackedSite['ground'], 'vents' | 'solids'>; /** see Spy in workers/site.ts */ under: number[]; track: PackedTop['track']; paint?: PackedTop['paint'];
 }
 /** One number for the heights before there are houses, a centimetre each. */ export const RISE = 100;

@@ -35,6 +35,11 @@ export class Marks {
   sift(keep: (x: number, z: number, ground: boolean, half: number) => boolean): void {
     let to = 0; for (let i = 0; i < this.n; i++) { const k = i * WORDS; if (!keep(this.f[k]!, this.f[k + 2]!, (this.u[k + 5]! & GROUND) !== 0, Math.max(this.f[k + 3]!, this.f[k + 4]!) / 2)) continue; if (to !== i) this.u.copyWithin(to * WORDS, k, k + WORDS); to++; } this.n = to;
   }
+  /** Takes in records that were made elsewhere, as `pack` hands them out. */
+  join(more: Float32Array): void {
+    const at = this.n * WORDS, need = at + more.length; if (need > this.f.length) { const g = new Uint32Array(need); g.set(this.u.subarray(0, at)); this.u = g; this.f = new Float32Array(g.buffer); }
+    this.u.set(new Uint32Array(more.buffer, more.byteOffset, more.length), at); this.n += more.length / WORDS;
+  }
   x(i: number): number { return this.f[i * WORDS]!; }
   z(i: number): number { return this.f[i * WORDS + 2]!; }
   level(i: number): number { return (this.u[i * WORDS + 5]! >>> 19) & 3; }

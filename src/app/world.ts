@@ -50,6 +50,8 @@ import { applyFloors } from '../world/backs.ts';
 import { EncounterBody } from '../world/encounter-body.ts';
 import { Encounters, type Town } from '../world/encounters.ts';
 import { lawnSlots } from '../models/props/lawn-chair.ts';
+import type { RailPaint } from '../world/grime-rail.ts';
+import { inRing } from '../world/rings.ts';
 import { Extras } from '../world/extras.ts';
 import type { DenView } from '../world/den.ts';
 import { Shine } from '../world/shine.ts';
@@ -201,6 +203,9 @@ export class World {
   }
 
   heightAt = (x: number, z: number): number => { if (this.tall) return this.tall.at(x, z); const k = halfAt(x, z), i = texelOf(HALVES[k]!, x, z); return i < 0 ? 0 : this.low.length ? this.low[k]![i]! / 100 - DEEP : this.plots[k]?.height[i] ?? 0; };
+  /** The same for a single place that may lie far away: whether a house stands on it, not only somewhere within five metres. */
+  roofAt = (x: number, z: number): number => { const h = this.heightAt(x, z); return h < 4 || !this.tall || this.buildings.buildings.some(({ y1, outer: o }) => y1 > 4 && Math.abs(o[0]! - x) < 300 && Math.abs(o[1]! - z) < 300 && inRing(o, x, z)) ? h : 0; };
+  /** Paint along the railway, on a joined map. */ paint: RailPaint | null = null;
   /** On a joined map: the heights around the visitor finely, and all others. */ private tall: TallWindow | null = null;
   /** The height fields in centimetres over DEEP, half as large: they take the place of those of `plots` when all is built. */ private low: Uint16Array[] = [];
 
@@ -244,9 +249,9 @@ export class World {
     this.city = cityOf(buildings, site); await rest();
     const panes = this.city.shops.length + this.city.lobbies.length; this.city.lobbies.push(...paneLobbies()); const homes = await homesP;
     const below = (this.underpass = Object.assign(Object.create(Underpasses.prototype) as Underpasses, site.below)), boards = new Boards(site.panels, site.screens);
-    const solid = [...this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6).map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; const maps = await wholeMaps(device, plots), { cityHeight, groundKinds } = maps, tallP = (async () => { if (!plots[0]!.over) return; const t = (this.tall = new TallWindow(device, plots.map(({ over: o }) => ({ ...o!.tall, packed: o!.packed ?? Promise.resolve([]) })), { height: maps.far, w: Math.ceil(WORLD.sizeX / FAR_CELL), cell: FAR_CELL })), at = whereabouts(); await t.open(at.x, at.z); })(); tallP.catch(() => {}); map.city(barred, maps.far, streets.lake); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
+    const houses = this.city.buildings.filter((b) => b.y0 < 2.1 && b.y1 > 0.6), solid = [...houses.map((b) => b.outer), ...marks.flatMap(({ b }) => b.solid), ...tops.flatMap((t) => t.solid), ...this.ground.solids, ...(parking?.rings ?? []), ...below.rings]; this.fences = await fenceP; const barred = [...solid, ...(this.fences?.outlines() ?? []), ...(homes?.yards ?? []), ...(this.metro?.outlines ?? [])]; const maps = await wholeMaps(device, plots), { cityHeight, groundKinds } = maps, tallP = (async () => { if (!plots[0]!.over) return; const t = (this.tall = new TallWindow(device, plots.map(({ over: o }) => ({ ...o!.tall, packed: o!.packed ?? Promise.resolve([]) })), { height: maps.far, w: Math.ceil(WORLD.sizeX / FAR_CELL), cell: FAR_CELL })), at = whereabouts(); await t.open(at.x, at.z); })(); tallP.catch(() => {}); map.city(barred, maps.far, streets.lake); // (nobody strolls through fences, front gardens or the walls round the stairs to the subway)
     const furniture = async (): Promise<void> => { this.extras = await extraP; this.patios = await patioP; if (this.patios) addTables(this.patios.file, streets.furniture); };
-    const streetLife = async () => { const laid = await map.done; await rest(); return { laid, sim: await mod.createSim(streets, World.MAX_VEHICLES / MOST, World.MAX_PEDS / MOST, MOST, barred, laid?.sim, WORKS ? { seed: WORKS, heightAt: this.heightAt, more: this.extras?.spots(), tables: this.patios?.file.places.flatMap((p) => [p.x, p.z]), shun: [...PLACES.flatMap((p) => [p.x, p.z]), ...(this.metro?.doors ?? []).flatMap((d) => [d.x, d.z])], everywhere: WORKS_ASKED } : null) }; }, furnished = LEAN ? null : furniture(), early = furnished && furnished.then(streetLife); early?.catch(() => {}); // computers put the traffic together while they wait for signs and pictures
+    const streetLife = async () => { const laid = await map.done; await rest(); return { laid, sim: await mod.createSim(streets, World.MAX_VEHICLES / MOST, World.MAX_PEDS / MOST, MOST, barred, laid?.sim, WORKS ? { seed: WORKS, heightAt: this.heightAt, ...(plots[0]!.over ? { tops: Float32Array.from(houses, (b) => b.y1) } : {}), more: this.extras?.spots(), tables: this.patios?.file.places.flatMap((p) => [p.x, p.z]), shun: [...PLACES.flatMap((p) => [p.x, p.z]), ...(this.metro?.doors ?? []).flatMap((d) => [d.x, d.z])], everywhere: WORKS_ASKED } : null) }; }, furnished = LEAN ? null : furniture(), early = furnished && furnished.then(streetLife); early?.catch(() => {}); // computers put the traffic together while they wait for signs and pictures
     // sorted in the background, like trees and vehicles; uploading the pictures meanwhile leaves them the time they need
     const { ready } = siteP, edgesP = ready ? null : Promise.all(plots.map((p, k) => measureEdges(...p.edges, HALVES[k]!))); edgesP?.catch(() => {});
     await step(0.4, 'Furnishing the sidewalks', 'city');
@@ -296,7 +301,7 @@ export class World {
     await rest(); for (const q of new Elevated(streets).low()) this.collider.ring(q); this.collider.sky = new Skyway(streets); // nobody walks into a ramp that hangs at the height of a head
     for (const [x, z, r, top] of express.columns) if (inValley(x, z) && !top && spanned(x, z)) this.collider.pier(x, z, r); else this.collider.circle(x, z, r); for (const [x, z, r, foot] of streets.pillars ?? []) if (foot < 2) this.collider.circle(x, z, r);
     for (const t of site.tiles) await rest(), obj.place(obj.addModel('underpass', t.lods, UNDERPASS_LODS), { x: t.x, y: 0, z: t.z, yaw: 0 }); for (const r of below.rings) this.collider.ring(r); for (const [x, z, r] of below.columns) this.collider.circle(x, z, r);
- passed('spans');    await rest(); const { roof, trim, track } = await siteP.top; passed('top'); this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data); await rest();
+ passed('spans');    await rest(); const { roof, trim, track, paint } = await siteP.top; this.paint = paint ?? null; passed('top'); this.trim = new Trim(device, r, wb, trim, [await stored(device, trim.boxes.data), await stored(device, trim.balconies.data)]); spent(trim.boxes.data, trim.balconies.data); await rest();
     const propId = new Map<string, number>(), propModel = (id: string) => {
       let k = propId.get(id); if (k !== undefined) return k; const p = props[id as PropId];
       k = p ? obj.addModel(id, p.lods, { lodDist: p.lodDist, maxDist: p.maxDist, shadow: 130 }) : -1; propId.set(id, k); return k;

@@ -66,7 +66,7 @@ export async function raise(to: (m: Told | { /** names of files */ near: string[
   for (const c of chunks) if (!c.far) { const q = cutToLand(c.positions, 4, c.indices, WALLS); c.positions = q.v as typeof c.positions; c.indices = q.idx as typeof c.indices; }
   tell({ chunks }, chunks.flatMap((c) => [c.positions.buffer as ArrayBuffer, c.indices.buffer as ArrayBuffer]));
   const heightAt = (x: number, z: number): number => { const i = Math.floor((x - WORLD.minX) / HF_TEXEL), j = Math.floor((z - WORLD.minZ) / HF_TEXEL); return i < 0 || j < 0 || i >= HF_W || j >= HF_H ? 0 : height[j * HF_W + i]!; }, spot = (x: number, z: number): string => `${Math.round(x * 16)},${Math.round(z * 16)}`, under = new Set<string>(); for (let i = 0; i < facts.under.length; i += 2) under.add(spot(facts.under[i]!, facts.under[i + 1]!));
-  const trim = buildTrim(list, heightAt, (x, z) => x > WORLD.minX - 100 && x < WORLD.maxX + 100 && z > WORLD.minZ - 100 && z < WORLD.maxZ + 100); tell({ top: { roof: roofItems(list, (x, z) => (under.size && under.has(spot(x, z)) ? 1e3 : heightAt(x, z))), trim, track: facts.track } }, [trim.boxes.data, trim.balconies.data]);
+  const trim = buildTrim(list, heightAt, (x, z) => x > WORLD.minX - 100 && x < WORLD.maxX + 100 && z > WORLD.minZ - 100 && z < WORLD.maxZ + 100); tell({ top: { roof: roofItems(list, (x, z) => (under.size && under.has(spot(x, z)) ? 1e3 : heightAt(x, z))), trim, track: facts.track, paint: facts.paint } }, [trim.boxes.data, trim.balconies.data]);
   { const tall = await packTall(height); to({ tall }, tall.map((b) => b.buffer)); }
 }
 

@@ -4,6 +4,8 @@
  * of its own (shared/halves.ts): the outlines for the distances to kerbs (`edges`), and the middle lines of the roads (`segs`).
  */
 import type { BuildingRec } from '../shared/city-types.ts';
+import { WORDS } from './grime-marks.ts';
+import { EACH } from './grime-rail.ts';
 import type { LaidGround, PackedLandmark, PackedRays, PackedSite, PackedTop } from '../workers/site.ts';
 import { type CityMesh, WALL_WORDS } from './city.ts';
 import type { Tile } from './ground-mesh.ts';
@@ -42,6 +44,7 @@ function site(s: PackedSite, by: Shift): PackedSite {
 
 function top(t: PackedTop, by: Shift): PackedTop {
   const [dx, dz] = by; for (const k of [t.trim.boxes, t.trim.balconies]) { run(new Float32Array(k.data), 12, 1, by); k.chunks = k.chunks.map((c) => spot(c, by)); }
+  if (t.paint) { run(t.paint.sheets, EACH, 4, by, 2); run(t.paint.marks, WORDS, 2, by); }
   return { ...t, roof: { items: t.roof.items.map((q) => spot(q, by)), vents: t.roof.vents.map(([x, y, z]) => [x + dx, y, z + dz]), trees: t.roof.trees.map(([x, y, z, h, crown, kind]) => [x + dx, y, z + dz, h, crown, kind]) }, track: t.track.map((q) => spot(q, by)) };
 }
 
