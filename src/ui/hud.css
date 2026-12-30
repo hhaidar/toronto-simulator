@@ -693,13 +693,13 @@
 .th-none p, .th-none li { font-size: calc(var(--u) * 1.1); line-height: 1.5; }
 .th-none ul { list-style: disc; margin: var(--s3) 0; padding-left: 1.2em; }
 .th-none .th-none-more { margin-top: var(--s4); color: var(--soft); }
+.th-none .th-carry + .th-none-more { margin-top: var(--s5); }
 .th-none a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .08em; white-space: nowrap; }
 .th-none a:hover { color: var(--accent); }
 .th-none strong { font-weight: 700; }
 /* what to do, one after the other, numbered like the stops of a line */
 .th-steps { display: grid; gap: var(--s4); margin: var(--s5) 0; list-style: none; counter-reset: step; }
 .th-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s3); }
-.th-steps p { margin-top: var(--s3); }
 .th-steps li::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: calc(var(--u) * 1.65); height: calc(var(--u) * 1.65); border-radius: 50%; background: var(--accent); color: var(--on); font-size: var(--t3); font-weight: 700; line-height: 1; }
 /* an address to be carried over by hand: a click on it marks all of it, the button takes it along */
 .th-carry { display: flex; width: fit-content; max-width: 100%; margin-top: var(--s2); border-radius: var(--r2); background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }

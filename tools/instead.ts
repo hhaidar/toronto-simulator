@@ -8,18 +8,19 @@ import type { Page } from 'puppeteer-core';
 import { flags, launch } from './lib/browser.ts';
 
 const { f } = flags(), base = f.base ?? `http://localhost:${f.port ?? process.env.PORT ?? 3000}`, only = f.only?.split(','), out = f.out, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const chrome = (on: string): string => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`, SWITCHES = ['chrome://flags/#force-enable-webgpu-interop', 'chrome://flags/#enable-vulkan'], APART = 'WebGPU couldn’t start.', OFF = 'The graphics of this browser are switched off.', OLD = 'This browser can’t draw the city yet.';
-interface Case { agent: string; /** It knows WebGPU; it draws with the graphics chip. */ gpu: boolean; webgl: boolean; finger?: boolean; matter: string; says: RegExp; not?: RegExp }
+const chrome = (on: string): string => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`, SWITCHES = ['chrome://flags/#force-enable-webgpu-interop', 'chrome://flags/#enable-vulkan'], MATTER = 'This simulation requires WebGPU.';
+interface Case { agent: string; /** It knows WebGPU; it draws with the graphics chip. */ gpu: boolean; webgl: boolean; finger?: boolean; says: RegExp; not?: RegExp }
 const CASES: Record<string, Case> = {
-  linux: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, matter: APART, says: /On Linux.*new tab:chrome:\/\/flags\/#force-enable-webgpu-interop.*With X11.*chrome:\/\/flags\/#enable-vulkan.*Enabled and press Relaunch.*back to Default.*update the browser and the graphics driver.*list of other causes/, not: /switched off|Copy the link|unsafe/ },
-  off: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: false, matter: OFF, says: /quit the browser.*Use graphics acceleration.*Copy the link.*list of other causes/, not: /Vulkan/ },
-  apart: { agent: chrome('Windows NT 10.0; Win64; x64'), gpu: true, webgl: true, matter: APART, says: /driver of the graphics card.*Copy the link.*list of other causes/, not: /Linux|Vulkan|switched off/ },
-  mac: { agent: chrome('Macintosh; Intel Mac OS X 10_15_7'), gpu: true, webgl: true, matter: APART, says: /Update the browser and the system/, not: /Vulkan|driver/ },
-  chromebook: { agent: chrome('X11; CrOS x86_64 14541.0.0'), gpu: true, webgl: true, matter: APART, says: /Update the browser and the system/, not: /Vulkan|driver|Linux/ },
-  android: { agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', gpu: true, webgl: true, finger: true, matter: APART, says: /chip of this device.*another device/, not: /Vulkan|graphics card/ },
-  tablet: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, finger: true, matter: APART, says: /chip of this device/, not: /Vulkan/ }, // (Android on a large screen asks for the pages of a computer)
-  firefox: { agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0', gpu: false, webgl: true, matter: OLD, says: /newest Chrome can.*will tell you there/, not: /causes|Vulkan/ },
-  iphone: { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1', gpu: false, webgl: true, finger: true, matter: OLD, says: /iOS 26/, not: /Chrome/ },
+  linux: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, says: /may need to turn it on.*new tab:chrome:\/\/flags\/#force-enable-webgpu-interop.*Enabled and press Relaunch.*do the same.*chrome:\/\/flags\/#enable-vulkan.*Update your browser and your graphics driver.*More help/, not: /Restart|Copy the link|unsafe/ },
+  edge: { agent: `${chrome('X11; Linux x86_64')} Edg/159.0.0.0`, gpu: true, webgl: true, says: /Enabled and press Restart/, not: /Relaunch/ },
+  off: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: false, says: /Graphics are off.*quit it completely.*Use graphics acceleration.*Copy the link.*another browser.*More help/, not: /Vulkan|flags/ },
+  apart: { agent: chrome('Windows NT 10.0; Win64; x64'), gpu: true, webgl: true, says: /may need to update your browser and your graphics driver, then restart.*Copy the link.*another browser.*More help/, not: /Linux|Vulkan|device/ },
+  mac: { agent: chrome('Macintosh; Intel Mac OS X 10_15_7'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver/ },
+  chromebook: { agent: chrome('X11; CrOS x86_64 14541.0.0'), gpu: true, webgl: true, says: /your browser and your system/, not: /Vulkan|driver|Linux/ },
+  android: { agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', gpu: true, webgl: true, finger: true, says: /your system.*another device/, not: /Vulkan|driver/ },
+  tablet: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, finger: true, says: /your system.*another device/, not: /Vulkan/ }, // (Android on a large screen asks for the pages of a computer)
+  firefox: { agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0', gpu: false, webgl: true, says: /use the newest Chrome\./, not: /More help|Vulkan/ },
+  iphone: { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1', gpu: false, webgl: true, finger: true, says: /iOS 26.*Safari/, not: /Chrome/ },
 };
 const SIZES: [w: number, h: number][] = [[1512, 860], [2560, 1440], [1024, 700], [820, 1180], [480, 900], [1200, 420]], HAND: [w: number, h: number][] = [[390, 844], [844, 390], [320, 568], [820, 1180]];
 let wrong = 0; const say = (ok: boolean, what: string, detail = ''): void => { if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${detail && !ok ? `: ${detail}` : ''}`); };
@@ -35,7 +36,7 @@ async function look(name: string, c: Case): Promise<void> {
   }, c.gpu, c.webgl);
   await page.goto(`${base}/?place=dundas`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('.th-none', { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready.then(() => 0));
   const matter = await page.$eval('.th-none h2', (e) => e.textContent ?? ''), text = await page.$eval('.th-none-body', (e) => (e.textContent ?? '').replace(/\s+/g, ' '));
-  say(matter === c.matter && c.says.test(text) && !c.not?.test(text), `${name}: ${matter}`, text);
+  say(matter === MATTER && c.says.test(text) && !c.not?.test(text), `${name}: reads what it may need to do`, text);
 
   for (const at of sizes) { // nothing runs out of the window or under the picture, and what is below can be scrolled to
     await size(at); await wait(120); const bad = await page.evaluate(() => {
@@ -52,7 +53,7 @@ const pages = new Map<string, Page>();
 /** Does each button take its address along, that of the page or of a switch? One after the other: they share one clipboard. */
 async function take(name: string, page: Page): Promise<void> {
   const allow = (...what: string[]) => here.overridePermissions(origin, what as Parameters<typeof here.overridePermissions>[1]), all = ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write'], clip = () => page.evaluate(() => navigator.clipboard.readText());
-  await page.bringToFront(); await allow(...all); const buttons = await page.$$('.th-none button'), wanted = name === 'linux' ? SWITCHES : [page.url()];
+  await page.bringToFront(); await allow(...all); const buttons = await page.$$('.th-none button'), wanted = name === 'linux' || name === 'edge' ? SWITCHES : [page.url()];
   say(buttons.length === wanted.length && (await buttons[0]!.evaluate((b) => document.activeElement === b)), `${name}: ${wanted.length} to copy, and the first is where the keyboard is`, String(buttons.length));
   for (const [i, b] of buttons.entries()) {
     const label = () => b.evaluate((e) => e.textContent ?? ''), before = await label(), what = wanted[i] === page.url() ? 'the page' : wanted[i]!; await b.focus(); await page.keyboard.press('Enter'); await wait(150);

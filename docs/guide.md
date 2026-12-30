@@ -20,17 +20,18 @@ What makes it fast:
 
 ## If the city does not start
 
-The page then says what is the matter and what helps. There are three cases:
+The page then says “This simulation requires WebGPU.” and what to do. What is behind it:
 
-- **This browser can’t draw the city yet.** It has no WebGPU. The page names the browsers that have it on this kind of device.
-- **The graphics of this browser are switched off.** Either in its settings (*Use graphics acceleration when available*), or by the browser itself after the graphics chip has failed several times. In the second case it is enough to quit the browser completely and open it again.
-- **WebGPU couldn’t start**, although the browser draws with the graphics chip. On Linux that is common: by itself, Chrome starts WebGPU there only on Wayland, and only with Intel graphics from Gen12 on (Tiger Lake, 2020) and with NVIDIA ([status of all browsers](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)). With everything else, AMD among it, you have to switch it on:
-  - **Wayland:** set `chrome://flags/#force-enable-webgpu-interop` to **Enabled** (Chrome 146 or newer). WebGPU then runs the way it does with Intel and NVIDIA, and the browser itself is drawn as before.
-  - **X11:** set `chrome://flags/#enable-vulkan` to **Enabled**. All of the browser is then drawn with Vulkan. On Wayland that can help too, but with some drivers the window of the browser stays empty, and from Chrome 161 on the switch is gone there ([the change in Chromium](https://chromium-review.googlesource.com/c/chromium/src/+/8899439)).
+- **The browser has no WebGPU.** The page names browsers that do.
+- **Graphics are off in the browser.** Either *Use graphics acceleration when available* is off in its settings, or the browser turned them off itself after the graphics chip failed several times. In that case, quit the browser completely and open it again.
+- **Chrome on Linux.** By itself, it starts WebGPU only on Wayland with Intel (Gen12, from 2020 on) or NVIDIA ([status](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)). Otherwise you need to turn it on:
+  - Wayland: set `chrome://flags/#force-enable-webgpu-interop` to **Enabled**. This needs Chrome 146 or newer.
+  - X11: set `chrome://flags/#enable-vulkan` to **Enabled**. On Wayland this can leave the browser window empty, and Chrome 161 removes it there ([why](https://chromium-review.googlesource.com/c/chromium/src/+/8899439)).
+  - `echo $XDG_SESSION_TYPE` shows which of the two you have.
+  - Is the browser window empty? Start it with `google-chrome --no-experiments` and set the switch back to **Default**.
+- **Anything else.** Update the browser and the graphics driver, then restart the browser. Chrome has a [list of causes](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips).
 
-  `echo $XDG_SESSION_TYPE` tells which of the two it is. *Default* undoes a switch, and should the window stay empty, `google-chrome --no-experiments` starts the browser without any of them. If WebGPU still does not start, update the browser and the graphics driver, and see Chrome’s [list of causes](https://developer.chrome.com/docs/web-platform/webgpu/troubleshooting-tips).
-
-The page tells the last two apart with WebGL: when the graphics are switched off, it gets no graphics chip either.
+To find out whether graphics are off, the page asks WebGL: it then gets no graphics chip either.
 
 ## Getting around
 

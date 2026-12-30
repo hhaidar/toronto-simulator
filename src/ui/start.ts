@@ -28,11 +28,10 @@ function webgl(): boolean {
   const c = document.createElement('canvas'), how = { failIfMajorPerformanceCaveat: true }, gl = (c.getContext('webgl2', how) ?? c.getContext('webgl', how)) as WebGLRenderingContext | null; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl;
 }
 
-/** Which browsers can draw the city on this kind of device, in one sentence. (Where WebGPU is on without anybody's doing: github.com/gpuweb/gpuweb/wiki/Implementation-Status, December 2026) */
+/** What has WebGPU on this kind of device. (Where it is on without anybody's doing: github.com/gpuweb/gpuweb/wiki/Implementation-Status, December 2026) */
 function works(): string {
-  const a = navigator.userAgent, finger = matchMedia('(pointer: coarse)').matches; if (/iPhone|iPad/.test(a) || (/Macintosh/.test(a) && finger)) return 'Safari can, on an iPhone or iPad with iOS 26 or newer.';
-  if (/Android/.test(a)) return 'The newest Chrome can, on a phone or tablet with Android 12 or newer.'; if (/Windows/.test(a)) return 'The newest Chrome, Edge or Firefox can.'; if (/Macintosh/.test(a)) return 'The newest Chrome, Edge, Firefox or Safari can.';
-  return linux(a) ? 'The newest Chrome can. If it doesn’t start WebGPU by itself, this page will tell you there how to switch it on.' : 'The newest Chrome can, on most computers.';
+  const a = navigator.userAgent, finger = matchMedia('(pointer: coarse)').matches; if (/iPhone|iPad/.test(a) || (/Macintosh/.test(a) && finger)) return 'You may need to update to iOS 26 or newer and use Safari.';
+  if (/Android/.test(a)) return 'You may need the newest Chrome, on Android 12 or newer.'; if (/Windows/.test(a)) return 'You may need to use the newest Chrome, Edge or Firefox.'; if (/Macintosh/.test(a)) return 'You may need to use the newest Chrome, Edge, Firefox or Safari.'; return 'You may need to use the newest Chrome.';
 }
 /** A notice on the start screen: what the city runs best on. Nothing at all for whoever has just that, Chrome on a computer. Edge, Opera and the like also call themselves Chrome, but not in their list of brands. Chrome is only
  *  mentioned to those who came with something else, and not on an iPhone or iPad, where every browser is Safari inside. An Android tablet likes to pass for a computer; the finger gives it away. */
@@ -57,16 +56,17 @@ const INTEROP = 'chrome://flags/#force-enable-webgpu-interop', VULKAN = 'chrome:
 function carry(address: string): HTMLElement {
   const code = el('code', '', { id: `th-${address.split('#')[1]}` }, address), b = copies('', 'Copy', () => address, code); b.setAttribute('aria-describedby', code.id); return el('div', 'th-carry', null, code, b);
 }
-/** When the browser cannot draw the city, whether it does not know WebGPU or gets no graphics chip for it. */
+/** When the browser cannot draw the city, whether it does not know WebGPU or gets no graphics chip for it. Plain words, and only what to do; why it is so stands in docs/guide.md. */
 export function unsupportedPage(): HTMLElement {
-  const finger = matchMedia('(pointer: coarse)').matches, a = navigator.userAgent, why = trouble(a, !!navigator.gpu, !!navigator.gpu && webgl(), finger), link = () => copies('th-go th-again', 'Copy the link', () => location.href), text = (t: string): HTMLElement => el('p', '', null, t), strong = (t: string): HTMLElement => el('strong', '', null, t);
-  /** The last word, for whom none of it has helped. */ const more = (first = ''): HTMLElement | null => /Chrome\//.test(a) ? el('p', 'th-none-more', null, first, 'Chrome has a ', el('a', '', { href: CAUSES, target: '_blank', rel: 'noopener' }, 'list of other causes'), '.') : null, page = (matter: string, ...body: (Node | null)[]) => instead(matter, ...body.filter((n) => n !== null));
-  if (why === 'old') return page('This browser can’t draw the city yet.', text(works()), link());
-  if (why === 'off') return page('The graphics of this browser are switched off.', text('Browsers do that by themselves when the graphics chip has failed several times, and leave them off until they are started again. So quit the browser completely, open it again and come back to this page. If that does not help, turn on “Use graphics acceleration” in its settings, or open the page in another browser.'), link(), more());
-  if (why === 'apart') return page('WebGPU couldn’t start.', text(`The city is drawn with WebGPU. This browser has it, but couldn’t start it with ${finger ? 'the graphics chip of this device' : 'your graphics chip'}. Update the browser and ${finger || /Macintosh|CrOS/.test(a) ? 'the system' : 'the driver of the graphics card'}, then quit the browser completely and open it again. If that does not help, open the page in another browser${finger ? ' or on another device' : ''}.`), link(), more());
-  return page('WebGPU couldn’t start.', text('The city is drawn with WebGPU. On Linux, this browser starts it by itself only with some graphics chips. With the others you have to switch it on:'),
-    el('ol', 'th-steps', { role: 'list' }, el('li', '', null, el('div', '', null, 'Paste this address into a new tab:', carry(INTEROP), text('With X11, or if that does not help, this one:'), carry(VULKAN))), el('li', '', null, el('div', '', null, 'Set the highlighted entry to ', strong('Enabled'), ' and press ', strong('Relaunch'), '. The browser starts again with the same tabs, and the city loads here.'))),
-    more('Still nothing? Set it back to Default, and update the browser and the graphics driver. '));
+  const finger = matchMedia('(pointer: coarse)').matches, a = navigator.userAgent, why = trouble(a, !!navigator.gpu, !!navigator.gpu && webgl(), finger), page = (...body: Node[]) => instead('This simulation requires WebGPU.', ...body);
+  const link = () => copies('th-go th-again', 'Copy the link', () => location.href), text = (t: string): HTMLElement => el('p', '', null, t), strong = (t: string): HTMLElement => el('strong', '', null, t);
+  /** For whom none of it has helped. */ const last = (t: string): HTMLElement => el('p', 'th-none-more', null, `Still not working? ${t}`, /Chrome\//.test(a) ? el('a', '', { href: CAUSES, target: '_blank', rel: 'noopener' }, 'More help from Chrome') : null);
+  if (why === 'old') return page(text(works()), link());
+  if (why === 'off') return page(text('Graphics are off in this browser. You may need to quit it completely and open it again, or turn on “Use graphics acceleration” in its settings.'), link(), last('Try another browser. '));
+  if (why === 'apart') return page(text(`You may need to update your browser and your ${finger || /Macintosh|CrOS/.test(a) ? 'system' : 'graphics driver'}, then restart the browser.`), link(), last(`Try another browser${finger ? ' or another device' : ''}. `));
+  return page(text('You may need to turn it on in your browser:'),
+    el('ol', 'th-steps', { role: 'list' }, el('li', '', null, el('div', '', null, 'Open this address in a new tab:', carry(INTEROP))), el('li', '', null, el('div', '', null, 'Set the highlighted entry to ', strong('Enabled'), ' and press ', strong(/Edg\//.test(a) ? 'Restart' : 'Relaunch'), '. Your tabs will come back.'))),
+    text('If that doesn’t work, do the same with this address:'), carry(VULKAN), last('Update your browser and your graphics driver. '));
 }
 
 /** When the browser is fine and loading went wrong anyway. */
