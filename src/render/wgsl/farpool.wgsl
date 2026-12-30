@@ -1,6 +1,6 @@
 //VERTEX
 // The light that lamps throw on the road in front of a car and behind it. Seen from above, from a tower, this is most of what there is to see of traffic at
-// night: the beams themselves point the other way. As bright as on the expressways beyond the city (water/ways.wgsl).
+// night: the beams themselves point the other way. As bright as on the expressways beyond the city (water/ways.wgsl). Drawn into every frame and shifted with it, so that the edges of the cars that stand in it are smooth and still.
 #include "frame"
 #include "common"
 #include "far"
@@ -16,7 +16,7 @@ varying vZ: f32;
 fn vertexMain(input: VertexInput) -> VertexOutput {
   var o: VertexOutput; o.position = vec4f(0.0, 0.0, -1.0, 1.0); let P = poses[lists[u32(uniform.farList) + pcInstanceIndex]]; let D = FAR_DIM[farType(P.kind)]; let d = distance(P.p, frame.camPos.xyz); let on = farOn(P.kind);
   if (!farLit(P.kind, uniform.farDark)) { return o; } let s = sin(P.yaw); let c = cos(P.yaw); let along = mix(-D.x - 5.0, 24.0, 0.5 + 0.5 * input.aCorner.y); let x = input.aCorner.x * 3.6; let z = -(along + 0.5 * D.x); let w = P.p + vec3f(c * x + s * z, 0.06 - z * sin(P.pitch), -s * x + c * z);
-  let near = smoothstep(80.0, 125.0, d) * smoothstep(1100.0, 700.0, d); o.vAt = vec2f(x, along); o.vHow = vec4f(D.w * 0.5, D.x, near, near * (1.0 + 3.0 * f32(on & 1u))); let q = frame.viewProjU * onLand(w); o.vZ = q.w; o.position = vec4f(q.xy, 0.5 * q.w, q.w); return o;
+  let near = smoothstep(80.0, 125.0, d) * smoothstep(1100.0, 700.0, d); o.vAt = vec2f(x, along); o.vHow = vec4f(D.w * 0.5, D.x, near, near * (1.0 + 3.0 * f32(on & 1u))); let q = frame.viewProj * onLand(w); o.vZ = q.w; o.position = vec4f(q.xy, 0.5 * q.w, q.w); return o;
 }
 //FRAGMENT
 #include "frame"

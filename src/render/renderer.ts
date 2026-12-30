@@ -59,7 +59,7 @@ interface Targets {
   /** x sun, y closeness, z mean sun of the last frames, w one more than that mean with this frame in it */ shadow: [pc.Texture, pc.Texture]; /** alpha: how much the sun on this spot has just changed */ hdr: pc.Texture; /** the same as bright as it appears, for the upscaler */ seen: pc.Texture; /** how near the nearest thing is in each pixel or beside it, this frame and the last one */ near: [pc.Texture, pc.Texture]; halfN: [pc.Texture, pc.Texture];
   giRaw: pc.Texture; gi: [pc.Texture, pc.Texture]; giTmp: pc.Texture; giOut: pc.Texture;
   reRaw: pc.Texture; re: [pc.Texture, pc.Texture]; reOut: pc.Texture;
-  vol: [pc.Texture, pc.Texture]; fx: pc.Texture; fxRt: pc.RenderTarget;
+  vol: [pc.Texture, pc.Texture]; fx: pc.Texture; fxRt: pc.RenderTarget; /** the lit image, to draw into */ litRt: pc.RenderTarget;
 }
 
 export const SHADOW_SIZE = LEAN ? 1024 : 2048;
@@ -92,6 +92,7 @@ export class Renderer {
   /** Metres the wind has gone; its speed and direction in the last frame. */ private blow: [number, number, number] = [0, 0, -0.6];
   readonly shadowLayers = [new pc.Layer({ name: 'SunShadow0', opaqueSortMode: pc.SORTMODE_NONE }), new pc.Layer({ name: 'SunShadow1', opaqueSortMode: pc.SORTMODE_NONE })] as const;
   readonly fxLayer = new pc.Layer({ name: 'Fx', opaqueSortMode: pc.SORTMODE_NONE, transparentSortMode: pc.SORTMODE_NONE });
+  /** Light that falls on what is there, such as that of distant headlights on the road: added to the lit image before it is gathered from several frames. Laid over the finished picture its edges would twitch, as a car or a leaf cuts it off a little differently in every frame. */ readonly glowLayer = new pc.Layer({ name: 'Glow', opaqueSortMode: pc.SORTMODE_NONE, transparentSortMode: pc.SORTMODE_NONE });
   /** Lights: static ones first, then up to 64 dynamic. */
   readonly lights: pc.StorageBuffer; readonly lightCells: pc.StorageBuffer; readonly lightIdx: pc.StorageBuffer;
   readonly exposure: pc.StorageBuffer;
@@ -137,7 +138,7 @@ export class Renderer {
   private kept: (pc.RenderTarget | null)[] = [null, null]; private old = 0; private share = 0; private shown = 0; private still = 0; private span = 1; private keptNow = false; private clock = 0; private real = 0;
   /** Seconds for which the eye adapts at once: after a cut, and while somebody moves the sun by hand. */ private haste = 0;
   private k: Record<string, Kernel> = {};
-  private gPass!: pc.RenderPassForward; private fxPass!: pc.RenderPassForward;
+  private gPass!: pc.RenderPassForward; private fxPass!: pc.RenderPassForward; private glowPass!: pc.RenderPassForward;
   private tone!: pc.RenderPassShaderQuad;
   private shadowTex: pc.Texture[] = []; private shadowCams: pc.Entity[] = [];
   /** Distances to kerbs and walls, a map for each part of the city (ground-render.ts). */ edges: EdgeMaps | null = null;
@@ -163,8 +164,8 @@ export class Renderer {
     this.shadowH = [hf('shadowH0'), hf('shadowH1'), hf('shadowH2')]; if (WINDOW) this.shadowN = [0, 1, 2].map((i) => tex2D(device, `shadowN${i}`, SIDE, SIDE, heightFormat(device), { storage: true, wrap: true }));
     const put = this.gLayer.addMeshInstances.bind(this.gLayer); this.gLayer.addMeshInstances = (list, noShadows) => { for (const m of list) m.drawBucket = bucketOf(m.material as pc.Material); put(list, noShadows); };
     const layers = app.scene.layers;
-    for (const l of [this.gLayer, this.folk, this.deep, ...this.shadowLayers, this.fxLayer]) layers.push(l);
-    camera.camera!.layers = [this.gLayer.id, this.folk.id, this.deep.id, this.fxLayer.id];
+    for (const l of [this.gLayer, this.folk, this.deep, ...this.shadowLayers, this.glowLayer, this.fxLayer]) layers.push(l);
+    camera.camera!.layers = [this.gLayer.id, this.folk.id, this.deep.id, this.glowLayer.id, this.fxLayer.id];
     for (let i = 0; i < 2; i++) {
       this.shadowTex.push(new pc.Texture(device, { name: `sunShadow${i}`, width: SHADOW_SIZE, height: SHADOW_SIZE, format: pc.PIXELFORMAT_DEPTH, mipmaps: false, minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE } as any));
       const e = new pc.Entity(`shadowCam${i}`);
@@ -232,10 +233,10 @@ export class Renderer {
     const gbE = tex2D(d, 'gbEmissive', w, h, pc.PIXELFORMAT_RG11B10F, { filter: false }), gbV = tex2D(d, 'gbVelocity', w, h, F16, { filter: false });
     const depth = tex2D(d, 'gbDepth', w, h, pc.PIXELFORMAT_DEPTH, { filter: false });
     const rt = new pc.RenderTarget({ name: 'GBuffer', colorBuffers: [gbA, gbN, gbE, gbV], depthBuffer: depth } as any);
-    const fx = tex2D(d, 'fx', w, h, F16), fxRt = new pc.RenderTarget({ name: 'Fx', colorBuffer: fx, depth: false } as any);
+    const fx = tex2D(d, 'fx', w, h, F16), fxRt = new pc.RenderTarget({ name: 'Fx', colorBuffer: fx, depth: false } as any), hdr = st('hdr', w, h), litRt = new pc.RenderTarget({ name: 'Lit', colorBuffer: hdr, depth: false } as any);
     return {
-      w, h, hw, hh, vw, vh, gbA, gbN, gbE, gbV, depth, rt, fx, fxRt,
-      shadow: [st('shadow0', w, h, false), st('shadow1', w, h, false)], hdr: st('hdr', w, h), seen: st('seen', w, h, false), near: [tex2D(d, 'near0', w, h, pc.PIXELFORMAT_R32F, { storage: true, filter: false }), tex2D(d, 'near1', w, h, pc.PIXELFORMAT_R32F, { storage: true, filter: false })], halfN: [st('halfN0', hw, hh, false), st('halfN1', hw, hh, false)],
+      w, h, hw, hh, vw, vh, gbA, gbN, gbE, gbV, depth, rt, fx, fxRt, litRt,
+      shadow: [st('shadow0', w, h, false), st('shadow1', w, h, false)], hdr, seen: st('seen', w, h, false), near: [tex2D(d, 'near0', w, h, pc.PIXELFORMAT_R32F, { storage: true, filter: false }), tex2D(d, 'near1', w, h, pc.PIXELFORMAT_R32F, { storage: true, filter: false })], halfN: [st('halfN0', hw, hh, false), st('halfN1', hw, hh, false)],
       giRaw: st('giRaw', hw, hh, false), gi: [st('gi0', hw, hh, false), st('gi1', hw, hh, false)], giTmp: st('giTmp', hw, hh, false), giOut: st('giOut', hw, hh, false),
       reRaw: st('reRaw', hw, hh, false), re: [st('re0', hw, hh, false), st('re1', hw, hh, false)], reOut: st('reOut', hw, hh, false),
       vol: [st('vol0', vw, vh), st('vol1', vw, vh)],
@@ -243,7 +244,7 @@ export class Renderer {
   }
 
   private freeTargets(t: Targets): void {
-    t.rt.destroy(); t.fxRt.destroy();
+    t.rt.destroy(); t.fxRt.destroy(); t.litRt.destroy();
     for (const x of [t.gbA, t.gbN, t.gbE, t.gbV, t.depth, ...t.shadow, t.hdr, t.seen, ...t.near, ...t.halfN, t.giRaw, ...t.gi, t.giTmp, t.giOut, t.reRaw, ...t.re, t.reOut, ...t.vol, t.fx]) x.destroy();
   }
 
@@ -257,7 +258,7 @@ export class Renderer {
       const old = this.t; this.t = this.makeTargets(w, h);
       if (old) { this.gPass.renderTarget = null as any; this.leaving = old; }
       if (first) this.buildPasses();
-      this.retarget(this.gPass, this.t.rt); this.retarget(this.fxPass, this.t.fxRt);
+      this.retarget(this.gPass, this.t.rt); this.retarget(this.fxPass, this.t.fxRt); this.retarget(this.glowPass, this.t.litRt);
       this.onTargets?.({ depth: this.t.depth });
     }
     if (ow !== this.outW || oh !== this.outH || !this.hist) {
@@ -295,6 +296,7 @@ export class Renderer {
     this.sunMaps = shadowPasses;
     this.gPass = new pc.RenderPassForward(d, scene, cam); this.gPass.init(this.t.rt); for (const l of [this.gLayer, this.folk, this.deep]) this.gPass.addLayer(l, false); /* then what only colours that: dirt and small paint, world/grime.ts */ this.gPass.addLayer(this.gLayer, true, false); this.gPass.name = 'GBuffer';
     this.fxPass = new pc.RenderPassForward(d, scene, cam); this.fxPass.init(this.t.fxRt); this.fxPass.addLayer(this.fxLayer, true); this.fxPass.name = 'Fx';
+    this.glowPass = new pc.RenderPassForward(d, scene, cam); this.glowPass.init(this.t.litRt); this.glowPass.addLayer(this.glowLayer, true, false); this.glowPass.name = 'Glow';
 
     const [vertexWGSL, fragmentWGSL] = shareStructs('attribute aPosition: vec2f;\nvarying uv0: vec2f;\n@vertex fn vertexMain(input: VertexInput) -> VertexOutput { var o: VertexOutput; o.position = vec4f(input.aPosition, 0.0, 1.0); o.uv0 = input.aPosition * vec2f(0.5, -0.5) + 0.5; return o; }', assemble(toneSrc));
     const shader = pc.ShaderUtils.createShader(d, { uniqueName: 'Tonemap', attributes: { aPosition: pc.SEMANTIC_POSITION }, vertexWGSL, fragmentWGSL } as any);
@@ -357,6 +359,7 @@ export class Renderer {
         return both('light', { gbA: t.gbA, gbN: t.gbN, gbE: t.gbE, gbV: t.gbV, gbDepth: t.depth, shadowTex: t.shadow[f]!, halfN: t.halfN[f]!, giTex: t.giOut, reflTex: t.reOut, volTex: t.vol[f]!, outTex: t.hdr, halfRes: half(), debugMode: this.debugMode }, t.w, t.h);
       }),
       ...this.litPasses,
+      this.glowPass,
       P('TemporalUpscale', ['pre', 'taa'], () => {
         const t = this.t, f = this.flip, move_ = t.shadow[1 - f]!; // (what the sun pass wrote last time is done with until it writes there again)
         this.k.pre!.set({ hdr: t.hdr, gbV: t.gbV, gbN: t.gbN, gbDepth: t.depth, expo: this.exposure, outTex: t.seen, moveTex: move_, nearTex: t.near[f]!, opt: [0, this.gain, 0, 0], tuneD: this.tune.slice(12, 16), tuneE: this.tune.slice(16, 20) }).threads(t.w, t.h);
@@ -458,7 +461,7 @@ export class Renderer {
     // The phone performance preset keeps nearby moving shadows. Buildings
     // still cast shadows at every distance via the city acceleration structure.
     this.sunShadows = !(shines && !deep) ? 0 : this.phone60 ? 1 : 2; for (let j = 0; j < this.sunMaps.length; j++) this.sunMaps[j]!.enabled = j < this.sunShadows;
-    this.metro.commit(p); if (deep !== this.wasDeep) { this.wasDeep = deep; this.gLayer.enabled = this.fxLayer.enabled = !deep; for (const q of [...this.litPasses, ...this.fxPrePasses]) q.enabled = !deep; } // neither city nor weather
+    this.metro.commit(p); if (deep !== this.wasDeep) { this.wasDeep = deep; this.gLayer.enabled = this.fxLayer.enabled = this.glowLayer.enabled = !deep; for (const q of [...this.litPasses, this.glowPass, ...this.fxPrePasses]) q.enabled = !deep; } // neither city nor weather
     f.vec('wx0', env.rain, env.snow, env.wet, env.puddle); f.vec('wx1', env.snowCover, env.fog, env.wind, env.windDir); const gone = (this.blow[0] + env.wind * dt) % GUSTS; f.vec('blow', gone, gone - env.wind * dt, this.blow[1], this.blow[2]); this.blow = [gone, env.wind, env.windDir];
     f.vec('wx2', env.flash, env.temperature, env.cloud, env.storm); f.vec('misc', this.sky.haze ?? 1, env.hour, env.season, env.day);
     f.uvec('count', i, (this.rt.reflections ? RT_FLAG.Reflections : 0) | (this.rt.shadows ? RT_FLAG.Shadows : 0) | (this.rt.gi ? RT_FLAG.Gi : 0) | (this.rt.volumetrics ? RT_FLAG.Volumetrics : 0) | (this.phone60 ? RT_FLAG.Phone60 : 0), this.dynCount, this.staticCount);

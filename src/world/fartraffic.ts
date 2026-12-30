@@ -25,8 +25,8 @@ import poolSrc from '../render/wgsl/farpool.wgsl' with { type: 'text' };
 
 /** Metres at which the models of the detailed simulation end and the bodies drawn here begin. */
 export const MODELS_END = 500;
-/** Type numbers fit into five bits. Draw calls: a model for each type, then boxes, shadows, pools of light, lamps. */
-const TYPES = 32, BOXES = TYPES, SHADES = TYPES + 1, POOLS = TYPES + 2, SPARKS = TYPES + 3, DRAWS = TYPES + 4, /** of each type close enough for its model: a street full from end to end, seen from above */ LIST = 1280, /** vehicles of the detailed simulation */ REAL = 800, /** lamps in view, for each vehicle that there may be */ LAMPS = 1.4;
+/** Type numbers fit into five bits. Draw calls: a model for each type, then boxes, shadows, pools of light, lamps, and what a wet road mirrors of them. */
+const TYPES = 32, BOXES = TYPES, SHADES = TYPES + 1, POOLS = TYPES + 2, SPARKS = TYPES + 3, STRIPS = TYPES + 4, DRAWS = TYPES + 5, /** of each type close enough for its model: a street full from end to end, seen from above */ LIST = 1280, /** vehicles of the detailed simulation */ REAL = 800, /** lamps in view, for each vehicle that there may be */ LAMPS = 1.4, /** strips of wet road that mirror them, up to 420 m away */ WET = 2048, /** in the number that says what a vehicle is: from which bit on its place among those of the last picture stands, plus one, 0 if it was not there */ WAS = 17;
 /** Half the width, height of the belt line and of the roof, where the cabin begins (from the middle, front = negative). */
 const HIGH: Partial<Record<number, readonly [number, number, number, number]>> = {
   [VT.Sedan]: [0.9, 0.93, 1.43, -0.95], [VT.Hatch]: [0.88, 0.95, 1.5, -1.0], [VT.Suv]: [0.94, 1.05, 1.7, -1.1], [VT.Taxi]: [0.9, 0.93, 1.45, -0.95], [VT.Pickup]: [1.0, 1.1, 1.86, -1.2], [VT.Van]: [1.02, 1.25, 2.45, -2.1], [VT.BoxTruck]: [1.2, 1.25, 3.3, -1.5], [VT.Bus]: [1.29, 1.35, 3.1, -6.0], [VT.Police]: [0.97, 1.05, 1.75, -1.1], [VT.Ambulance]: [1.1, 1.3, 2.75, -1.3],
@@ -37,11 +37,11 @@ const HIGH: Partial<Record<number, readonly [number, number, number, number]>> =
 const SOLID = [VT.Van, VT.BoxTruck, VT.Ambulance, VT.FireEngine], ROOMY = [VT.Bus, VT.TramFront, VT.TramMid, VT.TramRear, TRAM], SIZE = (t: number) => (t === TRAM ? { length: 30.2, overhang: 1.8, wheelbase: 26.6, width: 2.54 } : DIMS[t] ?? DIMS[0]!), bits = (l: readonly number[]) => `${l.reduce((n, t) => n | (1 << t), 0) >>> 0}u`;
 const list = (v: number[]): string => v.map((n) => n.toFixed(3)).join(', ');
 registerChunk('far', `
-const FAR_BOXES: u32 = ${BOXES}u; const FAR_SHADES: u32 = ${SHADES}u; const FAR_POOLS: u32 = ${POOLS}u; const FAR_SPARKS: u32 = ${SPARKS}u; const FAR_LIST: u32 = ${LIST}u;
+const FAR_BOXES: u32 = ${BOXES}u; const FAR_SHADES: u32 = ${SHADES}u; const FAR_POOLS: u32 = ${POOLS}u; const FAR_SPARKS: u32 = ${SPARKS}u; const FAR_STRIPS: u32 = ${STRIPS}u; const FAR_WET: u32 = ${WET}u; const FAR_WAS: u32 = ${WAS}u; const FAR_LIST: u32 = ${LIST}u;
 const FAR_SOLID: u32 = ${bits(SOLID)}; const FAR_ROOMY: u32 = ${bits(ROOMY)}; const LAKE_LEVEL: f32 = ${LAKE_Y.toFixed(2)}; const LAKE_FROM: f32 = ${VALLEY ? INLAND.toFixed(1) : '-1e9'};
 /** Per type: length, front bumper to front axle, axle to axle, width. */ const FAR_DIM = array<vec4f, ${TYPES}>(${Array.from({ length: TYPES }, (_, t) => { const d = SIZE(t); return `vec4f(${list([d.length, d.overhang, d.wheelbase, d.width])})`; }).join(', ')});
 /** Per type: half the width, belt line, roof, front of the cabin. */ const FAR_HIGH = array<vec4f, ${TYPES}>(${Array.from({ length: TYPES }, (_, t) => `vec4f(${list([...(HIGH[t] ?? [0.9, 1, 1.5, -1])])})`).join(', ')});
-/** Middle of a vehicle on the road, now and in the last frame. kind: type (5 bits), colour (6), braking, left, right, taxi sign; of the detailed simulation: lamps on, and that it is one of those. */ struct Pose { p: vec3f, yaw: f32, q: vec3f, qyaw: f32, v: f32, pitch: f32, kind: u32, seed: f32 }
+/** Middle of a vehicle on the road, now and in the last frame. kind: type (5 bits), colour (6), braking, left, right, taxi sign; of the detailed simulation: lamps on, that it is one of those, and from bit ${WAS} on where it stood among them in the last picture, plus one. */ struct Pose { p: vec3f, yaw: f32, q: vec3f, qyaw: f32, v: f32, pitch: f32, kind: u32, seed: f32 }
 fn farType(k: u32) -> u32 { return k & 31u; }
 fn farHue(k: u32) -> u32 { return (k >> 5u) & 63u; }
 fn farOn(k: u32) -> u32 { return k >> 11u; }
@@ -56,30 +56,30 @@ const ADD = new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.B
 export class FarTraffic {
   /** Vertices and bytes on the graphics chip, for the books. */ triangles = 0; bytes = 0; /** Off: nobody is drawn beyond the detailed traffic. */ on = true; /** Strength of the lamps. */ glare = 1;
   private readonly veh: pc.StorageBuffer; private readonly poses: pc.StorageBuffer; private readonly place: Kernel; private readonly lamps: Kernel; private readonly draws: { mi: pc.MeshInstance; count: number }[] = [];
-  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; /** The last picture for which there was a place in the engine's list of draws: it is cleared with every picture only, and a city that goes on behind another one draws none. */ private drawn = -1; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0; private readonly lampN: number;
+  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; /** Which half of what is known about the lamps the next picture writes; it reads the other one. */ private half = 0; /** The last picture for which there was a place in the engine's list of draws: it is cleared with every picture only, and a city that goes on behind another one draws none. */ private drawn = -1; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0; private readonly lampN: number;
 
   constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly far: Far, mats: pc.StorageBuffer, vehicles: readonly PackedVehicle[], palettes: readonly Uint32Array[]) {
     const { el, pts } = this.paths(), keep = (d: ArrayBufferView | number) => { const b = storage(device, d); this.bytes += typeof d === 'number' ? d : d.byteLength; return b; }, all = far.cap + REAL, frame = r.frame.buffer;
     this.veh = keep(far.words.byteLength); this.veh.write(0, far.words, 0, far.words.length); far.sent();
-    const poses = (this.poses = keep(all * 48)), lists = keep((TYPES * LIST + all * 2) * 4), sparks = keep((this.lampN = Math.ceil(far.cap * LAMPS)) * 48), paint = new Uint32Array(TYPES * 64); for (let t = 0; t < TYPES; t++) if (palettes[t]) paint.set(palettes[t]!.subarray(0, 64), t * 64); for (const t of ROOMY.slice(1)) paint.fill(0x1510c4, t * 64, t * 64 + 64); // TTC red
+    const poses = (this.poses = keep(all * 48)), lists = keep((TYPES * LIST + all * 2) * 4), sparks = keep(((this.lampN = Math.ceil(far.cap * LAMPS)) + WET) * 48), paint = new Uint32Array(TYPES * 64); for (let t = 0; t < TYPES; t++) if (palettes[t]) paint.set(palettes[t]!.subarray(0, 64), t * 64); for (const t of ROOMY.slice(1)) paint.fill(0x1510c4, t * 64, t * 64 + 64); // TTC red
     // where the lamps are: at the front, then at the back, half their distance, height, metres from the middle, 1 if there are any
     const where = new Float32Array(TYPES * 8); for (let t = 0; t < TYPES; t++) [vehicles[t]?.headlights, vehicles[t]?.taillights].forEach((l, k) => { if (l?.length && t !== TRAM) where.set([Math.max(...l.map((q) => Math.abs(q[0]))), l[0]![1], l[0]![2], 1], t * 8 + k * 4); });
     for (const [k, t, z] of [[0, VT.TramFront, -15], [1, VT.TramRear, 15]] as const) { where.copyWithin(TRAM * 8 + k * 4, t * 8 + k * 4, t * 8 + k * 4 + 4); where[TRAM * 8 + k * 4 + 2] = z; }
     this.place = kernelOf(device, 'FarPlace', placeSrc).set({ frame, farVeh: this.veh, farEl: keep(el), farPts: keep(pts), poses, lists });
-    this.lamps = kernelOf(device, 'FarLamps', lampSrc).set({ frame, poses, sparks, farWhere: keep(where) });
+    this.lamps = kernelOf(device, 'FarLamps', lampSrc).set({ frame, poses, sparks, farWhere: keep(where), known: keep(all * 8) });
     r.prePasses.push(new KernelPass(device, 'FarPlace', [this.place], () => this.on && !this.below)); // (the pictures are there only while a frame is drawn, and others after the window has changed)
-    r.fxPrePasses.push(new KernelPass(device, 'FarLamps', [this.lamps], () => { const q = r.images; this.lamps.set({ sceneDepth: q.depth, ...r.sunHeights }); return this.on; }));
-    const paints = keep(paint), solid: pc.MeshInstance[] = [], air: pc.MeshInstance[] = [], attributes = { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aMat: pc.SEMANTIC_ATTR10 }, flat = { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE, blend: ADD, depthWrite: false, depthTest: false };
+    r.litPasses.push(new KernelPass(device, 'FarLamps', [this.lamps], () => { const q = r.images; this.lamps.set({ sceneDepth: q.depth, ...r.sunHeights }); return this.on; }));
+    const paints = keep(paint), solid: pc.MeshInstance[] = [], lit: pc.MeshInstance[] = [], air: pc.MeshInstance[] = [], attributes = { aPos: pc.SEMANTIC_POSITION, aNrm: pc.SEMANTIC_NORMAL, aUv: pc.SEMANTIC_TEXCOORD0, aMat: pc.SEMANTIC_ATTR10 }, flat = { attributes: { aCorner: pc.SEMANTIC_POSITION }, cull: pc.CULLFACE_NONE, blend: ADD, depthWrite: false, depthTest: false };
     const material = (name: string, src: string, o: Parameters<typeof wgslMaterial>[2], bind: Record<string, pc.StorageBuffer>) => { const m = wgslMaterial(name, src, o); for (const k in bind) m.setParameter(k, bind[k] as any); return m; }, body = { frame, poses, lists, farPaint: paints, mats };
     const real = material('FarCar', carSrc, { attributes, cull: pc.CULLFACE_BACK }, body), boxes = material('FarBox', carSrc, { attributes, defines: { BOXES: true }, cull: pc.CULLFACE_NONE }, body), shades = material('FarShade', carSrc, { attributes, defines: { BOXES: true, SHADE: true }, cull: pc.CULLFACE_NONE }, body);
-    const pools = (this.pool = material('FarPool', poolSrc, flat, { frame, poses, lists })), glow = (this.glow = material('FarGlow', glowSrc, flat, { frame, sparks }));
+    const pools = (this.pool = material('FarPool', poolSrc, flat, { frame, poses, lists })), glow = material('FarGlow', glowSrc, flat, { frame, sparks }), wet = (this.wet = material('FarWet', glowSrc, { ...flat, defines: { WET: true } }, { frame, sparks }));
     const add = (g: number, mesh: pc.Mesh, m: pc.ShaderMaterial, base: number, to: pc.MeshInstance[]) => { const mi = new pc.MeshInstance(mesh, m, new pc.GraphNode('Far')); mi.cull = false; mi.setInstancing(true as any); mi.instancingCount = 1; if (base >= 0) mi.setParameter('farList', base); mi.visible = false; to.push(mi); this.draws[g] = { mi, count: mesh.primitive[0]!.count }; this.triangles += mesh.primitive[0]!.count / 3; };
     for (let t = 0; t < TYPES; t++) { const v = HIGH[t] && !ROOMY.slice(1).includes(t as any) ? vehicles[t]?.lods.at(-1) : null; if (v?.opaque) { add(t, rawMesh(device, v.buf, FORMAT, v.n, v.opaque, v.min, v.max), real, t * LIST, solid); this.bytes += v.buf.byteLength + v.opaque.byteLength; } }
     const b = boxMesh(), box = rawMesh(device, b.buf, FORMAT, b.n, b.idx, [-2, 0, -7], [2, 4, 7]), quad = rawMesh(device, new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), [{ semantic: pc.SEMANTIC_POSITION, components: 2 }], 4, new Uint16Array([0, 1, 2, 0, 2, 3]), [-1, -1, -1], [1, 1, 1]);
-    add(BOXES, box, boxes, TYPES * LIST, solid); add(SHADES, box, shades, TYPES * LIST + all, solid); add(POOLS, quad, pools, TYPES * LIST + all, air); add(SPARKS, quad, glow, -1, air);
-    this.models = this.draws.reduce((n, q, t) => (q && t < TYPES ? n | (1 << t) : n), 0) >>> 0; r.gLayer.addMeshInstances(solid, true); r.fxLayer.addMeshInstances(air, true);
+    add(BOXES, box, boxes, TYPES * LIST, solid); add(SHADES, box, shades, TYPES * LIST + all, solid); add(POOLS, quad, pools, TYPES * LIST + all, lit); add(SPARKS, quad, glow, -1, air); add(STRIPS, quad, wet, this.lampN, lit);
+    this.models = this.draws.reduce((n, q, t) => (q && t < TYPES ? n | (1 << t) : n), 0) >>> 0; r.gLayer.addMeshInstances(solid, true); r.glowLayer.addMeshInstances(lit, true); r.fxLayer.addMeshInstances(air, true);
   }
-  /** Types that have a model here, a bit each. */ private readonly models: number; private readonly pool: pc.ShaderMaterial; private readonly glow: pc.ShaderMaterial;
+  /** Types that have a model here, a bit each. */ private readonly models: number; private readonly pool: pc.ShaderMaterial; private readonly wet: pc.ShaderMaterial;
 
   /** Every lane and turn as evenly spaced points, as few as its bends allow: a straight street needs two. */
   private paths(): { el: Float32Array; pts: Float32Array } {
@@ -103,13 +103,13 @@ export class FarTraffic {
       const id = v.id[i]!, t = v.type[i]!; if (id >= 0x80000000 || !HIGH[t] || t === TRAM) continue; const x = v.x[i]!, y = v.y[i]!, z = v.z[i]!, dx = x - cam.x, dy = y - cam.y, dz = z - cam.z; if (dx * dx + dy * dy + dz * dz < 2025) continue;
       const o = n * 12, l = v.lights[i]!, k = this.before.get(id) ?? this.before.get(formerly(id)), yaw = v.yaw[i]!; f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = yaw; if (k !== undefined) { f[o + 4] = was[k * 4]!; f[o + 5] = was[k * 4 + 1]!; f[o + 6] = was[k * 4 + 2]!; f[o + 7] = was[k * 4 + 3]!; } else { f[o + 4] = x; f[o + 5] = y; f[o + 6] = z; f[o + 7] = yaw; }
       f[o + 8] = v.speed[i]!; f[o + 9] = v.pitch[i]!; f[o + 11] = (washed(t, looksOf(id)) * 0.61803) % 1; now[n * 4] = x; now[n * 4 + 1] = y; now[n * 4 + 2] = z; now[n * 4 + 3] = yaw; n++;
-      u[o + 10] = t | (Math.min(63, Math.floor(v.tint[i]! * 64)) << 5) | (((l & LIGHT.Brake ? 1 : 0) | (l & LIGHT.Left ? 2 : 0) | (l & LIGHT.Right ? 4 : 0) | (l & LIGHT.Sign ? 8 : 0) | (l & LIGHT.Head ? 16 : 0) | 32) << 11);
+      u[o + 10] = t | (Math.min(63, Math.floor(v.tint[i]! * 64)) << 5) | (((l & LIGHT.Brake ? 1 : 0) | (l & LIGHT.Left ? 2 : 0) | (l & LIGHT.Right ? 4 : 0) | (l & LIGHT.Sign ? 8 : 0) | (l & LIGHT.Head ? 16 : 0) | 32) << 11) | (k === undefined ? 0 : (k + 1) << WAS);
     }
     this.before.clear(); let m = 0; for (let i = 0; i < v.count && m < n; i++) { const id = v.id[i]!; if (id >= 0x80000000 || !HIGH[v.type[i]!] || v.type[i] === TRAM) continue; const dx = v.x[i]! - cam.x, dy = v.y[i]! - cam.y, dz = v.z[i]! - cam.z; if (dx * dx + dy * dy + dz * dz >= 2025) this.before.set(id, m++); }
     this.old = now; this.kept = was; this.nearN = n; if (n) this.poses.write(this.far.cap * 48, f, 0, n * 12);
   }
 
-  setDepth(t: pc.Texture): void { this.pool.setParameter('sceneDepth', t); this.glow.setParameter('sceneDepth', t); }
+  setDepth(t: pc.Texture): void { this.pool.setParameter('sceneDepth', t); this.wet.setParameter('sceneDepth', t); }
   /** Nobody sees the street from the subway; the renderer leaves out its layers there (and with them the lamps). */ private get below(): boolean { return this.r.metro.state === 2; }
 
   /** Before the renderer draws. `detail`: 1 near the limits of the machine draws less, see quality.ts. `dark`: from when on drivers switch their lamps on (Ctx.dim). */
@@ -117,8 +117,8 @@ export class FarTraffic {
     for (const q of this.draws) if (q) q.mi.visible = this.on; const f = this.far, d = this.device, now = f.ctx.clock % WRAP, prev = dt > 0 ? this.was : now; this.was = now; if (!this.on || this.below) { this.before.clear(); return; }
     if (f.top > f.lo) { this.veh.write(f.lo * 16, f.words, f.lo * 4, (f.top - f.lo) * 4); f.sent(); } this.real(v, cam);
     if (this.drawn !== d.renderVersion) { this.drawn = d.renderVersion; this.slot = d.getIndirectDrawSlot(DRAWS); } const A = this.args; A.fill(0); this.draws.forEach((q, g) => { A[g * 5] = q.count; q.mi.setIndirect(null, this.slot + g, 1); }); const buf = d.indirectDrawBuffer!; buf.write(this.slot * 20, A, 0, A.length);
-    const farNow = [now, prev, f.hi, this.slot], farMore = [this.nearN, f.cap, this.lampN, f.ctx.dim], half = [this.models & 0xffff, this.models >>> 16, f.sways ? SWAY : 0, this.glare];
-    this.place.set({ args: buf, farNow, farMore, farLod: [430 / lodScale, 9000, 1100 / lodScale, MODELS_END - 30], farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.lamps.set({ args: buf, farNow, farMore, farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.pool.setParameter('farDark', f.ctx.dim);
+    const farNow = [now, prev, f.hi, this.slot], farMore = [this.nearN, f.cap, this.lampN, f.ctx.dim], half = [this.models & 0xffff, this.models >>> 16, f.sways ? SWAY : 0, this.glare]; this.half = 1 - this.half;
+    this.place.set({ args: buf, farNow, farMore, farLod: [430 / lodScale, 9000, 1100 / lodScale, MODELS_END - 30], farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.lamps.set({ args: buf, farNow, farMore, farHave: [this.half, f.cap + REAL, 0, this.glare] }).threads(Math.max(1, f.hi + this.nearN)); this.pool.setParameter('farDark', f.ctx.dim);
   }
 }
 
