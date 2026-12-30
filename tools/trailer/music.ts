@@ -4,7 +4,7 @@
  *   bun tools/trailer/music.ts <folder> [--only piano,deep | --keep | --again piano,deep] [--plain]      trailer.wav, trailer.m4a, times.json, and every voice by itself at its level in the mix (stems/)
  *
  * What makes it: three notes, up a fifth and down a third (D flat, A flat, F), that a piano plays and voices answer; a long bass that slides from chord to chord, a dry clap on the second and the fourth beat, thin metal that runs
- * in sixteenths and rolls; and for the wide moments a choir, bows, horns and large drums. The three notes are the chord of D flat major, which the whole piece only looks for: it gets there once, is torn off by the crash, and
+ * in sixteenths and rolls; and for the wide moments a choir, bows, horns and large drums. The three notes are the chord of D flat major, which the whole piece only looks for: it gets there once, loses its hold, and
  * arrives for good with the last chord. Where the cuts are is written in beats.ts.
  * --only renders and mixes some voices, --keep leaves all of them as they are in a folder (800 MB), --again renders some anew and takes the others from there, --plain leaves the master out: all for working on it.
  */
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { rng } from '../../src/core/geo.ts';
 import { loudness, octaves, stereo, truePeak } from '../audio/measure.ts';
 import type { Pair } from '../audio/music.ts';
-import { ACCENTS, at, BAR, BARS, BEAT_SAMPLES, BPM, FPS, PARTS, place, RATE, seconds } from './beats.ts';
+import { ACCENTS, at, BAR, BARS, BEAT_SAMPLES, BPM, FPS, PARTS, place, RATE, seconds, TORN } from './beats.ts';
 import { type Band, bell, between, boom, bows, brass, choir, chorus, clap, cymbal, dB, deep, drum, echo, eq, falling, hall, hihat, hz, keys, type Low, pad, piano, pizz, plate, rim, type Rnd, singer, snap, snare, type Stop, sway, tape, thump, Track, veil, type Vowel, wind, wow } from './synth.ts';
 
 const STEP = BEAT_SAMPLES / 4, WHOLE = 16 * STEP, N = BARS * WHOLE, LONG = STEP / RATE;
@@ -123,16 +123,26 @@ const PRESS = pressed(CLAPS, 0.045, 0.11, pressed(KICKS, 0.03, 0.3)), TAP = pres
 const course = (...p: readonly (readonly [number, number])[]) => (sample: number): number => { const b = sample / WHOLE + 1; let k = 0; while (k < p.length && p[k]![0] <= b) k++; if (!k) return p[0]![1]; if (k === p.length) return p[k - 1]![1]; const [x0, y0] = p[k - 1]!, [x1, y1] = p[k]!; return y0 + ((y1 - y0) * (b - x0)) / (x1 - x0); };
 /** The same for heights: in equal steps to the ear. */
 const heights = (...p: readonly (readonly [number, number])[]) => { const c = course(...p.map(([b, f]) => [b, Math.log(f)] as const)); return (sample: number): number => Math.exp(c(sample)); };
-/** Where the music breaks off: for the engine, for the walk after the crash, for the chair, for a look, for a click, and to take a breath before the last chord. */
+/** Where the music breaks off: for the engine, for the walk, for the chair, for a look, for a click, and to take a breath before the last chord. */
 const STOPS: readonly Stop[] = [{ at: on(4.75), fade: ms(130), until: on(5) - 480, rest: 0 }, { at: on(11.46), fade: ms(100), until: on(11.5) - 480, rest: 0 }, { at: on(13), fade: ms(5), until: on(13.5) - 480, rest: 0 }, { at: on(16.5), fade: ms(28), until: on(16.75) - 480, rest: 0 }, { at: on(16.9375), fade: ms(24), until: on(17) - 480, rest: 0 }, { at: on(22.75), fade: ms(110), until: on(23) - 480, rest: 0.09 }];
 /** Quiet where it breaks off, and at the very end the last of the hall goes. */
 function hush(x: Pair): Pair { const last = on(26.55), end = on(26.95); return x.map((c) => { const y = c.slice(); for (const s of STOPS) for (let i = s.at; i < s.until; i++) y[i] = y[i]! * (i >= s.at + s.fade ? s.rest * (s.rest ? Math.max(0, 1 - (i - s.at) / (s.until - s.at)) : 0) : s.rest + (1 - s.rest) * (0.5 + 0.5 * Math.cos((Math.PI * (i - s.at)) / s.fade))); for (let i = last; i < y.length; i++) y[i] = i >= end ? 0 : y[i]! * (0.5 + 0.5 * Math.cos((Math.PI * (i - last)) / (end - last))); return y; }) as Pair; }
-/** The crash, and after it slow motion: the same music goes on at half its speed, an octave lower, and sinks under water. The film does the same with its pictures. */ const CRASH = on(10.25), WALK = on(11.5);
+/** The car arrives, stops and closes its lamps; then somebody walks. */ const STOP = on(10.25), WALK = on(11.5);
 const SINK = heights([10.25, 9000], [10.3, 900], [10.5, 620], [11.1, 380], [11.5, 200]), FAINT = course([10.25, -4], [10.35, -5.5], [10.75, -5], [11.2, -10], [11.44, -34]);
-function slow(x: Pair): Pair {
-  const n = WALK - CRASH - 480, y = [0, 1].map(() => new Float32Array(n)) as Pair; let p = CRASH; for (let i = 0; i < n; i++) { const t = i / RATE; for (const h of [0, 1] as const) y[h][i] = between(x[h], p); p += 0.5 + 0.5 * (t < 0.3 ? 0.5 + 0.5 * Math.cos((Math.PI * t) / 0.3) : 0); }
-  const w = eq(veil(y, (i) => SINK(CRASH + i), 1), ['above', 30, 0]); return x.map((c, h) => { const z = c.slice(); for (let i = 0; i < n; i++) z[CRASH + i] = w[h]![i]! * dB(FAINT(CRASH + i)) * Math.min(1, i / 480, Math.max(0, (n - 480 - i) / 2400)); for (let i = 1; i <= 240; i++) z[CRASH - i] = z[CRASH - i]! * (i / 240); return z; }) as Pair;
+/**
+ * Slow motion: from a sample on the same music goes on at half its speed, an octave lower, and sinks under water; the film does the same with its pictures. `sink`: Hz above which it is dull, `faint`: dB, for every sample of the `n`.
+ * `back`: so many seconds before the end the tape gets going again.
+ */
+function under(x: Pair, from: number, n: number, sink: (i: number) => number, faint: (i: number) => number, back = 0): Pair {
+  const y = [0, 1].map(() => new Float32Array(n)) as Pair, soft = (u: number): number => 0.5 + 0.5 * Math.cos(Math.PI * u); let p = from; for (let i = 0; i < n; i++) { const t = i / RATE, left = (n - i) / RATE; for (const h of [0, 1] as const) y[h][i] = between(x[h], p); p += 0.5 + 0.5 * (t < 0.3 ? soft(t / 0.3) : left < back ? soft(left / back) : 0); }
+  return eq(veil(y, sink, 1), ['above', 30, 0]).map((c) => c.map((v, i) => v * dB(faint(i)) * Math.min(1, i / 480, Math.max(0, (n - 480 - i) / 2400)))) as Pair;
 }
+/** Softly down to nothing, right before a sample. */ const off = (c: Float32Array, at: number): void => { for (let i = 1; i <= 240; i++) c[at - i] = c[at - i]! * (i / 240); };
+/** It loses its hold as the car comes to rest. */
+function slow(x: Pair): Pair { const y = under(x, STOP, WALK - STOP - 480, (i) => SINK(STOP + i), (i) => FAINT(STOP + i)); return x.map((c, h) => { const z = c.slice(); z.set(y[h]!, STOP); off(z, STOP); return z; }) as Pair; }
+/** The crash: a bar that the piece does not have. The music is torn off, and after that bar it is back with all it has, where it was torn off. */
+const DIP = heights([1, 9000], [1.04, 1000], [1.25, 640], [1.7, 460], [1.97, 9000]), SOFT = course([1, -4], [1.06, -6], [1.5, -6], [1.72, -7], [1.97, -1]);
+function torn(x: Pair): Pair { const t = on(TORN), y = under(x, t, WHOLE, DIP, SOFT, 0.85); return x.map((c, h) => { const z = new Float32Array(N + WHOLE); z.set(c.subarray(0, t)); off(z, t); z.set(y[h]!, t); z.set(c.subarray(t), t + WHOLE); return z; }) as Pair; }
 
 // ---- the voices
 /** A voice of the mix: who plays, what is done to the sound, how much of it goes to the plate, into the small room, into the great hall and to the echo, how far it gives way to the kick, and how loud it is (LUFS) in the bars `at`. */
@@ -180,8 +190,6 @@ const VOICES: Readonly<Record<string, Voice>> = {
   }, sound: (x) => wow(eq(chorus(x, 0.8), ['above', 170, 0, 0.6], ['bell', 330, -3, 0.8], ['bell', 700, -1.5, 0.7], ['high', 2600, 4]), 12, 0.3) },
   keys: { loud: -23.6, at: [17, 19], plate: 0.2, echo: 0.05, give: 0.38, course: course([5, 0], [13, 0], [14, 3], [16.9, 3], [17, 0]), play(t, r) { for (const [bar, line] of Object.entries(COMP)) for (const q of line.split(',')) { const [s, long, touch] = q.trim().split(/\s+/), b = +bar; tones(chordAt(b, +s!), 1).forEach((m, i) => t.add(beat(b, +s!, 6 + i * (b === 14 || b === 15 ? 15 : 8), 3, r), +long! * LONG + 0.45, (i - 1.5) * 0.3, 0.3 * (0.92 + 0.16 * r()), keys(hz(m), +long! * LONG, +touch! * (0.9 + 0.2 * r())))); } }, sound: (x) => wow(eq(sway(chorus(tape(x, 1.6, 0.2), 0.4, { late: 0.009, slow: 0.6 }), 2.5, 0.16), ['above', 150, 0, 0.6], ['bell', 310, -2, 0.9], ['bell', 1900, 3, 0.7], ['below', 6500, 0, 0.6]), 11, 0.6) },
   slide: { loud: -23, at: [12, 12], plate: 0.14, play(t, r) { const s = (on(13) - on(12.5)) / RATE; t.add(on(12.5), s, 0, 0.6, falling(r, 1245, 104, s)); for (const [side, late] of [[-0.8, 0.013], [0.8, 0.021]] as const) t.add(on(12.5) + Math.round(late * RATE), s - late, side, 0.16, falling(r, 1245, 104, s - late)); }, sound: (x) => eq(tape(x, 1.3, 0.2), ['above', 80, 0], ['below', 4200, 0]) },
-  /** What the crash leaves in the deep. */
-  blow: { loud: -21, at: [10, 10], hall: 0.12, dry: true, play(t, r) { t.add(CRASH, 3.4, 0, 1, boom(38, 0.75)); t.add(CRASH, 1.6, 0, 0.5, wind(r, 1.6, 420, 70, (u) => Math.min(1, u * 80) * Math.exp(-u * 5), 0.7)); }, sound: (x) => eq(tape(x, 2, 0.2), ['above', 26, 0], ['below', 900, 0]) },
   air: { loud: -99, at: [1, 1], plate: 0.2, play(t, r) {
     const rise = (a: number, b: number, v: number, lo = 400, hi = 8200): void => { const s = (b - a) / RATE; for (const side of [-0.9, 0.9]) t.add(a, s, side, v, wind(r, s, lo, hi, (u) => u ** 2.4 * (u > 0.985 ? (1 - u) / 0.015 : 1))); }, fall = (a: number, s: number, v: number, hi = 7600): void => { for (const side of [-0.8, 0.8]) t.add(a, s, side, v, wind(r, s, hi, 700, (u) => Math.min(1, u * 60) * Math.exp(-u * 4.2) * (1 - u), 0.6)); };
     for (const side of [-0.9, 0.9]) t.add(0, 11.9, side, 0.012, wind(r, 11.9, 900, 1500, (u) => Math.min(1, u * 5), 0.5)); rise(on(4), on(4.75), 0.026, 300, 4200); fall(on(5), 2.8, 0.1); rise(on(7.25), on(8), 0.12); rise(on(8), on(8.5), 0.13, 700, 10000); fall(on(8.5), 3.4, 0.13); rise(on(16.75), on(16.9375), 0.12); fall(on(17), 3.2, 0.13); rise(on(20.25), on(21.5), 0.15, 300, 10000); fall(on(21.5), 3, 0.12); fall(on(23), 4.4, 0.12, 6400);
@@ -202,7 +210,7 @@ function render(name: string, seed: number): Pair {
   const v = VOICES[name]!, stops = v.dry ? [] : STOPS, t = new Track(N, stops), r = rng(seed); v.play(t, r); let x = t.ears; if (v.sound) x = v.sound(x); const /** (The plate hears everything 16 ms late.) */ cuts = stops.map((s) => s.until - 40), before = stops.map((s) => s.until - 810), out: Pair = [x[0].slice(), x[1].slice()], back = (w: Pair, k: number): void => { for (const h of [0, 1] as const) for (let i = 0; i < N; i++) out[h][i] = out[h][i]! + w[h][i]! * k; };
   if (v.echo) { const e = echo(x, 3 * STEP, 0.4, { cuts, dull: 2600 }); back(e, v.echo * 1.6); if (v.plate) back(eq(plate(e, { cuts: before }), ['above', 300, 0]), v.echo * v.plate); }
   if (v.plate) back(eq(plate(x, { seconds: 2.3, cuts: before }), ['above', 260, 0], ['bell', 420, -2, 0.8]), v.plate * 1.5); if (v.room) back(eq(plate(x, { seconds: 0.45, size: 0.42, dull: 7000, before: 0.004, cuts: before }), ['above', 240, 0]), v.room * 1.5);
-  if (v.hall) back(hall(x, { cuts, thin: name === 'drums' || name === 'blow' ? 60 : 210 }), v.hall);
+  if (v.hall) back(hall(x, { cuts, thin: name === 'drums' ? 60 : 210 }), v.hall);
   let y = v.give ? give(out, v.give) : out; if (!v.dry) y = hush(slow(y)); if (v.loud > -90) { const [a, b] = v.at, part = y.map((c) => c.slice(on(a), on(b + 1))) as Pair, k = dB(v.loud - loudness(part, RATE).integrated); y = y.map((c) => c.map((q) => q * k)) as Pair; }
   if (v.course) { const g = new Float32Array(N / 64 + 1).map((_, i) => dB(v.course!(i * 64))); y = y.map((c) => c.map((q, i) => { const j = i >> 6, u = (i & 63) / 64; return q * (g[j]! * (1 - u) + g[j + 1]! * u); })) as Pair; } return y;
 }
@@ -240,7 +248,7 @@ else if (import.meta.main) {
   // three at a time
   const todo = names.filter((n) => !stems.has(n)); await Promise.all([0, 1, 2].map(async () => { const w = new Worker(import.meta.path); for (let n = todo.shift(); n; n = todo.shift()) { const name = n, x = await new Promise<Pair>((ok, no) => { w.onmessage = (e: MessageEvent<Pair>) => ok(e.data); w.onerror = (e) => no(new Error(`${name}: ${e.message}`)); w.postMessage([name, 4001 + Object.keys(VOICES).indexOf(name) * 97]); }); stems.set(name, x); if (keep) { const b = new Float32Array(2 * N); b.set(x[0]); b.set(x[1], N); await Bun.write(raw(name), b); } } w.terminate(); }));
   const mix: Pair = [new Float32Array(N), new Float32Array(N)]; for (const n of names) { const x = stems.get(n)!; for (const h of [0, 1] as const) for (let i = 0; i < N; i++) mix[h][i] = mix[h][i]! + x[h][i]!; if (!again || again.includes(n)) console.log(`${n.padEnd(7)} ${loudness(x, RATE).integrated.toFixed(1).padStart(6)} LUFS, peak ${truePeak(x).toFixed(1).padStart(6)}, octaves ${octaves(x, RATE).map((v) => v.toFixed(0).padStart(4)).join('')}`); }
-  const y = plain ? mix : master(mix); await wav(join(out, 'trailer.wav'), y); const k = plain ? 1 : dB(level(mix)); for (const n of names) await wav(join(out, 'stems', `${n}.wav`), stems.get(n)!.map((c) => c.map((v) => v * k)) as Pair);
+  const y = plain ? mix : master(mix); await wav(join(out, 'trailer.wav'), torn(y)); const k = plain ? 1 : dB(level(mix)); for (const n of names) await wav(join(out, 'stems', `${n}.wav`), stems.get(n)!.map((c) => c.map((v) => v * k)) as Pair);
   const l = loudness(y, RATE), s = stereo(y); console.log(`mix     ${l.integrated.toFixed(2)} LUFS, range ${l.range.toFixed(1)}, short ${l.short.toFixed(1)}, true peak ${truePeak(y).toFixed(2)}, alike ${s.alike.toFixed(2)}, width ${s.width.toFixed(2)}, octaves ${octaves(y, RATE).map((v) => v.toFixed(1)).join(' ')}`);
   for (const p of PARTS) console.log(`  ${p.name.padEnd(26)} ${loudness(y.map((c) => c.slice(on(p.from), on(p.to + 1))) as Pair, RATE).integrated.toFixed(1)} LUFS`);
   if (!only) { const p = Bun.spawn(['ffmpeg', '-v', 'error', '-y', '-i', join(out, 'trailer.wav'), '-map_metadata', '-1', '-c:a', 'aac_at', '-b:a', '320k', '-movflags', '+faststart', join(out, 'trailer.m4a')], { stderr: 'inherit' }); if (await p.exited) throw new Error('could not write trailer.m4a');

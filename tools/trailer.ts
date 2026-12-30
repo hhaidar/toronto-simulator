@@ -85,7 +85,8 @@ async function take(s: Shot, only3: boolean): Promise<void> {
       await sharp({ create: { width: (W / 2) * 3, height: H / 2, channels: 3, background: '#000' } }).composite(got.map((input, i) => ({ input, left: (i * W) / 2, top: 0 }))).jpeg({ quality: 88 }).toFile(join(OUT, 'look', `${s.id}.jpg`)); console.log(`  ${join(OUT, 'look', `${s.id}.jpg`)} after ${took()}`);
     } else {
       const part = join(OUT, `${s.id}.part.mp4`), from = Date.now(), ff = Bun.spawn([FFMPEG, '-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0', '-vf', `scale=${W}:${H}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '8', '-g', '30', ...TAGS, part], { stdin: 'pipe', stderr: 'inherit' });
-      try { for (; n < N + spare; n++) { await crew?.before(n); await go(n, undefined, true); ff.stdin.write(Buffer.from(await within(30_000, page.screenshot({ type: 'jpeg', quality: 96 }), 'no picture for 30 seconds'))); await ff.stdin.flush(); if ((n & 63) === 63 && resets() > before) throw new ChipReset(); } } finally { await ff.stdin.end(); }
+      const seen = async (): Promise<Uint8Array> => within(30_000, page.screenshot({ type: 'jpeg', quality: 96 }), 'no picture for 30 seconds'), /** Exposed once, or several times over the second half of its time. */ expose = async (n: number): Promise<Uint8Array> => { const k = s.shutter?.(n / FPS) ?? 1, l: Uint8Array[] = []; if (k < 2) { await go(n, undefined, true); return seen(); } for (let j = 1, was = n - 1; j <= k; j++) { const m = n - 0.5 + j / (2 * k); await go(m, 1000 * (T(m) - T(was)), true); l.push(await seen()); was = m; } return blend(l); };
+      try { for (; n < N + spare; n++) { await crew?.before(n); ff.stdin.write(Buffer.from(await expose(n))); await ff.stdin.flush(); if ((n & 63) === 63 && resets() > before) throw new ChipReset(); } } finally { await ff.stdin.end(); }
       if (await ff.exited) throw new Error('ffmpeg'); const [w, h, count] = await measure(part), all = N + 2 * spare; if (count !== all || w !== W || h !== H) throw new Error(`the film has ${count} pictures of ${w} x ${h} instead of ${all}`);
       await Bun.write(join(OUT, `${s.id}.json`), JSON.stringify({ id: s.id, first: spare, pictures: N, mark: s.mark && loose(s) ? { name: s.mark.name, want: s.mark.at - s.at, got: struck } : undefined }, null, 1)); renameSync(part, film(s.id));
       await sharp({ create: { width: 2400, height: 270, channels: 3, background: '#000' } }).composite(await Promise.all([0, 0.25, 0.5, 0.75, 1].map(async (k, i) => ({ input: await sharp(await still(film(s.id), spare + Math.round(k * (N - 1)), FFMPEG)).resize(480, 270).toBuffer(), left: i * 480, top: 0 })))).jpeg({ quality: 86 }).toFile(join(OUT, `${s.id}.jpg`));
@@ -93,6 +94,13 @@ async function take(s: Shot, only3: boolean): Promise<void> {
     }
     if (heard.length) console.log(`  ${heard.length} messages in the page, the first: ${heard[0]!.slice(0, 200)}`);
   } finally { process.off('SIGINT', stop); process.off('SIGTERM', stop); await Promise.race([close(), wait(6000)]); rmSync(join(OUT, `${s.id}.part.mp4`), { force: true }); await wait(500); if (resets() > before) { console.log(`\nSTOP: the graphics chip was reset ${resets() - before} time(s) during “${s.id}”. Nothing more is taken. Look what else runs, and wait some minutes before you go on.`); process.exit(3); } }
+}
+
+const LIGHT = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2), DARK = Uint8Array.from({ length: 4096 }, (_, i) => Math.round(255 * (i / 4095) ** (1 / 2.2)));
+/** Several exposures on one picture: their light is added, not their numbers. */
+async function blend(l: readonly Uint8Array[]): Promise<Uint8Array> {
+  const all = await Promise.all(l.map((b) => sharp(b).removeAlpha().raw().toBuffer({ resolveWithObject: true }))), { width, height, channels } = all[0]!.info, sum = new Float32Array(width * height * channels); for (const { data } of all) for (let i = 0; i < sum.length; i++) sum[i] = sum[i]! + LIGHT[data[i]!]!;
+  const out = Buffer.alloc(sum.length), k = 4095 / l.length; for (let i = 0; i < sum.length; i++) out[i] = DARK[Math.round(sum[i]! * k)]!; return sharp(out, { raw: { width, height, channels } }).jpeg({ quality: 97, chromaSubsampling: '4:4:4' }).toBuffer();
 }
 
 /** In through the start screen, on foot, and exactly to where the shot is. */

@@ -1,10 +1,11 @@
 /**
  * The shots of the trailer in the order in which they follow each other: where, when, in what light, how the camera goes, and which cars drive for it. `at` counts pictures of the film (beats.ts), so every cut sits on a beat.
- * They tell one evening: at dusk down the parkway with the skyline far ahead, on into the sunset until it goes wrong, from there on foot through the night, and at last with Backstage open, which runs the whole city.
+ * They tell one evening: at dusk down the parkway with the skyline far ahead, on into the sunset until the car stands downtown, from there on foot through the night, and at last with Backstage open, which runs the whole city.
  * All places are in metres of the sheet that is named with them. Heights count from the street, or, with `aloft`, from one level for the whole map: whoever flies must not follow the hills.
  */
 import type { Mood, WeatherKind } from '../../src/shared/env.ts';
-import { at, BEAT, FPS } from './beats.ts';
+import { VT } from '../../src/sim/types.ts';
+import { at, BEAT, CRASH, FPS } from './beats.ts';
 import type { Clash, Clashing } from './crash.ts';
 import { beside, clockOf, curve, ease, type Eye, facing, hand, line, mix, round, seeing, swell, type V3 } from './moves.ts';
 import type { Strip } from './page.ts';
@@ -24,6 +25,7 @@ export interface Shot {
   /** `t`: seconds since its first picture; `s`: how much of it is over, 0 to 1. */ eye(t: number, s: number, plan: Plan): Eye;
   cars?(t: number, plan: Plan): Car[]; act?: Act; deeds?: readonly Deed[]; /** Something that happens in it, and the picture of the film on which it has to. */ mark?: { name: string; at: number };
   /** The time in the city, where it goes slower than the film: seconds since the first picture. */ clock?(t: number): number; /** Seconds before the first picture at which everything begins to move, 0.6 by itself; the chair is thrown then. */ still?: number;
+  /** Where something passes close by, how often a picture is exposed at that second, over half of its time: as in a film camera, what is fast is not sharp. */ shutter?(t: number): number;
   /** Share of the usual traffic, 1 = as ever. */ traffic?: number; /** A piece of road where nobody else may be until that second of the shot. */ free?: Strip & { until: number };
   /** People step aside for the camera, and cars stop: somebody stands there. */ someone?: boolean; /** More circles that people keep out of: round whoever the shot is about, and between them and the camera. */ keep?(plan: Plan): readonly (readonly [x: number, z: number, r: number])[];
 }
@@ -35,9 +37,13 @@ const DVP = 'Don Valley Parkway';
 /** Where the camera lies on the pavement when the chair comes down at `x`: some steps from it, clear of the lamp at the corner. */ const watch = (x: number): number => Math.max(x - 6.6, -156.9);
 const purrari = (way: Way, m: number, speed: number, more: Partial<Car> = {}): Car => ({ ride: 'purrari', ...way(m), speed, dist: m, head: true, ...more });
 /** Seconds of so many beats. */ const beats = (n: number): number => (n * BEAT) / FPS;
-/** The two that meet: in an empty yard by the Don, the towers and the last light behind them. Not quite square, so that the one that is hit turns its side to the camera. */ const CLASH: Clash = { x: -1400, z: 4440, yaw: -1.65, from: 0, away: 14, off: 0.15, kmh: 52, deep: [0.44, 0.3] };
-/** Almost still while the bodies fold, slow while they part and the bumper falls, and at the end as fast as ever. */ const slow = clockOf((t) => mix(mix(0.12, 0.45, swell(0.72, 1.3, t)), 1, swell(3, 3.6, t)));
+/** The two that meet, both out of the row on the parkway: in an empty yard by the Don, the towers and the last light behind them. Not quite square, so that the one that is hit turns its side to the camera. */
+const CLASH: Clash = { cars: [[VT.SuperGt, 'supergt'], [VT.TallHatch, 'tallhatch']], x: -1400, z: 4440, yaw: -1.65, from: 0, away: 14, off: 0.15, kmh: 52, deep: [0.44, 0.3] };
+/** Almost still while the bodies fold, slow while they part and the bumper falls, and at the end, with the music, as fast as ever. */ const slow = clockOf((t) => mix(mix(0.12, 0.5, swell(0.6, 1.2, t)), 1, swell(2.45, 3.2, t)));
 /** The second of the reckoned crash that belongs to a second of the film. They touch a moment after the cut. */ const TOUCH = 10 / FPS; export const clashed = (t: number, c: Clashing): number => c.hit + slow(t) - slow(TOUCH);
+/** Down Front Street, past Union Station, */ const FRONT: Lane = { name: 'Front Street West', x: 40, z: 153, yaw: -1.57 }, /** metres that the Purrari still has to go there when `t` seconds of the film are over: it comes to rest in slow motion. */ STOPS = 2.7, rest = (t: number): number => 8.6 * Math.max(0, 1 - t / STOPS) ** 2;
+/** Its nose goes down while it brakes, and comes up again when it stands. */ const nod = (t: number): number => (t < STOPS ? -0.013 * swell(-0.4, 0.5, t) : -0.013 * Math.exp(-(t - STOPS) * 5) * Math.cos((t - STOPS) * 9));
+/** Up on the Gardiner, westbound, on the lane that lies farthest from the median. */ const DECK: Lane = { name: 'Gardiner Expressway', x: 850, z: 376.5, yaw: 1.57 }; /** The Purrari on its way home: the second of the shot in which it passes the camera, a moment before it is in the middle of the picture, how fast it is (m/s), and how far away. */ export const HOME = { at: 1.46, speed: 62, side: 8.4 } as const;
 
 export const SHOTS: readonly Shot[] = [
   // ---- quiet: far away
@@ -59,10 +65,10 @@ export const SHOTS: readonly Shot[] = [
     cars: (t, { way }) => [purrari(way, 27 * t, 27, { brake: t >= beats(1) })], eye: (t, s, { way }) => { const o = way(27 * t); return seeing(beside(o, mix(-6.4, -5.5, s), mix(-1.9, -1.2, s), 1.0 + hand(t, 2, 0.01)), beside(o, 3, 0.8, 1.05), 44); } },
   { id: 'gardiner', what: 'down the Gardiner Expressway towards the towers, straight into the sunset', at: at(8, 3), beats: 7, sheet: 'downtown', sky: dusk(18.6), lane: { name: 'Gardiner Expressway', x: 1300, z: 379, yaw: 1.57 }, traffic: 0.45,
     cars: (t, { way }) => [purrari(way, 30 * t, 30)], eye: (t, s, { way }) => { const o = way(30 * t), a = swell(0, 0.42, s), e = swell(0.2, 1, s); return seeing(beside(o, mix(-8.2, -6.2, e), mix(-2.7, -1.35, a), mix(1.45, 1.05, e) + hand(t + 3.2, 4, 0.012)), beside(o, mix(9, 16, a), mix(4.6, 0.35, a), mix(3.4, 3.6, a)), mix(54, 48, a)); } },
-  // ---- and break it
-  { id: 'crash', what: 'the Purrari meets an empty hatchback, in slow motion', at: at(10, 2) - 10, beats: 5 + 10 / 48, sheet: 'valley', sky: dusk(18.62), clash: CLASH, clock: slow, mark: { name: 'hit', at: at(10, 2) },
-    cars: (t, { clash }) => { const [a, b] = clash.at(clashed(t, clash)); return [{ ride: 'purrari', ...a, head: true, brake: clashed(t, clash) > clash.hit }, { ride: 'old-hatchback', paint: 'white', ...b, empty: true }]; },
-    eye: (t, s, { clash }) => { const [a, b] = clash.at(clashed(t, clash)), e = swell(0.25, 0.95, s), o = { x: CLASH.x, y: a.y, z: (a.z + b.z) / 2, yaw: CLASH.from }; return seeing(beside(o, mix(-1.3, 0, e), mix(5.7, 11, e), mix(0.5, 0.95, e)), beside(o, mix(0.35, 0.2, e), 0, mix(1.05, 1.95, e)), mix(37, 47, e)); } },
+  // ---- and there it is
+  { id: 'arrive', what: 'Front Street, Union Station and the CN Tower behind it: the Purrari rolls up to the camera, stops, and its lamps close', at: at(10, 2), beats: 5, sheet: 'downtown', sky: dusk(18.7), lane: FRONT, traffic: 0.3, clock: (t) => t / 2, someone: true, mark: { name: 'closed', at: at(11, 2) },
+    cars: (t, { way }) => [{ ride: 'purrari', ...way(-rest(t)), speed: (2 * 2 * 8.6 * Math.max(0, 1 - t / STOPS)) / STOPS, dist: -rest(t), pitch: nod(t), head: t < beats(4) }],
+    eye: (_, s, { way }) => { const o = way(0), e = ease(s, 0, 0.4), [x, y, z] = beside(o, mix(6.6, 5.6, e), mix(1.5, 1.1, e), mix(0.62, 0.5, e)); return facing([x, y, z], 1.57 + 0.1, mix(0.21, 0.23, e), 52); } },
   // ---- break: from here on foot
   { id: 'lookup', what: 'on foot, York Street at Lake Shore Boulevard, nothing special; a look up, and something small beside the tower', at: at(11, 3), beats: 4, sheet: 'downtown', sky: dusk(18.72), act: 'chair', still: 0.45, someone: true,
     eye: (t, _, { thing: q }) => { const e = swell(1.0, 2.1, t), w = Math.min(1, t / 1.2), from: V3 = [mix(-176.4, -177.3, ease(w, 0, 0.5)), 1.62 + 0.018 * Math.sin(t * 11) * (1 - swell(0.7, 1.2, t)), 540.5], to = seeing(from, [q.x, q.y, q.z], 20); return facing(from, mix(-1.22, to.yaw, e), mix(0.05, to.pitch, e), mix(56, 20, e)); } },
@@ -78,11 +84,14 @@ export const SHOTS: readonly Shot[] = [
   { id: 'darwin', what: 'Darwin, a small monkey in a good coat, outside IKEA', at: at(16), beats: 4, sheet: 'downtown', sky: night(19.4), act: 'darwin', someone: true, keep: () => [[288, -1353.3, 1.5], [288.3, -1354.6, 1.3]], mark: { name: 'seen', at: at(16, 3) },
     eye: (_, s) => { const e = seeing([mix(289.5, 289.32, s), 0.4, mix(-1350.05, -1350.5, s)], [288.05, 0.5, -1353.27], 24); return { ...e, yaw: e.yaw - 0.085 }; } },
   // ---- drop: run it
-  { id: 'stage', what: 'Backstage on the Danforth: a key, a click, and the Purrari is back, as good as new', at: at(17), beats: 4, sheet: 'valley', sky: night(19), act: 'stage', keep: () => [[-690, 1743.4, 3.2]], free: { x: -685.6, z: 1748, yaw: 1.542, back: 24, ahead: 24, wide: 3, until: 1.65 }, deeds: [{ on: 0, does: 'key' }, { on: 96, does: 'purrari' }], mark: { name: 'car', at: at(17, 3) },
+  { id: 'stage', what: 'Backstage on the Danforth: a key, a click, and there is the Purrari again', at: at(17), beats: 4, sheet: 'valley', sky: night(19), act: 'stage', keep: () => [[-690, 1743.4, 3.2]], free: { x: -685.6, z: 1748, yaw: 1.542, back: 24, ahead: 24, wide: 3, until: 1.65 }, deeds: [{ on: 0, does: 'key' }, { on: 96, does: 'purrari' }], mark: { name: 'car', at: at(17, 3) },
     eye: () => facing([-690, 1.83, 1743.4], -2.0, -0.02, 62) },
   { id: 'row', what: 'any car: new bodies side by side on the empty parkway in the rain; one lamp after the other goes on', at: at(18), beats: 4, sheet: 'toronto', sky: { season: 'autumn', weather: 'rain', hour: 20.6 }, lane: VIADUCT, traffic: 0,
     cars: (t, { way }) => ROW.map(([ride, paint, right, back, beat]) => { const o = way(36 - back), [x, y, z] = beside(o, 0, right, 0); return { ride, paint, ...o, x, y, z, head: t >= beats(beat) }; }),
     eye: (_, s, { way }) => { const o = way(36); return seeing(beside(o, 9.6, mix(4.6, -3.4, s), 0.62), beside(o, 0, mix(1.2, 0.2, s), 1.7), 44); } },
+  { id: 'crash', what: 'and any of them can break: the sports car meets the old hatchback, in slow motion', at: CRASH - 10, beats: 4 + 10 / 48, sheet: 'valley', sky: dusk(18.62), clash: CLASH, clock: slow, mark: { name: 'hit', at: CRASH },
+    cars: (t, { clash }) => { const [a, b] = clash.at(clashed(t, clash)); return [{ ride: 'sports-car', paint: 'yellow', ...a, head: true, brake: clashed(t, clash) > clash.hit }, { ride: 'old-hatchback', paint: 'white', ...b, empty: true }]; },
+    eye: (t, s, { clash }) => { const [a, b] = clash.at(clashed(t, clash)), e = swell(0.25, 0.95, s), o = { x: CLASH.x, y: a.y, z: (a.z + b.z) / 2, yaw: CLASH.from }; return seeing(beside(o, mix(-1.3, 0, e), mix(5.7, 11, e), mix(0.5, 0.95, e)), beside(o, mix(0.35, 0.2, e), 0, mix(1.05, 1.95, e)), mix(37, 47, e)); } },
   { id: 'market', what: 'any weather: snow in Kensington Market', at: at(19), beats: 2, sheet: 'downtown', sky: { season: 'winter', weather: 'snow', hour: 17.15 }, someone: true,
     eye: (_, s) => facing(line([-1271.5, 1.25, -1123.4], [-1271.9, 1.35, -1126.6])(s), -0.42, 0.16, 50) },
   { id: 'neon', what: 'any hour: Yonge and Dundas in the rain, twelve past ten in the evening', at: at(19, 3), beats: 1, sheet: 'downtown', sky: { season: 'autumn', weather: 'rain', hour: 22.2 }, someone: true,
@@ -98,6 +107,8 @@ export const SHOTS: readonly Shot[] = [
   // ---- the last chord
   { id: 'finale', what: 'the skyline from the lake, now right in front of us, all lights on; the title', at: at(23), beats: 16, sheet: 'downtown', aloft: true, sky: night(19.12),
     eye: (_, s) => { const e = ease(s, 0, 0.35); return facing(line([-440, 14, 1575], [-340, 30, 1548], [-240, 46, 1518])(e), mix(-0.055, -0.03, e), 0.16, 40); } },
+  { id: 'race', what: 'behind the title, up on the Gardiner: the Purrari once more, from right to left', at: at(25, 4), beats: 5, sheet: 'downtown', sky: night(19.2), lane: DECK, traffic: 0, shutter: (t) => (t > HOME.at - 0.1 && t < HOME.at + 0.8 ? 8 : 1),
+    cars: (t, { way }) => [purrari(way, HOME.speed * (t - HOME.at), HOME.speed)], eye: (t, _, { way }) => { const [x, y, z] = beside(way(0), 1.2, -HOME.side, 1.1); return facing([x, y, z], mix(0.61, 0.8, swell(HOME.at - 0.1, HOME.at + 0.9, t)), 0.175, 44); } },
 ];
 /** Model, paint, metres to the right and behind the first ones, and the beat of the shot on which its lamps go on. */
 const ROW: readonly (readonly [string, string, number, number, number])[] = [['sports-car', 'yellow', 0, 0, 0], ['electric-fastback', 'red', -3.4, 1.2, 1], ['electric-crossover', 'white', 3.4, 1.2, 2], ['old-hatchback', 'green', -6.6, 2.6, 2.5], ['pickup', 'black', 6.4, 2.6, 3]];

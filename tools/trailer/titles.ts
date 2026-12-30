@@ -1,6 +1,6 @@
 /**
  * The titles of the trailer, in the look of the city's own interface: the enamel street sign of src/ui/sign.ts, eggshell by day and blue by night, with the place on its crown and a few words where the street stands.
- * Like there, the old words leave upwards while the new ones come. At the end the name, in the letters of the drawn wordmark, and the address.
+ * There are only two, and they do not change their words. At the end the name, in the letters of the drawn wordmark, and the address.
  * Letters are drawn as outlines out of our own typefaces (Overpass and Jost, OFL), so nothing has to be installed. Every picture is drawn for itself.
  */
 import { join } from 'node:path';
@@ -11,23 +11,15 @@ import { Font } from '../landmarks/letters.ts';
 import { at, FPS } from './beats.ts';
 import { swell } from './moves.ts';
 
-interface Words { at: number; crown: string; name: string }
-/** One sign: from when to when it is there, in pictures of the film, and what it says in turn. */
-export interface Title { from: number; to: number; night?: boolean; /** Size of text of the sign, px. */ em: number; /** At the right edge, high up: where Backstage has its place on the left. */ aside?: boolean; says: readonly Words[] }
-/** They tell the story in a few words: so many kilometres to downtown, all the way down the parkway, until it goes wrong and there is only walking; and then that all of it can be had as one likes. */
+/** One sign: from when to when it is there, in pictures of the film, and what it says. */
+export interface Title { from: number; to: number; night?: boolean; /** Size of text of the sign, px. */ em: number; /** At the right edge, high up: where Backstage has its place on the left. */ aside?: boolean; crown: string; name: string }
+/** The two switches that one would not find by oneself. All the rest needs no words. */
 export const TITLES: readonly Title[] = [
-  { from: at(1, 2), to: at(4) - 6, em: 42, says: [{ at: 0, crown: 'In your browser', name: 'Toronto' }, { at: at(2, 2), crown: 'Don Valley Parkway', name: 'Downtown 8 km' }, { at: at(3) + 12, crown: 'Don Valley Parkway', name: 'Downtown 5 km' }] },
-  { from: at(5, 3), to: at(8) - 6, em: 40, says: [{ at: 0, crown: 'Bloor Viaduct', name: 'Downtown 4 km' }, { at: at(7) + 8, crown: 'Riverdale Park', name: 'Downtown 3 km' }] },
-  { from: at(8, 4), to: at(10, 2) - 8, em: 40, says: [{ at: 0, crown: 'Gardiner Expressway', name: 'Downtown 1 km' }] },
-  { from: at(10, 4) + 12, to: at(12, 3) - 6, em: 40, says: [{ at: 0, crown: 'By the Don', name: 'Walk from here' }, { at: at(11, 3) + 6, crown: 'York & Lake Shore', name: 'Walk from here' }] },
-  { from: at(13, 3), to: at(14) - 4, em: 40, says: [{ at: 0, crown: 'York & Lake Shore', name: 'Look up' }] },
-  { from: at(14) + 24, to: at(16, 4), em: 40, night: true, says: [{ at: 0, crown: 'Queens Quay', name: 'After dark' }, { at: at(15) + 6, crown: 'Distillery District', name: 'After dark' }, { at: at(16) + 6, crown: 'Yonge Street', name: 'Meet the locals' }] },
-  { from: at(17, 2), to: at(18) - 4, em: 40, night: true, aside: true, says: [{ at: 0, crown: 'Backstage', name: 'Run the city' }] },
-  { from: at(18) + 10, to: at(21) - 6, em: 40, night: true, says: [{ at: 0, crown: 'Don Valley Parkway', name: 'Any car' }, { at: at(19) + 4, crown: 'Kensington Market', name: 'Any weather' }, { at: at(19, 3) + 2, crown: 'Yonge & Dundas', name: 'Any hour' }, { at: at(19, 4) + 2, crown: 'City Hall', name: 'Any hour' }, { at: at(20) + 6, crown: 'CN Tower', name: 'Any height' }] },
-  { from: at(21, 4), to: at(23) - 6, night: true, em: 46, says: [{ at: 0, crown: 'The Danforth', name: 'The Toronto Experience' }] },
+  { from: at(17, 2), to: at(18) - 4, em: 40, night: true, aside: true, crown: 'Backstage', name: 'Run the city' },
+  { from: at(21, 4), to: at(23) - 6, em: 46, night: true, crown: 'The Danforth', name: 'The Toronto Experience' },
 ];
-/** The last one: when the name comes, its second line, the address, and between which pictures it goes to the middle while the city goes dark. */
-export const END = { from: at(23, 2), second: at(23, 3), address: at(24), dark: [at(25), at(25, 4)] as const, to: at(27) } as const;
+/** The last one: when the name comes, its second line, the address, and between which pictures it goes to the middle while the city goes dark. Then the dark gives way below the name, somebody races by there, and it closes again. */
+export const END = { from: at(23, 2), second: at(23, 3), address: at(24), dark: [at(25), at(25, 4)] as const, open: [at(25, 4) + 6, at(26) + 24] as const, close: [at(26, 4), at(27) - 20] as const, to: at(27) } as const;
 /** What it goes dark to: the blue of the sign by night. */ export const NIGHT = '#0A1E43';
 /** Where a sign stands: from the edges, px, and how large its picture is. */
 export const BOX = { x: 40, y: 760, w: 1720, h: 300 } as const; /** The same for a sign aside. */ export const HIGH = { x: 160, y: 10 } as const; const EDGE = 40;
@@ -53,20 +45,17 @@ const DAY = { plate: '#F4F0E4', ink: '#16191C', crown: '#1A4C9C', on: '#FFFFFF',
 
 /** Picture n of the film for a sign, or null where there is none. */
 export function sheet(t: Title, n: number): string | null {
-  if (n < t.from || n >= t.to) return null; const e = t.em, C = t.night ? DARK : DAY, sets = t.says.map((w) => ({ from: w.at || t.from, name: line(sign, w.name.toUpperCase(), NAME * e, NAME * e * 0.02), head: line(sign, w.crown.toUpperCase(), HEAD * e, HEAD * e * 0.07) })), k = Math.max(0, sets.findLastIndex((s) => n >= s.from)), now = sets[k]!, was = sets[k - 1];
-  const size = (s: typeof now): [number, number] => [Math.max(s.name.w + 2 * SIDE * e, s.head.w + 2 * (H_CROWN * 1.25 + ROUND + 0.35) * e, 9 * e), s.head.w + e * 0.7], [w1, c1] = size(now), [w0, c0] = was ? size(was) : [w1, c1], u = was ? 1 - (1 - Math.min(1, (n - now.from) / 27)) ** 3 : 1, w = w0 + (w1 - w0) * u, cw = c0 + (c1 - c0) * u;
-  const ch = H_CROWN * e, body = H_NAME * e, h = ch + body, d = signPath(w, h, ROUND * e, cw, ch, 0, 0), cx = w / 2, come = settle((n - t.from) / 26), go = 1 - swell(t.to - 9, t.to, n), y0 = BOX.h - EDGE - ch - h + (1 - come) * e * 1.1;
-  const crown = (s: typeof now, q: number, up: number): string => (q <= 0 ? '' : `<g opacity="${r(q)}" fill="${C.on}" transform="translate(${r(cx - s.head.w / 2)} ${r(ch + s.head.cap / 2 - 0.5 + up * s.head.cap * 0.7)})">${s.head.d}</g>`), name = (s: typeof now, q: number, up: number): string => (q <= 0 ? '' : `<g opacity="${r(q)}" fill="${C.ink}" transform="translate(${r(cx - s.name.w / 2)} ${r(2 * ch + body / 2 - 1 + s.name.cap / 2 + up * s.name.cap * 0.5)})">${s.name.d}</g>`);
-  /** What says the same as before stays where it is. */ const a = (n - now.from) / FPS, off = Math.min(1, a / 0.18), on = settle((a - 0.11) / 0.3), text = [[crown, was?.head.d === now.head.d], [name, was?.name.d === now.name.d]].map(([f, same]) => { const g = f as typeof crown; return !was || same ? g(now, 1, 0) : g(was, 1 - off, -off) + g(now, on, 1 - on); }).join('');
+  if (n < t.from || n >= t.to) return null; const e = t.em, C = t.night ? DARK : DAY, name = line(sign, t.name.toUpperCase(), NAME * e, NAME * e * 0.02), head = line(sign, t.crown.toUpperCase(), HEAD * e, HEAD * e * 0.07), w = Math.max(name.w + 2 * SIDE * e, head.w + 2 * (H_CROWN * 1.25 + ROUND + 0.35) * e, 9 * e), ch = H_CROWN * e, body = H_NAME * e, h = ch + body, d = signPath(w, h, ROUND * e, head.w + e * 0.7, ch, 0, 0), come = settle((n - t.from) / 26), go = 1 - swell(t.to - 9, t.to, n), y0 = BOX.h - EDGE - ch - h + (1 - come) * e * 1.1;
+  const text = `<g fill="${C.on}" transform="translate(${r((w - head.w) / 2)} ${r(ch + head.cap / 2 - 0.5)})">${head.d}</g><g fill="${C.ink}" transform="translate(${r((w - name.w) / 2)} ${r(2 * ch + body / 2 - 1 + name.cap / 2)})">${name.d}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX.w}" height="${BOX.h}"><defs><clipPath id="c"><path d="${d}"/></clipPath><filter id="s" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="${r(e * 0.34)}"/></filter></defs><g opacity="${r(Math.min(1, (n - t.from + 1) / 12) * go)}" transform="translate(${r(t.aside ? BOX.w - EDGE - w : EDGE)} ${r(y0)})"><path d="${d}" transform="translate(0 ${r(e * 0.16)})" fill="#000" fill-opacity=".38" filter="url(#s)"/><path d="${d}" fill="${C.plate}"/><rect clip-path="url(#c)" width="${r(w)}" height="${r(2 * ch)}" fill="${C.crown}"/><path d="${d}" fill="none" stroke="${C.rim}" stroke-width="${r(e * 0.1)}" stroke-linejoin="round"/>${text}</g></svg>`;
 }
 
 /** The end: name, second line, address, over the whole picture. */
 export function ending(n: number, W = 1920, H = 1080): string | null {
   if (n < END.from || n >= END.to) return null; const wide = 720, k = wide / 696, mark = /<path[^>]*>/.exec(WORDMARK)![0].replace(/\/?>$/, '/>'), low = ((): { d: string; w: number; cap: number } => { let l = line(brand, 'SIMULATOR', 62), t = 0; for (let i = 0; i < 4; i++) { t += (wide - l.w) / 8; l = line(brand, 'SIMULATOR', 62, t); } return l; })(), url = line(plain, 'toronto.formandelement.com', 37, 0.6);
-  const a = settle((n - END.from) / 50), b = settle((n - END.second) / 50), c = settle((n - END.address) / 50), over = swell(END.dark[0], END.dark[1], n), cx = W * (0.665 + (0.5 - 0.665) * over), y = H * (0.2 + (0.4 - 0.2) * over);
+  const a = settle((n - END.from) / 50), b = settle((n - END.second) / 50), c = settle((n - END.address) / 50), over = swell(END.dark[0], END.dark[1], n), open = swell(...END.open, n) * (1 - swell(...END.close, n)), cx = W * (0.665 + (0.5 - 0.665) * over), y = H * (0.2 + (0.4 - 0.2) * over);
   const part = (q: number, y: number, inner: string): string => (q <= 0 ? '' : `<g opacity="${r(q)}" transform="translate(${r(cx - wide / 2)} ${r(y + (1 - q) * 18)})">${inner}</g>`), all = part(a, y, `<g transform="scale(${r(k * 1000) + 'e-3'})">${mark}</g>`) + part(b, y + 100 * k + 82, low.d) + part(c, y + 100 * k + 164, `<g transform="translate(${r((wide - url.w) / 2)} 0)">${url.d}</g>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs><filter id="s" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>${over > 0 ? `<rect width="${W}" height="${H}" fill="${NIGHT}" fill-opacity="${r(over)}"/>` : ''}<g fill="${NIGHT}" fill-opacity="${r(0.55 * (1 - over))}" filter="url(#s)">${all}</g><g fill="#F4F1E8">${all}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs><filter id="s" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>${over > 0 ? `<linearGradient id="o" x2="0" y2="1">${([[0, 0.34], [0.36, 0.2], [0.64, 0.2], [0.76, 0.94], [1, 0.94]] as const).map(([y, by]) => `<stop offset="${y}" stop-color="${NIGHT}" stop-opacity="${r(over - by * open)}"/>`).join('')}</linearGradient><rect width="${W}" height="${H}" fill="url(#o)"/>` : ''}<g fill="${NIGHT}" fill-opacity="${r(0.55 * (1 - over))}" filter="url(#s)">${all}</g><g fill="#F4F1E8">${all}</g></svg>`;
 }
 
 /** What stands in for a shot that has not been taken yet; `u` from 0 to 1 gives each its own colour. */

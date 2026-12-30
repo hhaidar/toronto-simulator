@@ -14,14 +14,16 @@ import { heft } from '../../src/drive/shove.ts';
 import type { ModelId } from '../../src/models/vehicles/index.ts';
 import type { PatiosFile } from '../../src/shared/patios-types.ts';
 import { layFronts } from '../../src/sim/fronts.ts';
-import { CitySim, VFLAG, VT } from '../../src/sim/index.ts';
+import { CitySim, VFLAG } from '../../src/sim/index.ts';
 import type { Own } from '../../src/sim/own.ts';
 import { layPaths, layRoads } from '../../src/sim/prebuilt.ts';
 import { baked } from '../lib/where.ts';
 import { street } from '../sim/street.ts';
 import { env } from '../sim/town.ts';
 
+/** A kind of vehicle and its model. */ export type Kind = readonly [type: number, model: ModelId];
 export interface Clash {
+  /** Who comes, and the empty one. */ cars: readonly [Kind, Kind];
   /** Where the empty one stands, */ x: number; z: number; yaw: number; /** which way the other comes, */ from: number; /** from how far, */ away: number; /** how far to the right of straight on, */ off: number; /** and how fast, km/h. */ kmh: number;
   /** Metres that the nose of the one and the side of the other are pressed in at last. */ deep: readonly [number, number];
 }
@@ -32,7 +34,6 @@ export interface Blow { /** Seconds since the beginning. */ t: number; /** 0 = w
 export interface Clashing { /** Seconds until they touch. */ hit: number; blows: Blow[]; /** Both at a moment. */ at(t: number): [Pose, Pose] }
 /** Steps a second of the driving, and of the bodies: enough for no jump between two pictures of slow motion. */ const FINE = 480, FOLDS = 4000; /** Metres of room before the nose from which on a bumper that has broken loose falls off. */ const GAP = 0.6;
 /** Half the width of the dent in the side, as wide as the nose is once it is flat. */ const WIDE = 0.95;
-/** The models of the two. */ export const MODELS: readonly [ModelId, ModelId] = ['purrari', 'tallhatch'];
 
 /** A blow whose place lies where the outline reaches farthest towards the other one: so nothing is pressed in before it is touched. */
 function placed(b: Base, d: Dent): Dent {
@@ -69,8 +70,8 @@ export async function clash(c: Clash, long = 3): Promise<Clashing & { /** Second
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const drive: any = new Driving({ collider: C, docked: [], interior: null, sim, cut: () => {}, damage: { hit, harm() {}, hurt: () => null } } as any, man as any);
   /* nobody else is there */ sim.started = true; sim.step = (dt: number) => { sim.own.update(dt); sim.takeover.update(dt); }; sim.parked.update = () => {}; sim.parked.n = 0; sim.lastX = c.x; sim.lastZ = c.z;
-  const s = Math.sin(c.from), k = Math.cos(c.from), X = c.x + s * c.away + k * c.off, Z = c.z + k * c.away - s * c.off, one = sim.own.add(VT.SuperGt, X, C.level(X, Z, 0), Z, c.from, 0.4) as Own; drive.enter({ name: 'x', bike: false, type: VT.SuperGt, take: () => one }); drive.left = drive.door = 0; one.flags = 0; sim.update(1e-3, cam, e);
-  const m = drive.motion as Car; m.u = c.kmh / 3.6; m.gear = 3; drive.write(one, m, e); const two = sim.own.add(VT.TallHatch, c.x, C.level(c.x, c.z, 0), c.z, c.yaw, 0.6) as Own; two.driven = two.mine = false; two.flags = VFLAG.Empty; sim.update(1e-4, cam, e);
+  const [[COMES], [STANDS]] = c.cars, s = Math.sin(c.from), k = Math.cos(c.from), X = c.x + s * c.away + k * c.off, Z = c.z + k * c.away - s * c.off, one = sim.own.add(COMES, X, C.level(X, Z, 0), Z, c.from, 0.4) as Own; drive.enter({ name: 'x', bike: false, type: COMES, take: () => one }); drive.left = drive.door = 0; one.flags = 0; sim.update(1e-3, cam, e);
+  const m = drive.motion as Car; m.u = c.kmh / 3.6; m.gear = Math.min(3, m.spec.gears.length); drive.write(one, m, e); const two = sim.own.add(STANDS, c.x, C.level(c.x, c.z, 0), c.z, c.yaw, 0.6) as Own; two.driven = two.mine = false; two.flags = VFLAG.Empty; sim.update(1e-4, cam, e);
   /* here it weighs what it weighs; a visitor's car pushes as if it were heavier */ const M = m as unknown as { mass: number }, mass = m.mass; M.mass = mass / heft(0);
   const pose = (o: Own): Pose => ({ x: o.x, y: o.y, z: o.z, yaw: o.yaw, speed: o.speed, steer: o.steer, pitch: o.pitch, roll: o.roll, rock: o.rock, vx: o.vx, vz: o.vz }), all: [Pose, Pose][] = [[pose(one), pose(two)]];
   for (let i = 1; i <= long * FINE; i++) { T = i / FINE; drive.update(1 / FINE, e); sim.setPlayer(1e6, 1e6); sim.update(1 / FINE, cam, e); drive.knocks.length = 0; all.push([pose(one), pose(two)]); if (raw.length && T > raw[0]!.t + 0.06) M.mass = mass; if (raw.length) { hands.ahead = m.u > 0.3 ? -1 : 0; hands.hand = m.u <= 0.3; } }
@@ -86,7 +87,7 @@ export async function clash(c: Clash, long = 3): Promise<Clashing & { /** Second
   }) as [Pose, Pose];
 
   // ---- where they press on each other: across the side of the one that stands there, as wide as the nose of the other
-  const B = MODELS.map((id) => baseOf(id, false)) as [Base, Base], [a, b] = at(t0), side = Math.sign(Math.cos(b.yaw) * (a.x - b.x) - Math.sin(b.yaw) * (a.z - b.z)) || 1, Nx = -side * Math.cos(b.yaw), Nz = side * Math.sin(b.yaw), into = (q: Pose, nx: number, nz: number): [number, number] => [Math.cos(q.yaw) * nx - Math.sin(q.yaw) * nz, Math.sin(q.yaw) * nx + Math.cos(q.yaw) * nz];
+  const B = c.cars.map(([, id]) => baseOf(id, false)) as [Base, Base], [a, b] = at(t0), side = Math.sign(Math.cos(b.yaw) * (a.x - b.x) - Math.sin(b.yaw) * (a.z - b.z)) || 1, Nx = -side * Math.cos(b.yaw), Nz = side * Math.sin(b.yaw), into = (q: Pose, nx: number, nz: number): [number, number] => [Math.cos(q.yaw) * nx - Math.sin(q.yaw) * nz, Math.sin(q.yaw) * nx + Math.cos(q.yaw) * nz];
   const inModel = (q: Pose, x: number, z: number): [number, number] => into(q, x - q.x, z - q.z), nose = [a.x - Math.sin(a.yaw) * B[0].plan.hull.hl, a.z - Math.cos(a.yaw) * B[0].plan.hull.hl] as const, [n0x, n0z] = into(a, -Nx, -Nz), [n1x, n1z] = into(b, Nx, Nz), [mx, mz] = inModel(a, ...nose), way = (((side * B[1].plan.hull.hw - inModel(b, ...nose)[0]) * 1) / (inModel(b, a.x + a.vx, a.z + a.vz)[0] - inModel(b, a.x, a.z)[0] || 1)), [, bz] = inModel(b, nose[0] + a.vx * way, nose[1] + a.vz * way);
   const seed = 0.4, hits: [Hit, Hit] = [{ x: mx, z: mz, nx: n0x, nz: n0z, e: 60, v: Math.hypot(a.vx, a.vz), w: B[0].plan.hull.hw * 0.86, y: 0.72, h: 0.45, stiff: 1, seed }, { x: side * B[1].plan.hull.hw, z: bz, nx: n1x, nz: n1z, e: 60, v: Math.hypot(a.vx, a.vz), w: WIDE, y: 0.5, h: 0.26, stiff: 1, seed }];
   const last = hits.map((h, i) => placed(B[i]!, { x: h.x, z: h.z, nx: h.nx, nz: h.nz, d: c.deep[i]!, w: h.w, y: h.y, h: h.h, seed })) as [Dent, Dent], bodies = hits.map((h, i) => folding(B[i]!, h, last[i]!));

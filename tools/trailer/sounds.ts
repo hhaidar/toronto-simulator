@@ -15,10 +15,11 @@ import { loudness, truePeak } from '../audio/measure.ts';
 import { build, run } from '../audio/motors.ts';
 import type { Pair } from '../audio/music.ts';
 import { Context, install } from '../audio/webaudio.ts';
-import { at, BARS, BEAT, FPS, LENGTH, place, RATE, seconds } from './beats.ts';
-import { swell } from './moves.ts';
+import { at, BARS, BEAT, CRASH, FPS, LENGTH, place, RATE, seconds } from './beats.ts';
+import { mix, swell } from './moves.ts';
+import { HOME } from './shots.ts';
 import { limit, wav } from './music.ts';
-import { dB, plate } from './synth.ts';
+import { boom, dB, plate, wind } from './synth.ts';
 
 const N = (LENGTH / FPS) * RATE, when = (bar: number, beat = 1): number => seconds(at(bar, beat)), /** Metres a second. */ AIR = 343;
 const empty = (s: number): Pair => [new Float32Array(Math.round(s * RATE)), new Float32Array(Math.round(s * RATE))], map = (x: Pair, f: (v: number, t: number) => number): Pair => x.map((c) => c.map((v, i) => f(v, i / RATE))) as Pair;
@@ -66,6 +67,9 @@ export async function sounds(): Promise<Pair> {
   /** The ten cylinders with a change of gear at `up`: how fast they turn before and after it. */
   const pull = (s: number, up: number, before: (t: number) => number, after: (t: number) => number, more: (t: number) => { load?: number; speed?: number } = () => ({})): Pair => ten(s, (t) => ({ rpm: t < up ? before(t) : after(t - up), load: t > up && t < up + 0.09 ? -0.3 : 0.95, shift: t > up && t < up + 0.09 ? 1 : 0, speed: 29, ...(t > up && t < up + 0.09 ? {} : more(t)) }));
 
+  /** A key or a relay. */
+  const click = (down: boolean): Pair => { const q = rng(down ? 5 : 6), x = Float32Array.from({ length: Math.round(0.03 * RATE) }, (_, i) => { const t = i / RATE; return (2 * q() - 1) * Math.exp(-t / 0.0016) + 0.5 * Math.sin(2 * Math.PI * (down ? 2300 : 2900) * t) * Math.exp(-t / 0.003); }); return both(x, -0.35); };
+
   // ---- quiet: the parkway from far above, on an evening in October
   await under('wash', 0, when(3), -33, { in: 0.1, out: 0.5, from: 3 }); await under('wind', 0, when(4), -36, { in: 0.1, from: 2 }); await under('wash', when(3), when(4), -30, { in: 0.5, out: 0.2, from: 11 });
   // ---- it waits in the dark: idling, then once down with the foot, into the breath that the music holds
@@ -81,10 +85,9 @@ export async function sounds(): Promise<Pair> {
   // ---- into the sun: one gear, the next one, and on until everything is torn off
   { const a = when(8, 3), end = when(10, 2) - a, up = when(9, 2) - a, x = pull(end + 0.02, up, (t) => 5300 + 2500 * (t / up) ** 1.1, (t) => 5900 + 1900 * (t / (end - up)) ** 0.85, () => ({ speed: 30 })); lay(map(fade(x, 0.05, 0.012), (v, t) => v * dB(-4 * swell(0.3, 1.4, t) + 2.5 * swell(up - 0.4, up, t) - 2.5 * swell(up + 0.4, up + 1.4, t) + 5 * swell(end - 1.6, end, t))), a, -19); }
   await under('tyre', when(8, 3), when(10, 2), -28, { speed: 1.25, in: 0.1, out: 0.01 }); await under('wind', when(8, 3), when(10, 2), -32, { from: 5, in: 0.2, out: 0.01 });
-  // ---- slowly: everything an octave or two too low, and as far away as the music
-  { const t = when(10, 2), blow = empty(3.6), add = (x: Pair, a: number, g: number): void => { const o = Math.round(a * RATE); for (const h of [0, 1] as const) for (let i = 0; i < x[h].length && o + i < blow[h].length; i++) blow[h][o + i] = blow[h][o + i]! + x[h][i]! * g; };
-    add(await one('slam', 0, { speed: 0.3, dark: 700 }), 0, 1.5); add(await one('slam', 3, { speed: 0.2, dark: 260 }), 0.01, 1.4); add(await one('wreck', 0, { speed: 0.45, dark: 2400 }), 0.02, 0.8); add(await one('crunch', 3, { speed: 0.42, dark: 2600, pan: -0.3 }), 0.05, 0.7); add(await one('crunch', 7, { speed: 0.36, dark: 2200, pan: 0.35 }), 0.32, 0.5); add(await one('shatter', 0, { speed: 0.5, dark: 5200, pan: 0.2 }), 0.12, 0.55); add(await one('shatter', 3, { speed: 0.42, dark: 4600, pan: -0.35 }), 0.7, 0.4); add(await one('splinter', 5, { speed: 0.4, dark: 3600, pan: 0.4 }), 1.35, 0.35); lay(inside(blow, 0.5, 2.6, 2400), t, -13); lay(await one('shatter', 1, { pan: 0.3, dark: 9000 }), t + BUMPER[0] + 0.25, -29);
-    /* the bumper comes down, bounces, and lies */ for (const [k, [at, speed, loud]] of ([[BUMPER[0], 0.72, -23], [BUMPER[0] + (BUMPER[1] - BUMPER[0]) * 0.45, 0.86, -28], [BUMPER[1], 0.95, -32]] as const).entries()) lay(inside(await one('splinter', [1, 4, 2][k]!, { speed, pan: -0.25 + 0.2 * k, dark: 5200 }), 0.25, 1.4, 3000), t + at, loud); }
+  // ---- it arrives, in slow motion: ten cylinders an octave too low, down to idling; its lamps close, and it is quiet
+  { const from = when(10, 2), s = when(11, 2) - from, x = ten(s / 2 + 0.3, (t) => ({ rpm: mix(4300, 980, swell(0, 1.35, t)), load: t < 1.3 ? -0.5 : 0, speed: 12 * Math.max(0, 1 - t / 1.35) })).map((c) => lowpass(glide(c, s + 0.16, () => 0.5), 2600)) as Pair; lay(fade(x, 0.08, 0.2), from, -21); lay(map(await bed('tyre', 2.7, { speed: 0.5, dark: 1500 }), (v, t) => v * (1 - t / 2.7)), from, -28); lay(both(lowpass(click(true)[0], 1500)), when(11, 2), -35); }
+  await under('cityDay', when(10, 2), when(11, 3), -35, { in: 0.6, out: 0.5, thin: 90, from: 5 });
   // ---- somebody walks, stops and looks up; what is up there falls, and the wind with it, until it is there
   await under('cityDay', when(11, 3), when(13), -33, { in: 0.5, out: 0.02, thin: 90 }); for (const [k, t] of [0.12, 0.69, 1.24].entries()) lay(await one('step.concrete', k * 2 + 1, { pan: k % 2 ? 0.14 : -0.14 }), when(11, 3) + t, -26 - k);
   { const a = when(12, 3) - 0.35, s = when(13) - a; lay(map(fade(await bed('windHigh', s, { fast: (t) => 0.85 + 0.9 * (t / s) ** 2, thin: 140 }), 0.6, 0.012), (v, t) => v * dB(-15 * (1 - t / s))), a, -19); }
@@ -95,10 +98,15 @@ export async function sounds(): Promise<Pair> {
   await under('voices', when(15), when(16), -34, { from: 5, in: 0.2, out: 0.3 }); for (const [k, t] of [0.5, 1.45, 2.1].entries()) lay(await one('cutlery', k * 2, { pan: 0.5 - 0.15 * k, dark: 6000 }), when(15) + t, -37);
   await under('cityNight', when(16), when(16, 3), -33, { thin: 90, from: 12, in: 0.3, out: 0.04 }); for (let k = 0; k < 5; k++) lay(await one('step.concrete', (k * 3) % 8, { speed: 1.5, pan: 0.05 + 0.12 * k, thin: 300 }), when(16, 4) + 0.05 + 0.11 * k, -29 - 0.8 * k);
   // ---- Backstage: a key, a click, a car
-  const click = (down: boolean): Pair => { const q = rng(down ? 5 : 6), x = Float32Array.from({ length: Math.round(0.03 * RATE) }, (_, i) => { const t = i / RATE; return (2 * q() - 1) * Math.exp(-t / 0.0016) + 0.5 * Math.sin(2 * Math.PI * (down ? 2300 : 2900) * t) * Math.exp(-t / 0.003); }); return both(x, -0.35); }; for (const t of [when(17), when(17, 3), when(21, 2)]) { if (t > when(17)) lay(click(true), t - 5 / FPS, -31); lay(click(false), t, -26); }
+  for (const t of [when(17), when(17, 3), when(21, 2)]) { if (t > when(17)) lay(click(true), t - 5 / FPS, -31); lay(click(false), t, -26); }
   lay(fade(past(ten(1.6, (t) => ({ rpm: 980 + 3300 * swell(0.03, 0.2, t) * (1 - swell(0.26, 0.8, t)), load: t < 0.24 ? 1 : -0.4, speed: 0 }), false), () => 0, 7), 0.01, 0.4), when(17, 3) + 0.02, -17.5); await under('cityNight', when(17), when(18), -33, { thin: 90, from: 15, out: 0.1 });
-  // ---- any car: a drop and a relay for every lamp; any weather; any hour; any height
-  await under('rainLight', when(18), when(19), -30, { in: 0.1, out: 0.1 }); for (const [k, [beat, pan]] of ([[0, 0], [1, -0.4], [2, 0.4], [2.5, -0.7], [3, 0.7]] as const).entries()) { const t = when(18) + (beat * BEAT) / FPS; lay(await one('drip', k, { pan }), t, -27); lay(both(lowpass(click(true)[0], 1900), pan), t, -29); }
+  // ---- any car: a drop and a relay for every lamp
+  await under('rainLight', when(18), seconds(CRASH), -30, { in: 0.1, out: 0.1 }); for (const [k, [beat, pan]] of ([[0, 0], [1, -0.4], [2, 0.4], [2.5, -0.7], [3, 0.7]] as const).entries()) { const t = when(18) + (beat * BEAT) / FPS; lay(await one('drip', k, { pan }), t, -27); lay(both(lowpass(click(true)[0], 1900), pan), t, -29); }
+  // ---- and they meet: slowly, everything an octave or two too low, as far away as the music; and a blow in the deep
+  { const t = seconds(CRASH), blow = empty(3.6), add = (x: Pair, a: number, g: number): void => { const o = Math.round(a * RATE); for (const h of [0, 1] as const) for (let i = 0; i < x[h].length && o + i < blow[h].length; i++) blow[h][o + i] = blow[h][o + i]! + x[h][i]! * g; };
+    add(await one('slam', 0, { speed: 0.3, dark: 700 }), 0, 1.5); add(await one('slam', 3, { speed: 0.2, dark: 260 }), 0.01, 1.4); add(await one('wreck', 0, { speed: 0.45, dark: 2400 }), 0.02, 0.8); add(await one('crunch', 3, { speed: 0.42, dark: 2600, pan: -0.3 }), 0.05, 0.7); add(await one('crunch', 7, { speed: 0.36, dark: 2200, pan: 0.35 }), 0.32, 0.5); add(await one('shatter', 0, { speed: 0.5, dark: 5200, pan: 0.2 }), 0.12, 0.55); add(await one('shatter', 3, { speed: 0.42, dark: 4600, pan: -0.35 }), 0.7, 0.4); add(await one('splinter', 5, { speed: 0.4, dark: 3600, pan: 0.4 }), 1.35, 0.35); lay(inside(blow, 0.5, 2.6, 2400), t, -14); { const x = empty(3.4), low = boom(38, 0.75), air = wind(rng(78), 1.6, 420, 70, (u) => Math.min(1, u * 80) * Math.exp(-u * 5), 0.7); lay(fade(map(x, (_, t) => low(t) + (t < 1.6 ? 0.5 * air(t) : 0)), 0.002, 0.8), t, -17); } lay(await one('shatter', 1, { pan: 0.3, dark: 9000 }), t + BUMPER[0] + 0.25, -29);
+    /* the bumper comes down, bounces, and lies */ for (const [k, [at, speed, loud]] of ([[BUMPER[0], 0.72, -23], [BUMPER[0] + (BUMPER[1] - BUMPER[0]) * 0.45, 0.86, -28], [BUMPER[1], 0.95, -32]] as const).entries()) lay(inside(await one('splinter', [1, 4, 2][k]!, { speed, pan: -0.25 + 0.2 * k, dark: 5200 }), 0.25, 1.4, 3000), t + at, loud); }
+  // ---- any weather, any hour, any height
   await under('wind', when(19), when(19, 3), -33, { from: 11, in: 0.1, out: 0.1 }); for (let k = 0; k < 4; k++) lay(await one('step.snow', (k * 3) % 10, { pan: k % 2 ? 0.14 : -0.14 }), when(19) + 0.08 + 0.44 * k, -27);
   await under('rainSteady', when(19, 3), when(19, 4), -27, { in: 0.04, out: 0.04 }); await under('cityNight', when(19, 3), when(19, 4), -32, { thin: 90, in: 0.04, out: 0.04 }); await under('fountain', when(19, 4), when(20), -30, { in: 0.04, out: 0.06 }); await under('voices', when(19, 4), when(20), -32, { from: 9, in: 0.04, out: 0.06 }); lay(await one('gull', 0, { pan: 0.5 }), when(19, 4) + 0.02, -31);
   { const s = when(21) - when(20); lay(map(fade(await bed('windHigh', s + 0.2, { fast: (t) => 0.85 + 0.4 * (t / s) }), 0.2, 0.2), (v, t) => v * dB(-5 * Math.max(0, 1 - t / s))), when(20) - 0.05, -26); }
@@ -106,10 +114,13 @@ export async function sounds(): Promise<Pair> {
   { await under('cityNight', when(21), when(21, 3), -33, { thin: 90, from: 15 }); const HORNS: readonly (readonly [beat: number, take: number, speed: number, pan: number, metres: number])[] = [[0.75, 0, 1, 0.3, 14], [1.5, 3, 0.94, -0.5, 30], [2, 5, 1.06, 0.6, 45], [2.75, 1, 0.9, -0.2, 60], [3, 6, 1.02, 0.75, 75], [3.5, 2, 1, -0.7, 70], [4, 4, 0.95, 0.1, 80], [4.25, 7, 1.08, -0.4, 95], [5, 0, 0.92, 0.5, 90], [5.5, 3, 1.03, -0.1, 80], [6.25, 1, 0.98, 0.25, 26]];
     for (const [beat, k, speed, pan, far] of HORNS) lay(inside(await one('horn', k, { speed: speed * (0.985 + 0.03 * r()), pan: pan * 0.8, dark: 9000 / (1 + far / 22) }), 0.12 + far / 130, 1.5, 3200), when(21, 2) + (beat * BEAT) / FPS + 0.012 * r(), -20 - 9 * Math.log10(1 + far / 25)); await under('engine', when(21, 3), when(23), -31, { dark: 1200, out: 0.6 }); }
   // ---- the lake
-  await under('waves', when(23), when(26, 4), -34, { in: 1.6, out: 1.8, from: 12 }); return out;
+  await under('waves', when(23), when(25, 4), -34, { in: 1.6, out: 0.8, from: 12 });
+  // ---- and home: past us once more, from right to left
+  { const s = 3.3, way = (t: number): number => HOME.speed * (t - HOME.at), [l, q] = fade(past(pull(s, 2.05, (t) => 6900 + 500 * t, (t) => 6700 + 500 * t), way, HOME.side), 0.5, 1), [m, n] = fade(past(await bed('tyre', s, { speed: 1.6 }), way, HOME.side), 0.4, 0.8); lay([q, l], when(25, 4), -15.5); lay([n, m], when(25, 4), -23); await under('wash', when(25, 4), when(26, 4), -36, { in: 0.8, out: 1.2, from: 6 }); }
+  return out;
 }
-/** Seconds after the crash in which its bumper comes off and is on the road, and in which it lies still (crash.ts). */ const BUMPER = [2.05, 3.4] as const;
-/** The music gives way a little where something else has to be heard: when, how long, dB. */ const ROOM: readonly (readonly [number, number, number])[] = [[when(5) + 0.2, 0.5, 1.2], [when(7) + 1.3, 0.45, 1.8], [when(8, 2) + 0.1, 0.5, 1], [when(10, 2) + 0.15, 0.6, 3.5], [when(14) + 0.25, 0.45, 1.2], [when(17, 3) + 0.2, 0.4, 1.8]];
+/** Seconds after the crash in which its bumper comes off and is on the road, and in which it lies still (crash.ts). */ const BUMPER = [1.97, 2.9] as const;
+/** The music gives way a little where something else has to be heard: when, how long, dB. */ const ROOM: readonly (readonly [number, number, number])[] = [[when(5) + 0.2, 0.5, 1.2], [when(7) + 1.3, 0.45, 1.8], [when(8, 2) + 0.1, 0.5, 1], [when(14) + 0.25, 0.45, 1.2], [when(17, 3) + 0.2, 0.4, 1.8], [seconds(CRASH) + 0.15, 0.6, 3.5], [when(26, 2), 0.5, 2]];
 
 /** Music and sounds together, as loud as films on the net usually are, and nowhere too loud. */
 export function together(music: Pair, other: Pair): Pair {
