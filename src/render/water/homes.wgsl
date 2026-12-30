@@ -111,7 +111,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     s.ao *= mix(0.62, 1.0, smoothstep(0.0, 2.2, y));
   }
   // what stands around it: neighbours take light from narrow gaps, houses and trees throw their shade
-  if (b.kind < 8u) { let q = planAt(w.xz + n.xz * 2.6, 1.0); s.ao *= 1.0 - 0.5 * smoothstep(0.3, 3.5, heightOf(q.g) - w.y) - 0.2 * q.b * smoothstep(9.0, 4.0, w.y); }
+  if (b.kind < 8u) { let by = w.xz + n.xz * 2.6; s.ao *= 1.0 - 0.5 * smoothstep(0.3, 3.5, heightOf(streetAt(by, 1.0).y) - w.y) - 0.2 * crownAt(by, 1.0).x * smoothstep(9.0, 4.0, w.y); }
   s.sun *= shade(w + n * 0.3, 0.7);
   s = applyWeather(s, w, n, select(1.0, 0.3, b.kind == 7u && face != 4u), fp); s = melt(s, w); return writeSurf(s, s.n, velocityOf(w, w));
 }

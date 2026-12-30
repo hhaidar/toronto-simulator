@@ -16,9 +16,11 @@ export function toWater(f: ShoreField, x: number, z: number): number {
   const i = Math.min(f.w - 1, Math.max(0, Math.floor((x - f.x0) / f.cell))), j = Math.min(f.h - 1, Math.max(0, Math.floor((z - f.z0) / f.cell))); return f.data[(j * f.w + i) * 2]!;
 }
 
+/** So far north of the lake that water there is a brook or a pond, as in shore.wgsl. */
+export const inland = ({ far }: Pick<Shores, 'far'>, z: number): boolean => far.z0 - z > 400;
 /** How open the water is there: 0 in a narrow slip, 1 on the lake. */
 export function openness({ near, far }: Shores, x: number, z: number): number {
-  const f = x > near.x0 + near.cell && z > near.z0 + near.cell && x < near.x0 + (near.w - 1) * near.cell && z < near.z0 + (near.h - 1) * near.cell ? near : far, i = Math.floor((x - f.x0) / f.cell), j = Math.floor((z - f.z0) / f.cell); return i < 0 || j < 0 || i >= f.w || j >= f.h ? 1 : f.data[(j * f.w + i) * 2 + 1]!;
+  const f = x > near.x0 + near.cell && z > near.z0 + near.cell && x < near.x0 + (near.w - 1) * near.cell && z < near.z0 + (near.h - 1) * near.cell ? near : far, i = Math.floor((x - f.x0) / f.cell), j = Math.floor((z - f.z0) / f.cell); return inland({ far }, z) ? 0 : i < 0 || j < 0 || i >= f.w || j >= f.h ? 1 : f.data[(j * f.w + i) * 2 + 1]!;
 }
 
 /** `heights`: the height field of the world, metres, a row per step to the south. */

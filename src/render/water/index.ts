@@ -1,7 +1,7 @@
 /**
  * Lake Ontario.
  *
- *   const lake = new Lake(device, renderer, streets);   // before the first renderer.update
+ *   const lake = new Lake(device, renderer, streets, packer);   // before the first renderer.update
  *   lake.update(env, dt, cam);                          // once per frame, before PlayCanvas renders
  *
  * The mesh writes position, slope and motion to the G-buffer; a second pass, right after the deferred lighting, works out what
@@ -15,6 +15,7 @@ import { LAKE_Y, WORLD } from '../../shared/geo-ref.ts';
 import { bedAt } from '../../shared/rail.ts';
 import { DOWNTOWN, EAST_X } from '../../shared/sheets.ts';
 import type { StreetsFile } from '../../shared/city-types.ts';
+import type { Packer } from '../bc.ts';
 import type { Renderer } from '../renderer.ts';
 import { soon } from '../ahead.ts';
 import { assemble, letGo, registerChunk, storage, tex2D, upload } from '../gpu.ts';
@@ -23,7 +24,7 @@ import { buildGrid, CELL, SPAN } from './grid.ts';
 import type { ShoreField } from './shore.ts';
 import { buildSight, SIGHT } from './sight.ts';
 import { SKYLINE } from './skyline.ts';
-import { openness, survey, surveyShores, toWater, type Survey } from './survey.ts';
+import { inland, openness, survey, surveyShores, toWater, type Survey } from './survey.ts';
 import { Sea } from './waves.ts';
 import { fetchLand, Land, type LandFiles } from './land.ts';
 import { openLand } from './land-mesh.ts';
@@ -87,10 +88,11 @@ export class Lake {
   /** Middle and radius of every pool and fountain basin in town; the road shader marks their water the same way. */ private readonly pools: [number, number, number][];
 
   /** `made`: shores and skyline from a worker, see survey.ts; without them they are worked out here. `land`: see fetchLand. */
-  constructor(device: pc.GraphicsDevice, r: Renderer, streets: StreetsFile, made?: Survey | null, land: Promise<LandFiles> = fetchLand()) {
+  constructor(device: pc.GraphicsDevice, r: Renderer, streets: StreetsFile, pack: Packer, made?: Survey | null, land: Promise<LandFiles> = fetchLand()) {
     this.pools = poolsOf(streets);
     const here = () => survey(surveyShores(streets), r.world.heights);
     const known = made ?? here(), g = buildGrid(), big = 60000; this.near = known.near;
+    for (const { outer: o } of streets.lake) { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < o.length; i += 2) { b[0] = Math.min(b[0]!, o[i]!); b[1] = Math.min(b[1]!, o[i + 1]!); b[2] = Math.max(b[2]!, o[i]!); b[3] = Math.max(b[3]!, o[i + 1]!); } if (inland(known, b[3]!)) this.brooks.push(b); }
     const noise = tex2D(device, 'seaNoise', 256, 256, pc.PIXELFORMAT_RGBA8, { mips: true, wrap: true, aniso: 8 });
     (noise.lock() as Uint8Array).set(known.noise); noise.unlock(); letGo(noise);
     this.table = storage(device, this.sea.table); this.sea.noise = known.noise;
@@ -105,7 +107,7 @@ export class Lake {
     const w = r.world, S = SKYLINE;
     const skyline = pairs(device, 'skyline', S.w * 8, S.h * 8, known.skyline), skylineBox = [S.x0, S.z0, 1 / S.cell, S.w];
     this.light = new WaterLight(r, { ...edge, skyline, skylineBox, bvhNodes: w.bvhNodes, bvhPrims: w.bvhPrims, bldgs: w.bldgs, walls: w.walls, shops: w.shops, mats: w.mats, pbrA: w.pbrA, pbrB: w.pbrB, interiors: w.interiors, groundKinds: w.groundKinds, lampMap: w.lampMap, skyMap: r.sky.map, skySH: r.sky.sh });
-    r.litPasses.push(this.light); this.calm = (x, z) => sheltered(openness(known, x, z)); openLand(streets.decks.filter((d) => d.kind === 'cut')); this.land = new Land(device, r, noise, this.sea, wakes, this.calm, land);
+    r.litPasses.push(this.light); this.calm = (x, z) => sheltered(openness(known, x, z)); openLand(streets.decks.filter((d) => d.kind === 'cut')); this.land = new Land(device, r, noise, this.sea, wakes, this.calm, land, pack);
   }
 
   /** Around the part of the railway that lies below the lake's level: x0, z0, x1, z1. */
@@ -117,9 +119,10 @@ export class Lake {
   /** Metres from a point to the water's edge, negative on land. Known near the modelled city only. */
   distanceToWater(x: number, z: number): number { return toWater(this.near, x, z); }
 
+  /** Brooks and ponds inland that lie in walls of their own like the lake: x0, z0, x1, z1. */ private brooks: number[][] = [];
   /** From the street water shows up to this many metres away: farther off houses hide it. Downtown it lies in the south only, on other sheets it may be a brook in some corner; the lower Don reaches the harbour well north of that line. */
   private byWater(x: number, z: number): boolean {
-    if (DOWNTOWN && (z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120)) return true; if (DOWNTOWN && !(VALLEY && x > EAST_X)) return false; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
+    if (DOWNTOWN && (z > 520 || x < WORLD.minX - 120 || x > WORLD.maxX + 120)) return true; if (this.brooks.some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0! - x, 0, x - x1!), Math.max(z0! - z, 0, z - z1!)) < 400)) return true; if (DOWNTOWN && !(VALLEY && x > EAST_X)) return false; const [x0, z0, x1, z1] = edges(AROUND.shore); return this.distanceToWater(x, z) - Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > -500;
   }
 
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number }): void {

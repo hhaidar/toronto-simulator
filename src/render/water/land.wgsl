@@ -11,13 +11,13 @@ fn vertexMain(input: VertexInput) -> VertexOutput { var o: VertexOutput; o.posit
 #include "common"
 #include "surface"
 #include "town"
-var coverWide: texture_2d<f32>;  // shares of grass, treetops, sand; brightness of everything paved
+var coverWide: texture_2d_array<f32>;  // shares of grass, treetops, sand; brightness of everything paved
 var coverWideSampler: sampler;
-var coverFine: texture_2d<f32>;
+var coverFine: texture_2d_array<f32>;
 var coverFineSampler: sampler;
-var useWide: texture_2d<f32>;    // shares of houses, town, open water; street light
+var useWide: texture_2d_array<f32>;    // shares of houses, town, open water; street light
 var useWideSampler: sampler;
-var useFine: texture_2d<f32>;     // on the islands: crowns, roofs, open water; street light
+var useFine: texture_2d_array<f32>;     // on the islands: crowns, roofs, open water; street light
 var useFineSampler: sampler;
 uniform wideBox: vec4f;          // x0, z0, 1 / width, 1 / height
 uniform fineBox: vec4f;
@@ -54,7 +54,7 @@ fn dots(p: vec2f, dx: vec2f, dy: vec2f, cell: f32, share: f32, seed: f32) -> vec
 /** The same along the edges of the streets of the plan. */
 fn lampsAlong(p: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
   let cell = 17.0; let g = floor(p / cell); let h = hashU3(bitcast<u32>(i32(g.x)), bitcast<u32>(i32(g.y)), 17u); let warm = mix(vec3f(1.0, 0.58, 0.27), vec3f(1.0, 0.86, 0.68), step(0.45, hash1(h, 3u))); let a = max(length(dx), length(dy)); let blur = smoothstep(cell * 0.3, cell * 1.0, a);
-  let c = (g + 0.12 + 0.76 * vec2f(hash1(h, 1u), hash1(h, 2u))) * cell; let edge = (planAt(c, 0.0).r * 255.0 - 128.0) / 16.0; let on = step(-2.6, edge) * step(edge, 1.4); let mean = warm * 0.026 * sat(1.0 - abs(planAt(p, 3.0).r - 0.42) * 2.0); if (blur >= 1.0) { return mean; }
+  let c = (g + 0.12 + 0.76 * vec2f(hash1(h, 1u), hash1(h, 2u))) * cell; let edge = (streetAt(c, 0.0).x * 255.0 - 128.0) / 16.0; let on = step(-2.6, edge) * step(edge, 1.4); let mean = warm * 0.026 * sat(1.0 - abs(streetAt(p, 3.0).x - 0.42) * 2.0); if (blur >= 1.0) { return mean; }
   let d = p - c; let least = mix(8.0, 0.8, smoothstep(0.25, 1.6, a)); let r = vec2f(max(length(vec2f(dx.x, dy.x)) * 0.6, least), max(length(vec2f(dx.y, dy.y)) * 0.6, least)); return mix(warm * 9.5 * on * exp(-dot(d / r, d / r)) / (PI * r.x * r.y), mean, blur);
 }
 
@@ -67,8 +67,8 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   let ff = (p - uniform.fineBox.xy) * uniform.fineBox.zw; let near = all(ff > vec2f(0.002)) && all(ff < vec2f(0.998)); var a: vec4f; var u: vec4f;
   let jag = (vec2f(vnoise(p * 0.33), vnoise(p * 0.33 + 71.0)) - 0.5) * select(7.0, 2.6, near); // hides the texels
   let fw = (p + jag - uniform.wideBox.xy) * uniform.wideBox.zw; let fn_ = ff + jag * uniform.fineBox.zw;
-  if (near) { a = textureSampleGrad(coverFine, coverFineSampler, fn_, dx * uniform.fineBox.zw, dy * uniform.fineBox.zw); u = textureSampleGrad(useFine, useFineSampler, fn_, dx * uniform.fineBox.zw, dy * uniform.fineBox.zw); }
-  else { a = textureSampleGrad(coverWide, coverWideSampler, fw, dx * uniform.wideBox.zw, dy * uniform.wideBox.zw); u = textureSampleGrad(useWide, useWideSampler, fw, dx * uniform.wideBox.zw, dy * uniform.wideBox.zw); }
+  if (near) { a = mapGrad(coverFine, coverFineSampler, fn_, dx * uniform.fineBox.zw, dy * uniform.fineBox.zw); u = mapGrad(useFine, useFineSampler, fn_, dx * uniform.fineBox.zw, dy * uniform.fineBox.zw); }
+  else { a = mapGrad(coverWide, coverWideSampler, fw, dx * uniform.wideBox.zw, dy * uniform.wideBox.zw); u = mapGrad(useWide, useWideSampler, fw, dx * uniform.wideBox.zw, dy * uniform.wideBox.zw); }
   let off = max(max(-fw, fw - 1.0), vec2f(0.0)) / uniform.wideBox.zw; let beyond = sat(max(off.x, off.y) / 900.0); a = mix(a, vec4f(0.34, 0.34, 0.0, 0.075), beyond); u = mix(u, vec4f(0.55, 0.12, 0.0, 0.35), beyond);
 
   let season = u32(frame.misc.z + 0.5); let big = fbm2(p * 0.013 + 3.0); let mid = fbm2(p * 0.11 + 9.0); let close = 1.0 - smoothstep(0.03, 0.35, fp); let fine = turf(p, 0.13, fp); let tuft = mix(0.5, turf(p.yx, 0.8, fp), close);
@@ -85,7 +85,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
   // the town around the square is known house by house, street by street
   let tf = (p - uniform.planBox.xy) * uniform.planBox.zw; let rim = min(tf, 1.0 - tf) / max(uniform.planBox.zw, vec2f(1e-9)); let town_ = select(smoothstep(20.0, 260.0, min(rim.x, rim.y)), 0.0, near || lane || uniform.planBox.z <= 0.0); var asphalt = 0.0; var q = vec4f(0.0);
   if (town_ > 0.0) {
-    q = textureSampleGrad(plan, planSampler, tf, dx * uniform.planBox.zw, dy * uniform.planBox.zw); let inside = (q.r * 255.0 - 128.0) / 16.0; let soft = max(fp * 0.7, 0.10); let homely = sat(u.r * 1.4 - u.g); asphalt = smoothstep(-soft, soft, inside) * (1.0 - u.b);
+    q = mapGrad(plan, planSampler, tf, dx * uniform.planBox.zw, dy * uniform.planBox.zw); let inside = (q.r * 255.0 - 128.0) / 16.0; let soft = max(fp * 0.7, 0.10); let homely = sat(u.r * 1.4 - u.g); asphalt = smoothstep(-soft, soft, inside) * (1.0 - u.b);
     var g = mix(c, mix(lawn, leaf * 0.9, 0.35 * mid) * (0.8 + 0.4 * tuft), homely * 0.8); // gardens
     let slabs = vec3f(0.235, 0.228, 0.212) * (0.78 + 0.26 * mid + 0.2 * tuft) * joint; let walk = mix(smoothstep(-4.2 - soft, -4.2 + soft, inside), sat((0.8 - abs(inside + 2.3)) / (2.0 * soft) + 0.5) * min(1.0, 1.6 / fp), homely); g = mix(g, slabs, walk * (1.0 - u.b) * sat(1.0 - a.b));
     let patch_ = vnoise(p * 0.045); let tar = vec3f(0.079, 0.079, 0.080) * (0.72 + 0.4 * mid + 0.16 * fine) * (0.8 + 0.45 * smoothstep(0.35, 0.7, patch_)); g = mix(g, tar, asphalt); g = mix(g, vec3f(0.27, 0.265, 0.25), sat((0.11 - abs(inside + 0.05)) / (2.0 * soft) + 0.5) * min(1.0, 0.22 / fp) * step(0.02, asphalt + walk));
@@ -109,13 +109,13 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     s.n = normalize(vec3f(-o.x * 1.5 * k, 1.0, -o.y * 1.5 * k)); s.ao = mix(1.0, 0.45 + 0.7 * vnoise(p * 0.16), k); s.albedo *= mix(1.0, 0.6 + 0.8 * vnoise(p * 0.16), k);
   }
   if (near) { // shade of trees and houses: their plan, looked up along the light at a few heights
-    let lod = max(0.0, log2(max(fp / 2.0, 1.0))); let over = textureSampleLevel(useFine, useFineSampler, ff, lod + 1.0); s.ao *= 1.0 - 0.5 * over.r - 0.25 * over.g; let leafy = select(1.0, 0.45, season == 3u);
+    let lod = max(0.0, log2(max(fp / 2.0, 1.0))); let over = mapFirst(useFine, useFineSampler, ff, lod + 1.0); s.ao *= 1.0 - 0.5 * over.r - 0.25 * over.g; let leafy = select(1.0, 0.45, season == 3u);
     if (frame.keyDir.y > 0.03) {
       let run = frame.keyDir.xz / max(frame.keyDir.y, 0.14); var clear = 1.0; let spot = (vec2f(vnoise(p * 1.9), vnoise(p * 1.9 + 31.0)) - 0.5) * 2.2;
-      for (var i = 0; i < 5; i++) { let y = 1.5 + 2.8 * f32(i); let q = textureSampleLevel(useFine, useFineSampler, (p + run * y + spot - uniform.fineBox.xy) * uniform.fineBox.zw, lod); clear *= 1.0 - (select(0.62, 0.25, i == 0) * leafy * smoothstep(0.25, 0.8, q.r)); if (i < 2) { clear *= 1.0 - 0.95 * smoothstep(0.35, 0.65, q.g); } } s.sun = mix(0.04, 1.0, clear);
+      for (var i = 0; i < 5; i++) { let y = 1.5 + 2.8 * f32(i); let q = mapFirst(useFine, useFineSampler, (p + run * y + spot - uniform.fineBox.xy) * uniform.fineBox.zw, lod); clear *= 1.0 - (select(0.62, 0.25, i == 0) * leafy * smoothstep(0.25, 0.8, q.r)); if (i < 2) { clear *= 1.0 - 0.95 * smoothstep(0.35, 0.65, q.g); } } s.sun = mix(0.04, 1.0, clear);
     }
   }
-  if (town_ > 0.0) { let around = textureSampleLevel(plan, planSampler, tf, max(0.0, log2(max(fp / 2.5, 1.0))) + 1.5); s.ao *= 1.0 - town_ * (0.42 * around.b + 0.3 * sat(around.g * 5.0)); if (fp < 14.0) { s.sun *= mix(1.0, shade(w, 0.3), town_ * smoothstep(14.0, 7.0, fp)); } }
+  if (town_ > 0.0) { let far = max(0.0, log2(max(fp / 2.5, 1.0))) + 1.5; s.ao *= 1.0 - town_ * (0.42 * mapLast(plan, planSampler, tf, far).x + 0.3 * sat(mapFirst(plan, planSampler, tf, far).y * 5.0)); if (fp < 14.0) { s.sun *= mix(1.0, shade(w, 0.3), town_ * smoothstep(14.0, 7.0, fp)); } }
   if (bank) {
     let out_ = input.vBank.x; let kind = input.vBank.y; let g = normalize(cross(ew, dw)); s.n = g * sign(g.y + 1e-5); let wet = smoothstep(0.45, -0.05, w.y - LAKE_Y + 0.25 * (vnoise(p * 0.8) - 0.5)); let bf = max(length(dw), length(ew)) * 0.7;
     // piled rock: cells of a 3D grid, each a stone with a tilt and a shade of its own, dark gaps between

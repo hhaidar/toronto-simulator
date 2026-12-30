@@ -15,7 +15,7 @@ import { unpacked } from '../shared/bundle.ts';
 import { lineFree } from '../shared/line.ts';
 import bcSrc from './wgsl/bc.wgsl' with { type: 'text' };
 
-/** What makes a picture out of a picture, in the order of wgsl/bc.wgsl: all of it is one program. */ const PICTURES = ['compose', 'shrink', 'halve', 'enlarge', 'both'] as const;
+/** What makes a picture out of a picture, in the order of wgsl/bc.wgsl: all of it is one program. */ const PICTURES = ['compose', 'shrink', 'halve', 'enlarge', 'mean', 'both'] as const;
 type Entry = 'picture' | 'bc7' | 'bc5' | 'astc' | 'nearest' | 'pool';
 const USES: Record<Entry, number[]> = { picture: [0, 1, 3], bc7: [0, 1, 2], bc5: [0, 1, 2], astc: [0, 1, 2], nearest: [0, 1, 4], pool: [0, 4] };
 /** x, y, width, height in the source picture, pixels. */
@@ -27,6 +27,11 @@ const PAIR = 'bc5-rg-unorm';
 /** All four numbers of a surface. */
 const surfaceMap = (pairs: boolean): string => `fn surfaceMap(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f { ${pairs ? 'return vec4f(textureSampleGrad(pbrB, pbrASampler, uv, layer, dx, dy).rg, textureSampleGrad(pbrB, pbrASampler, uv, layer + textureNumLayers(pbrB) / 2u, dx, dy).rg);' : 'return textureSampleGrad(pbrB, pbrASampler, uv, layer, dx, dy);'} }`;
 registerChunk('surfacemap', surfaceMap(false));
+/** The same for the pictures of the land (`map`): all four numbers of a spot, or its first or last two at one level. */
+const landMap = (pairs: boolean): string => `fn mapGrad(t: texture_2d_array<f32>, s: sampler, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f { ${pairs ? 'return vec4f(textureSampleGrad(t, s, uv, 0, dx, dy).rg, textureSampleGrad(t, s, uv, 1, dx, dy).rg);' : 'return textureSampleGrad(t, s, uv, 0, dx, dy);'} }
+fn mapFirst(t: texture_2d_array<f32>, s: sampler, uv: vec2f, lod: f32) -> vec2f { return textureSampleLevel(t, s, uv, 0, lod).rg; }
+fn mapLast(t: texture_2d_array<f32>, s: sampler, uv: vec2f, lod: f32) -> vec2f { return ${pairs ? 'textureSampleLevel(t, s, uv, 1, lod).rg' : 'textureSampleLevel(t, s, uv, 0, lod).ba'}; }`;
+registerChunk('landmap', landMap(false));
 export const levelsOf = (w: number, h: number): number => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 export class Packer {
@@ -35,7 +40,7 @@ export class Packer {
   private blocks: GPUBuffer | undefined; private enc: GPUCommandEncoder | undefined;
   /** What the jobs in `enc` want to know, 256 bytes each: one buffer for all of them, written when they are handed over. (Each used to have a small one of its own, mapped while it was made. That throws a RangeError as soon as the chip is gone, or when Chrome has no shared memory left.) */
   private readonly words = new ArrayBuffer(JOBS * 256); private asks: GPUBuffer | undefined; private asked = 0;
-  constructor(readonly device: pc.GraphicsDevice) { this.gpu = (device as unknown as { wgpu: GPUDevice }).wgpu; const has = device as unknown as { extCompressedTextureS3TC: unknown; extCompressedTextureASTC: unknown }; this.blocksAs = has.extCompressedTextureS3TC ? 'bc7' : has.extCompressedTextureASTC ? 'astc' : null; this.compressed = !!this.blocksAs; this.pairs = this.blocksAs === 'bc7'; registerChunk('surfacemap', surfaceMap(this.pairs)); void this.gpu.lost.then(() => { this.gone = true; }); }
+  constructor(readonly device: pc.GraphicsDevice) { this.gpu = (device as unknown as { wgpu: GPUDevice }).wgpu; const has = device as unknown as { extCompressedTextureS3TC: unknown; extCompressedTextureASTC: unknown }; this.blocksAs = has.extCompressedTextureS3TC ? 'bc7' : has.extCompressedTextureASTC ? 'astc' : null; this.compressed = !!this.blocksAs; this.pairs = this.blocksAs === 'bc7'; registerChunk('surfacemap', surfaceMap(this.pairs)); registerChunk('landmap', landMap(this.pairs)); void this.gpu.lost.then(() => { this.gone = true; }); }
   /** The browser has taken the chip away. The engine's textures are empty then, copying into one throws, mapping a new buffer too, and main.ts loads the page anew: whoever still brings pictures stops for good. */ private gone = false;
   private stopped(): Promise<never> { return new Promise(() => {}); }
 
@@ -130,6 +135,24 @@ export class Packer {
   private level(t: GPUTexture, from: number, dst: pc.Texture, layer: number, l: number, x = 0, y = 0, w = Math.max(1, dst.width >> l), h = Math.max(1, dst.height >> l)): void {
     if (dst.format === pc.PIXELFORMAT_BC7) { const v = t.createView({ baseMipLevel: from, mipLevelCount: 1 }), half = this.raw(dst).depthOrArrayLayers / 2; for (const pair of [0, 1]) this.blocksOf(v, w, h, dst, layer + pair * half, l, x, y, pair); return; }
     if (this.compressed && !this.isData(dst)) this.blocksOf(t.createView({ baseMipLevel: from, mipLevelCount: 1 }), w, h, dst, layer, l, x, y); else this.encoder().copyTextureToTexture({ texture: t, mipLevel: from }, { texture: this.raw(dst), mipLevel: l, origin: [x, y, layer] }, [w, h]);
+  }
+  /**
+   * A picture of four numbers that the page has made itself, with all its smaller levels, as `w` × `h` texels: whole blocks have sides of four, so its last column and row may be repeated. The plan of the town
+   * has twenty-five million texels: it comes in strips, three levels of each at once, and the smaller levels are made from what is left of them. `px` can go when this is done.
+   */
+  async map(name: string, px: Uint8Array, pw: number, ph: number, w: number, h: number, o: { wrap?: boolean; aniso?: number } = {}): Promise<pc.Texture> {
+    const L = levelsOf(w, h), deep = Math.min(3, L), rows = Math.min(256, h), dst = this.array(name, w, h, 1, L, 'data', o), src = this.empty(w, rows), size = (n: number, l: number): number => Math.max(1, n >> l), view = (t: GPUTexture, l: number) => t.createView({ baseMipLevel: l, mipLevelCount: 1 });
+    const rest_ = L > deep ? this.gpu.createTexture({ label: `rest of ${name}`, size: [size(w, deep), size(h, deep)], format: 'rgba8unorm', mipLevelCount: L - deep, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST }) : null, wide = w > pw ? new Uint8Array(w * rows * 4) : null;
+    for (let y = 0; y < h; y += rows) {
+      await rest(); await this.heard(); if (this.gone) await this.stopped(); const n = Math.min(rows, h - y), all = Math.min(n, ph - y); let strip = px.subarray(y * pw * 4, (y + all) * pw * 4), t: GPUTexture | undefined;
+      if (wide || all < n) { const to = wide ?? new Uint8Array(w * n * 4); for (let j = 0; j < n; j++) { const from = Math.min(j, all - 1) * pw * 4, a = j * w * 4; to.set(strip.subarray(from, from + pw * 4), a); for (let i = pw; i < w; i++) to.copyWithin(a + i * 4, a + (pw - 1) * 4, a + pw * 4); } strip = to.subarray(0, w * n * 4); }
+      this.gpu.queue.writeTexture({ texture: src }, strip, { bytesPerRow: w * 4 }, [w, n]); t = this.bench(w, rows, Math.min(deep + 1, L)); this.run('compose', { src: [0, 0, w, n] }, { src: src.createView(), dst: view(t, 0) }, w, n);
+      for (let l = 1; l <= deep && l < L; l++) this.run('mean', { src: [0, 0, size(w, l), size(n, l)] }, { src: view(t, l - 1), dst: view(t, l) }, size(w, l), size(n, l));
+      for (let l = 0; l < deep; l++) this.level(t, l, dst, 0, l, 0, y >> l, size(w, l), size(n, l));
+      if (rest_ && n >> deep) this.encoder().copyTextureToTexture({ texture: t, mipLevel: deep }, { texture: rest_, origin: [0, y >> deep] }, [size(w, deep), n >> deep]); this.flush();
+    }
+    if (rest_) for (let l = deep; l < L; l++) { const a = size(w, l), b = size(h, l); if (l > deep) this.run('mean', { src: [0, 0, a, b] }, { src: view(rest_, l - deep - 1), dst: view(rest_, l - deep) }, a, b); this.level(rest_, l - deep, dst, 0, l); }
+    this.flush(src, ...(rest_ ? [rest_] : [])); return dst;
   }
   /** A sheet of one colour. */
   private plain(c: readonly number[], w: number, h: number): GPUTexture {

@@ -45,6 +45,7 @@ fn enlarge(id: vec2u) -> vec4f {
     case 1u: { c = shrink(id.xy, true); }
     case 2u: { c = coarser(id.xy); }
     case 3u: { c = enlarge(id.xy); }
+    case 4u: { c = shrink(id.xy, false); }
     default: { c = vec4f(textureLoad(srcTex, job.src.xy + id.xy, 0).rg, textureLoad(srcTex, vec2u(job.share.xy) + id.xy / 2u, 0).rg); } // two depth pictures as one: red and green of picture A, and behind them those of the half-size picture B. job.src = A, job.share.xy = corner of B
   }
   textureStore(dstTex, id.xy, c);

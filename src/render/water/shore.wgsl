@@ -13,6 +13,7 @@ fn shoreAt(p: vec2f) -> vec2f {
   let a = (p - uniform.shoreA.xy) * uniform.shoreA.zw;
   if (all(a > vec2f(0.002)) && all(a < vec2f(0.998))) { return textureSampleLevel(shoreNear, shoreNearSampler, a, 0.0).xy; }
   let b = (p - uniform.shoreB.xy) * uniform.shoreB.zw; let s = textureSampleLevel(shoreFar, shoreFarSampler, b, 0.0).xy;
+  if (-b.y / uniform.shoreB.w > 400.0) { return vec2f(3.0, 0.0); } // so far inland it is a brook or a pond: no waves of the lake
   let out_ = length(max(max(-b, b - 1.0), vec2f(0.0)) / uniform.shoreB.zw); return vec2f(s.x + out_, mix(s.y, 1.0, sat(out_ / 400.0)));
 }
 /** What gets into a sheltered corner: x = share of the long waves, y = share of the ripples. */

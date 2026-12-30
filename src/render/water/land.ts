@@ -13,7 +13,8 @@ import * as pc from 'playcanvas';
 import { LAKE_Y } from '../../shared/geo-ref.ts';
 import type { EnvState } from '../../shared/env.ts';
 import type { Renderer } from '../renderer.ts';
-import { filled, letGo, registerChunk, spent, tex2D } from '../gpu.ts';
+import type { Packer } from '../bc.ts';
+import { filled, registerChunk, spent } from '../gpu.ts';
 import { rawMesh, wgslMaterial } from '../material.ts';
 import { Homes } from './homes.ts';
 import { type HarbourFile, HOLE, LAND_Y, type LandMesh, layLand } from './land-mesh.ts';
@@ -55,8 +56,8 @@ export class Land {
   /** Settles when everything is in place. */ readonly ready: Promise<void>;
   private readonly parts: pc.MeshInstance[] = []; private homes: Homes | null = null; private ways: Ways | null = null; private wood: Wood | null = null; private woods: Wood | null = null; private works: Works | null = null; private boats: Boats | null = null;
 
-  /** `noise`: tiling, mipmapped, four different noises. */
-  constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly noise: pc.Texture, private readonly sea: Sea, private readonly wakes: Wakes, private readonly calm: (x: number, z: number) => number, files: Promise<LandFiles>) {
+  /** `noise`: tiling, mipmapped, four different noises. `pack`: puts the pictures into blocks. */
+  constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly noise: pc.Texture, private readonly sea: Sea, private readonly wakes: Wakes, private readonly calm: (x: number, z: number) => number, files: Promise<LandFiles>, private readonly pack: Packer) {
     this.ready = this.load(files).catch((e) => { console.warn('no land around the harbour:', e); });
   }
 
@@ -68,11 +69,12 @@ export class Land {
     await rest(); this.woods = new Wood(device, w, r.frame.buffer, this.noise); r.gLayer.addMeshInstances([this.woods.plain, this.woods.near], true); console.info(`woods: ${w.trees.length / 4} plants in ${w.groves.length} groves`);
   }
   private async load(files: Promise<LandFiles>): Promise<void> {
-    const { file, lines, maps, laid } = await files, t0 = performance.now(), { device, r } = this;
-    const tex = (name: string, w: number, h: number, px: Uint8Array) => { const o = { mips: true, aniso: 8 }, F = pc.PIXELFORMAT_RGBA8; if (px.length === w * h * 4) { const t = filled(device, name, w, h, F, px, o); spent(px); return t; } const t = tex2D(device, name, w, h, F, o); (t.lock() as Uint8Array).set(px); t.unlock(); return letGo(t); };
-    const box = (b: readonly number[]) => [b[0]!, b[1]!, 1 / (b[2]! * b[3]!), 1 / (b[2]! * b[4]!)], pair = (n: string, m: LandMap) => ({ [`cover${n}`]: tex(`cover${n}`, m.w, m.h, m.cover), [`use${n}`]: tex(`use${n}`, m.uw, m.uh, m.use) });
-    const { town } = maps, plan = town ? { plan: tex('plan', TOWN[3] / HALF, TOWN[4] / HALF, town.plan), planBox: box(TOWN) } : { plan: tex('plan', 1, 1, new Uint8Array(4)), planBox: [0, 0, 0, 0] };
-    const bind: Record<string, unknown> = { ...plan, frame: r.frame.buffer, ...pair('Wide', maps.wide), ...pair('Fine', maps.fine), wideBox: box(WIDE), fineBox: box(FINE), leafNoise: this.noise, skyMap: r.sky.map };
+    const { file, lines, maps, laid } = await files, t0 = performance.now(), { device, r, pack } = this, up = (n: number): number => Math.ceil(n / 4) * 4;
+    const tex = async (name: string, px: Uint8Array, pw: number, ph: number, w = pw, h = ph): Promise<pc.Texture> => { const t = await pack.map(name, px, pw, ph, w, h, { aniso: 8 }); spent(px); return t; };
+    // whole blocks: both pictures of a map are looked up at the same place, so they reach equally far beyond it
+    const pair = async (n: string, m: LandMap, [x, z, cell, across, down]: readonly number[]) => { const u = up(m.uw), v = up(m.uh), w = (u * m.w) / m.uw, h = (v * m.h) / m.uh; return { [`cover${n}`]: await tex(`cover${n}`, m.cover, m.w, m.h, w, h), [`use${n}`]: await tex(`use${n}`, m.use, m.uw, m.uh, u, v), [`${n.toLowerCase()}Box`]: [x!, z!, m.w / (cell! * across! * w), m.h / (cell! * down! * h)] }; };
+    const { town } = maps, plan = town ? { plan: await tex('plan', town.plan, TOWN[3] / HALF, TOWN[4] / HALF), planBox: [TOWN[0], TOWN[1], 1 / (TOWN[2] * TOWN[3]), 1 / (TOWN[2] * TOWN[4])] } : { plan: await tex('plan', new Uint8Array(4), 1, 1, 4, 4), planBox: [0, 0, 0, 0] };
+    const bind: Record<string, unknown> = { ...plan, frame: r.frame.buffer, ...(await pair('Wide', maps.wide, WIDE)), ...(await pair('Fine', maps.fine, FINE)), leafNoise: this.noise, skyMap: r.sky.map };
     await rest(); const mat = wgslMaterial('Land', landSrc, { attributes: { aPos: pc.SEMANTIC_POSITION, aBank: pc.SEMANTIC_TEXCOORD0 }, cull: pc.CULLFACE_NONE }); for (const k in bind) mat.setParameter(k, bind[k] as any);
     await rest(); const g = await (laid ?? layLand(file)); await rest(); const mesh = rawMesh(device, g.v, [{ semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2 }], g.v.length / 5, g.idx, [-7e4, -3, -7e4], [7e4, 1, 7e4]);
     spent(g.v, g.idx); const triangles = (g.idx.length / 3) | 0, mi = new pc.MeshInstance(mesh, mat, new pc.GraphNode('Land')); mi.cull = false; mi.drawBucket = 250; this.parts.push(mi); // late: most of it lies behind the city
