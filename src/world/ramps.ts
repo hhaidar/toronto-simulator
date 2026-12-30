@@ -12,6 +12,8 @@ import { buildParkway } from './parkway.ts';
 /** Thickness of a deck, height from which a ramp stands on columns, height of a parapet and of the road where it begins; what a parapet takes on either side of the lanes. */
 const THICK = 1.7, OPEN = 4.2, PARAPET = 0.95, LOW = 0.35;
 export const SIDE = 0.35;
+/** The concrete barrier between the two directions of an expressway, metres: how high it is, and half as wide as its top (drawn by expressway.ts, felt in app/skyway.ts). */
+export const BARRIER_HIGH = 0.86, BARRIER_TOP = 0.1;
 /** Metres over which a ramp changes its width. */
 const TAPER = 32;
 /** From the middle of the expressway to the first lane of either direction (tools/data/streets-gardiner.ts). */

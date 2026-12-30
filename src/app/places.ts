@@ -7,7 +7,7 @@ import type { Place } from '../ui/api.ts';
 import { AREAS } from '../ui/areas.ts';
 
 const P = Math.PI;
-/** `y` starts in the air, `level` on a floor below the street, or on the ground below a deck, where the search for a free spot would lead out from under it. */
+/** `y` starts in the air, `level` on a floor below the street, on the parkway, or on the ground below a deck, where the search for a free spot would lead out from under it. */
 export interface Spot extends Place { pitch?: number; y?: number; level?: number; /** up on the observation level */ deck?: boolean; /** see Stand */ fair?: boolean }
 const ALL: readonly Spot[] = [
   { id: 'cityhall', name: 'City Hall', blurb: 'Two curved towers around a saucer, and the pool on Nathan Phillips Square.', x: -15, z: -592.4, yaw: 0.05, pitch: 0.13, pin: [-32, -745] },
@@ -80,13 +80,18 @@ const ALL: readonly Spot[] = [
   // the valley of the Don: along the parkway, the Danforth, Don Mills
   { id: 'viaduct', sheet: 'valley', first: true, name: 'Bloor Viaduct', also: ['Prince Edward Viaduct', 'Bloor Street East', 'Castle Frank'], blurb: 'Steel arches of 1918, forty metres above the river and the parkway.', x: -2024, z: 1800, yaw: -0.645, pitch: 0.2 },
   { id: 'danforth', sheet: 'valley', first: true, name: 'The Danforth', also: ['Danforth Avenue', 'Greektown', 'Broadview'], blurb: 'Patios, bakeries and shop after shop from Broadview to Pape and beyond.', x: -959.1, z: 1755.3, yaw: -1.45, pitch: 0.06 },
-  { id: 'parkway', sheet: 'valley', first: true, name: 'Don Valley Parkway', also: ['DVP', 'Lawrence Avenue'], blurb: 'Take a car on the bridge at Lawrence, and follow the river down to the lake.', x: 2388, z: -4376.6, yaw: 2.95, pitch: -0.12 },
+  { id: 'dvpriverdale', sheet: 'valley', first: true, name: 'DVP at Riverdale Park', also: ['DVP', 'Don Valley Parkway', 'Parkway'], blurb: 'Southbound, with Riverdale Park on both sides of the valley.', x: -1793.8, z: 2384.7, yaw: 2.85, pitch: 0.05, level: -22.85 },
+  { id: 'dvpviaduct', sheet: 'valley', name: 'DVP at Bloor Viaduct', also: ['DVP', 'Don Valley Parkway', 'Parkway', 'Prince Edward Viaduct'], blurb: 'Southbound, with the steel arches right ahead.', x: -1902.4, z: 1558, yaw: 3, pitch: 0.09, level: -21.02 },
+  { id: 'dvpleaside', sheet: 'valley', name: 'DVP at Leaside Bridge', also: ['DVP', 'Don Valley Parkway', 'Parkway', 'Millwood Road'], blurb: 'Southbound, the river below and the long bridge above.', x: 58.4, z: -247.1, yaw: 1, pitch: 0.07, level: -24.52 },
+  { id: 'dvpdonmills', sheet: 'valley', name: 'DVP at Don Mills Road', also: ['DVP', 'Don Valley Parkway', 'Parkway'], blurb: 'Southbound, in the long bend at the bottom of the valley.', x: 1162.6, z: -496, yaw: 2.1, pitch: 0.04, level: -29.73 },
+  { id: 'dvpwynford', sheet: 'valley', name: 'DVP at Wynford Drive', also: ['DVP', 'Don Valley Parkway', 'Parkway', 'Eglinton'], blurb: 'Southbound, below the museum, before the long way down.', x: 2097.4, z: -2958.1, yaw: 2.55, pitch: 0.04, level: -4.92 },
+  { id: 'dvpdundas', sheet: 'valley', name: 'DVP at Dundas Street', also: ['DVP', 'Don Valley Parkway', 'Parkway', 'Skyline', 'River City'], blurb: 'Southbound, the river beside the road, towers behind it.', x: -1854.2, z: 3365.7, yaw: 2.6, pitch: 0.06, level: -7.52 },
+  { id: 'dvpqueen', sheet: 'valley', name: 'DVP at Queen Street', also: ['DVP', 'Don Valley Parkway', 'Parkway', 'Northbound'], blurb: 'Northbound, with the whole valley still ahead.', x: -1851.3, z: 3700.1, yaw: 0.15, pitch: 0.04, level: -6.1 },
   { id: 'chesterhill', sheet: 'valley', name: 'Chester Hill Lookout', also: ['Chester Hill Road', 'Lookout', 'Don Valley view', 'Skyline', 'Brick Works'], blurb: 'A painted sun, a stone wall, and the skyline across the whole valley.', x: -1752.4, z: 1117.6, yaw: 2.12, pitch: 0.02 },
   { id: 'greektown', sheet: 'valley', name: 'Greektown', also: ['Pape', 'Pape Avenue', 'Taste of the Danforth'], blurb: 'Terraces, bakeries and salons between Chester and Pape.', x: -759.6, z: 1740.6, yaw: 1.45, pitch: 0.06 },
   { id: 'donmills', sheet: 'valley', name: 'Don Mills', also: ['Eglinton', 'Don Mills and Eglinton', 'Flemingdon Park'], blurb: 'Wide roads, lawns and towers where Don Mills Road meets Eglinton.', x: 1290.5, z: -2411.6, yaw: 0, pitch: 0.05 },
   { id: 'sciencecentre', sheet: 'valley', name: 'Ontario Science Centre', also: ['Science Centre', 'Moriyama', 'Omnimax', 'Dome'], blurb: 'Concrete halls and a silver dome above the valley, closed since 2024.', x: 1228, z: -2122, yaw: 2.25, pitch: 0.1 },
   { id: 'agakhan', sheet: 'valley', name: 'Aga Khan Museum', also: ['Aga Khan Park', 'Ismaili Centre', 'Wynford', 'Museum'], blurb: 'A folded white box, a cone of glass and five black pools between them.', x: 1888.5, z: -2839, yaw: -0.98, pitch: 0.06 },
-  { id: 'shopsdonmills', sheet: 'valley', name: 'Shops at Don Mills', also: ['Don Mills Centre', 'Lawrence', 'Donway'], blurb: 'Shop streets around a square with a dandelion of water and a clock full of houses.', x: 1236, z: -4118, yaw: 0.25, pitch: 0.12 },
   { id: 'leaside', sheet: 'valley', name: 'Leaside Bridge', also: ['Millwood Road', 'Overlea', 'Thorncliffe Park'], blurb: 'A long steel bridge of 1927 over the wide floor of the valley.', x: -283.4, z: -330, yaw: 0.98, pitch: -0.13 },
   { id: 'queeneast', sheet: 'valley', name: 'Queen Street Viaduct', also: ['Riverside', 'Queen East', 'Time and a clock'], blurb: 'Where Queen Street crosses the river, the railway and the parkway in one stride.', x: -1889.2, z: 3772.2, yaw: 0, pitch: 0 },
   { id: 'riverstreet', sheet: 'valley', name: 'River Street', also: ['Regent Park', 'River and Dundas', 'Lower River Street', 'Corktown'], blurb: 'Old brick and new towers above the Don, from Gerrard down to King.', x: -2090.6, z: 3396, yaw: 0.37, pitch: 0.16 },

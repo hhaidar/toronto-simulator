@@ -173,6 +173,7 @@ export class Gazetteer {
   private placeAt(x: number, z: number, h: House | null): Place | undefined { return this.places.find((p) => p.pin && !aloft(p) && ((h && this.house(p.pin[0], p.pin[1]) === h) || Math.hypot(p.pin[0] - x, p.pin[1] - z) < 6)); }
   private shopAt(x: number, z: number, r: number): Shop | null { let best: Shop | null = null, d = r; for (const i of this.shopBins.near(x, z, r)) { const q = this.shops[i]!, k = Math.hypot(q.x - x, q.z - z); if (k < d) { d = k; best = q; } } return best; }
   /** "King St W & Bay St", or "King St W" halfway down the block. */
+  /** One of the places on the shoulder of the parkway: the streets around it lie high above. */ private low(e: Entry): boolean { const p = this.places[e.ref] as Stand & Place; return (p.level ?? 0) < -1 && p.id.startsWith('dvp'); }
   where(x: number, z: number): string { const c = this.corner(x, z, 8); if (c) return c.name; const r = this.road(x, z, 90) ?? this.road(x, z, 220); return r ? shortStreet(r.e.name) : ''; }
 
   /** The cross streets at both ends of a block, following the street over corners without a name. */
@@ -186,7 +187,7 @@ export class Gazetteer {
   /** What a point is called, in a few words, without asking where one could stand. For pointing at the plan. */
   name(x: number, z: number, close: number): string { const h = this.house(x, z), p = this.placeAt(x, z, h); if (p) return p.name; const s = close < 5 ? this.shopAt(x, z, 7) : null; if (s) return s.name; if (h) return h.name; const k = this.parkAt(x, z); if (k && k.kind !== 'Sight') return k.name; const c = this.corner(x, z); if (c) return c.name; const r = this.road(x, z, 14); return r ? shortStreet(r.e.name) : (k?.name ?? ''); }
   /** What kind of thing a result is and where it stands. */
-  note(e: Entry): string { switch (e.kind) { case 'street': return 'Street'; case 'corner': return 'Corner'; case 'station': return 'Subway station'; case 'park': return this.what(this.parks[e.ref]!); case 'shop': { const w = this.where(e.x, e.z); return w ? `${this.shops[e.ref]!.what}, ${w}` : this.shops[e.ref]!.what; } default: return this.where(e.x, e.z) || 'Place'; } }
+  note(e: Entry): string { if (e.kind === 'place' && this.low(e)) return 'Don Valley Parkway'; switch (e.kind) { case 'street': return 'Street'; case 'corner': return 'Corner'; case 'station': return 'Subway station'; case 'park': return this.what(this.parks[e.ref]!); case 'shop': { const w = this.where(e.x, e.z); return w ? `${this.shops[e.ref]!.what}, ${w}` : this.shops[e.ref]!.what; } default: return this.where(e.x, e.z) || 'Place'; } }
 
   /** What lights up on the map: the street somebody asked for, the building, the park. A mere spot has no shape. */
   shape(t: Target): Shape | undefined {
@@ -209,8 +210,8 @@ export class Gazetteer {
     t.entry = e; return t;
   }
   toPlace(p: Place, fits: Fits = anywhere): Target {
-    const q = p as Place & Stand, over = /^Over /.test(p.name), stand: Stand = { x: p.x, z: p.z, yaw: p.yaw, pitch: q.pitch, y: q.y, deck: q.deck, fair: q.fair };
-    if (!aloft(stand) && !stand.fair && !fits(p.x, p.z)) { const n = this.stands(p.x, p.z, fits)[0]; if (n) { stand.x = n.x; stand.z = n.z; } }
+    const q = p as Place & Stand, over = /^Over /.test(p.name), stand: Stand = { x: p.x, z: p.z, yaw: p.yaw, pitch: q.pitch, y: q.y, level: q.level, deck: q.deck, fair: q.fair };
+    if (!aloft(stand) && !stand.fair && stand.level === undefined && !fits(p.x, p.z)) { const n = this.stands(p.x, p.z, fits)[0]; if (n) { stand.x = n.x; stand.z = n.z; } }
     return { kind: 'place', at: over ? '' : 'at', name: over ? p.name[0]!.toLowerCase() + p.name.slice(1) : p.name, about: p.blurb, signs: [p.name], stand, id: p.id };
   }
   /** On a path in a park, as near as it gets to a point of it, or in its middle. */

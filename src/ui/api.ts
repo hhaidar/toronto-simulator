@@ -13,7 +13,7 @@ export interface Place { id: string; name: string; blurb: string; /** What else 
 /** Where somebody arrives, and which way they look. With `y` they arrive flying, that many metres up. */
 /** What somebody drives, and how they sit in it: enough to give them the same one again on another page. */
 export interface Ridden { type: number; tint: number; name: string; bike?: 'share' | 'ebike'; seat: boolean }
-export interface Stand { x: number; z: number; yaw: number; pitch?: number; y?: number; /** At the wheel there. */ car?: Ridden; /** On foot on the observation level of the CN Tower. */ deck?: boolean; /** The fair, which stands there in late August only: whoever arrives gets that day. Its ground is known to be open. */ fair?: boolean }
+export interface Stand { x: number; z: number; yaw: number; pitch?: number; y?: number; /** On foot, but not on the pavement: how high the ground is there, metres above the streets. On the parkway, down in the valley, or below a deck. */ level?: number; /** At the wheel there. */ car?: Ridden; /** On foot on the observation level of the CN Tower. */ deck?: boolean; /** The fair, which stands there in late August only: whoever arrives gets that day. Its ground is known to be open. */ fair?: boolean }
 /** Not on the ground: then nothing down there has a say in where one stands. */ export const aloft = (s: Stand): boolean => s.y !== undefined || !!s.deck;
 
 /** The stick under the left thumb, in CSS pixels: where it stands, where the thumb is, how wide the rim is; `run` = pushed past the rim, and it counts. */

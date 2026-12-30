@@ -56,7 +56,7 @@ export class Simulation implements SimApi {
     this.state = {
       env: this.director.env, weather: this.director.weather, autoWeather: true, clockRate: 20, mode: 'walk', x: PLACES[0]!.x, y: 0, z: PLACES[0]!.z, yaw: PLACES[0]!.yaw, street: '', nearby: '', prompt: '', quality: 'auto', level: 'balanced',
       rt: this.regularRays, fps: 0, gpuMs: 0, cpuMs: 0, renderW: 0, renderH: 0, counts: { people: 0, vehicles: 0, triangles: 0, drawCalls: 0 }, crowd: { auto: true, people: 1, vehicles: 1, most: MOST },
-      loading: 0, loadingLabel: 'Reading the map', ready: false, locked: false, drag: false, touch: this.touch, pad: this.pad, muted: false, volume: 0.7, damage: this.recall('to.damage') !== 'off', photo: false, gridlock: this.recall('to.gridlock') === 'on', pace: 1, drive: null,
+      loading: 0, loadingLabel: 'Reading the map', ready: false, locked: false, drag: false, touch: this.touch, pad: this.pad, muted: false, volume: 0.7, damage: this.recall('to.damage') === 'on', photo: false, gridlock: this.recall('to.gridlock') === 'on', pace: 1, drive: null,
     };
     let ever = false; const drag = (on: boolean) => { this.state.drag = on; if (this.player) this.player.drag = on; };
     document.addEventListener('pointerlockchange', () => { this.state.locked = document.pointerLockElement === canvas; if (this.state.locked) { ever = true; drag(false); } });

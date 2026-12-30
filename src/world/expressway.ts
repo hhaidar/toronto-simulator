@@ -15,7 +15,7 @@ import { donBridges } from './don-bridges.ts';
 import { railArches } from './rail-arches.ts';
 import { valleyMarks } from './valley-marks.ts';
 import { wayBridges } from './valley-ways.ts';
-import { Elevated } from './ramps.ts';
+import { BARRIER_HIGH as HIGH, BARRIER_TOP as TOP, Elevated } from './ramps.ts';
 
 /** Concrete that ages where it stands: wgsl/piers.wgsl reads in uv which bent a place belongs to and where on it, see `beamUv` and `legUv`. */
 const BENT = defineMaterial('road.bent', { color: [0.6, 0.585, 0.545], rough: 0.9, tex: 'concrete_wall' }), BARRIER = defineMaterial('road.barrier', { color: [0.62, 0.61, 0.58], rough: 0.88, tex: 'concrete_wall' });
@@ -50,12 +50,12 @@ export function buildExpressway(s: StreetsFile): { parts: Structure[]; columns: 
     for (const [leg, o] of legs.entries()) { if (s.tram.some((l) => within(l, x + nx * o, z + nz * o, 2.3))) continue; c.geo.append(legUv(new Geo().use(BENT).bevelBox(0, under / 2, 0, LEG * 2, under, LEG * 2, 0.12), bent, leg, under), m4.trs([px + nx * o, 0, pz + nz * o], yaw)); columns.push([x + nx * o, z + nz * o, LEG + 0.15]); }
   }
   // the barrier: 0.6 m wide at its foot, 0.86 m high, steeper from a hand's width above the road
-  const side: [number, number][] = [[0.3, VALLEY ? -1.2 : 0] /* (where one of the two roads lies lower it is a wall) */, [0.3, 0.08], [0.17, 0.33], [0.1, 0.86]];
+  const side: [number, number][] = [[0.3, VALLEY ? -1.2 : 0] /* (where one of the two roads lies lower it is a wall) */, [0.3, 0.08], [0.17, 0.33], [TOP, HIGH]];
   for (const q of s.barriers ?? []) { const l: number[] = [], h: number[] = []; for (let i = 0; i < q.length; i += 3) { l.push(q[i]!, q[i + 2]!); h.push(q[i + 1]!); } let run = 0; for (let i = 2; i < l.length; i += 2) {
     const x0 = l[i - 2]!, z0 = l[i - 1]!, dx = l[i]! - x0, dz = l[i + 1]! - z0, L = Math.hypot(dx, dz) || 1, c = at((x0 + l[i]!) / 2, (z0 + l[i + 1]!) / 2), g = c.geo.use(BARRIER), u0 = run % 366, uv = (a: number, b: number): [[number, number], [number, number], [number, number], [number, number]] => [[u0, a], [u0 + L, a], [u0 + L, b], [u0, b]], nx = -dz / L, nz = dx / L, n0 = i > 2 ? miter(l, i - 2) : [nx, nz], n1 = i + 2 < l.length ? miter(l, i) : [nx, nz];
     const p = (end: number, o: number, y: number): [number, number, number] => { const n = end ? n1 : n0; return [(end ? l[i]! : x0) + n[0]! * o - c.x, h[i / 2 - 1 + end]! + y, (end ? l[i + 1]! : z0) + n[1]! * o - c.z]; };
     for (const q of [1, -1]) for (let k = 0; k < 3; k++) { const [a, ya] = side[k]!, [b, yb] = side[k + 1]!, A = p(0, a * q, ya), B = p(1, a * q, ya), C = p(1, b * q, yb), D = p(0, b * q, yb); if (q > 0) g.quad(A, B, C, D, uv(ya, yb)); else { const [a, b, c, d] = uv(ya, yb); g.quad(B, A, D, C, [b, a, d, c]); } } run += L;
-    g.quad(p(0, 0.1, 0.86), p(1, 0.1, 0.86), p(1, -0.1, 0.86), p(0, -0.1, 0.86), uv(0.86, 1.06));
+    g.quad(p(0, TOP, HIGH), p(1, TOP, HIGH), p(1, -TOP, HIGH), p(0, -TOP, HIGH), uv(HIGH, HIGH + 2 * TOP));
     if (i === 2 || i + 2 === l.length) for (const end of i === 2 && l.length === 4 ? [0, 1] : [i === 2 ? 0 : 1]) { const f = side.map(([o, y]) => p(end, o, y)), b = side.map(([o, y]) => p(end, -o, y)); for (let k = 0; k < 3; k++) if (end) g.quad(f[k]!, b[k]!, b[k + 1]!, f[k + 1]!); else g.quad(b[k]!, f[k]!, f[k + 1]!, b[k + 1]!); }
   } }
   if (VALLEY) { const roads = new Elevated(s); parkwaySteel(s, at, columns); highBridges(at, columns); queenBridge(at, columns); donBridges(s, roads, at, columns); railArches(at, columns); highMasts(s, at, columns); wayBridges(s, at, columns); valleyMarks(s, at, columns); }

@@ -24,7 +24,8 @@ export class Ctx {
   /** Darkness as drivers feel it: night, heavy rain, snow, fog. */ dim = 0;
   /** No events while the streets are being filled. */ quiet = false;
   /** How many times the usual number of people are out, and of vehicles: the visitor's wish (CitySim.dose). */ folks = 1; busy = 1; /** The Toronto Experience (gridlock.ts). */ grid = false;
-  /** Player on foot, and whether that is up on the expressway or a ramp. */ px = 1e9; pz = 1e9; playerOn = false; playerHigh = false;
+  /** Player on foot, and whether that is up on the expressway or a ramp. */ px = 1e9; pz = 1e9; playerOn = false; playerHigh = false; /** How high their feet are, if it is known: in the valley streets, the parkway and bridges lie above each other. */ playerY = NaN;
+  /** Is the visitor on the road that has this height? */ level(y: number): boolean { return this.playerY === this.playerY ? Math.abs(y - this.playerY) < 2.6 : this.playerHigh === y > 2.4; }
   readonly events: SimEvent[] = [];
   private readonly pool: SimEvent[] = [];
   /** What one can look through, or in the Don Valley what one cannot. */ readonly open: Mask; private readonly clear: boolean = true;

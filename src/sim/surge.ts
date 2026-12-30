@@ -81,7 +81,7 @@ export class Surge {
     for (const w of this.fresh) if (tr.alive[w] && Math.abs(tr.y[w]! - y) < 2 && near(tr.x[w]!, tr.z[w]!, tr.yaw[w]!, tr.len[w]!, tr.wid[w]!, 0, 0)) return true;
     for (const q of tr.own?.list ?? []) if (Math.abs(q.y - y) < 2 && hypot(q.x - x, q.z - z) < 160 && near(q.x, q.z, q.yaw, q.hl * 2, q.hw * 2, Math.sign(-Math.sin(q.yaw) * q.vx - Math.cos(q.yaw) * q.vz) * hypot(q.vx, q.vz), 1.3, stop)) return true; // (the visitor needs longer to see it than those who drive here every day)
     for (let i = 0; i < p.count; i++) { const dx = p.x[i]! - x, dz = p.z[i]! - z; if (dx > 14 || dx < -14 || dz > 14 || dz < -14 || Math.abs(p.y[i]! - y) > 2) continue; const f = -sn * dx - cs * dz; if (f < hl + STEP + stop && f > -hl - HEEL && Math.abs(cs * dx - sn * dz) < hw + SIDE) return true; }
-    return c.playerOn && c.playerHigh === y > 2.4 && between(x, z, yaw, hl, hw, c.px, c.pz, 0, 0, 0) < VISITOR + stop;
+    return c.playerOn && c.level(y) && between(x, z, yaw, hl, hw, c.px, c.pz, 0, 0, 0) < VISITOR + stop;
   }
 
   // ------------------------------------------------------------------------------------------------ the streets empty

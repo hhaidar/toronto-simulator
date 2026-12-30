@@ -11,7 +11,7 @@
 @property --on { syntax: '<color>'; inherits: true; initial-value: #FFFFFF; }
 
 .th {
-  --plate: #F4F0E4; --well: #E7E1D1; --ink: #16191C; --soft: #595A55; --line: rgba(22, 25, 28, .18); --desk: #DCD6C7; --halo: rgba(255, 254, 250, .92);
+  --plate: #F4F0E4; --well: #E7E1D1; --ink: #16191C; --soft: #595A55; --line: rgba(22, 25, 28, .18); --desk: #CDCDCB; --halo: rgba(255, 254, 250, .92);
   --accent: #1A4C9C; --press: #143D80; --on: #FFFFFF; --red: #C4262E; --gold: #F5B83D; --rim: #16191C; --focus: #1A4C9C; --sheet: #FBF8F0; --paper: #E9E3D3; --name: #14397A; --note: #FBD980; --veil: rgba(244, 240, 228, .94);
   --u: clamp(15px, calc(3.6px + 1.35vmin), 32px); --tap: calc(var(--u) * 2.5);
   --t1: max(13px, calc(var(--u) * .84)); --t2: max(13px, calc(var(--u) * .9)); --t3: var(--u); --t4: calc(var(--u) * 1.25); --t5: calc(var(--u) * 2.05); --t6: calc(var(--u) * 3.4);
@@ -26,7 +26,7 @@
   transition: --plate .8s, --well .8s, --ink .8s, --soft .8s, --line .8s, --accent .8s, --on .8s;
 }
 .th.is-night, .th-atlas.keeps-night {
-  --plate: #0F2A58; --well: #0A1E43; --ink: #F4F1E8; --soft: #AFBFDC; --line: rgba(244, 241, 232, .22); --desk: #071329; --halo: rgba(8, 22, 50, .92);
+  --plate: #0F2A58; --well: #0A1E43; --ink: #F4F1E8; --soft: #AFBFDC; --line: rgba(244, 241, 232, .22); --desk: #17181B; --halo: rgba(8, 22, 50, .92);
   --accent: #F4F0E4; --press: #DAD5C6; --on: #0F2A58; --red: #FF6F61; --rim: #F4F0E4; --focus: #FFD36B; --sheet: #0A1E43; --paper: #142C5C; --name: #DCE7FB; --note: #F5B83D; --veil: rgba(15, 42, 88, .94);
   --lift: 0 0 0 1px rgba(150, 186, 244, .28), 0 calc(var(--u) * .9) calc(var(--u) * 2.6) rgba(0, 4, 14, .5);
 }
@@ -590,6 +590,7 @@
 .th-jam[aria-checked='true'] i { background: #16191C; border-color: #16191C; }
 .th-jam[aria-checked='true'] i::after { background: #F5B83D; }
 .th-home-way { min-width: 0; justify-self: start; max-width: 100%; margin-left: calc(var(--s2) * -1); font-weight: 500; }
+.th-home-way svg { flex: none; margin-left: calc(var(--u) * -.28); } /* the arrow begins that far inside its box: now it stands on the same line as the title above it and the tabs below */
 .th-home-way span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .th-home-way b { font-weight: 650; }
 /* one height for all pages, however much there is on them */

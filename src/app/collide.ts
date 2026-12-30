@@ -86,7 +86,8 @@ export class Collider {
   floor(x: number, z: number, feet: number, step: number): number {
     const p = this.valleyFloor(x, z, feet) ?? this.ground(x, z), h = this.holds?.top(x, z, FOOT, feet + step) ?? -Infinity, deep = this.under(p, h, feet); let g = deep ? -Infinity : p > feet + step && h > -Infinity ? h : Math.max(p, h); /* somebody deep down has the pavement overhead */ this.on = null; this.raised = false;
     if (!deep) { this.each(x, z, (b) => { const y = topOf(b, x, z, FOOT, feet + step); if (y > g + 0.01) { g = y; this.on = b.id === undefined ? null : b; this.raised = b.id === undefined; } }); if (!this.on && !this.raised && this.pit(x, z)) g = -Infinity; }
-    for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; return up <= feet + step && (up > g || (up < 0 && this.sky!.sunk)) ? up : g; // (where the expressway goes down into its cut there is no pavement above it)
+    for (const s of this.storeys) { const y = s.floor(x, z, feet + step); if (y > g + 0.01) { g = y; this.on = s.on ?? null; this.raised = false; } } const up = this.sky?.at(x, z, feet) ?? NaN; if (up <= feet + step && (up > g || (up < 0 && this.sky!.sunk))) g = up; // (where the expressway goes down into its cut there is no pavement above it)
+    const bar = this.sky?.crest(x, z, FOOT, feet + step) ?? -Infinity; if (bar > g) { g = bar; this.on = null; this.raised = true; } return g;
   }
   private under(ground: number, held: number, feet: number): boolean { return feet < ground - DEEP && held === -Infinity && this.storeys.length > 0; }
   private below(x: number, z: number, feet: number): boolean { return this.storeys.length > 0 && this.under(this.ground(x, z), this.holds?.top(x, z, FOOT, feet + 0.42) ?? -Infinity, feet); }
@@ -99,6 +100,7 @@ export class Collider {
       const px = x + dx * d, pz = z + dz * d; let top = -Infinity, on: Carrier | null = null; const deep = this.below(x, z, feet); if (!deep) this.each(px, pz, (b) => { const y = topOf(b, px, pz, FOOT, Infinity); if (y > top) { top = y; on = b.id === undefined ? null : b; } });
       const q = deep ? null : this.holds; if (q) { if (q.wall(px, pz, feet, reach)) return null; const y = q.top(px, pz, FOOT, feet + reach); if (y > top) { top = y; on = null; } }
       for (const s of this.storeys) { const y = s.climb === false ? -Infinity : s.floor(px, pz, feet + reach); if (y > top) { top = y; on = null; } }
+      const bar = this.sky?.crest(px, pz, FOOT, feet + reach) ?? -Infinity; if (bar > top) { top = bar; on = null; }
       if (top <= feet + step) continue; if (top > feet + reach) return null;
       const qx = px + dx * 0.24, qz = pz + dz * 0.24, y = this.floor(qx, qz, top, 0.3), to = y > top - 0.5 ? { x: qx, y, z: qz, on: this.on } : { x: px, y: top, z: pz, on }, [ax, az] = this.move(to.x, to.z, 0, 0, 0.3, to.y + step, to.y); // no wall in the way
       return Math.hypot(ax - to.x, az - to.z) < 0.02 ? to : null;
@@ -124,9 +126,9 @@ export class Collider {
     }
     return turns !== 0;
   }
-  /** Is the view from one place to the other free of houses and landmarks? What is lower than a person does not count, nor do trees and lamps. */
-  sees(x0: number, z0: number, x1: number, z1: number): boolean {
-    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) if (this.heightAt(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n) > 2.4) return false; return !this.crosses(x0, z0, x1, z1, 0, true);
+  /** Is the view from one place to the other free of houses and landmarks? What is lower than a person does not count, nor do trees and lamps. `feet`: how high whoever looks stands, on a raised road for example. */
+  sees(x0: number, z0: number, x1: number, z1: number, feet = 0): boolean {
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) if (this.heightAt(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n) > 2.4 + Math.max(0, feet)) return false; return !this.crosses(x0, z0, x1, z1, feet, true);
   }
   /** Does the straight way from one place to the other lead into an outline, however thin what it goes around? Then the way out of it, else null. `move` alone would push something small out on the far side. `mark`: only those of landmarks count. */
   crosses(x0: number, z0: number, x1: number, z1: number, feet: number, mark = false): [number, number] | null {

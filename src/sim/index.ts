@@ -121,7 +121,7 @@ export class CitySim {
   /** Stairs that people go down and come up. */ stairs(list: readonly Stair[]): void { this.visits?.open(list); }
   /** Somebody who stands in traffic hands over the wheel: their vehicle leaves the lanes and belongs to the visitor. */
   relieve(id: number): Own | null { return this.takeover.relieve(id); }
-  setPlayer(x: number, z: number, high = false): void { this.ctx.px = x; this.ctx.pz = z; this.ctx.playerHigh = high; this.ctx.playerOn = Math.abs(x) < 1e5 && Math.abs(z) < 1e5; }
+  setPlayer(x: number, z: number, high = false, feet = NaN): void { this.ctx.px = x; this.ctx.pz = z; this.ctx.playerHigh = high; this.ctx.playerY = feet; this.ctx.playerOn = Math.abs(x) < 1e5 && Math.abs(z) < 1e5; }
 
   /** `dt`: seconds in the city; `real`: seconds for the visitor, however slowly time goes there. */
   update(dt: number, cam: SimCamera, env: EnvState, real = looking(dt)): void {

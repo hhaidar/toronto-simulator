@@ -19,6 +19,7 @@ export const dataPath = (path: string, s: Sheet = SHEET, folder = folderOf(path,
 export const marked = (path: string, mark: string): string => `f/${path.replace(/(\.\w+)$/, `.${mark}$1`)}`;
 /** Full address of a file of the app, as in at('/data/streets.json'): first the folder of the sheet, then the mark. Workers learn from theirs which sheet and which land is meant, before anything in them is worked out; it stands behind a #, so that a browser takes the same file for every sheet. */
 export const at = (path: string, folder?: string): string => { const p = dataPath(path, SHEET, folder).replace(/^\//, ''), mark = FILES[p]; return new URL((mark ? marked(p, mark) : p) + (!path.startsWith('/workers/') ? '' : SHEET.id !== 'downtown' ? `#sheet=${SHEET.id}${WHOLE ? `&of=${WHOLE.id}` : ''}` : LAND_FINE !== (LAND_NOW === 'fine') ? `#land=${LAND_FINE ? 'fine' : 'old'}` : ''), page).href; };
+/** Whether there is such a file; while developing nobody knows, and the answer is yes. */ export const holds = (path: string): boolean => { const p = path.replace(/^\//, ''); return p in FILES || !Object.keys(FILES).length; };
 /** The same worker for one part of this map (`parts` in sheets.ts): it builds that by itself, in the metres of the part. */
 export const partAt = (path: string, p: Joined): string => at(path).replace(/#.*$/, '') + `#sheet=${p.of}&of=${SHEET.id}`;
 /** A worker has no page of its own and is told by whoever starts it. */

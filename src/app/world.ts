@@ -443,7 +443,7 @@ export class World {
     await this.objects.bring([...near]);
   }
   /** Nobody brakes for somebody on a roof, or below the street. */
-  private greet(cam: { x: number; y: number; z: number; walking: boolean }): void { const up = cam.walking && (this.collider.sky?.up(cam.x, cam.z, cam.y - 1.6) ?? false); if (cam.walking && (up || cam.y < 2.45) && !(this.metro?.under && cam.y < 0.9)) this.sim?.setPlayer(cam.x, cam.z, up && cam.y > 4); else this.sim?.setPlayer(1e6, 1e6); }
+  private greet(cam: { x: number; y: number; z: number; walking: boolean }): void { const up = cam.walking && (this.collider.sky?.up(cam.x, cam.z, cam.y - 1.6) ?? false); if (cam.walking && (up || cam.y < 2.45) && !(this.metro?.under && cam.y < 0.9)) this.sim?.setPlayer(cam.x, cam.z, up && cam.y > 4, cam.y - 1.6); else this.sim?.setPlayer(1e6, 1e6); }
   update(env: EnvState, dt: number, cam: { x: number; y: number; z: number; yaw: number; pitch: number; walking: boolean; /** At the wheel: other vehicles are met as boxes there, not as things to climb on. */ driving?: boolean; /** The map or a menu lies over the street. */ covered?: boolean; /** Seconds for the visitor, however slowly time goes in the city: 0 in photo mode. */ real?: number; /** The city stands still, but the visitor goes on. */ still?: boolean }, lodScale: number): void {
     /* what comes in as somebody gets near does so in their time */ const real = cam.real ?? dt; this.setSeason(env.season); this.night = env.night; const r = this.renderer, s = this.sim; this.cards?.update(real, cam.x, cam.z);
     if (s) {
@@ -500,7 +500,7 @@ export interface SimLike {
   prepare(cam: { x: number; y: number; z: number; yaw: number; pitch: number }, env: EnvState): Promise<void>;
   readonly vehicles: VehicleState; readonly peds: PedState; readonly events: { kind: string; x: number; z: number }[];
   signalAt(node: number, edge: number): 0 | 1 | 2 | 3; walkAt(node: number, edge: number): 0 | 1 | 2;
-  update(dt: number, cam: { x: number; y: number; z: number; yaw: number }, env: EnvState, /** Seconds for the visitor. */ real?: number): void; setPlayer(x: number, z: number, high?: boolean): void;
+  update(dt: number, cam: { x: number; y: number; z: number; yaw: number }, env: EnvState, /** Seconds for the visitor. */ real?: number): void; setPlayer(x: number, z: number, high?: boolean, feet?: number): void;
   /** Shop doors that stand open for somebody. */ readonly entries?: Entries | null; /** Hot dog carts and who works and buys there. */ readonly stalls?: Stalls; /** Well-known places to eat, their lines and guests. */ readonly eateries?: Eateries; readonly works?: Works | null; /** Animals, among them the raccoon in a bin. */ readonly wild: { readonly den: Den; /** False where there is no IKEA. */ callDarwin(): boolean } | null;
   /** Blankets on the grass, see RUG in sim/spare.ts. */ readonly rugs: Float32Array; onRug(k: number): boolean;
   /** Bridges under which the streetcars' wire hangs lower. */ lowWires(low: readonly (readonly number[])[]): void;

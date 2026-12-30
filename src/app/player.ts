@@ -63,7 +63,7 @@ export class Player {
 
   /** `y`: where the feet were, for somebody who comes back to a terrace or a floor of the subway; otherwise, or if there is nothing any more, it is the pavement. */
   teleport(x: number, z: number, yaw: number, pitch = 0, y?: number): void {
-    const there = y === undefined || this.mode !== 'walk' ? -Infinity : this.col.floor(x, z, y, STEP); if (this.mode === 'walk' && there === -Infinity) [x, z] = this.col.free(x, z);
+    const at = y === undefined || this.mode !== 'walk' ? -Infinity : this.col.floor(x, z, y, STEP), there = Math.abs(at - y!) < 2.5 ? at : -Infinity; /* (else it is not there any more, or not yet) */ if (this.mode === 'walk' && there === -Infinity) [x, z] = this.col.free(x, z);
     this.x = x; this.z = z; this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch;
     this.vx = this.vz = this.vy = 0; this.feet = there > -Infinity ? there : this.col.floor(x, z, Math.max(0, this.col.ground(x, z)), STEP); /* where the pavement is open: the floor down there */ this.air = this.inside = false; this.y = this.feet; this.on = this.up = null; this.mx = this.mz = this.lost = 0;
   }

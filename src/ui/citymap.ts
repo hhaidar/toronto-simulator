@@ -6,9 +6,10 @@
 import { waiting } from '../shared/behind.ts';
 import type { BuildingsFile, Poly, RoadClass, StreetsFile } from '../shared/city-types.ts';
 import type { Areas } from '../world/ready-streets.ts';
-import { PIECES } from '../shared/core.ts';
+import { BAND, beyond, PIECES } from '../shared/core.ts';
 import { WORLD, worldGrid } from '../shared/geo-ref.ts';
 import { VALLEY, valleyNow } from '../shared/valley.ts';
+import { STRIP } from '../shared/valley-side.ts';
 import { type AroundFile, corners } from './around.ts';
 import { splitStreet } from './format.ts';
 import type { Park } from './parks.ts';
@@ -16,7 +17,7 @@ import type { Park } from './parks.ts';
 export interface HudMapData { streets: StreetsFile; buildings: BuildingsFile; /** Lawns, squares and yards, if the streets come without them. */ areas?: () => Promise<Areas> }
 
 export interface MapInk {
-  /** beyond the sheet */ paper: string; /** Where nothing is modelled: the ground, streets, the expressway, parks, woods, water, rails. */ far: readonly [string, string, string, string, string, string, string]; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;
+  /** beyond the sheet */ paper: string; /** Where nothing is modelled and nobody can go, all of it grey: the ground, streets, the expressway, parks, woods, water, rails, names and what stands around their letters. */ far: readonly [string, string, string, string, string, string, string, string, string]; block: string; street: string; /** the roadway between its kerbs */ road: string; bar: string;
   /** by height: up to 9, 18, 40, 90 metres, and above */ roof: readonly [string, string, string, string, string]; edge: string; shade: string;
   water: string; wave: string; shore: string; park: string; paved: string; yard: string; sand: string; tree: string; deck: string; deckEdge: string; /** the parkway, for whom that part of the city is there */ way: string; rail: string; tram: string; label: string; halo: string; /** names of parks and of squares, of buildings, of shops */ green: string; quiet: string; house: string; shop: string;
 }
@@ -24,11 +25,11 @@ export interface MapInk {
 export interface Named { name: string; x: number; z: number; side?: number; nx?: number; nz?: number }
 /** Two states of the same plate: eggshell by day, sign blue by night. */
 export const MAP_DAY: MapInk = {
-  paper: '#DCD6C7', far: ['#E5DFD0', '#F3EFE4', '#EFD48C', '#D0D9BA', '#C3D0AC', '#BDD5EA', 'rgba(52,44,32,.26)'], block: '#EFEADD', street: '#FFFEFA', road: '#E7E3D9', bar: '#FFFEFA', roof: ['#DED7C8', '#D2CABA', '#C3BAA9', '#ACA393', '#8E877B'], edge: 'rgba(52,44,32,.36)', shade: 'rgba(44,40,62,.17)',
+  paper: '#CDCDCB', far: ['#DADAD8', '#EBEBEA', '#C6C3BC', '#CFD2CB', '#C5C9C1', '#BDD5EA', 'rgba(40,42,46,.22)', '#55565A', '#ECECEB'], block: '#EFEADD', street: '#FFFEFA', road: '#E7E3D9', bar: '#FFFEFA', roof: ['#DED7C8', '#D2CABA', '#C3BAA9', '#ACA393', '#8E877B'], edge: 'rgba(52,44,32,.36)', shade: 'rgba(44,40,62,.17)',
   water: '#BDD5EA', wave: 'rgba(40,94,164,.32)', shore: 'rgba(32,82,146,.62)', park: '#CEDCB6', paved: '#F7F3E9', yard: '#E6E0D2', sand: '#F1E2B8', tree: 'rgba(104,138,82,.46)', deck: '#FBF9F3', deckEdge: 'rgba(52,44,32,.42)', way: '#F4C95D', rail: 'rgba(52,44,32,.42)', tram: '#C4262E', label: '#16191C', halo: '#FFFEFA', green: '#2C5A2A', quiet: '#5B5140', house: '#4A4336', shop: '#7A4312',
 };
 export const MAP_NIGHT: MapInk = {
-  paper: '#071329', far: ['#0A1A3A', '#162C56', '#5B7AB0', '#0E2F47', '#0C2A44', '#061631', 'rgba(170,196,236,.24)'], block: '#0D2046', street: '#1D3868', road: '#152C57', bar: '#3A5688', roof: ['#20407A', '#2B4F8F', '#3C64A8', '#5880C4', '#84A8E2'], edge: 'rgba(4,10,26,.62)', shade: 'rgba(2,6,18,.4)',
+  paper: '#17181B', far: ['#232529', '#34373C', '#666A71', '#2B2F2F', '#272B2B', '#061631', 'rgba(214,216,220,.2)', '#B9BBC0', '#1B1C1F'], block: '#0D2046', street: '#1D3868', road: '#152C57', bar: '#3A5688', roof: ['#20407A', '#2B4F8F', '#3C64A8', '#5880C4', '#84A8E2'], edge: 'rgba(4,10,26,.62)', shade: 'rgba(2,6,18,.4)',
   water: '#061631', wave: 'rgba(110,160,230,.28)', shore: 'rgba(122,172,240,.6)', park: '#143F55', paved: '#142B57', yard: '#122750', sand: '#3E4660', tree: 'rgba(92,164,150,.4)', deck: '#33507F', deckEdge: 'rgba(4,10,26,.75)', way: '#86A9E4', rail: 'rgba(170,196,236,.42)', tram: '#FF6F61', label: '#F4F1E8', halo: '#0A1B3C', green: '#9ADBBE', quiet: '#B9C8E4', house: '#D3DEF2', shop: '#F2C98F',
 };
 
@@ -85,7 +86,7 @@ export class CityMap {
     for (const e of s.edges) {
       if (e.elev || e.pts.length < 4) continue; const rank = RANK[e.cls] ?? 0, width = Math.round(e.width + (rank ? 7 : 1.5)), q = boxOf(e.pts), c = m.over(q); let r = c.roads.find((o) => o.rank === rank && o.width === width); if (!r) c.roads.push((r = { width, rank, path: new Path2D() })); addLine(r.path, e.pts); grow(c, [q[0] - width, q[1] - width, q[2] + width, q[3] + width]);
     }
-    if (VALLEY) { m.vale = vale(s); if ((pause = rest())) await pause; }
+    if (VALLEY) { m.vale = vale(s); m.reach?.addPath(m.vale.ground); if ((pause = rest())) await pause; }
     // the roadway is one large shape, so it is cut into the squares
     for (const g of s.road) for (const r of [g.outer, ...(g.holes ?? [])]) {
       const q = boxOf(r), i1 = Math.min(NX - 1, Math.floor((q[2] - WORLD.minX) / CELL)); for (let i = Math.max(0, Math.floor((q[0] - WORLD.minX) / CELL)); i <= i1; i++) {
@@ -105,7 +106,7 @@ export class CityMap {
   }
   /** The plan as long as there is nothing but the small file: streets, water and parks of the whole city, without houses. */
   static outline(a: AroundFile): CityMap { const m = new CityMap(); m.surround(a); m.bare = true; for (const l of a.lake) { const r = corners(l, a.unit); addRing(m.lake, r); m.addShore(r); const q = boxOf(r); m.wet = [Math.min(m.wet[0], q[0]), Math.min(m.wet[1], q[1]), Math.max(m.wet[2], q[2]), Math.max(m.wet[3], q[3])]; } for (const l of a.inner) m.street(l, a, 'inner'); m.chains.push(...m.beyond); return m; }
-  private bare = false; /** There is something to draw outside of the modelled part. */ private wide = false; /** Streets out there that have a name. */ private readonly beyond: Chain[] = [];
+  private bare = false; /** There is something to draw outside of the modelled part. */ private wide = false; /** Everything where one can go, as one shape; null where that is the whole sheet. */ private readonly reach = BAND ? reachable() : null; /** Streets out there that have a name. */ private readonly beyond: Chain[] = [];
   private surround(a: AroundFile): void {
     this.wide = true; this.hoods = a.hoods; for (const [list, k] of [[a.parks, F.park], [a.woods, F.wood], [a.water, F.water]] as const) for (const l of list) { const r = corners(l, a.unit), q = boxOf(r), c = this.over(q); addRing(((c.far ??= [])[k] ??= new Path2D()), r); grow(c, q); }
     for (const l of a.rail) this.pieces(corners(l, a.unit), 'far', F.rail, 2); for (const l of a.roads) this.street(l, a, 'far'); this.beyond.sort((p, q) => q.rank - p.rank || q.length - p.length);
@@ -136,13 +137,15 @@ export class CityMap {
     const seen = this.cells.filter((c) => c.x0 < x1 && c.x1 > x0 && c.z0 < z1 && c.z1 > z0), fill = (color: string, of: (c: Cell) => Path2D | undefined) => { g.fillStyle = color; for (const c of seen) { const p = of(c); if (p) g.fill(p, 'evenodd'); } };
     /** As one shape, so that where two of them overlap it does not get darker. */ const together = (of: (c: Cell) => Path2D | undefined): Path2D | null => { let all: Path2D | null = null; for (const c of seen) { const p = of(c); if (p) (all ??= new Path2D()).addPath(p); } return all; };
     const v = this.vale, lines = (l: readonly Road[]): void => { for (const edge of [true, false]) for (const r of l) { g.strokeStyle = edge ? ink.deckEdge : r.rank > 1 ? ink.way : ink.deck; g.lineWidth = Math.max(r.width, (r.rank > 1 ? 2.2 : 1.4) * hair) + (edge ? 1.5 * hair : 0); g.stroke(r.path); } };
-    if (this.wide) { // the part of the city where nobody can go: quieter, and below everything else
-      const [land, street, way, park, wood, water, rail] = ink.far, line = (of: 'far' | 'inner', k: number, color: string, wide: number, least: number): void => { g.strokeStyle = color; g.lineWidth = Math.max(wide, least * hair); for (const c of seen) { const p = c[of]?.[k]; if (p) g.stroke(p); } };
-      g.fillStyle = land; g.fillRect(x0, z0, w / s, h / s); fill(park, (c) => c.far?.[F.park]); fill(wood, (c) => c.far?.[F.wood]); const roads = (of: 'far' | 'inner', plain: string, main: string): void => { for (let k = 0; k < 4; k++) line(of, F.road + k, plain, FAR_WIDE[k]!, k > 1 ? 2.2 : k ? 1.1 : 0.7); line(of, F.road + 4, main, FAR_WIDE[4], 2.2); };
-      fill(water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, rail, 1.6, 0.7); roads('far', street, way);
-      g.fillStyle = ink.block; for (const q of PIECES) { if (q.minX > x1 || q.maxX < x0 || q.minZ > z1 || q.maxZ < z0) continue; if (!q.band) { g.fillRect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ); continue; } g.save(); g.beginPath(); g.rect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ); g.clip(); g.strokeStyle = ink.block; for (const { line: l, half } of q.band) { g.lineWidth = half * 2; g.beginPath(); g.moveTo(l[0]!, l[1]!); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i]!, l[i + 1]!); g.stroke(); } g.restore(); }
-      if (this.bare) { fill(ink.park, (c) => c.far?.[F.park]); fill(park, (c) => c.far?.[F.wood]); fill(ink.water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, ink.rail, 1.6, 0.7); roads('inner', ink.street, ink.way); }
-    } else { g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); } if (v) { g.fillStyle = ink.park; g.fill(v.ground); g.globalAlpha = 0.5; g.fillStyle = ink.tree; g.fill(v.wood, 'evenodd'); g.globalAlpha = 1; } fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]);
+    if (this.reach) { // the part of the city where nobody can go: quieter, and below everything else
+      const [land, street, way, park, wood, water, rail] = ink.far, line = (of: 'far' | 'inner', k: number, color: string, wide: number, least: number): void => { g.strokeStyle = color; g.lineWidth = Math.max(wide, least * hair); for (const c of seen) { const p = c[of]?.[k]; if (p) g.stroke(p); } }, roads = (of: 'far' | 'inner', plain: string, main: string): void => { for (let k = 0; k < 4; k++) line(of, F.road + k, plain, FAR_WIDE[k]!, k > 1 ? 2.2 : k ? 1.1 : 0.7); line(of, F.road + 4, main, FAR_WIDE[4], 2.2); };
+      g.fillStyle = land; g.fillRect(x0, z0, w / s, h / s); if (this.wide) { fill(park, (c) => c.far?.[F.park]); fill(wood, (c) => c.far?.[F.wood]); fill(water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, rail, 1.6, 0.7); roads('far', street, way); }
+      if (this.bare) { g.save(); g.clip(this.reach); g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); fill(ink.park, (c) => c.far?.[F.park]); fill(ink.park, (c) => c.far?.[F.wood]); g.globalAlpha = 0.5; fill(ink.tree, (c) => c.far?.[F.wood]); g.globalAlpha = 1; fill(ink.water, (c) => c.far?.[F.water]); if (css > 0.12) line('far', F.rail, ink.rail, 1.6, 0.7); g.restore(); roads('inner', ink.street, ink.way); }
+    }
+    if (!this.bare) { // where one can go: in colour
+      g.save(); if (this.reach) g.clip(this.reach); g.fillStyle = ink.block; g.fillRect(x0, z0, w / s, h / s); if (v) { g.fillStyle = ink.park; g.fill(v.ground); g.globalAlpha = 0.5; g.fillStyle = ink.tree; g.fill(v.wood, 'evenodd'); g.globalAlpha = 1; }
+      fill(ink.yard, (c) => c.ground[G.yard]); fill(ink.paved, (c) => c.ground[G.paved]); fill(ink.park, (c) => c.ground[G.park]); fill(ink.sand, (c) => c.ground[G.sand]); g.restore();
+    }
 
     const [a, b, c, d] = this.wet; if (a < x1 && c > x0 && b < z1 && d > z0) { // water with engraver's lines following the shore
       g.save(); g.clip(this.lake); g.fillStyle = ink.water; g.fillRect(x0, z0, w / s, h / s); const gap = Math.max(5, 4.2 / css), thin = Math.max(0.3, 0.6 / css);
@@ -165,9 +168,24 @@ export class CityMap {
     g.restore();
   }
 }
+/** Everything where one can go apart from the valley: the rectangles, and of a band all that lies no farther from one of its lines than its streets go on. Every stretch is a rectangle, every corner a disc, all of them the same way round, so that they add up to one shape. */
+function reachable(): Path2D {
+  const to = new Path2D(); for (const q of PIECES) {
+    const add = (r: number[]): void => { const o = cut(cut(cut(cut(r, 0, q.minX, false), 0, q.maxX, true), 1, q.minZ, false), 1, q.maxZ, true); if (o.length > 5) addRing(to, o); }; if (!q.band) { add([q.minX, q.minZ, q.maxX, q.minZ, q.maxX, q.maxZ, q.minX, q.maxZ]); continue; }
+    for (const { line: l, half } of q.band) for (let i = 0; i < l.length; i += 2) {
+      const r = half + STRIP, x = l[i]!, z = l[i + 1]!; add(Array.from({ length: 128 }, (_, k) => (k & 1 ? z + r * Math.sin(((k >> 1) * Math.PI) / 32) : x + r * Math.cos(((k >> 1) * Math.PI) / 32))));
+      if (i) { const a = l[i - 2]!, b = l[i - 1]!, k = r / (Math.hypot(x - a, z - b) || 1), nx = (b - z) * k, nz = (x - a) * k; add([a - nx, b - nz, x - nx, z - nz, x + nx, z + nz, a + nx, b + nz]); }
+    }
+  } return to;
+}
+/** Whether an outline comes to where one can go; the data of a map reaches so far beyond its band. */ const near = (r: readonly number[]): boolean => { for (let i = 0; i < r.length; i += 2) if (beyond(r[i]!, r[i + 1]!) < STRIP) return true; return false; };
+/** Which way round a ring runs. */ const turn = (r: readonly number[]): number => { let a = 0; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) a += r[k]! * r[i + 1]! - r[i]! * r[k + 1]!; return a; };
+const within = (r: readonly number[], x: number, z: number): boolean => { let c = false; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if (r[i + 1]! > z !== r[k + 1]! > z && x < ((r[k]! - r[i]!) * (z - r[i + 1]!)) / (r[k + 1]! - r[i + 1]!) + r[i]!) c = !c; return c; };
 /** Ground, woods, water and the roads with a height of their own: those below the streets, and those above them. */
 function vale(s: StreetsFile): Vale {
-  const file = valleyNow(), v: Vale = { ground: new Path2D(), wood: new Path2D(), water: new Path2D(), low: [], high: [] }; for (const r of file?.plan ?? []) if (r.length > 5) addRing(v.ground, r); for (const r of [...(file?.woods?.in ?? []), ...(file?.woods?.out ?? [])]) if (r.length > 5) addRing(v.wood, r); for (const [, ...r] of file?.ponds ?? []) if (r.length > 5) addRing(v.water, r);
+  const file = valleyNow(), v: Vale = { ground: new Path2D(), wood: new Path2D(), water: new Path2D(), low: [], high: [] }, rings = (file?.plan ?? []).filter((r) => r.length > 5), firm = rings.filter((r) => turn(r) > 0 && near(r));
+  for (const r of [...firm, ...rings.filter((r) => turn(r) <= 0 && firm.some((o) => within(o, r[0]!, r[1]!)))]) addRing(v.ground, r); // (a hollow far from everything else, where nobody gets to, belongs to the grey part; what is left out of one runs the other way round)
+  for (const r of [...(file?.woods?.in ?? []), ...(file?.woods?.out ?? [])]) if (r.length > 5) addRing(v.wood, r); for (const [, ...r] of file?.ponds ?? []) if (r.length > 5) addRing(v.water, r);
   for (const r of file?.river ?? []) { const left: number[] = [], right: number[] = [], n = r.length / 5; for (let i = 0; i < n; i++) { const o = i * 5, a = Math.max(0, i - 1) * 5, b = Math.min(n - 1, i + 1) * 5, dx = r[b]! - r[a]!, dz = r[b + 1]! - r[a + 1]!, L = Math.hypot(dx, dz) || 1; left.push(r[o]! + (dz / L) * r[o + 3]!, r[o + 1]! - (dx / L) * r[o + 3]!); right.unshift(r[o]! - (dz / L) * r[o + 4]!, r[o + 1]! + (dx / L) * r[o + 4]!); } if (n > 1) addRing(v.water, [...left, ...right]); }
   for (const e of s.edges) { if (!e.elev || e.pts.length < 4) continue; const l = e.elev.reduce((a, b) => a + b, 0) / e.elev.length > 0.5 ? v.high : v.low, width = Math.round(e.width), rank = e.cls === 'motorway' && width >= WAY ? 2 : 1; let r = l.find((q) => q.width === width && q.rank === rank); if (!r) l.push((r = { width, rank, path: new Path2D() })); addLine(r.path, e.pts); }
   for (const l of [v.low, v.high]) l.sort((a, b) => a.rank - b.rank || a.width - b.width); return v;

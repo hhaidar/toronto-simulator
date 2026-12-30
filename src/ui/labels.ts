@@ -1,11 +1,13 @@
 /** Street names set along their streets, the names of parks and buildings in the middle of them, those of shops inside their doors. Layout happens once per zoom step in world space, so names hold still while the map is dragged. */
+import { beyond } from '../shared/core.ts';
 import { WORLD } from '../shared/geo-ref.ts';
+import { STRIP } from '../shared/valley-side.ts';
 import { along, type Chain, type CityMap, type MapInk } from './citymap.ts';
 
 export interface Placed {
   text: string; rank: number; size: number;
   /** World position of the middle and direction. */ x: number; z: number; angle: number;
-  /** Curved streets: x, z, angle for every letter. */ glyphs: Float32Array | null; /** All but streets: the name in lines. */ lines?: readonly string[]; /** A shop: where its door is. */ dot?: readonly [number, number];
+  /** Curved streets: x, z, angle for every letter. */ glyphs: Float32Array | null; /** All but streets: the name in lines. */ lines?: readonly string[]; /** A shop: where its door is. */ dot?: readonly [number, number]; /** It stands where nobody can go. */ far: boolean;
 }
 
 /** By importance of the street; then parks, squares, buildings and shops. */ const MIN_SCALE = [1.9, 0.82, 0.44, 0.2, 0, 0, 1.15, 3.2], SIZE = [10, 10.6, 11, 12, 11.4, 11.4, 10.6, 10], WEIGHT = [500, 600, 600, 700, 600, 600, 550, 550], PARK = 4, SQUARE = 5, HOUSE = 6, SHOP = 7;
@@ -88,7 +90,7 @@ export function* layInSteps(map: CityMap, scale: number, em: number, keepOut: re
     }
     for (let i = 0; i <= n; i++) { const x = samples[i * 3]! * scale, y = samples[i * 3 + 1]! * scale, k = cellOf(x, y), j = taken.length; taken.push(x, y, r); const l = grid.get(k); if (l) l.push(j); else grid.set(k, [j]); }
     const list = names.get(c.name); if (list) list.push(out.length); else names.set(c.name, [out.length]);
-    out.push({ text: c.text, rank: c.rank, size, x: glyphs ? mx : (ax + bx) / 2, z: glyphs ? mz : (az + bz) / 2, angle, glyphs });
+    out.push({ text: c.text, rank: c.rank, size, x: glyphs ? mx : (ax + bx) / 2, z: glyphs ? mz : (az + bz) / 2, angle, glyphs, far: beyond(mx, mz) > STRIP });
     return true;
   };
 
@@ -97,7 +99,7 @@ export function* layInSteps(map: CityMap, scale: number, em: number, keepOut: re
     const h = l.length * size * 1.12; if (X - w / 2 < WORLD.minX * scale || X + w / 2 > WORLD.maxX * scale || Y - h / 2 < WORLD.minZ * scale || Y + h / 2 > WORLD.maxZ * scale) return false;
     for (let i = 0; i < keepOut.length; i += 4) if (X - w / 2 < keepOut[i + 2]! && X + w / 2 > keepOut[i]! && Y - h / 2 < keepOut[i + 3]! && Y + h / 2 > keepOut[i + 1]!) return false; const r = size * 0.72, n = Math.max(1, Math.ceil(w / size)); for (let i = 0; i <= n; i++) if (!clear(X - w / 2 + (w * i) / n, Y, r + h / 2 - size / 2)) return false;
     for (let i = 0; i <= n; i++) for (let k = 0; k < l.length; k++) { const x = X - w / 2 + (w * i) / n, y = Y + (k - (l.length - 1) / 2) * size * 1.12, id = cellOf(x, y), j = taken.length; taken.push(x, y, r); const c = grid.get(id); if (c) c.push(j); else grid.set(id, [j]); }
-    out.push({ text, rank, size, x: X / scale, z: Y / scale, angle: 0, glyphs: null, lines: l, dot }); return true;
+    out.push({ text, rank, size, x: X / scale, z: Y / scale, angle: 0, glyphs: null, lines: l, dot, far: beyond(X / scale, Y / scale) > STRIP }); return true;
   };
   const sizeOf = (rank: number): number => Math.round(SIZE[rank]! * Math.min(1.25, grow) * 2) / 2, wide = (l: readonly string[], rank: number, size: number): number => Math.max(...l.map((t) => measure(t, rank, size)));
   // parks first: a street can carry its name elsewhere, a park cannot
@@ -123,13 +125,13 @@ export function drawLabels(ctx: CanvasRenderingContext2D, list: readonly Placed[
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
   ctx.strokeStyle = ink.halo; ctx.fillStyle = ink.label;
   const spaced = 'letterSpacing' in ctx;
-  let rank = -1, size = -1; const fill = [ink.label, ink.label, ink.label, ink.label, ink.green, ink.quiet, ink.house, ink.shop];
+  let rank = -1, size = -1, far = false; const fill = [ink.label, ink.label, ink.label, ink.label, ink.green, ink.quiet, ink.house, ink.shop];
   for (const l of list) {
     const x = (l.x - cx) * scale + w / 2, y = (l.z - cz) * scale + h / 2;
     if (x < -160 || y < -160 || x > w + 160 || y > h + 160) continue;
-    if (l.rank !== rank || l.size !== size) {
-      rank = l.rank; size = l.size;
-      ctx.font = labelFont(rank, size); ctx.lineWidth = size * 0.34; ctx.fillStyle = fill[rank]!;
+    if (l.rank !== rank || l.size !== size || l.far !== far) {
+      rank = l.rank; size = l.size; far = l.far;
+      ctx.font = labelFont(rank, size); ctx.lineWidth = size * 0.34; ctx.fillStyle = far ? ink.far[7] : fill[rank]!; ctx.strokeStyle = far ? ink.far[8] : ink.halo;
     }
     const ls = tracking(rank, size), drop = size * 0.35;
     if (l.dot) { ctx.setTransform(dpr, 0, 0, dpr, ((l.dot[0] - cx) * scale + w / 2) * dpr, ((l.dot[1] - cz) * scale + h / 2) * dpr); ctx.beginPath(); ctx.arc(0, 0, size * 0.22, 0, 2 * Math.PI); ctx.lineWidth = size * 0.2; ctx.stroke(); ctx.fill(); ctx.lineWidth = size * 0.34; }

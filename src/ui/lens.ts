@@ -2,7 +2,7 @@
  * The window in the card: what one will see from the chosen spot. Long before the city stands, a well-known place shows a picture that was taken in this city
  * (tools/place-pictures.ts), and any other spot a drawing (sketch.ts); then the city itself lies over it, live. That is the same picture that is about to fill the screen, made small by the browser, and on the way in the window simply opens.
  */
-import { at as file } from '../shared/at.ts';
+import { at as file, holds } from '../shared/at.ts';
 import type { Stand } from './api.ts';
 import { el, reducedMotion } from './dom.ts';
 import type { Sketch } from './sketch.ts';
@@ -25,7 +25,7 @@ export class Lens {
   setSketch(s: Sketch | null): void { this.sketch = s; this.draw(); }
   setNight(n: boolean): void { if (n !== this.night) { this.night = n; this.draw(); } }
   /** `id` = the well-known place that is. Without `at` it lies in another part of the city: then there is only its picture. */
-  look(at: Stand | null, id = ''): void { this.at = at; if (!at) this.paper.width = this.paper.height = 0; this.draw(); this.reveal(); if (id === this.id) return; this.id = id; this.photo.classList.remove('is-there'); if (id) this.photo.src = file(`/assets/places/${id}.avif`); else this.photo.removeAttribute('src'); }
+  look(at: Stand | null, id = ''): void { this.at = at; if (!at) this.paper.width = this.paper.height = 0; this.draw(); this.reveal(); if (id && !holds(`/assets/places/${id}.avif`)) id = ''; if (id === this.id) return; this.id = id; this.photo.classList.remove('is-there'); if (id) this.photo.src = file(`/assets/places/${id}.avif`); else this.photo.removeAttribute('src'); }
   setBright(on: boolean): void { if (on !== this.bright) { this.bright = on; this.reveal(); } }
   private reveal(): void { const p = this.photo; p.classList.toggle('is-there', (this.bright || !this.at) && !!this.id && p.complete && p.naturalWidth > 0); }
   /** As large as the city itself will be in this window, and never smaller than the window. */

@@ -103,14 +103,14 @@ export class Atlas {
   private readonly fits = (x: number, z: number): boolean => this.api?.stands(x, z) ?? true;
   /** Nobody arrives with the nose against a wall: turns as little as it takes to have room ahead. */
   private clear(t: Target): Target {
-    const a = this.api, s = t.stand; if (!a || t.kind === 'place' || aloft(s) || a.ahead(s.x, s.z, s.yaw) >= NEAR) return t;
+    const a = this.api, s = t.stand; if (!a || t.kind === 'place' || aloft(s) || s.level !== undefined || a.ahead(s.x, s.z, s.yaw) >= NEAR) return t;
     let yaw = s.yaw, most = -99; for (let i = 1; i <= 12; i++) for (const k of i < 12 ? [i, -i] : [i]) { const w = s.yaw + (k * Math.PI) / 12, v = a.ahead(s.x, s.z, w) - i * 1.1; if (v > most) { most = v; yaw = w; } }
     return { ...t, stand: { ...s, yaw, pitch: Math.abs(yaw - s.yaw) > 0.5 ? 0.05 : s.pitch } };
   }
   private pick(x: number, z: number, close: number): void { this.unfind(); const n = this.names, make = (): Target => this.clear(n!.at(x, z, close, this.fits)); if (n) this.choose(make(), 'plan', make); else this.early = [x, z, close]; }
   /** Picked on the plan before anybody could say what is there. */ private early: [x: number, z: number, close: number] | null = null;
   private toPlace(p: Place, how: 'plan' | 'list' | 'quiet'): void { if (this.beyond.includes(p)) { this.choose({ kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }, how, undefined, p); return; } const make = (): Target => this.names?.toPlace(p, this.fits) ?? { kind: 'place', at: 'at', name: p.name, about: p.blurb, signs: [p.name], stand: { ...p }, id: p.id }; this.choose(make(), how, make); }
-  private name(s: Stand): Target { const n = this.names; if (!n) return { kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: s }; const up = s.deck && this.places.find((p) => (p as Stand).deck); if (up) return n.toPlace(up); const t = n.here(s.x, s.z, this.fits); return { ...t, stand: s.car || s.y !== undefined || this.fits(s.x, s.z) ? s : t.stand }; }
+  private name(s: Stand): Target { const n = this.names; if (!n) return { kind: 'spot', at: '', name: 'here', about: '', signs: ['Here'], stand: s }; const up = s.deck && this.places.find((p) => (p as Stand).deck); if (up) return n.toPlace(up); const t = n.here(s.x, s.z, this.fits); return { ...t, stand: s.car || s.y !== undefined || s.level !== undefined || this.fits(s.x, s.z) ? s : t.stand }; }
   private resume(how: 'list' | 'quiet'): void { const s = this.last; if (!s) return; const make = (): Target => (this.names ? { ...this.name(s), about: 'Your last location' } : { kind: 'spot', at: '', name: 'your last location', about: '', signs: ['Last location'], stand: s }); this.choose(make(), how, make); this.resumed = true; this.write(); }
   /** `how`: by a click on the plan, from a list, or without anybody asking. */
   private choose(t: Target, how: 'plan' | 'list' | 'quiet', anew?: () => Target, far: Place | null = null): void {
@@ -219,7 +219,7 @@ export class Atlas {
     const p = !s ? 0 : s.ready ? 1 : Math.min(0.99, s.loading); if (s && !s.ready) this.step.set(s.loadingLabel);
     if (Math.abs(p - this.p) > 0.0015 || (p === 1 && this.p !== 1)) { this.p = p; this.progress.style.setProperty('--p', p.toFixed(4)); this.go.style.setProperty('--p', p.toFixed(4)); const pc = Math.floor(p * 100); if (this.percent.set(`${pc}%`)) { this.progress.setAttribute('aria-valuenow', String(pc)); this.progress.setAttribute('aria-valuetext', `${pc}%, ${this.step.value}`); } }
     if (!s) return; const m = minuteOf(s.env.hour); if (m !== this.minute || s.weather !== this.sky) { this.minute = m; this.sky = s.weather; this.lens.setNight(s.env.night > 0.5); this.line.set(`${dateOf(s.env.day)}, ${clockText(m)}. ${WEATHER_LABEL[s.weather]}, ${degrees(s.env.temperature)}`); }
-    if (this.fReady.set(s.ready) && s.ready) { const t = this.chosen; if (t && !aloft(t.stand) && this.anew && (!this.fits(t.stand.x, t.stand.z) || (!this.resumed && t.kind !== 'place' && s.ready && this.api!.ahead(t.stand.x, t.stand.z, t.stand.yaw) < NEAR))) this.choose(this.anew(), 'quiet', this.anew); this.go.disabled = false; this.write(); } // only now the city can tell whether there is a bench in the way
+    if (this.fReady.set(s.ready) && s.ready) { const t = this.chosen; if (t && !aloft(t.stand) && t.stand.level === undefined && this.anew && (!this.fits(t.stand.x, t.stand.z) || (!this.resumed && t.kind !== 'place' && s.ready && this.api!.ahead(t.stand.x, t.stand.z, t.stand.yaw) < NEAR))) this.choose(this.anew(), 'quiet', this.anew); this.go.disabled = false; this.write(); } // only now the city can tell whether there is a bench in the way
     this.lens.show(s.ready && !covered && !this.sent && !this.fFinding.value && !this.far);
   }
 }

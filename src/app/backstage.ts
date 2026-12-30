@@ -8,9 +8,11 @@ import { deriveEnv, Season } from '../shared/env.ts';
 import { PURRARI_SHARE } from '../shared/paint.ts';
 import { DOWNTOWN, HOME, NORTHERN, SHEET } from '../shared/sheets.ts';
 import type { Paint, Ridden, Ride, Said, Show, StageApi } from '../ui/api.ts';
+import { inValley } from '../shared/valley.ts';
 import type { Ground } from '../sim/berths.ts';
 import { ikea } from '../sim/darwin.ts';
 import { isOwn, looksOf, type Own } from '../sim/own.ts';
+import { CAP } from '../sim/tops.ts';
 import { DIMS, VT } from '../sim/types.ts';
 import { BIKES, CARS } from '../drive/specs.ts';
 import { NewsChopper } from '../world/chopper.ts';
@@ -91,7 +93,7 @@ export class Backstage implements StageApi {
 
   private readonly ground: Ground = {
     solid: (x, z, r, y) => this.sim.world.collider.bars(x, z, r, y), level: (x, z, y) => this.sim.world.collider.level(x, z, y),
-    inside: (x, z) => this.sim.world.collider.within(x, z), sees: (a, b, c, d) => this.sim.world.collider.sees(a, b, c, d),
+    inside: (x, z) => this.sim.world.collider.within(x, z), sees: (a, b, c, d, y) => this.sim.world.collider.sees(a, b, c, d, y),
     barred: (x, z) => { const k = this.sim.world.collider.surface(x, z); return k === K.Track || k === K.Ballast || k === K.Pool || k === K.Quay || k === K.Outer || k === K.Retain; },
   };
   ride(id: string, paint: string, drive: boolean, covered = 0): Said {
@@ -101,11 +103,11 @@ export class Backstage implements StageApi {
   private front(r: Ride, tint: number, covered: number): Said {
     const s = this.sim, p = s.player, C = s.world.collider, st = s.state, D = s.drive.own, half = DIMS[r.type]!.length / 2, far = (o: Own): number => Math.max(1, Math.round(Math.hypot(o.x - st.x, o.z - st.z) - (D ? 0 : half * 0.6))); let o: Own | null;
     const up = !D && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet)));
-    if (up) { const [x, z] = this.below(st.x, st.y, st.z, st.yaw, p.mode === 'tour' ? s.tour.pitch : p.pitch); o = s.world.sim!.berths.put({ type: r.type, x, y: 0, z, yaw: st.yaw, me: null }, this.ground, tint); }
+    if (up) { const [x, y, z] = this.below(st.x, st.y, st.z, st.yaw, p.mode === 'tour' ? s.tour.pitch : p.pitch); o = s.world.sim!.berths.put({ type: r.type, x, y, z, yaw: st.yaw, me: null }, this.ground, tint); }
     else {
       // the card covers the left of the picture, so the middle of what is to be seen lies to the right of where they look
       const at = p.yaw - (covered ? 0.15 : 0), x = D?.x ?? p.x, z = D?.z ?? p.z, gap = D ? D.hl + 6 + 1.6 * Math.abs(D.speed) : r.bike ? 1.4 : 2.6, a = gap + (r.bike ? 0.6 : half * 0.6) + 1; o = null;
-      for (const turn of [0, -Math.PI / 2, Math.PI / 2, Math.PI]) { const yaw = at + turn; o ??= s.world.sim!.berths.put({ type: r.type, x: x - Math.sin(yaw) * a, y: D?.y ?? Math.max(0, p.feet), z: z - Math.cos(yaw) * a, yaw, me: { x, z, yaw, gap } }, this.ground, tint); } // (whoever looks at a wall gets it beside them, or behind)
+      for (const turn of [0, -Math.PI / 2, Math.PI / 2, Math.PI]) { const yaw = at + turn; o ??= s.world.sim!.berths.put({ type: r.type, x: x - Math.sin(yaw) * a, y: D?.y ?? p.feet, z: z - Math.cos(yaw) * a, yaw, me: { x, z, yaw, gap } }, this.ground, tint); } // (whoever looks at a wall gets it beside them, or behind)
     }
     if (!o) return no(up ? `No room for ${one(called(r))} down there. Look at a street.` : NOWHERE(r)); this.mine.add(o.id);
     const side = Math.atan2(-(o.x - st.x) * Math.cos(st.yaw) + (o.z - st.z) * Math.sin(st.yaw), -(o.x - st.x) * Math.sin(st.yaw) - (o.z - st.z) * Math.cos(st.yaw)); const l = side > 0 ? 'left' : 'right', q = Math.abs(side), turned = !D && p.mode !== 'tour' && this.find(o, covered); return yes(`${r.name}, ${far(o)} m ${up ? 'away' : q < 0.42 || turned ? 'ahead' : q < 2.3 ? `to the ${l}` : 'behind you'}`);
@@ -129,17 +131,23 @@ export class Backstage implements StageApi {
   private scrap(o: Own): void { const l = this.sim.world.sim!.own; if (o.driven) this.sim.drive.eject(); const i = l.list.indexOf(o); if (i >= 0) l.drop(i); this.mine.delete(o.id); }
   /** Into the driver's seat, right here; whoever is driving something else gets this instead. */
   private wheel(r: Ride, tint: number): Said {
-    const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider, st = s.state, tour = p.mode === 'tour', old = s.drive.own, high = !old && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, z] = old ? [old.x, old.z] : high ? this.below(st.x, st.y, st.z, st.yaw, tour ? s.tour.pitch : p.pitch) : [p.x, p.z], y = old?.y ?? (high ? 0 : Math.max(0, p.feet)), yaw = old?.yaw ?? st.yaw;
-    const want = (q: { x: number; y: number; z: number }): Own | null => sim.berths.put({ type: r.type, ...q, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id }, this.ground, tint); let o = want({ x, y, z }); if (!o) { const q = sim.berths.street(x, z); o = q && want(q); } /* (whoever wants to drive gets to a street, also from the tower, from an island or out of the tour over the lake) */ if (!o) return no(NOWHERE(r));
+    const s = this.sim, p = s.player, sim = s.world.sim!, C = s.world.collider, st = s.state, tour = p.mode === 'tour', old = s.drive.own, high = !old && (p.mode !== 'walk' || (p.feet > 2.5 && !C.sky?.up(p.x, p.z, p.feet))), [x, y, z] = old ? [old.x, old.y, old.z] : high ? this.below(st.x, st.y, st.z, st.yaw, tour ? s.tour.pitch : p.pitch) : [p.x, p.feet, p.z], yaw = old?.yaw ?? st.yaw;
+    /** Whoever is on the move goes on as fast in the new one, if it can: on an expressway everybody behind would have to stop otherwise. */ const v = Math.max(0, old ? s.drive.motion?.u ?? 0 : 0), rolls = v > 1 && (r.bike ? 7 : CAP[r.type]!) > v * 0.8;
+    const want = (q: { x: number; y: number; z: number }): Own | null => sim.berths.put({ type: r.type, ...q, yaw, me: null, here: old && { x, y, z, yaw }, but: old?.id, rolls }, this.ground, tint); let o = want({ x, y, z }); if (!o) { const q = sim.berths.street(x, y, z); o = q && want(q); } /* (whoever wants to drive gets to a street, also from the tower, from an island or out of the tour over the lake) */ if (!o) return no(NOWHERE(r));
     if (tour || Math.hypot(o.x - p.x, o.z - p.z) > ELSEWHERE) this.note();
     if (old) this.scrap(old);
-    this.mine.add(o.id); s.arrive({ x: o.x, z: o.z, yaw: o.yaw, level: o.y }); s.drive.board(o); s.moved(); return yes(s.state.touch.on || s.state.pad.on ? `${r.bike ? 'On' : 'At the wheel of'} ${one(called(r))}` : r.bike ? 'W to pedal, E to get off' : 'W to go, E to get out');
+    this.mine.add(o.id); s.arrive({ x: o.x, z: o.z, yaw: o.yaw, level: o.y }); s.drive.board(o); if (rolls && Math.hypot(o.x - x, o.z - z) < 1) s.drive.motion?.keep(v); s.moved(); return yes(s.state.touch.on || s.state.pad.on ? `${r.bike ? 'On' : 'At the wheel of'} ${one(called(r))}` : r.bike ? 'W to pedal, E to get off' : 'W to go, E to get out');
   }
-  /** Where somebody looks who is in the air or on a roof: a spot on open ground, no farther away than one can still make out a car. */
-  private below(x: number, y: number, z: number, yaw: number, pitch: number): [number, number] {
-    const h = this.sim.world.heightAt, s = -Math.sin(yaw), c = -Math.cos(yaw), far = Math.min(Math.max(25, Math.min(170, y * 2.5)), pitch < -0.02 ? y / Math.tan(-pitch) : Infinity); let at = -1;
+  /** Where somebody looks who is in the air or on a roof: a spot on open ground, no farther away than one can still make out a car, and its height. */
+  private below(x: number, y: number, z: number, yaw: number, pitch: number): [x: number, y: number, z: number] {
+    const h = this.sim.world.heightAt, s = -Math.sin(yaw), c = -Math.cos(yaw); const [there, road] = this.down(x, y, z, s, c, -Math.sin(pitch)); if (road || inValley(x, z)) return there; const far = Math.min(Math.max(25, Math.min(170, y * 2.5)), pitch < -0.02 ? y / Math.tan(-pitch) : Infinity); let at = -1;
     for (let t = 0; t < 260; t += 1.5) { const top = h(x + s * t, z + c * t); if (top < 2.5) { at = t; if (t >= far) break; } else if (at >= 0 && top > y * (1 - t / Math.max(far, 1))) break; }
-    at = Math.max(0, at); return [x + s * at, z + c * at];
+    at = Math.max(0, at); return [x + s * at, 0, z + c * at];
+  }
+  /** The same for raised roads and in the valley, where the land has heights of its own: down the line of sight to the first road or ground it meets. And is that a raised road? */
+  private down(x: number, y: number, z: number, s: number, c: number, steep: number): [at: [x: number, y: number, z: number], road: boolean] {
+    const { heightAt: h, collider: C } = this.sim.world, fall = Math.max(steep, Math.min(1, (y - C.level(x, z, y)) / 170), 0.02), on = Math.sqrt(1 - fall * fall); let last: [number, number, number] = [x, C.level(x, z, y), z];
+    for (let t = 0; t < 340; t += 0.7) { const X = x + s * on * t, Z = z + c * on * t, Y = y - fall * t; const g = C.level(X, Z, Y), road = C.sky?.up(X, Z, Y) ?? false; if (!road && h(X, Z) > 2.5 && Y < h(X, Z)) break; last = [X, g, Z]; if (Y < g + 0.8) return [last, road]; } return [last, false];
   }
   get flow(): { kmh: number; still: number; cars: number } { const s = this.sim; return s.world?.sim?.traffic.going(s.state.x, s.state.z, NEAR) ?? { kmh: 0, still: 0, cars: 0 }; }
   get out(): number { let n = 0; for (const o of this.sim.world?.sim?.own.list ?? []) if (this.mine.has(o.id) && !o.driven) n++; return n; }

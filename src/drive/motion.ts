@@ -28,6 +28,7 @@ export abstract class Motion {
   /** For the ears (audio/tyres.ts): the share of its grip that the harder working axle uses, 0..1; how fast its tread is dragged over the road, m/s; how hard the brakes press, 0..1. */ strain = 0; skid = 0; brake = 0;
   /** Brake lamps. */ braking = false;
   get speed(): number { return Math.hypot(this.u, this.v); }
+  /** It goes on as fast, forwards, as the one that was here before it did, as far as it can. */ abstract keep(u: number): void;
   protected go(dt: number): void { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.x += (-s * this.u - c * this.v) * dt; this.z += (-c * this.u + s * this.v) * dt; this.yaw += this.r * dt; this.dist += this.u * dt; }
   /** Velocity of a point of the body over the ground, for collisions. */
   at(px: number, pz: number): [number, number] { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [-s * this.u - c * this.v + this.r * (pz - this.z), -c * this.u + s * this.v - this.r * (px - this.x)]; }
@@ -53,6 +54,7 @@ export class Car extends Motion {
   /** Metres in front of the middle of the model: front axle, rear axle, centre of mass. */ readonly axleF: number; readonly axleR: number; readonly cg: number;
   /** Puts it down somewhere, at rest. (x, z) is the middle of the model. */
   put(x: number, z: number, yaw: number, y: number, tint = 0): void { void tint; this.yaw = yaw; this.x = x - Math.sin(yaw) * this.cg; this.z = z - Math.cos(yaw) * this.cg; this.yF = this.yR = this.y = y; this.u = this.v = this.r = this.rock = this.roll = this.pitch = this.vF = this.vR = this.rockV = this.rollV = this.tilt = this.heave = this.key = this.stray = this.pause = 0; }
+  keep(u: number): void { const s = this.spec; this.u = clamp(u, 0, s.top / 3.6); while (this.gear > 0 && this.gear < s.gears.length && ((this.u / s.tyre) * s.gears[this.gear - 1]! * 30) / Math.PI > s.peak * 0.5) this.gear++; }
   /** The middle of the model. */ get mx(): number { return this.x + Math.sin(this.yaw) * this.cg; } get mz(): number { return this.z + Math.cos(this.yaw) * this.cg; }
   /** km/h it does with the pedal down to the floor in the gear it is in, for the needle. */ get wheel(): number { return this.want; }
 
@@ -142,10 +144,12 @@ export class Car extends Motion {
   }
 }
 
+/** As fast as that everybody rides, m/s. */ const EASY = 7;
 export class Bike extends Motion {
   readonly mass: number; readonly turns: number; gear = 1; /** Turns of the pedals a second. */ cadence = 0; /** 0..1, how hard the legs work. */ effort = 0; /** What is left for a sprint, 0..1. */ breath = 1; /** Leaning to the right, rad; the way the wheels have gone while the pedals turned. */ private lean = 0; private leanV = 0; private yF = 0; private yR = 0; private shake = 0; private wobble = 0;
   constructor(readonly spec: BikeSpec, readonly base = 1.05) { super(); this.mass = spec.mass; this.turns = spec.mass * 0.4; }
   put(x: number, z: number, yaw: number, y: number): void { this.x = x; this.z = z; this.yaw = yaw; this.y = this.yF = this.yR = y; this.u = this.v = this.r = this.lean = this.leanV = this.roll = this.pitch = this.heave = 0; }
+  keep(u: number): void { this.u = clamp(u, 0, EASY); }
   step(dt: number, h: Hands, g: Under): void {
     const s = this.spec, m = this.mass, u = this.u, back = u < 0.3 && h.brake > 0.1 && !h.gas, N = s.gears.length;
     // legs: a force at low speed, a power beyond; a sprint uses up breath that comes back by itself. More than half of the pedal is a sprint
