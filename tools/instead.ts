@@ -2,19 +2,20 @@
  * What stands there instead of the city when a browser cannot draw it (src/ui/start.ts). Whoever has a browser that can never gets to see it, so this one pretends to be others: does each of them
  * read what is the matter with it and what helps, does everything fit, and does the address get onto the clipboard? Needs no graphics chip.
  *
- *   bun tools/instead.ts [--only vulkan,off] [--port 3000] [--out folder: pictures by day and by night, and on narrow windows and phones]     (exit code 1 if something is wrong)
+ *   bun tools/instead.ts [--only linux,off] [--port 3000] [--out folder: pictures by day and by night, and on narrow windows and phones]     (exit code 1 if something is wrong)
  */
 import type { Page } from 'puppeteer-core';
 import { flags, launch } from './lib/browser.ts';
 
 const { f } = flags(), base = f.base ?? `http://localhost:${f.port ?? process.env.PORT ?? 3000}`, only = f.only?.split(','), out = f.out, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const chrome = (on: string): string => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`, VULKAN = 'chrome://flags/#enable-vulkan', APART = 'WebGPU couldn’t start.', OFF = 'The graphics of this browser are switched off.', OLD = 'This browser can’t draw the city yet.';
+const chrome = (on: string): string => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`, SWITCHES = ['chrome://flags/#force-enable-webgpu-interop', 'chrome://flags/#enable-vulkan'], APART = 'WebGPU couldn’t start.', OFF = 'The graphics of this browser are switched off.', OLD = 'This browser can’t draw the city yet.';
 interface Case { agent: string; /** It knows WebGPU; it draws with the graphics chip. */ gpu: boolean; webgl: boolean; finger?: boolean; matter: string; says: RegExp; not?: RegExp }
 const CASES: Record<string, Case> = {
-  vulkan: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, matter: APART, says: /On Linux.*new tab.*Vulkan to Enabled and press Relaunch.*graphics driver.*list of other causes/, not: /switched off|Copy the link/ },
+  linux: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, matter: APART, says: /On Linux.*new tab:chrome:\/\/flags\/#force-enable-webgpu-interop.*With X11.*chrome:\/\/flags\/#enable-vulkan.*Enabled and press Relaunch.*back to Default.*update the browser and the graphics driver.*list of other causes/, not: /switched off|Copy the link|unsafe/ },
   off: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: false, matter: OFF, says: /quit the browser.*Use graphics acceleration.*Copy the link.*list of other causes/, not: /Vulkan/ },
   apart: { agent: chrome('Windows NT 10.0; Win64; x64'), gpu: true, webgl: true, matter: APART, says: /driver of the graphics card.*Copy the link.*list of other causes/, not: /Linux|Vulkan|switched off/ },
   mac: { agent: chrome('Macintosh; Intel Mac OS X 10_15_7'), gpu: true, webgl: true, matter: APART, says: /Update the browser and the system/, not: /Vulkan|driver/ },
+  chromebook: { agent: chrome('X11; CrOS x86_64 14541.0.0'), gpu: true, webgl: true, matter: APART, says: /Update the browser and the system/, not: /Vulkan|driver|Linux/ },
   android: { agent: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', gpu: true, webgl: true, finger: true, matter: APART, says: /chip of this device.*another device/, not: /Vulkan|graphics card/ },
   tablet: { agent: chrome('X11; Linux x86_64'), gpu: true, webgl: true, finger: true, matter: APART, says: /chip of this device/, not: /Vulkan/ }, // (Android on a large screen asks for the pages of a computer)
   firefox: { agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0', gpu: false, webgl: true, matter: OLD, says: /newest Chrome can.*will tell you there/, not: /causes|Vulkan/ },
@@ -45,16 +46,20 @@ async function look(name: string, c: Case): Promise<void> {
   }
 
   await size(sizes[0]!); pages.set(name, page); if (!out) return; const night = (on: boolean) => page.evaluate((on) => { document.querySelector('.th')!.classList.toggle('is-night', on); }, on);
-  await night(true); await wait(900); await page.screenshot({ path: `${out}/${name}-night.png` as `${string}.png` }); await night(false); // (the colours take their time)
+  const still = await page.addStyleTag({ content: '.th, .th * { transition: none !important; }' }); await night(true); await page.screenshot({ path: `${out}/${name}-night.png` as `${string}.png` }); await night(false); await still.evaluate((e) => (e as Element).remove()); // (a page in the background does not fade)
 }
 const pages = new Map<string, Page>();
-/** Is the address of the page, or of the switch, taken along? One after the other: they share one clipboard. */
+/** Does each button take its address along, that of the page or of a switch? One after the other: they share one clipboard. */
 async function take(name: string, page: Page): Promise<void> {
-  const press = '.th-none button', wanted = name === 'vulkan' ? VULKAN : page.url(), label = () => page.$eval(press, (e) => e.textContent ?? ''); await page.bringToFront();
-  await here.overridePermissions(origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']); const before = await label(); say(await page.evaluate((q) => document.activeElement === document.querySelector(q), press), `${name}: “${before}” is where the keyboard is`); await page.keyboard.press('Enter'); await wait(150);
-  const got = await page.evaluate(() => navigator.clipboard.readText()), said = await label(); say(got === wanted && said === 'Copied', `${name}: Enter puts the address on the clipboard and says so`, `${got} / ${said}`);
-  if (name === 'vulkan') { await wait(2500); say((await label()) === before, `${name}: a moment later the button is what it was`, await label()); await page.evaluate(() => navigator.clipboard.writeText('')); await here.overridePermissions(origin, []); await page.click(press); await wait(150); const marked = await page.evaluate(() => String(getSelection())), now = await label(); say(marked === VULKAN && now === 'Ctrl + C', `${name}: where that is not allowed the address is marked, to be taken by hand`, `${marked} / ${now}`);
-    await page.keyboard.press('KeyC', { commands: ['copy'] }); await here.overridePermissions(origin, ['clipboard-read']); const taken = await page.evaluate(() => navigator.clipboard.readText()); say(taken === VULKAN, `${name}: and Ctrl + C takes it`, taken); }
+  const allow = (...what: string[]) => here.overridePermissions(origin, what as Parameters<typeof here.overridePermissions>[1]), all = ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write'], clip = () => page.evaluate(() => navigator.clipboard.readText());
+  await page.bringToFront(); await allow(...all); const buttons = await page.$$('.th-none button'), wanted = name === 'linux' ? SWITCHES : [page.url()];
+  say(buttons.length === wanted.length && (await buttons[0]!.evaluate((b) => document.activeElement === b)), `${name}: ${wanted.length} to copy, and the first is where the keyboard is`, String(buttons.length));
+  for (const [i, b] of buttons.entries()) {
+    const label = () => b.evaluate((e) => e.textContent ?? ''), before = await label(), what = wanted[i] === page.url() ? 'the page' : wanted[i]!; await b.focus(); await page.keyboard.press('Enter'); await wait(150);
+    const got = await clip(), said = await label(); say(got === wanted[i] && said === 'Copied', `${name}: Enter takes ${what} along and says so`, `${got} / ${said}`); if (name !== 'linux') continue;
+    await wait(2500); say((await label()) === before, `${name}: a moment later the button is what it was`, await label()); await page.evaluate(() => navigator.clipboard.writeText('')); await allow(); await b.click(); await wait(150); const marked = await page.evaluate(() => String(getSelection())), now = await label();
+    say(marked === wanted[i] && now === 'Ctrl + C', `${name}: where that is not allowed the address is marked, to be taken by hand`, `${marked} / ${now}`); await page.keyboard.press('KeyC', { commands: ['copy'] }); await allow(...all); const taken = await clip(); say(taken === wanted[i], `${name}: and Ctrl + C takes it`, taken);
+  }
 }
 
 try {

@@ -38,7 +38,7 @@ bun run dev      # http://localhost:3000
 
 The city needs WebGPU. It runs best in Chrome on a desktop with a graphics card or Apple silicon.
 
-On Linux, Chrome starts WebGPU by itself only with some graphics chips. If the page says that WebGPU couldn’t start, open `chrome://flags/#enable-vulkan`, set **Vulkan** to **Enabled** and relaunch. [More on that](docs/guide.md#if-the-city-does-not-start).
+On Linux, Chrome starts WebGPU by itself only with some graphics chips. With the others you have to switch it on: open `chrome://flags/#force-enable-webgpu-interop` (Wayland) or `chrome://flags/#enable-vulkan` (X11), set the highlighted entry to **Enabled** and relaunch. [More on that](docs/guide.md#if-the-city-does-not-start).
 
 On a phone, **Settings → Graphics → 60 fps** gives up some distant detail, lighting and reflections for a higher frame rate. Switching back to Auto brings them back.
 

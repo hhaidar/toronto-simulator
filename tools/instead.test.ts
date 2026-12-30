@@ -4,9 +4,9 @@ import { trouble } from '../src/ui/start.ts';
 const chrome = (on: string) => `Mozilla/5.0 (${on}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`;
 const LINUX = chrome('X11; Linux x86_64'), FIREFOX = 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0';
 
-test('Chrome on Linux with working graphics but no WebGPU adapter is told about Vulkan, not that its graphics are off', () => {
-  expect(trouble(LINUX, true, true, false)).toBe('vulkan');
-  expect(trouble(`${LINUX} Edg/159.0.0.0`, true, true, false)).toBe('vulkan');
+test('Chrome on Linux with working graphics but no WebGPU adapter is told what to switch on, not that its graphics are off', () => {
+  expect(trouble(LINUX, true, true, false)).toBe('linux');
+  expect(trouble(`${LINUX} Edg/159.0.0.0`, true, true, false)).toBe('linux');
 });
 
 test('graphics are only called switched off when WebGL gets no chip either', () => {
