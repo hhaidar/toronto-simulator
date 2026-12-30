@@ -38,6 +38,10 @@ export const VM = {
   steel: M.galvanised,
   alloy: defineMaterial('vehicle.alloy', { color: [0.61, 0.62, 0.64], rough: 0.3, metal: 0.88, coat: 0.5 }),
   alloyDark: defineMaterial('vehicle.alloy.dark', { color: [0.13, 0.135, 0.145], rough: 0.4, metal: 0.7 }),
+  /** Wheels and window trim of private cars, which come in several finishes: `finished` in wear.wgsl. */
+  rim: defineMaterial('vehicle.rim', { color: [0.61, 0.62, 0.64], rough: 0.3, metal: 0.88, coat: 0.5, choice: 'rim' }),
+  rimDark: defineMaterial('vehicle.rim.dark', { color: [0.13, 0.135, 0.145], rough: 0.4, metal: 0.7, choice: 'rim' }),
+  bright: defineMaterial('vehicle.bright', { color: [0.86, 0.87, 0.88], rough: 0.08, metal: 1, choice: 'bright' }),
   // glazing
   glass: M.glass,
   /** Glass with a cabin behind it, which the renderer traces: uv.x is the number of the cabin, see cabins.ts. The renderer knows it by its name. */

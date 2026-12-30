@@ -1,7 +1,9 @@
 /** Vehicles close enough to be heard one by one: each voice follows one of them and moves with it. */
 import { cornerGain, cornerTone } from './acoustics.ts';
 import { clamp01, falloff, Loop, Place, type Desk, type Head } from './desk.ts';
+import type { SoundName } from './bank.ts';
 import { smoothstep, type AudioVehicle, type Scene } from './scene.ts';
+import { VT } from '../sim/types.ts';
 
 type Group = 'road' | 'tram' | 'train';
 const groupOf = (v: AudioVehicle): Group => (v.kind === 'streetcar' ? 'tram' : v.kind === 'train' ? 'train' : 'road');
@@ -54,25 +56,29 @@ abstract class Voice {
 /** Gears of an automatic: speeds in m/s at which it changes up. */
 const GEARS = [0, 4.4, 8.6, 13, 18.5, 26, 60];
 /** The same for a car that likes to stay in second. */ const LONG = [0, 9, 17, 25, 33, 42, 90];
+/** What passes: its loops at a stand, rolling along and pulling, and the revs each of them was made at (takes.ts, tools/audio/build.ts); revs at which it changes up, gently and with the foot down. */
+interface Family { idle: SoundName | null; drive: SoundName | null; pull: SoundName | null; at: readonly [idle: number, drive: number, pull: number]; up: readonly [soft: number, hard: number]; }
+const FOUR: Family = { idle: 'engine', drive: 'driveFour', pull: 'pullFour', at: [760, 1650, 2900], up: [1900, 3500] }, EIGHT: Family = { idle: 'engine', drive: 'driveEight', pull: 'pullEight', at: [700, 1350, 2500], up: [1600, 3000] }, HEAVY: Family = { idle: 'diesel', drive: 'driveHeavy', pull: 'pullHeavy', at: [640, 1150, 1850], up: [1350, 2100] }, TEN: Family = { idle: 'supercar', drive: null, pull: 'pullTen', at: [950, 0, 5200], up: [3400, 7200] }, TURBO: Family = { idle: 'supercar', drive: null, pull: 'pullTurbo', at: [900, 0, 3900], up: [2600, 5600] }, VOLT: Family = { idle: null, drive: null, pull: null, at: [0, 0, 0], up: [0, 0] };
+/** By VT: family, loudness of its engine, loudness and pitch of its tyres. */ type Car = readonly [family: Family, loud: number, tyres: number, size: number];
+const CARS: Partial<Record<number, Car>> = { [VT.Sedan]: [FOUR, 1, 1, 1], [VT.Hatch]: [FOUR, 1.05, 0.92, 1.05], [VT.Suv]: [FOUR, 1, 1.12, 0.94], [VT.TallHatch]: [FOUR, 2.1, 0.95, 1.06], [VT.Taxi]: [FOUR, 1.2, 1, 1], [VT.Pickup]: [EIGHT, 1.25, 1.25, 0.88], [VT.Van]: [EIGHT, 1, 1.15, 0.92], [VT.Police]: [EIGHT, 1.1, 1.08, 0.95], [VT.Chauffeur]: [EIGHT, 0.7, 1.15, 0.9], [VT.BoxTruck]: [HEAVY, 1, 1.5, 0.82], [VT.Ambulance]: [HEAVY, 0.7, 1.3, 0.86], [VT.Bus]: [HEAVY, 1.05, 1.5, 0.8], [VT.FireEngine]: [HEAVY, 1.35, 1.65, 0.76], [VT.Supercar]: [TEN, 1, 1.15, 0.95], [VT.SuperGt]: [TURBO, 1, 1.15, 0.95], [VT.Electric]: [VOLT, 1, 1.05, 0.98], [VT.Crossover]: [VOLT, 1, 1.15, 0.94], [VT.Fastback]: [VOLT, 1, 1.05, 0.98] };
 
 class RoadVoice extends Voice {
-  private readonly tyre: Loop; private readonly hiss: Loop; private readonly engine: Loop; private readonly diesel: Loop; private readonly wild: Loop;
-  private bus = false; private sport = false; private load = 0; private electric = false; private gear = 1; private rolled = false;
-  constructor(desk: Desk) { super(desk, 5, REACH.road); const i = this.place.input; const o = { tau: 0.12 }; this.tyre = new Loop(desk, 'tyre', i, o); this.hiss = new Loop(desk, 'tyreWet', i, o); this.engine = new Loop(desk, 'engine', i, o); this.diesel = new Loop(desk, 'diesel', i, o); this.wild = new Loop(desk, 'supercar', i, { tau: 0.07 }); }
-  protected start(v: AudioVehicle): void { this.bus = v.kind === 'bus'; this.sport = v.sport ?? false; this.load = 0; this.electric = !this.bus && !this.sport && this.tint < 0.16; this.gear = 1; this.rolled = v.speed > 2; }
+  private readonly loops = new Map<SoundName, Loop>(); private car: Car = CARS[VT.Sedan]!; private sport = false; private air = false; private load = 0; private gear = 1; private rolled = false; private revs = 800;
+  constructor(desk: Desk) { super(desk, 5, REACH.road); }
+  /** Made when a vehicle needs it. */ private loop(name: SoundName): Loop { let l = this.loops.get(name); if (!l) this.loops.set(name, (l = new Loop(this.desk, name, this.place.input, { tau: 0.09 }))); return l; }
+  protected start(v: AudioVehicle): void { this.hush(); this.car = CARS[v.type ?? (v.kind === 'bus' ? VT.Bus : v.sport ? VT.Supercar : VT.Sedan)] ?? CARS[VT.Sedan]!; const f = this.car[0]; this.sport = f === TEN || f === TURBO; this.air = f === HEAVY; this.load = 0; this.gear = 1; this.rolled = v.speed > 2; this.revs = f.at[0]; }
   protected sing(s: Scene): void {
-    const v = this.speed, k = v / 13.9, dop = this.dop, dry = (1 - 0.3 * s.wet) * (1 - 0.62 * s.snow), size = this.bus ? 1.5 : 0.8 + this.tint * 0.4, pull = clamp01(this.acc / 1.8);
-    this.play(this.tyre, 2.6 * k ** 1.5 * dry * size, (0.8 + 0.22 * k) * (0.95 + 0.1 * this.tint) * dop);
-    this.play(this.hiss, 2.5 * s.wet * k ** 1.2 * size, (0.86 + 0.16 * k) * dop);
+    const v = this.speed, k = v / 13.9, dop = this.dop, dry = (1 - 0.3 * s.wet) * (1 - 0.62 * s.snow), [f, loud, wide, size] = this.car, own = 0.9 + this.tint * 0.2, pull = clamp01(this.acc / (this.sport ? 2.4 : 1.8)); this.load += (pull - this.load) * Math.min(1, s.dt * 6); const load = this.load;
+    this.play(this.loop('tyre'), 2.6 * k ** 1.5 * dry * wide * own, (0.8 + 0.22 * k) * (0.95 + 0.1 * this.tint) * size * dop); this.play(this.loop('tyreWet'), 2.5 * s.wet * k ** 1.2 * wide, (0.86 + 0.16 * k) * dop);
+    if (this.air) { if (v > 3) this.rolled = true; else if (this.rolled && v < 0.25) { this.rolled = false; this.desk.shotAt('brakes', s.head, this.x, this.z, 5, 0.6, 0.2, { late: 0.4 }); } }
+    if (f === VOLT) { this.play(this.loop('creep'), 0.3 * (1 - smoothstep(7.6, 8.9, v)) * (0.6 + 0.4 * smoothstep(0, 3, v)), (1 + 0.04 * v) * (0.96 + 0.08 * this.tint) * dop); return; }
     const box = this.sport ? LONG : GEARS; while (this.gear < 6 && v > box[this.gear]! * 1.04) this.gear++; while (this.gear > 1 && v < box[this.gear - 1]! * 0.86) this.gear--;
-    const lo = box[this.gear - 1]!, t = clamp01((v - lo) / (box[this.gear]! - lo)), revs = this.gear === 1 ? 1 + 0.95 * t : 1.35 + 0.6 * t; // 1 = the idling that was recorded
-    if (this.bus) { this.play(this.diesel, 0.9 + 0.8 * pull + 0.4 * Math.min(1, k), (1 + 0.6 * (revs - 1) + 0.12 * pull) * dop); this.engine.set(0); if (v > 3) this.rolled = true; else if (this.rolled && v < 0.25) { this.rolled = false; this.desk.shotAt('brakes', s.head, this.x, this.z, 5, 0.6, 0.2, { late: 0.4 }); } }
-    else if (this.sport) { // the exhaust opens with the pedal, and the revs go far up before it changes gear; off the throttle it only burbles
-      this.load += (clamp01(this.acc / 2.4) - this.load) * Math.min(1, s.dt * 6); this.play(this.wild, 0.7 + 2.6 * this.load + 0.7 * Math.min(1, k), (this.gear === 1 ? 1 + 1.9 * t : 1.75 + 1.25 * t + 0.25 * this.load) * (0.94 + 0.12 * this.tint) * dop); this.engine.set(0); this.diesel.set(0); return;
-    } else { this.play(this.engine, this.electric ? 0 : 0.26 + 0.6 * pull + 0.3 * Math.min(1, k), (revs + 0.15 * pull) * (0.9 + 0.22 * this.tint) * dop); this.diesel.set(0); }
-    this.wild.set(0);
+    const lo = box[this.gear - 1]!, t = clamp01((v - lo) / (box[this.gear]! - lo)), [idle, drive, high] = f.at, top = f.up[0] + (f.up[1] - f.up[0]) * load, want = this.gear === 1 ? Math.max(idle, idle * 1.25 * smoothstep(0.2, 1.5, v + load) + (top - idle * 1.25) * t) : top * (0.64 + 0.36 * t); this.revs += (want - this.revs) * Math.min(1, s.dt * 9);
+    // what comes out of the tailpipe is louder once it has gone by; one car in fourteen has a muffler that has seen better days
+    const n = this.revs, bend = (0.94 + 0.12 * this.tint) * dop, away = 1 + 0.32 * Math.max(-0.6, Math.min(1, (1 - dop) * 25)), much = loud * away * (this.tint > 0.93 && !this.sport ? 1.7 : 1) * (this.sport ? 0.75 + 2.4 * load + 0.6 * Math.min(1, k) : this.air ? 0.9 + 0.9 * load + 0.35 * Math.min(1, k) : 0.27 + 0.72 * load + 0.3 * Math.min(1, k));
+    const first = drive ? smoothstep(Math.sqrt(idle * drive) * 0.9, Math.sqrt(idle * drive) * 1.15, n) : smoothstep(idle * 1.5, idle * 2.1, n), second = drive ? smoothstep(Math.sqrt(drive * high) * 0.88, Math.sqrt(drive * high) * 1.14, n) : first; this.play(this.loop(f.idle!), much * Math.sqrt(1 - first), Math.min(2.2, n / idle) ** 0.8 * bend); if (drive) this.play(this.loop(f.drive!), much * Math.sqrt(first * (1 - second)), (n / drive) * bend); this.play(this.loop(f.pull!), much * Math.sqrt(second), (n / high) * bend);
   }
-  protected hush(): void { this.tyre.set(0); this.hiss.set(0); this.engine.set(0); this.diesel.set(0); this.wild.set(0); }
+  protected hush(): void { for (const l of this.loops.values()) l.set(0); }
 }
 
 class TramVoice extends Voice {

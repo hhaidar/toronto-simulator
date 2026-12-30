@@ -31,7 +31,7 @@ interface Draw { mi: pc.MeshInstance; view: number; lod: number; base: number; p
 interface Model {
   id: string; lods: Level[]; lodDist: number[]; maxDist: number; partBase: number; /** Large ones: all its levels and their distances, and the first level that is on the chip. */ shelf?: { /** see ModelOpts */ cuts: boolean; all: Shelf[]; dist: number[]; from: number };
   /** Bounding sphere around (0, cy, 0). */ radius: number; cy: number; /** half its width, its lower end, its top */ r: number; foot: number; top: number; shadow: number; standIn: boolean;
-  /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null;
+  /** Its moving parts, and a level finer than all others, see `refine`. */ moves: PartDef[]; fine: Level | null; /** of a mould: how many moving parts it has room for */ room?: number;
   /** built later, see `late` */ late: boolean; /** see ModelOpts */ later: boolean; list: number[]; inst: Uint32Array; dyn0: number; dynN: number; draws: Draw[]; hidden: boolean; /** Does anything of it change with the distance? */ blends: boolean;
   /** 0: it may be seen from around here; 1: it is too far away, but its draws are still to be switched off; 2: they are. */ far: number; /** Which of its cells may be seen from around here. */ about: number[];
   /** Neighbouring instances: centre xyz, radius around all of their bounding spheres, first and end index into `inst`. */ cells: Float32Array; /** For each of them the box that says whether other things hide it, see render/unseen.ts; and what the model covers on the ground: least and greatest x and z. */ box: Int32Array; flat: readonly [number, number, number, number];
@@ -50,6 +50,9 @@ const NOWHERE = [0, 0, 0, 0] as const, SPAN = 2 ** 21;
 const PATCH = 72, SMALL = 24, TIERS = [6, 26], OVER = 9;
 const PART_KIND = { wheel: 0, steer: 1, spin: 2, rigid: 3, jet: 4, swing: 5, roll: 6, door: 7, hang: 8, skirt: 9, hand: 10, lift: 11, wipe: 12, slew: 13, fall: 14, /** src/models/ride.ts */ ride: 15, blade: 16 } as const;
 /** How far a wiper goes stands behind the point: a quarter of what is missing to 2. */ const kindOf = (p: PartDef): number => PART_KIND[p.kind] + (p.kind === 'wipe' || p.kind === 'blade' ? 0.5 - (p.turn ?? 1) / 4 : 0);
+
+/** What the shader knows of a moving part. */
+const def = (p: PartDef): number[] => { const h = p.level; return [...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0]; };
 
 const FORMAT = [
   { semantic: pc.SEMANTIC_POSITION, components: 3 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true },
@@ -97,7 +100,7 @@ export class Objects {
     const ps = lods.map((q) => (q instanceof Shelf ? q.head : packed(q))), p0 = ps[0]!, partBase = this.parts.length / 4, u = new Uint16Array(p0.buf);
     for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${id} uses material ${materialTable()[u[i]!]?.name}, which was defined after the table went to the GPU`); break; }
     for (const p of ps) if (p !== p0) sameParts(id, p, p0);
-    for (const p of p0.parts) { const h = p.level; this.parts.push(...p.pivot, kindOf(p), p.radius ?? 0.3, p.rate ?? p.when ?? (h ? 1 : 0), h ? h[1] - p.pivot[1] : p.rise?.[0] ?? 0, h ? h[2] - p.pivot[2] : p.rise?.[1] ?? 0); }
+    for (const p of p0.parts) this.parts.push(...def(p));
     const lo = p0.min[1], hi = p0.max[1], cy = (lo + hi) / 2, wide = p0.parts.reduce((r, { kind, pivot: a, level: b }) => (kind === 'slew' && b ? Math.max(r, Math.hypot(a[0], a[2]) + Math.hypot(b[0] - a[0], b[2] - a[2])) : r), p0.r), radius = Math.hypot(wide, (hi - lo) / 2);
     const shelf = !o.standIn && (lods[0] instanceof Shelf || isLarge(ps)) ? { cuts: !!o.cuts, all: lods.map((q, i) => (q instanceof Shelf ? q : new Shelf(ps[i]!))), dist: o.lodDist ?? [], from: ps.length } : undefined;
     this.models.push({ id, moves: p0.parts, fine: null, late: false, later: !!o.later, lods: shelf ? [] : ps.map((p) => meshes(this.device, p, o.cuts)), lodDist: o.lodDist ?? [], maxDist: o.maxDist ?? 1e9, partBase, shelf, radius, cy, r: p0.r, foot: lo, top: hi, shadow: o.shadow ?? 160, standIn: o.standIn ?? false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: [Math.min(...ps.map((p) => p.min[0])), Math.min(...ps.map((p) => p.min[2])), Math.max(...ps.map((p) => p.max[0])), Math.max(...ps.map((p) => p.max[2]))], far: 0, about: [] });
@@ -116,6 +119,19 @@ export class Objects {
   }
   /** Models without a shape of their own that can each show what has come loose from another one (cuts.ts). Before `finish`. */
   loosePieces(n: number): number[] { return Array.from({ length: n }, (_, k) => this.models.push({ id: `piece.${k}`, moves: [], fine: null, late: true, later: false, lods: [], lodDist: [], maxDist: 1e9, partBase: 0, radius: 2.4, cy: 1.8, r: 1, foot: 0, top: 3.6, shadow: 90, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: false, cells: new Float32Array(0), box: new Int32Array(0), flat: NOWHERE, far: 0, about: [] }) - 1); }
+  /** Models that can be given another shape at any time (app/damage.ts), with up to `parts` moving parts. They move in reserved slots. Before `finish`. */
+  moulds(id: string, n: number, parts: number): number[] { return Array.from({ length: n }, (_, k) => { const partBase = this.parts.length / 4; for (let i = 0; i < parts * 8; i++) this.parts.push(0); return this.models.push({ id: `${id}.${k}`, moves: [], fine: null, late: false, later: false, lods: [], lodDist: [], maxDist: 0, partBase, radius: 0, cy: 0, r: 0, foot: 0, top: 0, shadow: 0, standIn: false, list: [], inst: new Uint32Array(0), dyn0: 0, dynN: 0, draws: [], hidden: false, blends: true, cells: new Float32Array(0), box: new Int32Array(0), flat: NOWHERE, far: 0, about: [], room: parts }) - 1; }); }
+  /** Another shape for such a model, out of materials that were there from the start; without any it is empty again. */
+  recast(model: number, lods: readonly PackedGeo[], o: ModelOpts = {}): void {
+    const m = this.models[model]!, old = m.lods, layers = [this.r.gLayer, ...this.r.shadowLayers], drop: pc.MeshInstance[][] = [[], [], []], p0 = lods[0], f: number[] = [];
+    for (const p of lods) { const u = new Uint16Array(p.buf); for (let i = 12; i < u.length; i += 14) if (u[i]! >= uploadedMats) { console.error(`model ${m.id} uses a material that was defined too late`); return; } if (p !== p0) sameParts(m.id, p, p0!); }
+    if (p0 && p0.parts.length > m.room!) { console.error(`model ${m.id} has ${p0.parts.length} moving parts, there is room for ${m.room}`); return; }
+    for (const d of m.draws) drop[d.view]!.push(d.mi); layers.forEach((l, i) => { if (drop[i]!.length) l.removeMeshInstances(drop[i]!, true); }); for (const { mi } of m.draws) { (mi as unknown as { clearShaders(): void }).clearShaders(); mi.destroy(); } m.draws = [];
+    const gone = new Set<{ destroy(): void }>(); for (const l of old) for (const q of partsOf(l)) { gone.add(q.vertexBuffer); gone.add(q.indexBuffer[0]!); } for (const b of gone) b.destroy(); m.lods = []; if (!p0) return;
+    for (const p of p0.parts) f.push(...def(p)); if (f.length) this.partBuf.write(m.partBase * 16, new Float32Array(f), 0, f.length);
+    const lo = p0.min[1], hi = p0.max[1]; m.moves = p0.parts; m.cy = (lo + hi) / 2; m.r = p0.r; m.foot = lo; m.top = hi; m.radius = Math.hypot(p0.r, (hi - lo) / 2); m.lodDist = o.lodDist ?? []; m.maxDist = o.maxDist ?? 520; m.shadow = o.shadow ?? 150;
+    m.lods = lods.map((p) => meshes(this.device, p)); for (const l of m.lods) for (const q of partsOf(l)) q.incRefCount(); const add: pc.MeshInstance[][] = [[], [], []]; this.drawn(m, add); layers.forEach((l, i) => { if (add[i]!.length) l.addMeshInstances(add[i]!, true); });
+  }
   /** Models of which something has come loose. They stay on the chip as they are until it is back. */ private readonly sawn = new Set<Model>();
   private readonly kept = new Map<number, { from: number; ib: pc.IndexBuffer; ranges: readonly Int32Array[]; levels: number }>();
   /**

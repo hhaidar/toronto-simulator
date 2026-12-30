@@ -125,6 +125,7 @@ export interface WheelStyle {
   /** Tyre outer radius, section width, visible rim radius. */ r: number; w: number; rim: number;
   kind: 'multi' | 'twin' | 'five' | 'steel' | 'dually' | 'hub' | /** smooth cover with narrow slots */ 'aero';
   dark?: boolean;
+  /** Every car has the finish that its buyer chose. */ own?: boolean;
   /** Machined spoke faces on dark five-spoke wheels. */ polished?: boolean;
   /** Colour of the centre cap, when different from the rim. */ centre?: number;
   /** Pressed wheels: a bright cap in the middle and five large openings. */ cap?: boolean;
@@ -151,11 +152,11 @@ export function revolve(g: Geo, prof: V2[], n: number, smooth = true): void {
 }
 /** Wheel centred on the origin, axis X, outer face towards +X. */
 export function wheel(s: WheelStyle, lod: number): Geo {
-  const g = new Geo(), { r, w, rim } = s, hw = w / 2, seg = lod === 0 ? 22 : lod === 1 ? 14 : 8;
+  const g = new Geo(), { r, w, rim } = s, hw = w / 2, seg = lod === 0 ? 22 : lod === 1 ? 14 : 8, metal = s.own ? (s.dark ? VM.rimDark : VM.rim) : s.dark ? VM.alloyDark : VM.alloy;
   const spin = (prof: V2[], n = seg, smooth = true) => revolve(g, prof, n, smooth);
   if (lod === 2) {
     const disc = (x: number, q: number, n: number, m: number) => { g.use(m); const P = (i: number): V3 => [x, Math.sin((i / n) * Math.PI * 2) * q, Math.cos((i / n) * Math.PI * 2) * q]; for (let i = 1; i + 1 < n; i++) g.face3(P(0), P(i + 1), P(i)); };
-    disc(hw, r, 8, VM.rubber); disc(hw + 0.006, rim * 0.9, 5, s.dark ? VM.alloyDark : VM.steel);
+    disc(hw, r, 8, VM.rubber); disc(hw + 0.006, rim * 0.9, 5, s.own ? metal : s.dark ? VM.alloyDark : VM.steel);
     return g;
   }
   // tyre: tread, rounded shoulder, bulging sidewall, bead
@@ -164,7 +165,6 @@ export function wheel(s: WheelStyle, lod: number): Geo {
   if (lod === 0) spin([[-hw * 0.9, r - 0.012], [hw * 0.7, r], [hw * 0.92, r - 0.018], [hw, mix(bead, r, 0.5)], [hw * 0.86, bead]]);
   else spin([[-hw * 0.8, r], [hw * 0.74, r], [hw * 0.98, r - 0.035], [hw * 0.88, bead]]);
   if (lod === 0) spin([[-hw * 0.9, 0], [-hw * 0.9, r - 0.013]], 11, false); else spin([[-hw * 0.8, 0], [-hw * 0.8, r]], seg, false);
-  const metal = s.dark ? VM.alloyDark : VM.alloy;
   if (s.kind === 'steel' || s.kind === 'dually' || s.kind === 'hub') {
     // pressed disc: rim lip, well, dished centre with hand holes, hub
     const out = s.kind === 'dually' ? hw * 0.2 : hw * 0.62, depth = s.kind === 'dually' ? -0.055 : 0.012;
@@ -193,7 +193,7 @@ export function wheel(s: WheelStyle, lod: number): Geo {
   }
   if (s.kind === 'aero') {
     const n = lod ? 10 : 20, m = 7, xo = hw * 0.8, xi = hw * 0.7; g.use(VM.alloy); spin([[hw * 0.88, bead], [hw * 0.84, rim - 0.012]], seg);
-    g.use(VM.alloyDark); spin([[hw * 0.84, rim - 0.012], [xo, rim * 0.86], [xi, rim * 0.34], [xi + 0.006, rim * 0.2], [xi + 0.006, 0]], n); if (lod) return g;
+    g.use(s.own ? VM.rimDark : VM.alloyDark); spin([[hw * 0.84, rim - 0.012], [xo, rim * 0.86], [xi, rim * 0.34], [xi + 0.006, rim * 0.2], [xi + 0.006, 0]], n); if (lod) return g;
     // slots, swept back, between broad flat blades; a light ring picks out the edge of each
     for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2, at = (q: number, t: number, d: number): V3 => { const c = a + t; return [mix(xi, xo, (q - 0.34) / 0.52) + d, Math.sin(c) * rim * q, Math.cos(c) * rim * q]; }; g.use(VM.gap).quad(at(0.42, 0.1, 0.0035), at(0.84, 0.34, 0.0035), at(0.84, -0.04, 0.0035), at(0.42, 0.0, 0.0035)); g.use(VM.alloy).quad(at(0.42, 0.0, 0.0045), at(0.84, -0.04, 0.0045), at(0.84, -0.085, 0.0045), at(0.42, -0.05, 0.0045)); }
     return g;
@@ -240,8 +240,8 @@ export function mount(g: Geo, w: Geo, x: number, y: number, z: number, side: 1 |
 }
 
 /** Door mirror for the right side at p (inner end); mirror the result for the left. */
-export function mirror(g: Geo, p: V3, size: V3, shell: number, blink: number, lod: number): void {
-  const [w, h, d] = size, c: V3 = [p[0] + w * 0.5 + 0.02, p[1] + h * 0.46, p[2]], seg = lod ? 6 : 20;
+export function mirror(g: Geo, p: V3, size: V3, shell: number, blink: number, lod: number, round = 20): void {
+  const [w, h, d] = size, c: V3 = [p[0] + w * 0.5 + 0.02, p[1] + h * 0.46, p[2]], seg = lod ? 6 : round;
   const ring = (dz: number, s: number, e: number, ox = 0): Ring => ({ c: [c[0] + ox, c[1], c[2] + dz], r: [w * 0.5 * s, h * 0.5 * s], e });
   // nose cap → rear lip → black bezel turning inwards
   const rings = lod

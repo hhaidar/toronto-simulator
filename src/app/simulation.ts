@@ -54,7 +54,7 @@ export class Simulation implements SimApi {
     this.state = {
       env: this.director.env, weather: this.director.weather, autoWeather: true, clockRate: 20, mode: 'walk', x: PLACES[0]!.x, y: 0, z: PLACES[0]!.z, yaw: PLACES[0]!.yaw, street: '', nearby: '', prompt: '', quality: 'auto', level: 'balanced',
       rt: this.regularRays, fps: 0, gpuMs: 0, cpuMs: 0, renderW: 0, renderH: 0, counts: { people: 0, vehicles: 0, triangles: 0, drawCalls: 0 }, crowd: { auto: true, people: 1, vehicles: 1, most: MOST },
-      loading: 0, loadingLabel: 'Reading the map', ready: false, locked: false, drag: false, touch: this.touch, pad: this.pad, muted: false, volume: 0.7, photo: false, drive: null,
+      loading: 0, loadingLabel: 'Reading the map', ready: false, locked: false, drag: false, touch: this.touch, pad: this.pad, muted: false, volume: 0.7, damage: this.recall('to.damage') !== 'off', photo: false, drive: null,
     };
     let ever = false; const drag = (on: boolean) => { this.state.drag = on; if (this.player) this.player.drag = on; };
     document.addEventListener('pointerlockchange', () => { this.state.locked = document.pointerLockElement === canvas; if (this.state.locked) { ever = true; drag(false); } });
@@ -78,7 +78,7 @@ export class Simulation implements SimApi {
     w.renderer.phone60 = this.quality.phone60;
     Object.assign(w.renderer.rt, this.state.rt);
     this.player = new Player(this.canvas, w.lift, this.touch, this.pad); w.lift.cut = () => w.renderer.cut(); if (w.tower) w.tower.cut = w.lift.cut;
-    this.drive = new Driving({ collider: w.collider, docked: w.docked, interior: w.interior, finest: w.finest, sim: w.sim, cut: (k) => w.renderer.cut(k), loose: w.knocked }, this.player);
+    this.drive = new Driving({ collider: w.collider, docked: w.docked, interior: w.interior, finest: w.finest, sim: w.sim, cut: (k) => w.renderer.cut(k), loose: w.knocked, damage: w.damage }, this.player); if (w.damage) w.damage.on = this.state.damage;
     this.where = new Whereabouts(w.streets, w.buildings, w.plans.filter((q) => q.name).map(({ name, x, z }) => ({ name, x, z, r: 35 })));
     { const p = this.player, at = { x: 0, y: 0, z: 0, yaw: 0 }; w.carry = (dt) => { if (!p.carry(dt)) return null; p.apply(this.engine.camera); const c = this.engine.camera.getPosition(); at.x = c.x; at.y = c.y; at.z = c.z; at.yaw = p.yaw; return at; };
       const who: Visitor = { get x() { return p.x; }, get z() { return p.z; }, get feet() { return p.feet; }, get aboard() { return p.aboard; }, put: (x, y, z) => { p.set(x, y, z); w.renderer.cut(0.4); }, nudge: (x, z) => p.nudge(x, z) }; if (w.metro) w.metro.who = () => (p.mode === 'walk' ? who : null); }
@@ -175,6 +175,7 @@ export class Simulation implements SimApi {
   }
   setQuality(q: QualityId): void { this.world?.renderer.cut(); this.selectQuality(q); this.engine.setDivisor(this.quality.divisor); this.engine.setPixels(this.quality.canvas); this.save('to.quality', q); this.changed(); }
   setRt(f: RtFeature, on: boolean): void { this.state.rt[f] = on; if (this.world) this.world.renderer.rt[f] = on; this.changed(); }
+  setDamage(on: boolean): void { this.state.damage = on; if (this.world?.damage) this.world.damage.on = on; this.save('to.damage', on ? 'on' : 'off'); this.changed(); }
   setVolume(v: number): void { this.state.volume = Math.min(1, Math.max(0, v)); if (v > 0) this.state.muted = false; this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); this.save('to.volume', String(this.state.volume)); this.changed(); }
   toggleMute(): void { this.state.muted = !this.state.muted; this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); this.changed(); }
   goTo(id: string): void { const q = PLACES.find((x) => x.id === id); if (!q || !this.player) return; this.drive.eject(); if (this.player.mode === 'tour') this.player.setMode('walk'); this.arrive(q); this.world.renderer.cut(); this.changed(); }

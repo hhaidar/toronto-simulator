@@ -1,5 +1,11 @@
 /** What the mix promises, in numbers and without a browser: bun tools/audio/check.ts. Says what is wrong and ends with 1 if anything is. */
-import { statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { build, run as turn } from './motors.ts';
+import { rms } from './dsp.ts';
+import { bundle } from '../lib/bundle.ts';
+import { VOICES, type Voicing } from '../../src/drive/voices.ts';
+import { CARS } from '../../src/drive/specs.ts';
+import { statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { Air, airLoss, cornerGain, cornerTone, dip, impulse, narrow, ROOMS, toDb, toGain, wallDelay, wallGain, type Room } from '../../src/audio/acoustics.ts';
 import { Bank, BUDGET, RATE } from '../../src/audio/bank.ts';
@@ -66,4 +72,12 @@ console.warn = () => {}; const run = (seconds: number, set: (d: Desk, t: number,
   const f = ears.hear(1 / 60, me, { snowCover: 0, hour: 12 } as EnvState, city, false, [{ kind: 'cough', x: 3, z: 0, voice: 1 }, { kind: 'cough', x: 40, z: 0, voice: 0 }]); ok('an ambulance is an ambulance', f.siren?.kind === 'ambulance'); ok('a train rings its own bell', f.events[0]?.kind === 'trainbell' && f.events[1]?.kind === 'bell'); ok('only a cough close by is heard', f.events.filter((e) => e.kind === 'cough').length === 1 && f.events[2]?.voice === 1); ok('a frozen city does not cough', ears.hear(0, me, { snowCover: 0, hour: 12 } as EnvState, null, true, [{ kind: 'cough', x: 3, z: 0, voice: 1 }]).events.length === 0);
 }
 const h = new Head(); h.look(0, 1.7, 0, 0); ok('right is right', h.at(10, 0).pan > 0.8 && h.at(-10, 0).pan < -0.8); ok('north is ahead', h.at(0, -10).front > 0.8 && h.at(0, 10).front < -0.8); ok('duller behind than ahead', h.at(0, 20).tone < h.at(0, -20).tone); near('gain and dB', toDb(toGain(-6)), -6, 0.01); ok('budget', BUDGET <= 60e6);
+// the engine: its text must work all alone, as in the audio thread, also after minifying; and it must do what engines do
+{ const made = await bundle(join(import.meta.dir, '../../src/audio/engine.ts'), { minify: true }); ok('the engine can be bundled', made.ok); const file = join(tmpdir(), `engine-${process.pid}.mjs`); await Bun.write(file, made.ok ? made.code : ''); const small = (await import(file)) as { text(): string }; unlinkSync(file); ok('small enough to hand over', small.text().length < 40e3, small.text().length); const R = 44100;
+  for (const [t, v] of Object.entries(VOICES) as [string, Voicing][]) {
+    const m = build(v, R, { cold: true, code: small.text() }), burns = v.kind !== 'electric', rpm = burns ? v.red * 0.6 : 9000, hz = burns ? (rpm / 60) * (v.fires.length / 2) : (rpm / 60) * v.orders[0]![0], clock = performance.now(), [l, r] = turn(m, R, 10.2, (s) => ({ rpm: s < 3 ? (burns ? v.idle : 0) : rpm, load: s < 3 ? 0 : s < 6 ? 0.8 : s < 7 ? -0.5 : 0, speed: s < 3 ? 0 : 15, shift: s > 6.5 && s < 6.7 ? 1 : 0, run: s < 7.5 ? 1 : 0, seat: s > 5.8 ? 1 : 0 })), cost = (performance.now() - clock) / 10200;
+    let peak = 0, fine = true; for (const q of [l, r]) for (const s of q) { if (!Number.isFinite(s)) fine = false; peak = Math.max(peak, Math.abs(s)); } ok(`engine ${t} never breaks`, fine && peak < 2.9, peak); ok(`engine ${t} is heard at a stand`, rms(l, 2 * R, 3 * R) > 1e-4 || !burns, rms(l, 2 * R, 3 * R)); ok(`engine ${t} is silent when it has run down`, rms(l, Math.round(9.85 * R), 10 * R) < 2e-4, rms(l, Math.round(9.85 * R), 10 * R)); ok(`engine ${t} costs little`, cost < 0.2, cost);
+    const at = (f: number): number => { let a = 0, b = 0; const n = 2 * R; for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n), y = l[3.6 * R + i]! * w; a += y * Math.cos((2 * Math.PI * f * i) / R); b += y * Math.sin((2 * Math.PI * f * i) / R); } return 10 * Math.log10(a * a + b * b + 1e-20); }, most = Math.max(...[-1, -0.5, 0, 0.5, 1].map((q) => at(hz + q))), beside = Math.max(at(hz * 1.06), at(hz * 0.945)); ok(`engine ${t} fires ${hz.toFixed(0)} times a second at ${rpm.toFixed(0)}`, most > beside + 8, `${(most - beside).toFixed(1)} dB above its surroundings`);
+  } }
+for (const t of Object.keys(CARS)) ok(`vehicle ${t} has a voice`, !!VOICES[+t]);
 console.log(bad ? `${bad} of ${n} wrong` : `all ${n} right`); process.exit(bad ? 1 : 0);

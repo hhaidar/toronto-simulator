@@ -63,7 +63,11 @@ function livery(b: View, p: Patch, side: Side): void {
   for (const [y0, y1, m] of [[1.08, 1.24, VM.tail], [0.98, 1.06, side > 0 ? VM.blinkR : VM.blinkL], [0.88, 0.96, VM.back]] as const) p.region({ poly: R([[0.875, y0], [0.985, y0], [0.985, y1], [0.875, y1]]), mat: m, inset: -0.015, wall: VM.gap });
   if (side > 0) shut(p, R([[0.01, 0.5], [0.01, 2.3]]), 0.012);
   shut(p, R([[E, 2.3], [0.78, 2.3], [0.78, 0.5], [E, 0.5]]), 0.01);
-  if (side > 0) p.region({ poly: R(box(0.05, 0.12, 1.12, 1.32)), mat: VM.chrome, inset: -0.02, wall: VM.trim });
+  // the latch: a paddle in a dish on the door that opens first; hinges, a sheet of steel against feet and stretchers
+  if (side > 0) p.region({ poly: R(rounded(box(0.055, 0.175, 1.1, 1.32), 0.025, 0.03)), mat: VM.steel, inset: 0.02, wall: VM.chrome }).region({ poly: R(box(0.08, 0.15, 1.15, 1.27)), mat: VM.trim, inset: -0.004, wall: VM.trim });
+  for (const y of [0.66, 1.4, 2.16]) p.region({ poly: R(box(0.735, 0.825, y - 0.05, y + 0.05)), mat: VM.steel, inset: -0.008, wall: VM.gap });
+  p.region({ poly: R(box(E, 0.79, 0.43, 0.49)), mat: VM.steel, inset: -0.004, wall: VM.gap });
+  p.region({ poly: R(box(E, 0.2, 2.42, 2.45)), mat: VM.stop, inset: -0.012, wall: VM.trim });
   // side: entry door with a window on the kerb side, lockers on the other
   if (side > 0) {
     shut(p, S([[-0.78, 0.5], [-0.78, 2.26], [0.06, 2.26], [0.06, 0.5], [-0.78, 0.5]]), 0.01);
@@ -71,6 +75,8 @@ function livery(b: View, p: Patch, side: Side): void {
     p.region({ poly: S(box(-0.08, -0.01, 1.12, 1.3)), mat: VM.chrome, inset: -0.018, wall: VM.trim });
   } else shut(p, S([[-0.78, 0.5], [-0.78, 1.5], [0.1, 1.5], [0.1, 0.5], [-0.78, 0.5]]), 0.01);
   shut(p, S([[2.26, 0.9], [2.26, 1.75], [3.1, 1.75], [3.1, 0.9], [2.26, 0.9]]), 0.009);
+  // latches of the lockers
+  for (const [z, y] of side > 0 ? [[3.0, 1.32]] as const : [[3.0, 1.32], [0.0, 1.0]] as const) p.region({ poly: S(rounded(box(z - 0.055, z + 0.055, y - 0.05, y + 0.05), 0.02, 0.03)), mat: VM.steel, inset: 0.012, wall: VM.chrome }).region({ poly: S(box(z - 0.03, z + 0.03, y - 0.022, y + 0.022)), mat: VM.trim, inset: -0.003, wall: VM.trim });
   sign(b, p, side, 'AMBULANCE', 2.02, 2.06, 0.21, VM.navy, 0.19, 0.95);
 }
 const BOX: Look = {
@@ -104,6 +110,8 @@ export function ambulance(lod: number): Geo {
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI, c = ((i + 1) / n) * Math.PI; q.quad(P(a, r0, 1.135), P(a, r1, 1.125), P(c, r1, 1.125), P(c, r0, 1.135)); q.quad(P(a, r1, 1.125), P(a, r1 + 0.012, 1.098), P(c, r1 + 0.012, 1.098), P(c, r1, 1.125)); }
     });
     g.use(VM.trim).bevelBox(0, TOP + 0.05, 1.5, 0.9, 0.12, 0.7, 0.03);
+    // the step to climb in by has a rough mat, its ends buffers; a lamp bar over the plate
+    g.use(VM.trim).box(0, 0.472, 3.385, 1.1, 0.008, 0.15); for (const s of [1, -1]) g.use(VM.trim).bevelBox(s * 0.78, 0.43, 3.485, 0.16, 0.1, 0.05, 0.012); g.use(VM.trim).box(0, 0.752, Z1 + 0.012, 0.22, 0.026, 0.03);
   }
   plate(g, [0, 0.66, Z1 + 0.006], [0, 0, 1], 'AH 41806', lod);
   return g;

@@ -7,6 +7,8 @@ import { DIMS, VT } from '../../src/sim/index.ts';
 export interface Box { x: number; z: number; yaw: number; hl: number; hw: number }
 /** How deep two boxes are in each other, m. */
 export const lap = (a: Box, b: Box): number => { const as = Math.sin(a.yaw), ac = Math.cos(a.yaw), bs = Math.sin(b.yaw), bc = Math.cos(b.yaw), dx = b.x - a.x, dz = b.z - a.z; let least = 9; for (const [x, z] of [[-as, -ac], [ac, -as], [-bs, -bc], [bc, -bs]] as const) { const g = Math.abs(x * -as + z * -ac) * a.hl + Math.abs(x * ac - z * as) * a.hw + Math.abs(x * -bs + z * -bc) * b.hl + Math.abs(x * bc - z * bs) * b.hw - Math.abs(x * dx + z * dz); least = Math.min(least, g); } return Math.max(0, least); };
+/** What is left of a vehicle when so much of its nose and tail is pressed in. */
+export const cropped = <T extends Box>(b: T, q: readonly [number, number] | null | undefined): T => { if (!q) return b; const m = (q[1] - q[0]) / 2, s = Math.sin(b.yaw), c = Math.cos(b.yaw); return { ...b, x: b.x - s * m, z: b.z - c * m, hl: b.hl - (q[0] + q[1]) / 2 }; };
 const NAME = Object.fromEntries(Object.entries(VT).map(([k, v]) => [v, k.toLowerCase()]));
 interface Seen extends Box { id: number; type: number; y: number; v: number; what: string; mine: boolean }
 export interface Case { a: string; b: string; deep: number; first: number; from: number; until: number; at: string; people: boolean }
@@ -22,7 +24,7 @@ export class Witness {
   }
   /** After every step. */
   look(): void {
-    const s = this.sim, V = s.vehicles, now = s.ctx.clock as number, list: Seen[] = [], F = s.folk; for (let i = 0; i < V.count; i++) { const d = DIMS[V.type[i]]!; list.push({ id: V.id[i], type: V.type[i], x: V.x[i], y: V.y[i], z: V.z[i], yaw: V.yaw[i], hl: d.length / 2, hw: d.width / 2, v: V.speed[i], what: '', mine: false }); }
+    const s = this.sim, V = s.vehicles, now = s.ctx.clock as number, list: Seen[] = [], F = s.folk; for (let i = 0; i < V.count; i++) { const d = DIMS[V.type[i]]!; list.push(cropped({ id: V.id[i], type: V.type[i], x: V.x[i], y: V.y[i], z: V.z[i], yaw: V.yaw[i], hl: d.length / 2, hw: d.width / 2, v: V.speed[i], what: '', mine: false }, s.own.list.find((o: { id: number }) => o.id === V.id[i])?.short)); }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const own = new Set<number>(s.own.list.map((o: any) => o.id)); for (const o of s.own.list) { if (o.from) this.back.set(o.from.id, now + 6); } for (const [id, t] of this.back) if (t < now) this.back.delete(id); const hot = list.filter((q) => own.has(q.id) || this.back.has(q.id)), touched = new Set<string>();
     const note = (key: string, a: Seen, b: string, deep: number, people: boolean): void => { touched.add(key); let c = this.open.get(key); if (!c) { const w = this.last.get(a.id); c = { a: `${NAME[a.type]} (${this.what(a.id)}, ${(w?.v ?? a.v).toFixed(1)} m/s)`, b, deep, first: deep, from: now, until: now, at: `${a.x.toFixed(1)}, ${a.z.toFixed(1)}`, people }; this.open.set(key, c); this.cases.push(c); } c.deep = Math.max(c.deep, deep); c.until = now; };

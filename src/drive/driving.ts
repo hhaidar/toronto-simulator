@@ -7,6 +7,7 @@
 import * as pc from 'playcanvas';
 import type { Din } from '../audio/clatter.ts';
 import type { Collider } from '../app/collide.ts';
+import type { Damage } from '../app/damage.ts';
 import type { Player } from '../app/player.ts';
 import { CABINS, type Cabin, type CabinKind } from '../models/vehicles/kit/cabins.ts';
 import { VEHICLE_IDS } from '../models/vehicles/index.ts';
@@ -25,7 +26,8 @@ import { WIRE_Y } from '../world/wire-height.ts';
 import { Bike, Car, type Hands, type Under } from './motion.ts';
 import { BIKES, CARS, type BikeKind, ROOF } from './specs.ts';
 import { type Interior, onBody } from './interior.ts';
-import { ELSEWHERE, Shove } from './shove.ts';
+import { type Break, type Hurt, unhurt } from './hurt.ts';
+import { ELSEWHERE, extent, Shove } from './shove.ts';
 
 /** So high the camera rides at most by itself, m. */ const UNDER_WIRE = WIRE_Y - 0.45;
 /** Metres between the visitor and a bike, and a car, that they can take; whoever has been waved at may stand a little farther away. Seconds that getting in and out take. */ const REACH = 1.25, NEAR = 2.6, CALLED = 6.5, IN = 0.95, OUT = 0.6;
@@ -38,18 +40,19 @@ const turn = (a: number): number => a - Math.round(a / (2 * Math.PI)) * 2 * Math
 
 /** A bike of the bike share in its dock: which kind, and how to take the one that stands there away and bring it back. */
 /** So many looks (every 0.12 s) at the same vehicle, and one seems to want it. */ const LINGER = 5;
+/** Nothing is broken. */ const UNHURT = unhurt();
 export interface Docked { x: number; z: number; yaw: number; kind: BikeKind; /** Somebody is riding it. */ out?: boolean; away(on: boolean): void }
 /** What driving needs of the city. */
 export interface Streets {
   readonly collider: Collider; readonly docked: readonly Docked[]; /** What is around the driver. */ readonly interior: Interior | null; /** The shape of their vehicle, see app/finest.ts. */ readonly finest?: { want(type: number, id: number, tint: number): void } | null;
   readonly sim: { readonly own: Owned; readonly vehicles: VehicleState; readonly peds: PedState; readonly parked: { readonly n: number; readonly shown: Int32Array; readonly x: Float32Array; readonly z: Float32Array; readonly yaw: Float32Array; readonly type: Uint8Array }; relieve(id: number): Own | null; /** Whoever is waved at stops (sim/takeover.ts). */ readonly takeover: { can(id: number): boolean; hail(id: number): boolean; calls(id: number): boolean; loosen(id: number): Own | null; forget(): void }; /** Somebody's car has been run into. */ offend(id: number): void } | null;
-  cut(share?: number): void; /** What gives way when it is driven into. */ readonly loose?: Knocked | null;
+  cut(share?: number): void; /** What gives way when it is driven into. */ readonly loose?: Knocked | null; /** What breaks. */ readonly damage?: Damage | null;
 }
 /** For the instruments and the ears. */
 /** Vehicles with a light bar: it flashes, without the siren, for as long as somebody drives them. */ const BARS: ReadonlySet<number> = new Set([VT.Police, VT.Ambulance, VT.FireEngine]);
-export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
+export interface Dash { name: string; bike: boolean; kmh: number; gear: string; rpm: number; red: number; load: number; slide: number; /** Of the tyres and brakes, as in Motion. */ strain: number; skid: number; brake: number; /** kg. */ mass: number; /** How uneven the ground is, as in Under. */ rough: number; hand: boolean; seat: boolean; voice: 'engine' | 'diesel' | 'supercar' | 'electric' | 'none'; pitch: number; level: number; inside: number; horn: boolean; /** Which vehicle, VT; how far the pedal is down, 0..1 (`load` is what the engine makes of it); a gear is being changed; the limiter holds it at its top speed. */ type: number; gas: number; shifting: boolean; limited: boolean; /** What is wrong with it. */ hurt: Hurt; /** What there was to hear once, until somebody has heard it. */ knocks: Knock[] }
 /** Something to hear once: how hard, 0..1. */
-export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Din; hard: number }
+export interface Knock { kind: 'door' | 'bump' | 'crash' | 'bell' | Break | Din; hard: number; /** Where, if it was not the visitor's own vehicle. */ x?: number; z?: number }
 type Target = { name: string; bike: boolean; take: () => Own | null; kind?: BikeKind; /** of a car: which */ type?: number; id?: number; tint?: number; /** It is on its way and has to stop first: its number. */ stop?: number; /** Somebody else is at the wheel. */ theirs?: boolean; /** The key works, but nothing is written about it: one might only be passing by. */ still?: boolean };
 const carName = (type: number, tint: number): string => isPurrari(type, tint) ? 'Purrari' : CARS[type]!.name;
 const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as CabinKind; return id in CABINS ? id : 'sedan'; };
@@ -59,14 +62,15 @@ const inside = (type: number): CabinKind => { const id = VEHICLE_IDS[type] as Ca
 export class Driving {
   own: Own | null = null; motion: Car | Bike | null = null; /** Eyes in the driver's seat, or behind the vehicle, where everybody begins. */ seat = false;
   /** What can be done here, for whoever is on foot. */ prompt = ''; deed: (() => void) | null = null; near: 'car' | 'bike' | null = null;
-  readonly knocks: Knock[] = []; readonly dash: Dash = { name: '', bike: false, kmh: 0, gear: 'P', rpm: 0, red: 1, load: 0, slide: 0, strain: 0, skid: 0, brake: 0, mass: 1500, rough: 0, hand: false, seat: false, voice: 'none', pitch: 1, level: 1, inside: 0.5, horn: false, knocks: this.knocks };
+  readonly knocks: Knock[] = []; readonly dash: Dash = { name: '', bike: false, kmh: 0, gear: 'P', rpm: 0, red: 1, load: 0, slide: 0, strain: 0, skid: 0, brake: 0, mass: 1500, rough: 0, hand: false, seat: false, voice: 'none', pitch: 1, level: 1, inside: 0.5, horn: false, type: 0, gas: 0, shifting: false, limited: false, hurt: unhurt(), knocks: this.knocks };
   /** Whom the visitor has waved at. */ private called = 0;
   private wait = 0; private stopping = false; private lifted = true; private cab: Cabin | null = null; private discs: number[] = []; private r = 0.5; private readonly hands: Hands = { gas: 0, brake: 0, steer: 0, hand: false, soft: false }; private readonly under: Under = { grip: 1, drag: 0, front: 0, rear: 0, tilt: 0, rough: 0 };
   /** The way from where the eyes were to where they are going: seconds left, of how many. */ private left = 0; private whole = 1; private readonly fromP = new pc.Vec3(); private readonly fromQ = new pc.Quat(); private readonly P = new pc.Vec3(); private readonly Q = new pc.Quat(); private readonly q = new pc.Quat();
   /** The vehicle somebody is just stepping out of. */ private behindMe: Own | null = null; /** km/h at the end of the dial */ private scale = 200; private wasYaw = 0; private far = 6; private door = 0; private quiet = 0; private headX = 0; private headZ = 0; private headY = 0; private clock = 0;
   /** Others that it pushes out of the way. */ readonly shove: Shove;
-  constructor(private readonly city: Streets, private readonly me: Player) { this.shove = new Shove(city, (speed, hard) => { if (this.quiet < 0.5) { this.quiet = 0.8; this.knocks.push({ kind: speed > 2.2 ? 'crash' : 'bump', hard }); } }, this.knocks); }
+  constructor(private readonly city: Streets, private readonly me: Player) { this.shove = new Shove(city, (speed, hard) => this.bang(speed, hard), this.knocks); if (city.damage) city.damage.knocks = this.knocks; }
   get on(): boolean { return this.own !== null; }
+  /** One knock at a time, unless a harder one comes: a crash is heard even right after a curb. */ private loud = 0; private bang(speed: number, hard: number): void { if (this.quiet < 0.5 || hard > this.loud + 0.25) { this.quiet = 0.8; this.loud = hard; this.knocks.push({ kind: speed > 2.2 ? 'crash' : 'bump', hard }); } }
 
   // ------------------------------------------------------------------------------------------------ getting in
   /** On foot: what is within reach? A few times a second is enough. */
@@ -103,9 +107,9 @@ export class Driving {
   }
   private enter(t: Target): void {
     const o = t.take(); if (!o) { this.offer(null); return; } const d = DIMS[o.type]!, kind = t.kind ?? 'share'; this.own = o; o.driven = o.mine = true; o.loose = false; o.flags = 0; const from = Math.hypot(o.x - this.me.x, o.z - this.me.z);
-    if (t.bike) { this.city.sim!.takeover.forget(); const m = new Bike(BIKES[kind], d.wheelbase); m.put(o.x, o.z, o.yaw, o.y); m.dist = o.dist; this.motion = m; this.cab = null; this.r = 0.27; this.discs = [0.55, 0, 0, 0, -0.5, 0]; }
-    else { this.prepare(o.type, o.id, o.tint); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width); this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
-    const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
+    if (t.bike) { this.city.sim!.takeover.forget(); const m = new Bike(BIKES[kind], d.wheelbase); m.put(o.x, o.z, o.yaw, o.y); m.dist = o.dist; this.motion = m; this.cab = null; Object.assign(this.dash.hurt, UNHURT); this.r = 0.27; this.discs = [0.55, 0, 0, 0, -0.5, 0]; }
+    else { this.prepare(o.type, o.id, o.tint); if (!t.theirs) this.city.sim!.takeover.forget(); const m = new Car(CARS[o.type]!, d.length, d.width, d.wheelbase, d.overhang); m.put(o.x, o.z, o.yaw, o.y); m.steer = o.steer; m.dist = o.dist; this.motion = m; this.cab = CABINS[inside(o.type)]; this.frame(d.length, d.width, o.short ?? null); this.sink = 0; this.door = 0.75; o.flags = VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 0.45 }); }
+    const D = this.dash, m = this.motion; D.name = t.name; D.bike = t.bike; D.mass = m.mass; D.type = o.type; if (m instanceof Car) { const v = m.spec.voice; D.voice = v.loop; D.pitch = v.pitch; D.level = v.level; D.inside = v.inside; D.red = m.spec.red; this.scale = Math.ceil((m.spec.top * 1.08) / 40) * 40; } else D.voice = kind === 'ebike' ? 'electric' : 'none';
     this.stopping = false; this.offer(null); this.wasYaw = o.yaw; this.far = this.back(); this.glide(Math.max(IN, Math.min(1.7, from / 5.5))); this.me.board(o.yaw, this.seat ? this.gaze : this.tilt);
   }
   /** For `resume`, on another page. */
@@ -124,9 +128,22 @@ export class Driving {
   /** To be set after `resume` with the same kind of vehicle. */
   roll(pace: object): void { if (!this.motion) return; Object.assign(this.motion, pace); this.far = this.back() + this.motion.speed * 0.035; }
   /** It will be needed soon. */ expect(r: Ridden): void { if (!r.bike && CARS[r.type]) this.prepare(r.type, 0, r.tint); }
+  /** What of the nose and the tail was pressed in when `discs` were made. */ private short: Own['short'] = null; /** Walls it has run into in this frame, and when it last did: the way out of the wall. */ private readonly walls: { x: number; z: number; nx: number; nz: number; e: number; v: number }[] = []; private struck = { nx: 0, nz: 0, at: -9 }; /** Metres that it still moves on into the wall, because it has become shorter. */ private sink = 0;
+  /** Says what the walls of this frame have done to it: all that point the same way are one. */
+  private crashed(o: Own): void {
+    const W = this.walls, D = this.city.damage; if (!W.length) return; if (D) for (const a of W) { if (a.e <= 0) continue; let e = a.e, X = a.x * a.e, Z = a.z * a.e, lo = 0, hi = 0, v = a.v; for (const b of W) if (b !== a && b.e > 0 && a.nx * b.nx + a.nz * b.nz > 0.8) { e += b.e; X += b.x * b.e; Z += b.z * b.e; v = Math.max(v, b.v); const t = (b.x - a.x) * -a.nz + (b.z - a.z) * a.nx; lo = Math.min(lo, t); hi = Math.max(hi, t); b.e = 0; }
+      const x = X / e, z = Z / e, m = (x - a.x) * -a.nz + (z - a.z) * a.nx, [p, q] = extent(this.city.collider, a.x, a.z, a.nx, a.nz, o.y); this.struck = { nx: a.nx, nz: a.nz, at: this.clock }; D.hit({ id: o.id, type: o.type, x: o.x, z: o.z, yaw: o.yaw, px: x, pz: z, nx: a.nx, nz: a.nz, lo: Math.min(lo, p) - m, hi: Math.max(hi, q) - m, e: e / 1000, v, y: 0.9, h: 0.9 }); a.e = 0; }
+    W.length = 0;
+  }
+  /** What is broken changes how it drives, and how long it is. */
+  private ail(o: Own, m: Car, h: number): void {
+    const D = this.city.damage; if (!D) return; D.harm(o, m.harm); const u = D.hurt(o); if (u) Object.assign(this.dash.hurt, u); else Object.assign(this.dash.hurt, UNHURT);
+    if ((o.short ?? null) !== this.short) { const f = (o.short?.[0] ?? 0) - (this.short?.[0] ?? 0), r = (o.short?.[1] ?? 0) - (this.short?.[1] ?? 0), d = DIMS[o.type]!, along = Math.sin(m.yaw) * this.struck.nx + Math.cos(m.yaw) * this.struck.nz; this.frame(d.length, d.width, o.short ?? null); if (this.clock - this.struck.at < 0.5 && Math.abs(along) > 0.7) this.sink = along > 0 ? Math.max(0, f) : -Math.max(0, r); }
+    if (this.sink) { const go = clamp(this.sink, -7 * h, 7 * h), s = Math.sin(m.yaw), c = Math.cos(m.yaw); this.sink -= go; m.x -= s * go; m.z -= c * go; }
+  }
   /** Circles all around the outline that stand for it when it meets something. */
-  private frame(length: number, width: number): void {
-    const r = (this.r = Math.min(0.5, width * 0.27)), hl = length / 2 - r, hw = width / 2 - r, n = Math.ceil((2 * hl) / 0.95), out: number[] = []; for (let i = 0; i <= n; i++) { const a = -hl + (2 * hl * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;
+  private frame(length: number, width: number, short: Own['short'] = null): void {
+    const r = (this.r = Math.min(0.5, width * 0.27)), a0 = r - length / 2 + (short?.[1] ?? 0), a1 = length / 2 - r - (short?.[0] ?? 0), hw = width / 2 - r, n = Math.ceil((a1 - a0) / 0.95), out: number[] = []; this.short = short; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;
   }
 
   // ------------------------------------------------------------------------------------------------ getting out
@@ -154,8 +171,8 @@ export class Driving {
     if (w.horn && this.dash.bike && this.quiet <= 0) { this.quiet = 1.1; this.knocks.push({ kind: 'bell', hard: 1 }); } this.quiet -= dt; if (this.door > 0 && (this.door -= dt) <= 0) { o.flags &= ~VFLAG.DoorL; this.knocks.push({ kind: 'door', hard: 1 }); }
     o.wants = w.horn ? 9 : h.gas > 0.1 || h.brake > 0.1 ? 1.5 : 0; this.guard(h, dt); const n = Math.max(1, Math.min(24, Math.ceil(dt * RATE))), step = Math.min(dt, 0.1) / n; m.thump = 0; this.shove.begin(dt, env, o);
     for (let i = 0; i < n; i++) { const x = m.x, z = m.z, yaw = m.yaw; if (!(i & 1)) this.ground(env); m.step(step, h, this.under); if (this.offLimits()) { m.x = x; m.z = z; m.yaw = yaw; m.u *= -0.15; m.v = m.r = 0; } if (i & 1 || i === n - 1) this.meet(i & 1 ? 2 * step : step); } this.shove.end(dt, o.x, o.z);
-    if (m.thump > 0.25 && this.quiet < 0.6) { this.quiet = 0.9; this.knocks.push({ kind: 'bump', hard: clamp(m.thump / 2.2, 0.15, 1) }); }
-    this.write(o, m, env); this.feel(dt, m); p.x = o.x; p.z = o.z; p.feet = o.y;
+    if (m.thump > 0.25 && this.quiet < 0.6) { this.quiet = 0.9; this.loud = clamp(m.thump / 2.2, 0.15, 1); this.knocks.push({ kind: 'bump', hard: this.loud }); }
+    this.write(o, m, env); this.crashed(o); if (m instanceof Car) this.ail(o, m, dt); this.feel(dt, m); p.x = o.x; p.z = o.z; p.feet = o.y;
     // the head goes along with the vehicle, and looks ahead again by itself after a while
     const by = turn(m.yaw - this.wasYaw); this.wasYaw = m.yaw; const drift = m.speed > 3 ? clamp(Math.atan2(-m.v, Math.abs(m.u)), -0.5, 0.5) : 0, back = this.seat ? 0 : m.u < -0.6 ? 0 : -drift * 0.6;
     if (this.seat) p.ride(by, m.yaw, this.gaze, m.speed > 1.5 || this.left > 0 ? 3 : 0, dt); else p.ride(by * 0.25, m.yaw + back, this.tilt, m.speed > 0.7 || this.left > 0 ? 2.6 + m.speed * 0.05 : 0, dt);
@@ -164,7 +181,7 @@ export class Driving {
     const car = m instanceof Car, s = Math.sin(m.yaw), c = Math.cos(m.yaw); o.x = car ? m.mx : m.x; o.z = car ? m.mz : m.z; o.y = m.y; o.yaw = turn(m.yaw); o.pitch = m.pitch; o.rock = Math.round(m.rock * 2800) / 2800; o.roll = Math.round(m.roll * (car ? 5600 : 700)) / (car ? 5600 : 700); // (as the shader gets them, so that the cabin does not tremble around the eyes)
     o.speed = m.u; o.dist = m.dist; o.steer = m.steer; o.vx = -s * m.u - c * m.v; o.vz = -c * m.u + s * m.v; const dark = Math.max(env.night, 0.9 * env.storm, env.rain * 0.8, env.snow, env.fog * 1.4) > 0.2;
     o.lights = (dark ? LIGHT.Head : 0) | (m.braking ? LIGHT.Brake : 0) | (BARS.has(o.type) ? LIGHT.Beacon : 0); if (this.seat && this.left < IN * 0.5 && (!car || Math.max(env.rain, env.snow) < 0.02)) o.flags |= VFLAG.Empty; else o.flags &= ~VFLAG.Empty; // (in a car that counts as empty the wipers rest)
-    const D = this.dash; D.kmh = Math.abs(m.u) * 3.6; D.slide = m.slide; D.strain = m.strain; D.skid = Math.max(m.skid, this.shove.scrub); D.brake = m.brake; D.rough = this.under.rough; D.hand = this.hands.hand; D.seat = this.seat; if (car) { D.rpm = m.rpm; D.load = m.load; D.gear = m.gear < 0 ? 'R' : m.spec.gears.length < 2 ? 'D' : String(m.gear); } else { D.rpm = m.cadence * 60; D.load = m.effort; D.gear = m.spec.gears.length < 2 ? '' : String(m.gear); }
+    const D = this.dash; D.kmh = Math.abs(m.u) * 3.6; D.slide = m.slide; D.strain = m.strain; D.skid = Math.max(m.skid, this.shove.scrub); D.brake = m.brake; D.rough = this.under.rough; D.hand = this.hands.hand; D.seat = this.seat; D.gas = m.u < -0.1 ? this.hands.brake : this.hands.gas; if (car) { D.shifting = m.changing; D.limited = m.limited; D.rpm = m.rpm; D.load = m.load; D.gear = m.gear < 0 ? 'R' : m.spec.gears.length < 2 ? 'D' : String(m.gear); } else { D.rpm = m.cadence * 60; D.load = m.effort; D.gear = m.spec.gears.length < 2 ? '' : String(m.gear); }
   }
 
   /** The road under the four wheels. */
@@ -188,7 +205,7 @@ export class Driving {
   /** Pushed out along (nx, nz), and what that does to its speed: a dull knock that hardly bounces, and rubs along. */
   private knock(px: number, pz: number, nx: number, nz: number, deep: number, ox: number, oz: number): void {
     const m = this.motion!; m.x += nx * deep; m.z += nz * deep; const [ax, az] = m.at(px, pz), vx = ax - ox, vz = az - oz, vn = vx * nx + vz * nz; if (vn >= -0.02) return; const arm = (pz - m.z) * nx - (px - m.x) * nz, k = 1 / m.mass + (arm * arm) / m.turns, j = (-1.12 * vn) / k, tx = vx - nx * vn, tz = vz - nz * vn, t = Math.hypot(tx, tz), f = t > 0.05 ? Math.min(0.32 * j, t * m.mass * 0.5) / t : 0;
-    m.hit(px, pz, nx * j - tx * f, nz * j - tz * f); if (vn < -0.7 && this.quiet < 0.5) { this.quiet = 0.8; this.knocks.push({ kind: vn < -2.2 ? 'crash' : 'bump', hard: clamp(-vn / 9, 0.12, 1) }); }
+    m.hit(px, pz, nx * j - tx * f, nz * j - tz * f); if (vn < -1.6 && m instanceof Car) this.walls.push({ x: px, z: pz, nx, nz, e: (0.5 * vn * vn) / k, v: -vn }); if (vn < -0.7) this.bang(-vn, clamp(-vn / 9, 0.12, 1));
   }
 
   /** People first: the speed from which it can still stop before anybody on its way, whatever the driver does. Newer cars also brake at the last moment before other cars, unless the foot stays on the gas. */

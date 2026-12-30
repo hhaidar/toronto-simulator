@@ -1,6 +1,6 @@
 // Tobacco and vapour: a thread that climbs from the tip and curls, the breath that follows a drag, the glowing end, a few specks of ash.
 // The thread hangs together because every knot is where the tip was k * FX_SMOKE_STEP seconds ago, moved on by warmth, wind and a curl that it keeps.
-var<storage, read> smokers: array<vec4f>; // per smoker FX_SMOKE_ROW: mouth, seconds since the breath | direction of it, vapour 0/1 (2: no tobacco, a wide veil over a grill), glow | where ash fell from, seconds since | seed, side smoke 0..1 | knots
+var<storage, read> smokers: array<vec4f>; // per smoker FX_SMOKE_ROW: mouth, seconds since the breath | direction of it, vapour 0/1 (2: no tobacco, a wide veil over a grill; 3: steam that billows out of a broken radiator), glow | where ash fell from, seconds since | seed, side smoke 0..1 | knots
 varying @interpolate(flat) vKind: vec4f; // 0 thread, 1 breath, 2 glow, 3 ash; seed; opacity; age of a breath
 varying vQ: vec3f;                       // across -1..1, along (thread: seconds since it left the tip, breath: -1..1), distance along the view axis
 varying @interpolate(flat) vL: vec3f;    // radiance
@@ -19,7 +19,12 @@ attribute vertex_position: vec3f;
   var o: VertexOutput; o.position = vec4f(0.0, 0.0, -1.0, 1.0); let id = pcInstanceIndex * FX_BATCH + u32(input.vertex_position.z); let q = id % FX_SMOKE_QUADS; let at = id / FX_SMOKE_QUADS * FX_SMOKE_ROW;
   if (id / FX_SMOKE_QUADS >= FX_SMOKERS || smokers[at + 3u].z <= 0.0) { return o; }
   let e = input.vertex_position.xy; let how = smokers[at + 1u]; let seed = smokers[at + 3u].x; let near = smokers[at + 3u].z; let px = focal(); var p = vec3f(0.0);
-  if (q < THREAD) {
+  if (q < THREAD && how.z > 2.5) { // puffs that swell as they climb, one behind the other for ever
+    let life = 512.0 / 220.0; let j = f32(q); let u = fract(uniform.fxA.x / life + j / f32(THREAD) + seed); let a = u * life; let h1 = fract(seed * 7.3 + j * 0.618); let h2 = fract(seed * 3.1 + j * 0.414);
+    let c = thread(at, a, fract(seed + j * 0.07)) + vec3f(h1 - 0.5, 0.0, h2 - 0.5) * (0.30 + 0.42 * a) + vec3f(0.0, 0.16 * a, 0.0); let r = (0.07 + 0.30 * pow(a, 0.8)) * (0.75 + 0.5 * h2);
+    let dist = distance(c, frame.camPos.xyz); p = c + (frame.camRight.xyz * e.x + frame.camUp.xyz * e.y) * r; let some = smokers[at + 3u].y; // (weak steam: fewer puffs, and thinner ones)
+    o.vKind = vec4f(1.0, seed + j * 0.23, near * (0.05 + 0.10 * some) * step(h1, 0.35 + 0.65 * some) * smoothstep(0.0, 0.12, u) * pow(1.0 - u, 1.3) * smoothstep(0.25, 0.9, dist), a); o.vQ = vec3f(e, 1.0);
+  } else if (q < THREAD) {
     let a = LIFE * pow(f32(q + select(0u, 1u, e.y > 0.0)) / f32(THREAD), 1.2); let c = thread(at, a, seed); let dist = max(distance(c, frame.camPos.xyz), 0.2);
     let w = select(0.0016 + 0.026 * pow(a, 1.35), 0.03 + 0.075 * pow(a, 0.9), how.z > 1.5); let wide = max(w, 0.8 * dist / px); let side = normalize(cross(thread(at, a + 0.03, seed) - thread(at, a - 0.03, seed), frame.camPos.xyz - c) + vec3f(1e-6));
     p = c + side * e.x * wide; o.vKind = vec4f(0.0, seed, near * smokers[at + 3u].y, select(0.0, 1.0, how.z > 1.5)); o.vQ = vec3f(e.x, a, w / wide);
@@ -41,7 +46,7 @@ attribute vertex_position: vec3f;
 }
 #else
 @fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  var o: FragmentOutput; o.color = vec4f(0.0); let d = 1.0 / pcPosition.w; if (sceneZ(pcPosition.xy) < d - 0.01) { return o; } let kind = vKind.x; let q = vQ.xy;
+  var o: FragmentOutput; o.color = vec4f(0.0); let d = 1.0 / pcPosition.w; let room = sceneZ(pcPosition.xy) - d; if (room < -0.01) { return o; } let kind = vKind.x; let q = vQ.xy;
   if (kind < 0.5) {
     let a = q.y / LIFE; let n = textureSampleLevel(noiseTex, noiseTexSampler, vec2f(vKind.y * 3.0 + q.x * 0.035, (uniform.fxA.x * 16.0 / LOOP * 8.0 - q.y * 0.25)), 0.0).r; // denser and thinner stretches climb with it
     if (vKind.w > 0.5) { let soft = 1.0 - q.x * q.x; let x = clamp(vKind.z * soft * soft * smoothstep(0.0, 0.16, a) * pow(1.0 - a, 1.1) * (0.09 + 0.42 * smoothstep(0.2, 0.85, n)), 0.0, 1.0); o.color = vec4f(vL * x, x); return o; } // over a grill: torn, thin at the edges, nothing right above the plate
@@ -50,7 +55,7 @@ attribute vertex_position: vec3f;
   let r = length(q); if (r >= 1.0) { return o; }
   if (kind < 1.5) {
     let s = vKind.y * 6.28; let u = mat2x2f(cos(s), sin(s), -sin(s), cos(s)) * q; let n = textureSampleLevel(noiseTex, noiseTexSampler, u * 0.09 + vec2f(vKind.y * 1.7, vKind.w * 0.05), 0.0); let m = n.b * 0.65 + n.r * 0.35;
-    let x = clamp(vKind.z * smoothstep(0.0, 1.0, (1.0 - r) * 1.35 + (m - 0.5) * 2.1) * (1.0 - r * r), 0.0, 1.0); o.color = vec4f(vL * x, x); return o;
+    let x = clamp(vKind.z * smoothstep(0.0, 1.0, (1.0 - r) * 1.35 + (m - 0.5) * 2.1) * (1.0 - r * r) * smoothstep(-0.01, 0.12, room), 0.0, 1.0); o.color = vec4f(vL * x, x); return o; // (no hard line where it meets something)
   }
   if (kind < 2.5) { o.color = vec4f(vec3f(1.0, 0.20, 0.035) * vKind.z * (1.0 - r * r), 0.0); return o; }
   let x = vKind.z * (1.0 - r * r); o.color = vec4f(vL * 0.6 * x, x); return o;

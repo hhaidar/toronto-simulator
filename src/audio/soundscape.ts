@@ -58,17 +58,17 @@ export class Soundscape {
 
   /** Once per frame. Returns at once until the sound has been started. */
   update(dt: number, f: AudioFrame): void {
-    const g = this.rig, s = this.scene; if (!g || !(dt >= 0) || !Number.isFinite(f.x + f.z + f.yaw)) return;
+    const g = this.rig, s = this.scene; if (!g || !(dt >= 0) || !Number.isFinite(f.x + f.z + f.yaw)) { if (f.drive) f.drive.knocks.length = 0; return; }
     const d = g.desk, clock = d.ctx.currentTime;
     if (live(d.ctx)) {
       // a context can call itself running while its output device is stuck; whatever is scheduled then would only pile up
-      if (clock !== this.clock) { this.clock = clock; this.stuck = 0; } else if ((this.stuck += dt) > 0.3) return;
-      if (d.ctx.state !== 'running') return; d.now = this.even(clock, d.ctx.baseLatency);
+      if (clock !== this.clock) { this.clock = clock; this.stuck = 0; } else if ((this.stuck += dt) > 0.3) { if (f.drive) f.drive.knocks.length = 0; return; }
+      if (d.ctx.state !== 'running') { if (f.drive) f.drive.knocks.length = 0; return; } d.now = this.even(clock, d.ctx.baseLatency);
     } else d.now = clock;
     this.head.look(f.x, f.y ?? 1.7, f.z, f.yaw);
-    if (f.frozen) { d.setAir(900, 0.35); return; }
+    if (f.frozen) { d.setAir(900, 0.35); if (f.drive) f.drive.knocks.length = 0; return; }
     g.steps.update(dt, f); for (let i = 0; i < f.events.length; i++) { const e = f.events[i]!; if (this.lx === this.lx) { g.town.event(e.kind, e.x, e.z, s, e.extra ?? 0, e.voice); g.birds.event(e.kind, e.x, e.z, s, e.extra ?? 0); } }
-    if (f.drive?.knocks.length) g.wheel.knock(f.drive);
+    if (f.drive?.knocks.length) g.wheel.knock(f.drive, this.head);
     if (f.metro && this.lx === this.lx) for (const e of f.metro.events) g.under.event(e.kind, e.x, e.y, e.z, e.mine, s);
     if ((this.due += dt) < STEP) return;
     s.set(f, Math.min(this.due, 0.25)); d.dt = s.dt; this.due = 0; const e = f.env; this.head.air.set(e.temperature, Math.min(95, 55 + 35 * e.wet + 20 * e.fog));

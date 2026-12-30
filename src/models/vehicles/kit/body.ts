@@ -26,6 +26,8 @@ export class Body {
   /** Domain range covered: the whole outline unless an end is cut by a plane. */ readonly uA: number; readonly uB: number;
   /** Height of the lower body edge around the outline. */
   readonly low: (u: number) => number;
+  /** Columns of the mesh of the side being built: lines along the body keep in step with them. */
+  cols: number[] = [];
   /** Panels laid on the finished skin of the side being built. */
   readonly late: ((g: Geo) => void)[] = [];
 
@@ -104,6 +106,21 @@ function along(seam: number[], a: number, b: number, pitch: number): number[] {
   }
   return out;
 }
+/** Heights of the mesh rows low on the doors of a body that has a character line there: along it, and along the edge of the sill. */
+function ledges(b: Body, near: boolean, spare: boolean): ((z: number) => number)[] {
+  const { d, cs } = b, w = d.swage!, up = (o: number) => (z: number) => cs.swageY!(z) + o;
+  return near ? [...(d.rocker ? [() => d.rocker![0] - 0.006, () => d.rocker![0] + 0.012] : [() => d.sill + 0.06]), up(-0.005), up(w.lip * 0.5), up(w.lip * 1.05), ...(spare ? [up(mix(w.lip, w.over, 0.6))] : [up(mix(w.lip, w.over, 0.4)), up(mix(w.lip, w.over, 0.8))])] : spare ? [up(w.lip * 0.8)] : [up(w.lip * 0.4), up(w.lip * 1.3)];
+}
+/** Rows running round the nose or the tail from the flank (z, side view) to the middle, along edges that are pressed into it: without rows of their own these would come out soft. */
+export function rounds(b: Body, p: Patch, rear: boolean, z: number, ys: readonly (number | ((t: number) => number))[]): void {
+  if (b.lod === 2) return; const s = b.s, end = rear ? s.uEnd : 0;
+  for (const h of ys) { const y = typeof h === 'number' ? () => h : h, u0 = s.uz(z, y(0)), us = b.cols.filter((u) => (u - u0) * (end - u) > 0 && Math.abs(u - u0) > 0.03).sort((a, c) => (a - c) * Math.sign(end - u0)); p.line([u0, ...us, end].map((u) => [u, y((u - u0) / (end - u0))] as V2)); }
+}
+/** Rows beside the edge where nose or tail turn into hood or boot lid, out to half width `x`: inboard of it on the upper sheet (`over`), below it on the other. A tight edge needs them, or its light wanders. */
+export function brim(b: Body, p: Patch, over: boolean, rear: boolean, x: number, off: readonly number[]): void {
+  if (b.lod === 2) return; const m = b.crest[b.crest.length >> 1]!.u, l = b.crest.filter((h) => h.p[0] <= x && h.u > m === rear); if (l.length < 2) return;
+  for (const o of off) p.line(l.map((h) => { if (!over) return [h.u, h.p[1] - o]; const k = Math.hypot(h.n[0], h.n[2]) || 1; return [Math.max(0, h.p[0] - (h.n[0] / k) * o), h.p[2] - (h.n[2] / k) * o]; }));
+}
 /** Seam vertices that guide rows follow. */
 const rim = (k: Look, b: Body): CrestPt[] => { const { z0, z1 } = k.rim!; return z0 === undefined ? b.crest : b.crest.filter((h) => h.p[2] >= z0 && h.p[2] <= z1!); };
 /** Default mesh rows between sill (0) and crease (1). */
@@ -180,6 +197,7 @@ export interface Look {
   over?(b: Body, p: Patch, side: Side): void;
   /** Row heights for the interior mesh, as fractions sill → crease. */ rows?: number[];
   /** Column pitch on the flanks, on the top and across nose and tail (near level). */ pitch?: number; pitchTop?: number; ends?: number;
+  /** Fewer rows low on the doors: for cars whose doors open, which cost enough already (not at the finest level). */ spare?: boolean;
   /** Row spacing above the crease outside the glasshouse. */ upper?: number; /** The same at mid range; large where the flank is flat. */ upperMid?: number;
   /** Skip the belly (when another shell provides it), or the crease lines on slab-sided bodies. */ noFloor?: boolean; plain?: boolean;
   /** Open ends cut square at these z, for coupled sections. */ cut?: { F?: number; R?: number };
@@ -191,7 +209,9 @@ export interface Look {
   posts?: { z: number[]; x: number[]; at: ('F' | 'R')[] };
 }
 
+/** The bodies that were built last, the newest first, and how they were stretched afterwards: for whoever has to know where their panels are (src/damage/parts.ts). */ export const built: { look: Look; bent?: (p: V3) => V3 }[] = [];
 export function buildBody(k: Look, lod: number, g: Geo): Body {
+  built.unshift({ look: k }); built.length = Math.min(built.length, 2);
   const b = new Body(shellOf(k.def), lod, k.low, k.span, k.paint.body, k.paint.trunk, k.cut);
   for (const side of [1, -1] as const) {
     const h = new Geo();
@@ -216,7 +236,7 @@ function lining(b: Body, g: Geo): void {
 export const MX = m4.scale(-1, 1, 1);
 /** Bend finished geometry through a smooth map; normals follow the local stretch along each axis. */
 export function warp(g: Geo, f: (p: V3) => V3): Geo {
-  const h = 1e-3;
+  const h = 1e-3; if (built[0]) built[0].bent = f;
   for (let i = 0; i < g.pos.length; i += 3) {
     const p: V3 = [g.pos[i]!, g.pos[i + 1]!, g.pos[i + 2]!], q = f(p), n: V3 = [0, 0, 0];
     for (let k = 0; k < 3; k++) { const e = [...p] as V3; e[k]! += h; n[k] = (g.nrm[i + k]! * h) / Math.max(1e-6, f(e)[k]! - q[k]!); g.pos[i + k] = q[k]!; }
@@ -287,17 +307,19 @@ function belt(k: Look, b: Body, g: Geo, side: Side): void {
   const p = new Patch((u, y) => s.belt(u, y), edge); if (k.paint.body === VM.paint) p.seam = VM.seam;
   const w = k.window, zw0 = w ? d.screen.a[0] : 1e9, zw1 = w ? w.rear[0]![0] : -1e9;
   // free points: columns denser round the corners, rows following the body lines
+  const cols: number[] = [], zl = axles(k), low = d.swage && !far && !k.plain ? ledges(b, near, !!k.spare && !FINE.on) : [], s0 = (zl[0]?.z ?? d.zF) + d.archR + (near ? 0.04 : 0.06), s1 = (zl[zl.length - 1]?.z ?? d.zR) - d.archR - (near ? 0.04 : 0.06);
   if (!far) {
-    const cols: number[] = [], add = (a: number, z: number, n: number) => { for (let i = 0; i < n; i++) cols.push(mix(a, z, (i + 0.5) / n)); }, m = near ? (FINE.on ? 11 : 7) : 3;
+    const add = (a: number, z: number, n: number) => { for (let i = 0; i < n; i++) cols.push(mix(a, z, (i + 0.5) / n)); }, m = near ? (FINE.on ? 11 : 7) : 3;
     const flat = Math.max(1, Math.round(s.u1 / (near ? finer(k.ends ?? 0.12) : 0.26)));
     const c0 = Math.max(b.uA, s.u2), c1 = Math.min(b.uB, s.u3);
     if (!b.uA) { add(0, s.u1, flat); add(s.u1, s.u2, m); }
-    cols.push(...along(cr.map((h) => h.u), c0, c1, near ? finer(k.pitch ?? 0.2) : Math.max(0.4, k.pitch ?? 0)));
+    cols.push(...along(cr.map((h) => h.u), c0, c1, near ? finer(k.pitch ?? 0.2) : Math.max(k.spare ? 0.5 : 0.4, k.pitch ?? 0)));
     if (b.uB === s.uEnd) { add(s.u3, s.u4, m); add(s.u4, s.uEnd, flat); }
-    const fill: V2[] = [];
+    b.cols = cols; const fill: V2[] = [];
     for (const u of cols) {
       const r = s.ray(u), z = r.o[1] + r.d[1] * 0.5, y0 = b.low(u), yt = b.crestU(u), yc = Math.min(b.cs.creaseY(z), yt - 0.03), yb = b.cs.beltY(z);
-      for (const f of rows) fill.push([u, mix(y0, yc, f)]);
+      // (along a character line the rows are lines of their own, further down)
+      const from = low.length && z > s0 && z < s1 ? low[low.length - 1]!(z) : 0, to = yc - 0.3 * (d.undercut?.[1] ?? 0.1); if (from) for (const f of near ? [0.5] : []) fill.push([u, mix(from, to, f)]); else for (const f of rows) fill.push([u, mix(y0, yc, f)]);
       if (z > zw0 && z < zw1) { for (let y = yb + 0.05; y < yt - 0.03; y += near ? 0.12 : 0.3) fill.push([u, y]); if (!near) fill.push([u, yb - 0.03]); }
       else if (near) for (let y = yc + 0.05; y < yt - 0.02; y += k.upper ?? 0.055) fill.push([u, y]);
       else if (yt - yc > 0.08) for (let y = yt - 0.05; y > yc; y -= k.upperMid ?? 0.4) fill.push([u, y]);
@@ -316,21 +338,23 @@ function belt(k: Look, b: Body, g: Geo, side: Side): void {
       for (const x of q.x) col((y) => s.ux(w - x, y, R));
     }
   }
+  /** Rows along the lower character line, in step with the columns of the free points: clean strips, or the hollow of the doors would come out blotchy. */
+  const ledge = (): void => { const zs = [s0, ...cols.map((u) => u - s.u2 + s.d.fan.zf).filter((z) => z > s0 + 0.05 && z < s1 - 0.05), s1]; for (const o of low) p.line(zs.map((z) => [uz(z), o(z)] as V2)); };
   const zA = axles(k)[0]?.z ?? d.zF, zB = axles(k)[axles(k).length - 1]?.z ?? d.zR;
   if (near && !k.plain) {
     // crease and window-sill rows are forced edges: they keep the highlight crisp
     const ck = d.creaseSoft ?? 0.014, z0 = Math.max(s.d.fan.zf - 0.1, zA - d.archR - 0.28), z1 = Math.min(s.d.fan.zr + 0.1, zB + d.archR + 0.35), nc = Math.round((z1 - z0) / finer(0.18));
-    for (const o of [-1.4 * ck, 1.4 * ck]) p.line(Array.from({ length: nc + 1 }, (_, i) => { const z = mix(z0, z1, i / nc); return [s.uz(z, 0.7), b.cs.creaseY(z) + o] as V2; }));
+    if (d.undercut) { const zs = [z0, ...cols.map((u) => u - s.u2 + s.d.fan.zf).filter((z) => z > z0 + 0.05 && z < z1 - 0.05 && z > s.d.fan.zf && z < s.d.fan.zr), z1]; for (const o of [...(k.spare && !FINE.on ? [] : [-0.3 * d.undercut[1]]), -1.4 * ck, 1.4 * ck]) p.line(zs.map((z) => [s.uz(z, 0.7), b.cs.creaseY(z) + o] as V2)); } else for (const o of [-1.4 * ck, 1.4 * ck]) p.line(Array.from({ length: nc + 1 }, (_, i) => { const z = mix(z0, z1, i / nc); return [s.uz(z, 0.7), b.cs.creaseY(z) + o] as V2; }));
     // the flank curves under just above the sill: even rows between the wheels keep the reflection in that bend straight
-    const s0 = zA + d.archR + 0.04, s1 = zB - d.archR - 0.04, ns = Math.round((s1 - s0) / finer(0.15));
-    if (ns > 2) for (const o of [0.06, 0.115, 0.165]) p.line(Array.from({ length: ns + 1 }, (_, i) => [uz(mix(s0, s1, i / ns)), d.sill + o] as V2));
+    const ns = Math.round((s1 - s0) / finer(0.15));
+    if (low.length) ledge(); else if (ns > 2) for (const o of [0.06, 0.115, 0.165]) p.line(Array.from({ length: ns + 1 }, (_, i) => [uz(mix(s0, s1, i / ns)), d.sill + o] as V2));
     if (w) {
       const w0 = daylight(k, b)[0]![0] - 0.06, w1 = Math.min(zw1 + 0.12, s.d.fan.zr), nw = Math.max(2, Math.round((w1 - w0) / finer(0.17)));
       p.line(Array.from({ length: nw + 1 }, (_, i) => { const z = mix(w0, w1, i / nw); return [uz(z), b.cs.beltY(z) - 0.035] as V2; }));
     }
     for (const l of k.doors ?? []) shut(p, b.side(keyed(b, l, k.rows)));
     if (w && k.frameSeam) { const l = daylight(k, b), i = l.findIndex((q) => q[0] === w.rear[w.rear.length - 1]![0]); shut(p, b.side(l.slice(i).map(([z, y]) => [z, y + k.frameSeam!] as V2)), 0.0045); }
-  } else if (lod === 1 && !k.plain) p.line(Array.from({ length: 9 }, (_, i) => { const z = mix(Math.max(s.d.fan.zf, zA - d.archR), Math.min(s.d.fan.zr, zB + d.archR), i / 8); return [uz(z), b.cs.creaseY(z)] as V2; }));
+  } else if (lod === 1 && !k.plain) { if (low.length) ledge(); p.line(Array.from({ length: 9 }, (_, i) => { const z = mix(Math.max(s.d.fan.zf, zA - d.archR), Math.min(s.d.fan.zr, zB + d.archR), i / 8); return [uz(z), b.cs.creaseY(z)] as V2; })); }
   if (k.hood && !far) seam(k, b, p, k.hood.face, false, k.paint.hood);
   if (k.trunk) seam(k, b, p, k.trunk.face, true, k.paint.trunk);
   if (w) glasshouse(k, b, p, side);
@@ -401,7 +425,7 @@ function over(k: Look, b: Body, g: Geo, side: Side): void {
   const mid: CrestPt[] = Array.from({ length: 90 }, (_, i) => { const z = mix(zb, za, i / 89); return { ...s.over(0, z), u: z }; });
   const across = (z: number, from: number, to: number) => { const n = [6, 4, 2][lod]!; for (let i = 0; i <= n; i++) { const t = i / n, x = mix(from, to, from > to ? t * t : 1 - (1 - t) * (1 - t)); if (Math.abs(x - from) > 1e-6 || !from) if (Math.abs(x - to) > 1e-6 || !to) edge.push({ q: [x, z], hit: s.over(x, z) }); } };
   if (b.cut.R !== undefined) across(b.cut.R, cr[cr.length - 1]!.p[0], 0);
-  simplify(mid, [finer(0.0018), 0.006, d.len > 5.5 ? 0.03 : 0.024][lod]!, [finer(k.span ?? 0.26), k.span ?? 0.55, 6][lod]!).slice(1, -1).forEach((h) => edge.push({ q: [0, h.p[2]], hit: h }));
+  simplify(mid, [finer(0.0018), 0.006, d.len > 5.5 ? 0.03 : 0.024][lod]!, [finer(k.span ?? 0.26), k.span ?? 0.55, 6][lod]!).slice(1, -1).forEach((h) => edge.push({ q: [0, h.p[2]] })); // (no `hit`: what crosses the centreline then lies on the sheet itself and not on the chord between two of these, which left a notch in the middle of every steep rear window)
   if (b.cut.F !== undefined) across(b.cut.F, 0, cr[0]!.p[0]);
   const p = new Patch((x, z) => s.over(x, z), edge), fill: V2[] = [], pitch = near ? finer(k.pitchTop ?? 0.18) : Math.max(0.4, k.span ?? 0); if (k.paint.body === VM.paint) p.seam = VM.seam;
   const cols = lod < 2 ? along(cr.map((h) => h.p[2]), za + 0.05, zb - 0.05, pitch) : [];
@@ -450,7 +474,7 @@ function over(k: Look, b: Body, g: Geo, side: Side): void {
   // the roof panel in clean strips along the car: left to themselves the triangles reach from its edge far across, and the crown shows them in every reflection
   if (near && !k.rim) for (const q of [0.54, 0.8]) p.line(cols.filter((z) => z > f + 0.04 && z < (r ?? zb - 0.12) - 0.04).map((z) => [b.crestX(z) * q, z] as V2));
   if (k.ditch && near) {
-    const z1 = r !== undefined ? r - 0.02 : zb - 0.03, n = 9;
+    let z1 = r !== undefined ? r - 0.02 : zb - 0.03; const n = 9; while (r === undefined && z1 > 0.5 && b.crestX(z1 - 0.04) - b.crestX(z1) > 0.011) z1 -= 0.02; // (where the edge of the roof turns inwards, the joint ends)
     p.region({ poly: ribbon(Array.from({ length: n + 1 }, (_, i) => { const z = mix(f + 0.02, z1, i / n); return [b.crestX(z) - (sc?.pillar ?? 0.06) * 0.86, z] as V2; }), 0.012), mat: VM.trim });
   }
   k.over?.(b, p, side);

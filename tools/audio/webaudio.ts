@@ -190,10 +190,26 @@ class Compressor extends Node {
   }
 }
 
+interface Works { process(i: Float32Array[][], o: Float32Array[][], p: Record<string, Float32Array>): boolean }
+type Made = { new (o: { processorOptions: unknown }): Works; parameterDescriptors?: { name: string; defaultValue?: number }[] };
+/** By sample rate, because their code knows it as a constant. */ const PROCESSORS = new Map<string, Made>();
+/** A processor of our own, run right here with the same code that a browser runs in its audio thread. */
+class Worklet extends Node {
+  readonly parameters = new Map<string, Param>(); readonly port = {}; onprocessorerror: (() => void) | null = null; private readonly run: Works; private readonly v: Record<string, Float32Array> = {}; private live = true; /** Seconds it took to work, all of them together. */ static spent = 0;
+  constructor(c: Context, name: string, o: { outputChannelCount?: number[]; processorOptions?: unknown; parameterData?: Record<string, number> } = {}) {
+    super(c, 0, 1); const K = PROCESSORS.get(`${c.sampleRate} ${name}`); if (!K) throw new Error(`no processor called ${name}`); for (const d of K.parameterDescriptors ?? []) { const p = new Param(c, o.parameterData?.[d.name] ?? d.defaultValue ?? 0); p.automationRate = 'k-rate'; this.parameters.set(d.name, p); this.v[d.name] = new Float32Array(1); } this.wide = o.outputChannelCount?.[0] ?? 1; this.run = new K({ processorOptions: structuredClone(o.processorOptions) });
+  }
+  private readonly wide: number;
+  protected work(): void { if (!this.live) { this.hush(); return; } for (const [k, p] of this.parameters) this.v[k]![0] = p.block(); const o = this.shape(this.wide), t = performance.now(); for (const c of o) c.fill(0); this.live = this.run.process([], [o], this.v); Worklet.spent += (performance.now() - t) / 1000; }
+}
+/** How long processors have worked since the last time somebody asked, seconds. */
+export function spent(): number { const s = Worklet.spent; Worklet.spent = 0; return s; }
+
 let decoding = 0;
 /** Stands in for OfflineAudioContext. `render` runs it. */
 export class Context {
   block = 0; readonly destination: Node; readonly playing = new Set<Source>(); readonly ended: Source[] = []; state = 'running'; /** Everything that compresses. */ readonly squash: Compressor[] = [];
+  readonly audioWorklet = { addModule: async (url: string): Promise<void> => { const text = await (await fetch(url)).text(); new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', text)(this.sampleRate, (name: string, k: Made) => PROCESSORS.set(`${this.sampleRate} ${name}`, k), class { readonly port = {}; }); } };
   constructor(_channels: number, _length: number, readonly sampleRate: number) { this.destination = new Destination(this); }
   get currentTime(): number { return (this.block * BLOCK) / this.sampleRate; }
   createGain(): Gain { return new Gain(this); } createStereoPanner(): Panner { return new Panner(this); } createBiquadFilter(): Biquad { return new Biquad(this); } createDelay(max?: number): Delay { return new Delay(this, max); }
@@ -221,4 +237,4 @@ export class Context {
   }
 }
 /** Puts these classes where src/audio looks for them. */
-export function install(): void { Object.assign(globalThis, { AudioBuffer: Buffer, OfflineAudioContext: Context, AudioContext: class { /* never made here */ } }); }
+export function install(): void { Object.assign(globalThis, { AudioBuffer: Buffer, OfflineAudioContext: Context, AudioWorkletNode: Worklet, AudioContext: class { /* never made here */ } }); }

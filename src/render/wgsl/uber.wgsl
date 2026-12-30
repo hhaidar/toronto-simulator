@@ -434,6 +434,7 @@ fn fragmentMain(input: FragmentInput) -> FragmentOutput {
     s.metal = 1.0; s.cls = CLS_GLASS; let g = m.color; s.albedo = vec3f(0.055); s.emissive = g * frame.amb.rgb * 0.35;
     if ((I.bits & 16u) != 0u) { let seat = 0.55 + 0.45 * vnoise(vec2f(dot(w.xz, vec2f(I.yaw * 0.0 + 1.7, 1.7)) * 1.1, w.y * 2.6)); s.emissive += vec3f(1.0, 0.86, 0.66) * 0.34 * frame.sunDir.w * seat; }
   } else if ((m.flags & 4u) != 0u) { s.cls = CLS_COAT; s.metal = coatPaint(m.metal); s.rough = 0.035 + 0.25 * smoothstep(0.35, 0.8, m.rough); }
+  if ((m.flags & 0x18000u) != 0u && (I.bits & 0x40000000u) != 0u) { s = finished(s, m, I); }
   var lit = 1.0; if ((m.flags & 0x4000u) != 0u) { let l = behindLens(uv, dx, dy, wx, wy, n, -toCam / dist); s.albedo = mix(s.albedo * l.shade, vec3f(l.grey.x), l.grey.y); lit = l.glow; }
   gGrain = abs(dx) + abs(dy); if ((I.bits & 0x40000000u) != 0u) { s.n = n; s = roadWorn(s, m, I, w, uv, toCam, fp); n = s.n;
     if (m.misc < -1.5) { let q = vec2f(abs(fract(uv.x) - 0.5) - 0.23, 1.0 - fract(uv.y)); lit = lum(s.albedo) * (0.12 + 1.6 * exp(-dot(q * vec2f(3.2, 1.7), q * vec2f(3.2, 1.7)))); } } // the rear plate under its two small lamps

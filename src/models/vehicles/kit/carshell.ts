@@ -12,6 +12,9 @@ export interface CarDef {
   /** Crispness of the crease (m, small = sharp) and lean of the panel above it. */ creaseSoft?: number; lean?: number;
   /** Bottom of the sill and how far it tucks under. */ sill: number; tuck?: number;
   /** Barrel of the doors below the crease, and depth of the lower-door hollow. */ barrel?: number; hollow?: number;
+  /** Hollow right under the crease [depth, how far down it runs out]: a dark line below the light one, which is what makes a pressed edge look pressed. */ undercut?: V2;
+  /** Lower character line of the doors (z → height): above it the panel sinks in by `deep`, fading out `over` higher up; at the line it comes out again within `lip`, a ledge that catches the sky. Takes the place of `hollow`. */ swage?: { line: V2[]; deep: number; over: number; lip: number };
+  /** Sill standing out from under the doors [height of its upper edge, how far]. */ rocker?: V2;
   /** z → step inwards from door to glass, and its softness. */ ledge: V2[]; ledgeSoft: V2[];
   /** Side glass: lean at the belt and additional curvature. */ glass: V2;
   /** Wheel-arch flare amplitude and reach. */ flare: V2;
@@ -21,20 +24,22 @@ export interface CarDef {
   /** Backlight for notchbacks: a line of its own, top → bottom, that the roof is blended into; or simply the end of the roof line, which then runs down to the deck and takes on the bow of the glass from z0 to z1. */
   back?: { bow: number } & ({ a: V2; b: V2; sag: number; soft?: number } | { over: V2 });
   /** y → z of nose / tail on the centreline. */ nose: V2[]; tail: V2[];
+  /** Smoothing of these two (m): small numbers keep the steps of a bumper crisp. */ crisp?: V2;
   /** Plan bow x², x⁴. */ noseBow: V2; tailBow: V2;
   /** Plan corner extents [inboard, lengthwise]. */ cornerF: V2; cornerR: V2;
-  /** z → edge extents [inboard, down]. */ edgeIn: V2[]; edgeDown: V2[];
+  /** z → edge extents [inboard, down], and how much these two are smoothed. */ edgeIn: V2[]; edgeDown: V2[]; edgeSoft?: number;
   fan: ShellDef['fan'];
   /** Rounding at cowl, header. */ cowl?: number; header?: number;
-  /** Optional extra relief. */ relief?: { side?(z: number, y: number): number; top?(x: number, z: number): number; front?(x: number, y: number): number; rear?(x: number, y: number): number };
+  /** Optional extra relief. */ relief?: { side?(z: number, y: number): number; top?(x: number, z: number): number; /** On the roof, where `top` is for hood and deck. */ roof?(x: number, z: number): number; front?(x: number, y: number): number; rear?(x: number, y: number): number };
 }
 
-export interface CarShell { shell: Shell; def: CarDef; creaseY(z: number): number; beltY(z: number): number; screenY(x: number, z: number): number; archY: number }
+export interface CarShell { shell: Shell; def: CarDef; creaseY(z: number): number; beltY(z: number): number; screenY(x: number, z: number): number; archY: number; /** Height of the lower character line. */ swageY?(z: number): number }
 
 export function carShell(c: CarDef): CarShell {
   const half = new Curve(c.half, 0.16), crease = new Curve(c.crease, 0.2), belt = new Curve(c.belt, 0.2);
   const ledge = new Curve(c.ledge, 0.12), ledgeS = new Curve(c.ledgeSoft, 0.12), lower = new Curve(c.lower, 0.07), crown = new Curve(c.crown, 0.15);
-  const roof = new Curve(c.roof, 0.12), nose = new Curve(c.nose, 0.02), tail = new Curve(c.tail, 0.016), eIn = new Curve(c.edgeIn, 0.14), eDn = new Curve(c.edgeDown, 0.14);
+  const roof = new Curve(c.roof, 0.12), nose = new Curve(c.nose, c.crisp?.[0] ?? 0.02), tail = new Curve(c.tail, c.crisp?.[1] ?? 0.016), eIn = new Curve(c.edgeIn, c.edgeSoft ?? 0.14), eDn = new Curve(c.edgeDown, c.edgeSoft ?? 0.14);
+  const swage = c.swage && new Curve(c.swage.line, 0.12);
   const ck = c.creaseSoft ?? 0.014, lean = c.lean ?? 0.34, barrel = c.barrel ?? 0.1, hollow = c.hollow ?? 0.012, tuck = c.tuck ?? 0.05;
   const archY = c.tyreR + (c.archUp ?? 0.012), rel = c.relief ?? {};
   const wall = c.back && 'a' in c.back ? c.back : undefined, over = c.back && 'over' in c.back ? c.back.over : undefined;
@@ -61,12 +66,17 @@ export function carShell(c: CarDef): CarShell {
     const W = half.at(z), yc = crease.at(z), yb = belt.at(z);
     const below = soft(yc - y, 0.05);
     let d = barrel * below * below;
+    if (c.undercut && y < yc + 0.15) { const b = soft(yc - y, ck); d += c.undercut[0] * (1 - Math.exp(-b / 0.02)) * (1 - ramp(0.2 * c.undercut[1], c.undercut[1], b)); }
     if (y < c.sill + 0.2) d += tuck * ramp(c.sill + 0.17, c.sill - 0.05, y);
     // hollow above the sill, only between the wheels
-    if (hollow && y < yc) {
+    if (swage) {
+      const w = c.swage!, h = y - swage.at(z);
+      if (h > -0.01 && h < w.over) d += w.deep * ramp(-0.004, w.lip, h) * (1 - ramp(w.lip, w.over, h)) * ramp(c.zF + c.archR + 0.01, c.zF + c.archR + 0.4, z) * ramp(c.zR - c.archR + 0.02, c.zR - c.archR - 0.3, z);
+    } else if (hollow && y < yc) {
       const m = ramp(c.zF + c.archR - 0.05, c.zF + c.archR + 0.5, z) * ramp(c.zR - c.archR + 0.05, c.zR - c.archR - 0.5, z);
       d += hollow * m * hump((y - c.sill - 0.24) / 0.2);
     }
+    if (c.rocker && y < c.rocker[0] + 0.02) d -= c.rocker[1] * ramp(c.rocker[0] + 0.012, c.rocker[0] - 0.004, y) * ramp(c.zF + c.archR - 0.02, c.zF + c.archR + 0.08, z) * ramp(c.zR - c.archR + 0.02, c.zR - c.archR - 0.08, z);
     d += lean * soft(y - yc, ck);
     if (y > yb - 0.2) {
       const L = ledge.at(z), k = ledgeS.at(z);
@@ -85,6 +95,7 @@ export function carShell(c: CarDef): CarShell {
     const r = over ? ramp(over[0], over[1], z) : 0; // how much of a rear window this is
     let cab = smin(screenY(x, z), roof.at(z + (r && r * c.back!.bow * x * x)) - c.roofCrown * (1 - r) * x * x, kHead);
     if (bk) cab = smin(cab, bk(z + c.back!.bow * x * x), kBack);
+    if (rel.roof) cab += rel.roof(x, z);
     return smax(low, cab, kCowl);
   };
   const bow = (b: V2, x: number) => x * x * (b[0] + b[1] * x * x);
@@ -95,7 +106,7 @@ export function carShell(c: CarDef): CarShell {
     rear: (x, y) => tail.at(y) - bow(c.tailBow, x) + (rel.rear ? rel.rear(x, y) : 0),
     cornerF: () => c.cornerF, cornerR: () => c.cornerR,
     edge: (z) => (z === ez ? ev : ((ez = z), (ev = [eIn.at(z), eDn.at(z)]))),
-    fan: c.fan,
+    fan: c.fan, ...(c.crisp ? { lip: true } : {}),
   });
-  return { shell, def: c, creaseY: (z) => crease.at(z), beltY: (z) => belt.at(z), screenY, archY };
+  return { shell, def: c, creaseY: (z) => crease.at(z), beltY: (z) => belt.at(z), screenY, archY, ...(swage ? { swageY: (z: number) => swage.at(z) } : {}) };
 }

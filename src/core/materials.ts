@@ -58,6 +58,7 @@ export interface MatDef {
    */
   atlas?: 'signs' | 'leaves' | 'spray';
   /** Never collects snow (hot, vertical, interior). */ noSnow?: boolean;
+  /** Parts that buyers choose: every vehicle has its own finish on them, `finished` in wear.wgsl. */ choice?: 'rim' | 'bright';
 }
 
 export interface Mat extends MatDef { id: number; name: string }

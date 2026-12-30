@@ -12,6 +12,7 @@ import type { Venue } from './venues.ts';
 
 export type SirenKind = 'police' | 'ambulance' | 'fire';
 export interface AudioVehicle {
+  /** Which vehicle it is, VT in sim/types.ts; without it, an ordinary one of its kind. */ type?: number;
   x: number; z: number; speed: number; kind: 'car' | 'bus' | 'streetcar' | 'train';
   /** Optional: stable while the vehicle exists. Without it a vehicle is recognised by its path. */ id?: number;
   /** Optional: height of the source, for trains on the viaduct. */ y?: number;

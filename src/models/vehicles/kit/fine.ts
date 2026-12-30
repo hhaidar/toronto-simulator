@@ -26,13 +26,13 @@ export function lensOf(b: Body, at: (t: number, f: number) => V2, base: number, 
   const far = (a: V2, c: V2): number => v3.len(v3.sub(on(a[0], a[1], 0).p, on(c[0], c[1], 0).p));
   /** Metres along the lamp at height f. */ const long = (t0: number, t1: number, f: number): number => { let l = 0; for (let i = 0; i < 8; i++) l += far([mix(t0, t1, i / 8), f], [mix(t0, t1, (i + 1) / 8), f]); return l; };
   const sheet = (g: Geo, t: V2, f0: V2, f1: V2, up: number, uv: (a: number, b: number) => V2): void => {
-    const n = Math.max(1, Math.ceil(long(t[0], t[1], (f0[0] + f1[1]) / 2) / 0.022)), m = Math.max(1, Math.ceil(far([t[1], f1[0]], [t[1], f1[1]]) / 0.05)), id: number[][] = [];
+    const n = Math.max(1, Math.ceil(long(t[0], t[1], (f0[0] + f1[1]) / 2) / 0.022)), m = Math.max(1, Math.ceil(far([t[1], f1[0]], [t[1], f1[1]]) / 0.024)), id: number[][] = [];
     for (let i = 0; i <= n; i++) { const row: number[] = []; for (let j = 0; j <= m; j++) { const a = i / n, c = j / m, h = on(mix(t[0], t[1], a), mix(mix(f0[0], f1[0], a), mix(f0[1], f1[1], a), c), up); row.push(g.v(h.p, h.n, ...uv(a, c))); } id.push(row); }
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) face(g, id[i]![j]!, id[i + 1]![j]!, id[i + 1]![j + 1]!, id[i]![j + 1]!);
   };
   return (g) => {
     const L = long(0, 1, 0.5), e = Math.min(0.02, 0.0035 / L), H = Math.max(0.02, far([0.5, 0], [0.5, 1])), v = 0.0035 / H; g.use(base === VM.red2 ? FM.red : FM.clear);
-    sheet(g, [e, 1 - e], [v, 1 - v], [v, 1 - v], -0.0004, (a, c) => [a * L, RIBS + c * H]);
+    sheet(g, [e, 1 - e], [v, 1 - v], [v, 1 - v], -0.0012, /* deep enough that no light on it is cut where the skin bends inwards */ (a, c) => [a * L, RIBS + c * H]);
     /** How many bars of tail light there are: with some, the larger fields next to them are for the brakes only. */ const slim = (q: Quad): boolean => { const f1 = q.f1 ?? q.f, w = long(q.t[0], q.t[1], (q.f[0] + q.f[1]) / 2), h = far([q.t[1], f1[0]], [q.t[1], f1[1]]); return Math.min(w, h) < 0.034 && Math.max(w, h) > 2.2 * Math.min(w, h); }, bars = glow.some((q) => q.mat === VM.tail && slim(q));
     for (const q of glow) {
       const f1 = q.f1 ?? q.f, w = long(q.t[0], q.t[1], (q.f[0] + f1[1]) / 2), h = far([mix(q.t[0], q.t[1], 0.5), (q.f[0] + f1[0]) / 2], [mix(q.t[0], q.t[1], 0.5), (q.f[1] + f1[1]) / 2]), thin = slim(q), n = Math.max(1, Math.round(w / CUP)), m = Math.max(1, Math.round(h / CUP));

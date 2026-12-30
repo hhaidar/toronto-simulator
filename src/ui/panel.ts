@@ -81,6 +81,7 @@ export class Panel {
   private readonly time: TimeBar; private readonly tabs: HTMLButtonElement[]; private readonly pages: HTMLElement[]; private readonly scroll: HTMLElement; private back: Element | null = null;
   private readonly rates: HTMLButtonElement[]; private readonly weather = new Map<WeatherKind, HTMLButtonElement>(); private readonly auto: HTMLButtonElement; private readonly seasons: HTMLButtonElement[]; private readonly evenings: HTMLButtonElement[]; private readonly modes: HTMLButtonElement[]; private readonly quality: HTMLButtonElement[]; private readonly rays: HTMLButtonElement[];
   private readonly mini: HTMLButtonElement; private readonly count: HTMLButtonElement; private readonly whole: HTMLButtonElement; private readonly sound: HTMLButtonElement; private readonly volume: HTMLInputElement;
+  /** Whether vehicles break. */ private readonly damage: HTMLButtonElement;
   /** How many people and vehicles are out. */ private readonly many: HTMLButtonElement; private readonly crowd: HTMLInputElement[]; private readonly much = MANY.map(() => new Txt(''));
   private readonly sky = new Txt(''); private readonly fps = new Txt('–'); private readonly loud = new Txt(''); private readonly level = new Txt(''); private due = 0; private stale = true; private vol = -1;
 
@@ -104,10 +105,12 @@ export class Panel {
     this.volume = el('input', '', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': 'Volume' }); this.volume.addEventListener('input', () => { api.setVolume(this.volume.valueAsNumber / 100); if (api.state.muted) api.toggleMute(); });
     this.many = toggle('Automatic', (on) => api.setCrowdAuto(on), 'As many as run smoothly on this device'); const most = Math.round(api.state.crowd.most * 100);
     this.crowd = MANY.map(([k, t]) => { const c = el('input', '', { type: 'range', min: 0, max: most, step: 10, 'aria-label': t }); c.addEventListener('input', () => api.setCrowd(k, c.valueAsNumber / 100)); return c; });
+    this.damage = toggle('Car damage', (on) => api.setDamage(on), 'Cars dent and lose parts in a crash. Off makes them whole again');
     this.motion = motionControls(api.state.touch.gyro);
     const settings = el('div', 'th-page', null, this.motion.root,
       group('Graphics', el('div', 'th-rate', null, el('p', '', null, el('b', '', null, this.fps.node), ' FPS'), this.count), field('Quality', seg('Quality', this.quality), this.level.node), ...this.rays),
       group('People and vehicles', this.many, ...MANY.map(([, t], i) => el('label', 'th-volume th-many', null, el('span', '', null, t), this.crowd[i]!, el('output', '', null, this.much[i]!.node)))),
+      group('Driving', this.damage),
       group('Sound', this.sound, el('label', 'th-volume', null, el('span', '', null, 'Volume'), this.volume, el('output', '', null, this.loud.node))), group('Display', this.mini, this.whole));
     const pad = padSwitches(api); pad.classList.add('th-group'); settings.append(pad); // only seen once there is a controller
 
@@ -145,7 +148,7 @@ export class Panel {
     EVENINGS.forEach(([k], i) => mark(this.evenings[i]!, 'aria-pressed', k === (s.env.mood ?? 'auto')));
     QUALITY.forEach(([q], i) => mark(this.quality[i]!, 'aria-pressed', q === s.quality)); this.level.set(s.quality === 'auto' ? `Auto: ${QUALITY.find(([q]) => q === s.level)?.[1] ?? ''}` : ''); RAYS.forEach(([r], i) => mark(this.rays[i]!, 'aria-checked', s.rt[r]));
     mark(this.sound, 'aria-checked', !s.muted); this.volume.parentElement!.classList.toggle('is-mute', s.muted); mark(this.whole, 'aria-checked', full.on);
-    mark(this.many, 'aria-checked', s.crowd.auto); MANY.forEach(([k], i) => { const q = Math.round(s.crowd[k] * 100), c = this.crowd[i]!; this.much[i]!.set(`${q}%`); if (c.valueAsNumber !== q) c.value = String(q); c.style.setProperty('--v', `${(q / Number(c.max)) * 100}%`); c.parentElement!.classList.toggle('is-mute', s.crowd.auto); });
+    mark(this.damage, 'aria-checked', s.damage); mark(this.many, 'aria-checked', s.crowd.auto); MANY.forEach(([k], i) => { const q = Math.round(s.crowd[k] * 100), c = this.crowd[i]!; this.much[i]!.set(`${q}%`); if (c.valueAsNumber !== q) c.value = String(q); c.style.setProperty('--v', `${(q / Number(c.max)) * 100}%`); c.parentElement!.classList.toggle('is-mute', s.crowd.auto); });
     const v = Math.round(s.volume * 100); if (v !== this.vol) { this.vol = v; this.loud.set(`${v}%`); if (this.volume.valueAsNumber !== v) this.volume.value = String(v); this.volume.style.setProperty('--v', `${v}%`); }
   }
 

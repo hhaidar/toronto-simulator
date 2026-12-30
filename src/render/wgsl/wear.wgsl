@@ -33,6 +33,20 @@ fn beadAt(p: vec2f, size: f32, key: u32, much: f32) -> vec3f {
   return select(vec3f(0.0), vec3f(d * 0.75, 1.0), l < 1.0 && uf(pcg(h + 2u)) < much);
 }
 
+/** Wheels and window trim in the finish that somebody has bought: every fifth car has all of it in black, the others silver, grey or polished. */
+fn finished(s0: Surf, m: MatRec, I: Inst) -> Surf {
+  var s = s0; let key = u32(I.seed * 16777216.0); let r = hash1(key, 231u); let dark = lum(m.color) < 0.1;
+  if (r > 0.8) { return Surf(vec3f(0.011, 0.011, 0.012), 0.14, s.n, 0.0, s.emissive, CLS_STD, s.sun, s.ao); }
+  let q = hash1(key, 232u); if ((m.flags & 0x10000u) != 0u) { if (dark) { if (q > 0.62) { s.albedo = vec3f(0.62, 0.63, 0.65); s.metal = 1.0; s.rough = 0.16; } } else if (q > 0.7) { s.albedo = vec3f(0.4, 0.41, 0.42); s.rough = 0.34; } return s; }
+  if (q > 0.6) { s.cls = CLS_STD; }
+  if (dark) { if (q > 0.66) { s.albedo = vec3f(0.33, 0.34, 0.35); s.metal = 0.88; s.rough = 0.3; } else if (q > 0.6) { s.metal = 0.8; s.rough = 0.33; } } else if (q > 0.82) { s.albedo = vec3f(0.56, 0.57, 0.59); s.metal = 1.0; s.rough = 0.17; } else if (q > 0.6) { s.albedo = vec3f(0.052, 0.053, 0.057); s.metal = 0.8; s.rough = 0.33; }
+  return s;
+}
+/** How much of a spot on the roof belongs to a pane of glass: 1 in the middle, 0 on the metal. p = x and z on the body. */
+fn roofPane(p: vec2f, row: u32, key: u32, fp: f32) -> f32 {
+  let R = ROOF[row]; if (hash1(key, 233u) >= R.w) { return 0.0; } let half_ = vec2f(R.z, (R.y - R.x) * 0.5); let q = abs(vec2f(p.x, p.y - (R.x + R.y) * 0.5)) - half_ + 0.07; let d = length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - 0.07; return smoothstep(fp + 0.001, -fp - 0.001, d);
+}
+
 /** A surface of a vehicle as it looks after some weeks in town. Needs s.n in the world; changes it where drops sit. */
 fn roadWorn(s0: Surf, m: MatRec, I: Inst, w: vec3f, uv: vec2f, toCam: vec3f, fp: f32) -> Surf {
   var s = s0; if (((I.bits >> 29u) & 1u) != 0u || (m.flags & 32u) != 0u) { return s; } // a bike with somebody on it, or the inside of a car
@@ -50,10 +64,11 @@ fn roadWorn(s0: Surf, m: MatRec, I: Inst, w: vec3f, uv: vec2f, toCam: vec3f, fp:
   let af = sat(film) * 0.42 * (1.0 - 0.65 * wet); let am = mud * 0.8 * (1.0 - 0.4 * wet); let cover = 1.0 - (1.0 - af) * (1.0 - am);
   let dust = mix(vec3f(0.26, 0.247, 0.222), vec3f(0.43, 0.44, 0.45), cold); let grime = mix(vec3f(0.105, 0.098, 0.086), vec3f(0.3, 0.295, 0.285), cold * 0.85) * mix(1.0, 0.5, wet) * (0.85 + 0.3 * grain);
   if (blind) { s.albedo = blindAt(s.albedo, I, uv); } else if (m.misc < -1.5) { s.albedo = plateAt(key, uv, fp); }
+  var pane = 0.0; if (paint && !blind && row > 0u && top > 0.4 && h > 1.2) { pane = roofPane(q.xz, row, key, fp); s.albedo = mix(s.albedo, vec3f(0.007, 0.0075, 0.008), pane); }
   let base = s.albedo; s.albedo = mix(mix(base, dust, af), grime, am);
   if (!paint) { if (s.cls == CLS_STD) { s.metal *= 1.0 - cover; } s.rough = mix(s.rough, max(s.rough, 0.7), sat(cover * 1.3)); }
   else {
-    let k = select(0.0, select(flakesIn(unpackRgb(I.tint), key), 0.0, W.w == 1.0 && lum(base) > 0.5), (m.flags & 1u) != 0u);
+    let k = select(0.0, select(flakesIn(unpackRgb(I.tint), key), 0.0, W.w == 1.0 && lum(base) > 0.5), (m.flags & 1u) != 0u) * (1.0 - pane);
     s.cls = CLS_COAT; s.rough = 0.02 + 0.22 * am * am; s.metal = bodyPaint(k * (1.0 - cover), mix(1.0 - sat(1.15 * cover), 1.0 - 0.5 * cover, wet));
     if (k > 0.0 && fp < 0.006 && frame.keyCol.w > 0.5) { // single flakes catch the sun, for whoever stands close. The lighting multiplies this with sun and shadow
       let c = max(fp, 0.0009); let g = exp2(ceil(log2(c))); let a = abs(n); let p = select(select(q.xy, q.zy, a.x > a.z), q.xz, a.y > max(a.x, a.z)); let i = vec2i(floor(p / g)); let r = hashU3(bitcast<u32>(i.x), bitcast<u32>(i.y), key);

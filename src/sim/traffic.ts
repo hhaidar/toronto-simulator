@@ -18,6 +18,7 @@ import { CF, CONN, F, LANE, RULE, TURN, type Net } from './lanes.ts';
 import type { Ctx } from './ctx.ts';
 import type { Own, Owned } from './own.ts';
 import { SideStreets } from './side.ts';
+import { CAP } from './tops.ts';
 import { DIMS, LIGHT, VT } from './types.ts';
 import { Rand, clamp, clamp01, hypot, wrap } from './util.ts';
 
@@ -818,7 +819,7 @@ export class Traffic {
     if (this.crawls && this.tram[v]! < 0 && v !== this.urgent) lim = Math.min(lim, this.slowed(E, s));
     if (this.moor[v]) lim = Math.min(lim, Math.sqrt(4.3 * 4.3 + 2 * 1.3 * Math.max(0, this.berth[v]! - this.curve[v]! - 1 - this.odo[v]!)));
     const lock = Math.abs(this.steer[v]!); if (lock > 0.05) lim = Math.min(lim, Math.max(1.6, Math.sqrt((1.2 * ride.side * this.wb[v]!) / Math.tan(lock)))); // and no faster than the front wheels are turned
-    let v0 = Math.min(lim, n.limit[E]! * this.pace[v]!) * (1 - 0.32 * slick);
+    let v0 = Math.min(lim, n.limit[E]! * this.pace[v]!, CAP[this.type[v]!]!) * (1 - 0.32 * slick);
     if (this.type[v] === VT.Cyclist) v0 = Math.min(v0, 11.1 * this.pace[v]!);
     if (this.give[v]) v0 = Math.min(v0, this.give[v] === 2 ? 0.01 : 4); else if (v === this.urgent && this.dodge < -0.4) v0 = Math.min(v0, this.bias[v]! - this.dodge > 0.12 ? 3 : 6.5);
     this.leader(v);

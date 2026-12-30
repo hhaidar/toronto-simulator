@@ -92,6 +92,8 @@ Streetcar sections are articulated: each section's pivot (z = 0) is its middle, 
 
 The one vehicle that the visitor drives has a level finer than near: `buildFinest(id)` in `finest.ts` runs the same builders with `FINE.on` (`kit/fine.ts`), which take smaller steps (`finer()`) and add what only shows from close by; at most 40k triangles more than near. `src/app/finest.ts` has it built in a worker as soon as somebody stands beside a car, and `Objects.refine` / `Objects.best` draw it for that one instance, in the picture only (shadows and rays keep the ordinary levels). Nothing in it may move that does not move in the near level, and with `FINE.on` false every builder must give exactly what it gave before.
 
+Cars of one model differ without a triangle more: materials with `choice` (`rim`, `bright` in `kit/mats.ts`) get the finish that the number of the vehicle picks (`finished` in `wear.wgsl`: silver, grey, polished, one in five all in black), and `ROOFS` in `kit/wear.ts` says how many of a kind have a pane of glass in the roof, and where. A wheel takes part with `own: true`; whoever has a livery (taxi, patrol car, vans) does not.
+
 ### props – `src/models/props/index.ts`, `src/models/trees/index.ts`
 
 ```ts

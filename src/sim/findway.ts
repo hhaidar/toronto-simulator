@@ -3,9 +3,9 @@
  * stands beside a lane in the right direction. A search over place and heading (hybrid A*), a little of it in every step of the simulation.
  */
 import { outside } from '../shared/core.ts';
-import { WORLD } from '../shared/geo-ref.ts';
 import { swingIn } from './bays.ts';
 import { F, LANE, type Net } from './lanes.ts';
+import { between } from './own.ts';
 import { clamp, hypot, wrap } from './util.ts';
 
 /** Metres each way from where the car stands that the search knows. */ const HALF = 36;
@@ -13,7 +13,7 @@ import { clamp, hypot, wrap } from './util.ts';
 const NF = (2 * HALF) / FINE, NC = (2 * HALF) / COARSE, NS = (2 * HALF) / CELL, MOST = 60000, TRIES = 9000;
 /** Metres of one arc, and how far the wheels are turned in it. */ const STEP = 0.7, STEER = [0, 0.5, -0.5, 1, -1];
 
-export interface Shape { len: number; hw: number; /** axle to axle, front bumper to front axle */ wb: number; oh: number; /** tightest curve, 1/m */ bend: number }
+export interface Shape { len: number; hw: number; /** axle to axle, front bumper to front axle */ wb: number; oh: number; /** tightest curve, 1/m */ bend: number; /** Half its real width, where `hw` is less: that is for walls, other vehicles are kept clear of all of it; and how clear, m; and how deep it may scrape along one that it touches already. */ full: number; keep: number; scrape: number }
 export interface Box { x: number; z: number; yaw: number; hl: number; hw: number }
 /** Where the middle of the rear axle goes, every SPACE metres: place, heading, curvature (to the left), forwards or backwards. Ends beside lane `el` at arc length `s` of the front axle, `off` to the right of it. */
 export interface Way { n: number; x: Float64Array; z: Float64Array; yaw: Float64Array; bend: Float32Array; dir: Int8Array; el: number; s: number; off: number }
@@ -22,22 +22,27 @@ export const SPACE = STEP / 2;
 export class Finder {
   private readonly cells = new Uint8Array(NF * NF); private readonly far = new Float32Array(NC * NC); private readonly best = new Float32Array(NS * NS * TURNS); private readonly heads = new Int32Array(NC * NC); private readonly thin = new Uint8Array(NC * NC);
   private readonly X = new Float32Array(MOST); private readonly Z = new Float32Array(MOST); private readonly A = new Float32Array(MOST); private readonly G = new Float32Array(MOST); private readonly from = new Int32Array(MOST); private readonly how = new Int8Array(MOST);
-  private readonly heap = new Int32Array(MOST); private readonly key = new Float32Array(MOST); private x0 = 0; private z0 = 0; private r = 1; private discs: number[] = []; private boxes: readonly Box[] = [];
+  private readonly heap = new Int32Array(MOST); private readonly key = new Float32Array(MOST); private x0 = 0; private z0 = 0; private r = 1; private discs: number[] = []; private boxes: readonly Box[] = []; private c!: Shape; private mid = 0;
   /** Points of lanes: x, z, heading, lane, arc length, next in the same square. */ private readonly goals: number[] = [];
   /** It stands on the ground, where there are sidewalks beside the road. */ private flat = true;
   constructor(private readonly net: Net, /** Is something solid within r of that point? */ private readonly solid: (x: number, z: number, r: number) => boolean, private readonly road: (x: number, z: number) => boolean) {}
 
-  /** Can a disc stand there? Every square is looked at once. */
-  private open(x: number, z: number): boolean {
-    const i = Math.floor((x - this.x0) / FINE), j = Math.floor((z - this.z0) / FINE); if (i < 0 || j < 0 || i >= NF || j >= NF) return false; const k = j * NF + i, c = this.cells[k]!; if (c) return c === 1;
-    const cx = this.x0 + (i + 0.5) * FINE, cz = this.z0 + (j + 0.5) * FINE, r = this.r; let ok = outside(cx, cz) < -10 && !this.solid(cx, cz, r);
-    for (let b = 0; ok && b < this.boxes.length; b++) { const o = this.boxes[b]!, dx = cx - o.x, dz = cz - o.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const s = Math.sin(o.yaw), c2 = Math.cos(o.yaw); ok = hypot(Math.max(0, Math.abs(-s * dx - c2 * dz) - o.hl), Math.max(0, Math.abs(c2 * dx - s * dz) - o.hw)) > r; }
-    this.cells[k] = ok ? 1 : 2; return ok;
+  /** Can a disc stand there? 1 yes, 2 no, 3 only if the vehicles beside it, looked at closely, leave room. Every square is looked at once. */
+  private open(x: number, z: number): number {
+    const i = Math.floor((x - this.x0) / FINE), j = Math.floor((z - this.z0) / FINE); if (i < 0 || j < 0 || i >= NF || j >= NF) return 2; const k = j * NF + i, c = this.cells[k]!; if (c) return c;
+    const cx = this.x0 + (i + 0.5) * FINE, cz = this.z0 + (j + 0.5) * FINE, r = this.r; const free = outside(cx, cz) < -10 && !this.solid(cx, cz, r); let ok = free;
+    for (let b = 0; ok && b < this.boxes.length; b++) { const o = this.boxes[b]!, dx = cx - o.x, dz = cz - o.z; const R = o.hl + o.hw + 3; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const s = Math.sin(o.yaw), c2 = Math.cos(o.yaw); ok = hypot(Math.max(0, Math.abs(-s * dx - c2 * dz) - o.hl), Math.max(0, Math.abs(c2 * dx - s * dz) - o.hw)) > r + this.c.full - this.c.hw + this.c.keep * 1.5 + FINE * 0.71; }
+    return (this.cells[k] = ok ? 1 : free ? 3 : 2);
   }
   /** Could it be led through that large square? Asked generously: this only shows the direction. */
   private through(a: number, b: number): boolean { const k = b * NC + a, c = this.thin[k]!; if (c) return c === 1; const x = this.x0 + a + 0.5, z = this.z0 + b + 0.5, q = this.r * 0.6; let ok = !this.solid(x, z, q); for (const o of this.boxes) { const s = Math.sin(o.yaw), c2 = Math.cos(o.yaw), dx = x - o.x, dz = z - o.z; if (Math.abs(-s * dx - c2 * dz) < o.hl + q && Math.abs(c2 * dx - s * dz) < o.hw + q) { ok = false; break; } } this.thin[k] = ok ? 1 : 2; return ok; }
   /** Is there room for the whole car with its rear axle there? */
-  private fits(x: number, z: number, yaw: number): boolean { const s = Math.sin(yaw), c = Math.cos(yaw); for (const f of this.discs) if (!this.open(x - s * f, z - c * f)) return false; return true; }
+  private fits(x: number, z: number, yaw: number): boolean { const s = Math.sin(yaw), c = Math.cos(yaw); let close = false; for (const f of this.discs) { const o = this.open(x - s * f, z - c * f); if (o === 2) return false; if (o === 3) close = true; } return !close || this.passes(x, z, yaw); }
+  /** Does it keep clear of every vehicle there? Those it was closer to before (x0 …) only must not come closer; along one that it touches it may scrape a little (Takeover.meets). */
+  private passes(x: number, z: number, yaw: number, x0 = NaN, z0 = 0, a0 = 0): boolean {
+    const { c, mid } = this, l = c.len / 2, X = x + Math.sin(yaw) * mid, Z = z + Math.cos(yaw) * mid; for (const o of this.boxes) { const R = l + o.hl + c.full; if (Math.abs(X - o.x) > R || Math.abs(Z - o.z) > R) continue; const g = between(X, Z, yaw, l, c.full, o.x, o.z, o.yaw, o.hl, o.hw); if (g >= c.keep) continue; if (x0 !== x0) return false; const was = between(x0 + Math.sin(a0) * mid, z0 + Math.cos(a0) * mid, a0, l, c.full, o.x, o.z, o.yaw, o.hl, o.hw); if (g < was - 0.005 && (was > 0.05 || g < 0.01 - c.scrape)) return false; }
+    return true;
+  }
 
   private lanes(x: number, z: number, y: number, skip: (el: number) => boolean): void {
     const n = this.net, g = this.goals; g.length = 0; this.heads.fill(-1);
@@ -81,7 +86,7 @@ export class Finder {
 
   /** From the rear axle at x, z. `y`: height of the road there. Ends with null if there is no way. */
   *search(x: number, z: number, yaw: number, y: number, c: Shape, boxes: readonly Box[], skip: (el: number) => boolean): Generator<void, Way | null> {
-    this.x0 = Math.round(x) - HALF; this.z0 = Math.round(z) - HALF; this.cells.fill(0); this.thin.fill(0); this.best.fill(1e9); this.boxes = boxes; const back = c.len - c.oh - c.wb, gap = c.hw * 0.8, k = Math.max(2, Math.ceil((c.len - gap) / gap) + 1); this.discs = Array.from({ length: k }, (_, i) => -back + gap / 2 + ((c.len - gap) * i) / (k - 1)); this.r = hypot(c.hw, gap / 2) + 0.02;
+    this.x0 = Math.round(x) - HALF; this.z0 = Math.round(z) - HALF; this.cells.fill(0); this.thin.fill(0); this.best.fill(1e9); this.boxes = boxes; this.c = c; this.mid = c.len / 2 - c.oh - c.wb; const back = c.len - c.oh - c.wb, gap = c.hw * 0.8, k = Math.max(2, Math.ceil((c.len - gap) / gap) + 1); this.discs = Array.from({ length: k }, (_, i) => -back + gap / 2 + ((c.len - gap) * i) / (k - 1)); this.r = hypot(c.hw, gap / 2) + 0.02;
     this.flat = Math.abs(y) < 0.02; this.lanes(x, z, y, skip); yield; if (!this.goals.length) return null; yield* this.spread();
     const { X, Z, A, G, from, how, heap, key, best, far } = this; let n = 1, size = 0, end = -1, total = 1e9, el = -1, es = 0, eo = 0;
     const push = (i: number, f: number): void => { let p = size++; while (p > 0) { const q = (p - 1) >> 1; if (key[heap[q]!]! <= f) break; heap[p] = heap[q]!; p = q; } heap[p] = i; key[i] = f; };
@@ -90,7 +95,7 @@ export class Finder {
     const near = (i: number): void => { const w = G[i]! + this.joins(X[i]!, Z[i]!, A[i]!, c); if (w < total) { total = w; end = i; el = this.hit.el; es = this.hit.s; eo = this.hit.off; } };
     X[0] = x; Z[0] = z; A[0] = yaw; G[0] = 0; from[0] = -1; how[0] = 0; near(0); push(0, 0); let tries = 0;
     while (size > 0 && tries < TRIES && n < MOST - 12) {
-      const i = pop(); if (key[i]! >= total) break; const a0 = A[i]!, was = how[i]!, g0 = G[i]!, cramped = g0 < 5; if (++tries % 40 === 0) yield;
+      const i = pop(); if (key[i]! >= total) break; const a0 = A[i]!, was = how[i]!, g0 = G[i]!, cramped = g0 < 8; if (++tries % 40 === 0) yield;
       for (let q = 0; q < 10; q++) {
         const dir = q < 5 ? 1 : -1, st = STEER[q % 5]!, ds = STEP * dir, turn = st * c.bend * ds, a1 = wrap(a0 + turn), am = a0 + turn / 2, x1 = X[i]! - Math.sin(am) * ds, z1 = Z[i]! - Math.cos(am) * ds, u = Math.floor((x1 - this.x0) / CELL), v = Math.floor((z1 - this.z0) / CELL); if (u < 0 || v < 0 || u >= NS || v >= NS) continue;
         // where it was left may touch a wall: at first it only must not get worse
@@ -104,5 +109,5 @@ export class Finder {
     if (N > 1) { w.bend[N - 1] = w.bend[N - 2]!; w.dir[N - 1] = w.dir[N - 2]!; } else w.dir[0] = 1; return w;
   }
   /** Fewer parts of the car touch something than before, or as many, while it moves away. */
-  private eases(x0: number, z0: number, a0: number, x1: number, z1: number, a1: number): boolean { const count = (x: number, z: number, a: number): number => { const s = Math.sin(a), c = Math.cos(a); let n = 0; for (const f of this.discs) if (!this.open(x - s * f, z - c * f)) n++; return n; }, n0 = count(x0, z0, a0); return n0 > 0 && count(x1, z1, a1) <= n0; }
+  private eases(x0: number, z0: number, a0: number, x1: number, z1: number, a1: number): boolean { const count = (x: number, z: number, a: number): number => { const s = Math.sin(a), c = Math.cos(a); let n = 0; for (const f of this.discs) if (this.open(x - s * f, z - c * f) === 2) n++; return n; }; return count(x1, z1, a1) <= count(x0, z0, a0) && this.passes(x1, z1, a1, x0, z0, a0); }
 }

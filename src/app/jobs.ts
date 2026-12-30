@@ -15,13 +15,13 @@ import { LEAN, withDevice } from '../shared/device.ts';
 import { lineFree, peopleAreHere } from '../shared/line.ts';
 import { hire, inTurn } from '../shared/room.ts';
 import type { LaidGround, Order, PackedLandmark, PackedRays, PackedShare, PackedSite, PackedTop } from '../workers/site.ts';
-import type { PackedMap, PackedProps, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
+import type { Dent, Dented, PackedMap, PackedProps, PackedSigns, PackedTree, PackedVehicle } from '../workers/build.ts';
 import type { Props } from './modules.ts';
 import { edgeMap, type EdgeRings } from '../world/edges.ts';
 import type { CityMesh } from '../world/city.ts';
 import { chunksOf, joinRays, joinSites, joinTops, ownRays, type Site } from '../world/joined-site.ts';
 import { loadWear, type Wear } from '../world/looks-gpu.ts';
-import { adopt, type PackedGeo } from '../world/pack.ts';
+import { adopt, type PackedGeo, renumber } from '../world/pack.ts';
 import { type Shelf, stow } from '../world/shelf.ts';
 import type { CutList } from '../world/cuts.ts';
 import type { Glazing } from '../world/fronts.ts';
@@ -184,3 +184,17 @@ export function adoptFleet(batches: VehicleBatch[]): PackedVehicle[] {
 }
 /** The finest shape of one vehicle (finest.ts), any time while the city runs: all its materials have been there from the start. */
 export const buildFinest = async (id: ModelId): Promise<PackedGeo> => { const { geo, mats } = await run<{ geo: PackedGeo; mats: readonly Mat[] }>('finest', id); adopt([geo], mats); return geo; };
+
+/** Works out what becomes of vehicles that are hit. This worker stays, because it keeps the whole bodies, until nothing has happened for a while. */
+export class Bodyshop {
+  private w: Worker | null = null; private ids: Uint16Array = new Uint16Array(0); private readonly wait: { ok(v: Dented): void; no(e: Error): void }[] = []; private idle: ReturnType<typeof setTimeout> | undefined;
+  ask(d: Dent): Promise<Dented> {
+    clearTimeout(this.idle); const w = (this.w ??= this.hire()); return new Promise<Dented>((ok, no) => { this.wait.push({ ok, no }); w.postMessage({ job: 'damage', arg: d, page: document.baseURI }); });
+  }
+  private hire(): Worker {
+    const w = hire(withDevice(at('/workers/build.js')), { type: 'module' }); // (answers come in the order of the questions)
+    w.onmessage = (e: MessageEvent<{ value?: Dented; error?: string }>) => { const q = this.wait.shift(), v = e.data.value; if (!this.wait.length) this.idle = setTimeout(() => this.close(), 180_000); if (!v) { q?.no(new Error(e.data.error)); return; } if (v.mats) this.ids = adopt([], v.mats); for (const g of [...v.lods, ...v.pieces.map((p) => p.geo)]) renumber(g.buf, this.ids); q?.ok(v); };
+    w.onerror = (e) => { const l = this.wait.splice(0); this.close(); for (const q of l) q.no(new Error(`damage worker: ${e.message}`)); }; return w;
+  }
+  close(): void { clearTimeout(this.idle); this.w?.terminate(); this.w = null; }
+}

@@ -17,6 +17,7 @@ const LIKE = new Map<number, number>(); export const looksOf = (id: number): num
 /** The number under which the same vehicle was there a moment ago, so that nothing about it starts anew when it changes hands. */
 const WAS = new Map<number, number>(); export const formerly = (id: number): number => WAS.get(id) ?? id;
 const changes = (now: number, before: number): void => { WAS.delete(now); WAS.set(now, before); if (WAS.size > 120) WAS.delete(WAS.keys().next().value!); };
+/** Numbers never come twice, not even in a second city of the same page: the two memories above would mistake one vehicle for another. */ let SERIAL = 0;
 /** What the visitor drives right now, or 0. */ let MINE = 0; export const isMine = (id: number): boolean => id !== 0 && id === MINE;
 
 /** What a vehicle of traffic takes back with it when its own driver has the wheel again. */
@@ -26,7 +27,7 @@ export interface Own {
   id: number; type: number; x: number; y: number; z: number; yaw: number; pitch: number; rock: number; roll: number; speed: number; dist: number; steer: number; tint: number; lights: number; flags: number;
   /** Metres a second over the ground. */ vx: number; vz: number; /** Half length and half width. */ hl: number; hw: number;
   /** Somebody is at the wheel: the visitor, or (not `mine`) its own driver on the way back into traffic. */ driven: boolean; mine: boolean; /** It came out of traffic and goes back there. */ from: Origin | null;
-  /** Seconds until its driver has the wheel again, while it stands. */ rest: number; /** Pushed, and still sliding: turning, radians a second. */ loose: boolean; spin: number; /** kg, and kg·m² about the vertical. */ mass: number; turns: number; /** Metres in front from which people step aside although it stands: it wants to move off, or sounds its horn. */ wants: number; /** Seconds since they got out. */ left: number;
+  /** Seconds until its driver has the wheel again, while it stands. */ rest: number; /** Pushed, and still sliding: turning, radians a second. */ loose: boolean; spin: number; /** kg, and kg·m² about the vertical. */ mass: number; turns: number; /** So many metres of its nose and its tail are pressed in (app/damage.ts), null = none. */ short?: readonly [number, number] | null; /** Metres in front from which people step aside although it stands: it wants to move off, or sounds its horn. */ wants: number; /** Seconds since they got out. */ left: number;
   /** Where it was parked, or −1. */ slot: number; /** Called when it goes back. */ back: (() => void) | null;
 }
 
@@ -44,7 +45,7 @@ export function between(ax: number, az: number, ay: number, al: number, aw: numb
 }
 
 export class Owned {
-  readonly list: Own[] = []; private serial = 0;
+  readonly list: Own[] = []; /** Those that are one of traffic again since a moment, and until when people still keep clear of them: whoever was held back beside one would otherwise walk right through it as it sets off. Takeover moves them along. */ readonly leaving: { o: Own; until: number }[] = []; /** All of whom people keep clear. */ around: readonly Own[] = this.list;
   /** How close a point is to the nearest of them: distance to the box, which one, and its closest point. */ X = 0; Z = 0;
   /** Not looked at by `near`: it is just changing hands. */ but: Own | null = null;
   constructor(private readonly ctx: Ctx, private readonly parked: Parked) { parked.taken = (s) => this.list.some((o) => { const d = DIMS[parked.type[s]!]!, x = parked.x[s]!, z = parked.z[s]!; return hypot(o.x - x, o.z - z) < 14 && between(o.x, o.z, o.yaw, o.hl, o.hw, x, z, parked.yaw[s]!, d.length / 2, d.width / 2) < 0.25; }); }
@@ -53,7 +54,7 @@ export class Owned {
 
   /** A vehicle for the visitor that stands at a place. */
   add(type: number, x: number, y: number, z: number, yaw: number, tint: number, back: (() => void) | null = null, slot = -1, like = 0): Own {
-    const d = DIMS[type]!, o: Own = { id: OWN_ID + ++this.serial, type, x, y, z, yaw, pitch: 0, rock: 0, roll: 0, speed: 0, dist: 0, steer: 0, tint, lights: 0, flags: 0, vx: 0, vz: 0, hl: d.length / 2, hw: d.width / 2, driven: true, mine: true, from: null, rest: 0, loose: false, spin: 0, mass: bulk(type), turns: (bulk(type) * (d.length * d.length + d.width * d.width)) / 12.5, wants: 0, left: 0, slot, back }; if (like) { LIKE.set(o.id, like); changes(o.id, like); }
+    const d = DIMS[type]!, o: Own = { id: OWN_ID + ++SERIAL, type, x, y, z, yaw, pitch: 0, rock: 0, roll: 0, speed: 0, dist: 0, steer: 0, tint, lights: 0, flags: 0, vx: 0, vz: 0, hl: d.length / 2, hw: d.width / 2, driven: true, mine: true, from: null, rest: 0, loose: false, spin: 0, mass: bulk(type), turns: (bulk(type) * (d.length * d.length + d.width * d.width)) / 12.5, wants: 0, left: 0, slot, back }; if (like) { LIKE.set(o.id, like); changes(o.id, like); }
     while (this.list.length >= MOST) { let i = this.list.findIndex((q) => !q.driven && this.ctx.hidden(q.x, q.z, AWAY, 300)); if (i < 0) i = this.list.findIndex((q) => !q.driven); if (i < 0) break; this.drop(i); } this.list.push(o); return o;
   }
   /** Takes a parked car; its place stays empty until the car is back. */
@@ -73,9 +74,9 @@ export class Owned {
   }
   /** How far somebody at x, z has to go to be out of the way of what comes: metres a second in X, Z, and whether anybody comes at all. */
   dodge(x: number, z: number): boolean {
-    for (const o of this.list) {
+    for (const o of this.around) {
       const v = hypot(o.vx, o.vz); if ((!o.driven && !o.loose) || (v < 0.4 && !o.wants) || Math.abs(o.y) > 2.5) continue; /* (those on foot are on the ground) */ const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 1600) continue;
-      const G = going(o, v), s = G.s, c = G.c, way = !o.loose && (o.speed < -0.2 || (o.wants < 0 && o.speed < 0.2)) ? -1 : 1, f = (-s * dx - c * dz) * way, r = c * dx - s * dz, room = G.hw + 0.55, far = G.hl + Math.max(Math.abs(o.wants), 0.8 + v * (v < 2.4 ? 1.5 : 0.4)); /* (a quick one is the business of alarm.ts) */ if (f < -G.hl - 0.3 || f > far || Math.abs(r) > room) continue;
+      const G = going(o, v), s = G.s, c = G.c, way = !o.loose && (o.speed < -0.2 || (o.wants < 0 && o.speed < 0.2)) ? -1 : 1, f = (-s * dx - c * dz) * way, r = c * dx - s * dz, lean = o.wants && !o.mine && !o.loose && (way < 0 || r < 0 === o.steer > 0) ? Math.min(0.5, Math.abs(o.steer) * 2) : 0 /* (its nose, or going backwards both, swing out to where the wheels point) */, room = G.hw + 0.55 + lean, far = G.hl + Math.max(Math.abs(o.wants), 0.8 + v * (v < 2.4 ? 1.5 : 0.4)); /* (a quick one is the business of alarm.ts) */ if (f < -G.hl - 0.3 || f > far || Math.abs(r) > room) continue;
       const side = r < 0 ? -1 : 1, near = 1 - clamp((f - G.hl) / Math.max(1, far - G.hl), 0, 1), q = (0.9 + 1.7 * near) * side; this.X = c * q; this.Z = -s * q; return true;
     }
     return false;

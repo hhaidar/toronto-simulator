@@ -64,7 +64,7 @@ export function hang(g: Geo, doors: readonly Door[], skin = g.idx.length): void 
     for (const { t, m } of solid) for (let k = 0; k < 3; k++) { const a = t[k]!, b = t[(k + 1) % 3]!, A = key(a), B = key(b); if (A === B) continue; if (!edges.delete(`${B}|${A}`)) edges.set(`${A}|${B}`, { a, b, m }); }
     const rim = new Map<string, { a: Pt; b: Pt; m: number }>(); for (const { t, m, skin: s } of leaf) if (s) for (let k = 0; k < 3; k++) { const a = t[k]!, b = t[(k + 1) % 3]!, A = key(a), B = key(b); if (A === B) continue; if (!rim.delete(`${B}|${A}`)) rim.set(`${A}|${B}`, { a, b, m }); }
     const corners = outline.map(([z, y]): Pt => { let hit: Pt | null = null, best = 9; for (const { a } of rim.values()) { const e = Math.hypot(a.p[2] - z, a.p[1] - y); if (e < best) { best = e; hit = a; } } return hit!; });
-    /** Its edge: every corner of the skin along it up close, else just the outline. */ const edge = panel ? [...rim.values()] : corners.map((a, i) => ({ a, b: corners[(i + 1) % corners.length]!, m: VM.trim }));
+    /** Its edge: every corner of the skin along it up close, else just the outline. */ const edge = panel ? [...rim.values()] : corners.map((a, i) => ({ a, b: corners[(i + 1) % corners.length]!, m: VM.trim })).filter((q) => key(q.a) !== key(q.b)); // (two corners of the outline may have met the same one of the skin)
     for (const { a, b, m } of panel ? edges.values() : edge) g.use(m === VM.gap || m === VM.seam ? VM.rubber : m).quad(b.p, a.p, back(a).p, back(b).p);
     /** The outline filled with a few large triangles as far as it is above y (or below), so deep behind the skin; `face` 1 looks outwards. */
     const sheet = (y: number, up: 1 | -1, by: number, face: 1 | -1, mat: number): void => {
