@@ -14,4 +14,4 @@ test('whatever has lamps shows them from afar: as points of light, or it keeps i
     const { lods } = buildVehicle(VEHICLE_IDS[type]!), table = materialTable();
     if (lods.some((g) => [...new Set(g.mat)].some((m) => LAMPS.includes(table[m]!.channel)))) expect([name, pointed(type), alone(type)]).toEqual([name, !alone(type), !pointed(type)]);
   }
-});
+}, 60_000); // (every vehicle is built for it: some seconds, more on a busy computer)
