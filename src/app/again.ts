@@ -9,7 +9,7 @@ import type { HudState, MoveMode, Place, Stand } from '../ui/api.ts';
 import { page } from '../shared/behind.ts';
 import { onOther } from '../shared/geo-ref.ts';
 import { noteLighter } from '../shared/lighter.ts';
-import { behindSeam, EAST, SHEETS, sheetWith, type Sheet } from '../shared/sheets.ts';
+import { EAST, SHEETS, sheetWith, type Sheet } from '../shared/sheets.ts';
 import { addressOf } from '../ui/areas.ts';
 import { PLACES, type Spot } from './places.ts';
 import type { Simulation } from './simulation.ts';
@@ -63,15 +63,15 @@ export function goOver(sim: Simulation, area: string, spot?: Seat, place = '', p
   const url = addressOf(area, place); keep({ at: read()?.at ?? [], visit: { ...seen(sim), spot, mode: spot?.y !== undefined ? 'fly' : 'walk', over: spot && true, pace }, left: true, url }); page().location.assign(url);
 }
 
-/** Metres from the edge of a smaller map: nearer than that nobody is put down there. */ const RIM = 60;
-/** The smaller map that has this place, and where it is on it; downtown where none of them has it. Null: this page does not show the whole city. */
+/** Metres from the edge of a smaller map, and from the edge of what is modelled on it: nearer than that nobody is put down there. */ const RIM = 60, INSIDE = 15;
+const stands = (s: Sheet, x: number, z: number): boolean => x > s.minX + RIM && x < s.maxX - RIM && z > s.minZ + RIM && z < s.maxZ - RIM && (!s.band || s.band.some(({ half, line }) => {
+  for (let i = 2; i < line.length; i += 2) { const ax = line[i - 2]!, az = line[i - 1]!, dx = line[i]! - ax, dz = line[i + 1]! - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < half - INSIDE) return true; } return false;
+}));
+/** The smaller map that has this place, and where it is on it; where none of them has it, the nearest of the well-known places. Null: this page does not show the whole city. */
 export function lighter(spot?: Seat): { id: string; spot?: Seat } | null {
   if (!EAST) return null; if (!spot) return { id: sheetWith(new URLSearchParams(location.search).get('place') ?? '')?.id ?? SHEETS.downtown.id };
-  for (const s of (behindSeam(spot.x, spot.z) ? [SHEETS.valley] : [SHEETS.downtown, SHEETS.queenspark]) as Sheet[]) {
-    const [x, z] = onOther(spot.x, spot.z, s); if (x < s.minX + RIM || x > s.maxX - RIM || z < s.minZ + RIM || z > s.maxZ - RIM) continue;
-    return { id: s.id, spot: { ...spot, x, z, .../* whoever was in a subway station there comes up to the street */ (s.id === SHEETS.downtown.id ? {} : { deck: undefined, level: undefined }) } };
-  }
-  return { id: SHEETS.downtown.id, spot: PLACES[0]! };
+  const on = (q: Seat): { id: string; spot: Seat } | null => { for (const s of [SHEETS.downtown, SHEETS.queenspark, SHEETS.valley] as Sheet[]) { const [x, z] = onOther(q.x, q.z, s); if (stands(s, x, z)) return { id: s.id, spot: { ...q, x, z, .../* whoever was in a subway station there comes up to the street */ (s.id === SHEETS.downtown.id ? {} : { deck: undefined, level: undefined }) } }; } return null; };
+  const far = (p: Spot): number => Math.hypot(p.x - spot.x, p.z - spot.z); let to = on(spot); if (!to) for (const p of [...PLACES].sort((a, b) => far(a) - far(b))) if ((to = on(p))) break; return to ?? { id: SHEETS.downtown.id };
 }
 
 /** Starts the page anew; false where that does not help. Whoever reloads it by hand then still comes back to where they were. */
