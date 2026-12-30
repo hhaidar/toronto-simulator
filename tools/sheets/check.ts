@@ -84,7 +84,7 @@ for (const t of all) if (t.spots.length && !t.guarded && !free(t.file) && !GUARD
 /** How many lines of a file compare a coordinate with a number of metres without asking for the sheet, and why they may. */
 const RULES: Record<string, [lines: number, why: string]> = {
   'src/shared/masts.ts': [1, 'the poles along the parkway, asked for in metres of the valley'], 'src/shared/rail-bends.ts': [1, 'the railway through downtown, behind LAND_FINE'], 'src/shared/the-pint.ts': [1, 'in its own yard'], 'src/sim/demand.ts': [2, 'streets by name'], 'src/sim/rail-lines.ts': [1, 'the line through Union Station, by name'],
-  'src/sim/walk.ts': [8, 'streets by name'], 'src/ui/labels.ts': [1, 'pixels of the screen'],
+  'src/render/water/survey.ts': [1, 'counted from the northern edge of the lake\'s own picture'], 'src/sim/walk.ts': [8, 'streets by name'], 'src/ui/labels.ts': [1, 'pixels of the screen'],
 };
 const rules = new Map<string, number[]>(); for (const f of files('src')) { if (free(f) || f.includes('/dev/') || /^src\/models\//.test(f) || f === 'src/sim/fairdays.ts') continue; bare(readFileSync(join(ROOT, f), 'utf8')).split('\n').forEach((l, i) => { if (/(?<![\w.*] ?)(?:\w+\.)?[mcp]?[xz][01]?\s*[<>]=?\s*(?!127\b)-?\d{3,}(?!\s*\*)/.test(l.replace(/[xz] ?\* ?[xz] [<>]=? ?\d+/g, '')) && !/\b(DOWNTOWN|VALLEY|southing|NORTHERN|onSheet|inValley)\b/.test(l)) { const q = rules.get(f); if (q) q.push(i + 1); else rules.set(f, [i + 1]); } }); }
 for (const [f, l] of rules) if (l.length !== (RULES[f]?.[0] ?? 0)) wrong.push(`${f}: lines ${l.join(', ')} compare a place with a number of metres, on every sheet: ask for the sheet or for southing( ), or add the file to RULES with the reason`);

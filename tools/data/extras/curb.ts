@@ -6,7 +6,7 @@ import { CURB_H, WORLD } from '../../../src/shared/geo-ref.ts';
 import type { ArtFile, ExtrasFile } from '../../../src/world/extras-types.ts';
 import { lineLen, PointGrid, pointAt, r2, r3 } from '../streets-geom.ts';
 import { yawOf, type Site } from './site.ts';
-import { downtown, onSheet } from '../../../src/shared/sheets.ts';
+import { downtown, NORTHERN, onSheet } from '../../../src/shared/sheets.ts';
 
 /** As in src/world/prints.ts. */
 const PAPER = 0, STICKER = 1, BANNER = 3, SPRAY = 5;
@@ -61,9 +61,9 @@ export function alongKerbs(site: Site, art: ArtFile, out: ExtrasFile): void {
   });
 
   // grocers, not every shop that sells food or drink: fruit and vegetables on racks beside the door, empty boxes at the end
-  const market = (x: number, z: number) => within([-1420, -1400, -960, -860], x, z) || within([330, -140, 900, 200], x, z);
+  const market = (x: number, z: number) => within([-1420, -1400, -960, -860], x, z) || within([330, -140, 900, 200], x, z), fruit = /\bfruits?\b|fresh (picked )?market|central market/i; // (north of College Street those that are named after it: Korea Town, the Annex, Baldwin Village)
   for (const w of site.walls) for (const s of w.shops) {
-    const mx = w.x0 + w.dx * (s.u0 + s.u1) / 2, mz = w.z0 + w.dz * (s.u0 + s.u1) / 2; if (!(s.type === 'grocery' || s.type === 'market' || (s.type === 'convenience' && R() < 0.5)) || !market(mx, mz)) continue; let boxes = 0;
+    const mx = w.x0 + w.dx * (s.u0 + s.u1) / 2, mz = w.z0 + w.dz * (s.u0 + s.u1) / 2; if (!(s.type === 'grocery' || s.type === 'market' || (s.type === 'convenience' && R() < 0.5)) || !(NORTHERN ? fruit.test(s.name) : market(mx, mz))) continue; let boxes = 0;
     for (let u = s.u0 + 0.95; u < s.u1 - 0.9; u += 0.3) { const x = w.x0 + w.dx * u + w.nx * 0.52, z = w.z0 + w.dz * u + w.nz * 0.52; if (u > s.door[0] - 1.15 && u < s.door[1] + 1.15) continue; if (!fits(x, z, 0.5, { wall: -0.06, lane: 0.1 })) continue; const last = boxes === 0 && R() < 0.25; thing(last ? 'produce_boxes' : 'fruit_stand', x, CURB_H, z, yawOf(w.nx, w.nz)); if (last) boxes++; tally(last ? 'produce_boxes' : 'fruit_stand'); for (const o of [-0.5, 0, 0.5]) claim(x + w.dx * o, z + w.dz * o, 0.42); u += 1.45; }
   }
 

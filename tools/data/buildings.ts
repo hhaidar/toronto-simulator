@@ -15,7 +15,7 @@ import { pointSeg, centroid } from './buildings-geom.ts';
 import { massing, oneOwner } from './buildings-massing.ts';
 import { loadOsm } from './buildings-osm.ts';
 import { dress } from './buildings-dress.ts';
-import { addMissing, correct, crop, flush, groundFloats, joinTowers, lowerKnown, openPassages, Survey25, varyRows, vetGuessed } from './buildings-repair.ts';
+import { addMissing, clearSites, correct, crop, flush, groundFloats, joinTowers, lowerKnown, openPassages, Survey25, varyRows, vetGuessed } from './buildings-repair.ts';
 import { findFrontage, publicStreets, type Street } from './buildings-shops.ts';
 import { businesses, layoutShops } from './shops-real.ts';
 import { countEdges, slimCity, type Exposure } from './buildings-slim.ts';
@@ -66,7 +66,7 @@ export async function bake(log: (s: string) => void = console.log): Promise<{ fi
   blocks = groundFloats(blocks, idx, s25, log);
   blocks = addMissing(blocks, idx, s25, log); lowerKnown(blocks, idx, log);
   blocks = openPassages(blocks, osm, log);
-  blocks = flush(crop(blocks, 40), log);
+  blocks = flush(crop(clearSites(blocks, osm, log), 40), log);
   step(`repaired: ${blocks.length} blocks, ${countEdges(blocks)} walls`);
   // each square has a budget of its own, or the houses of the west would coarsen downtown; what belongs to one property stays together
   const seen = exposure(streets), side = new Map<number, boolean>(); if (WIDE) for (const b of blocks) if (!side.has(b.prop)) side.set(b.prop, centroid(b.shape.outer)[0] < SEAM_X);

@@ -165,6 +165,14 @@ export function openPassages(all: Block[], osm: OsmCrop, log: Log): Block[] {
   return out;
 }
 
+/** Low sheds and garages that only the city model still has, on ground that the map calls a building site: they were pulled down for it, and otherwise the site could not be fenced in (`sites` in streets-ground.ts). */
+export function clearSites(all: Block[], osm: OsmCrop, log: Log): Block[] {
+  const sites = osm.ways.filter((w) => w.closed && w.tags.landuse === 'construction').map((w): Shape => ({ outer: asOuter(w.pts.slice(0, -2)), holes: [] })), gone: string[] = [];
+  const out = all.filter((b) => { if (b.unit >= 0 || b.y0 > 0 || b.y1 > 4 || shapeArea(b.shape) > 120) return true; const [x, z] = interiorPoint(b.shape); if (!sites.some((s) => inShape(x, z, s))) return true; gone.push(`${x.toFixed(0)},${z.toFixed(0)}`); return false; });
+  if (gone.length) log(`building sites cleared of ${gone.length} sheds: ${gone.join(' ')}`);
+  return out;
+}
+
 const SKIP = /^(roof|bridge|construction|shed|garage|garages|carport|hut|kiosk|toilets|service|no|ruins|column|steps)$/;
 /** Bridges between buildings that the model lacks, by mapped level, and other hand-checked floors [y0, y1]. The last is the walkway from the arena to Harbour Street: over the traffic, under the expressway, whose deck begins at 7.3 m. */
 const FLOORS: Record<string, [number, number]> = { w1134936800: [15, 19], w43812931: [0, 10.5], w945630473: [4.45, 7.05] };
