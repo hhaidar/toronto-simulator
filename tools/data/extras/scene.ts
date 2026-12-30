@@ -38,7 +38,7 @@ import { baked } from '../../lib/where.ts';
 import { DOWNTOWN } from '../../../src/shared/sheets.ts';
 
 /** Corners [x, y, z, …] and triangles. `stride` = numbers per corner. */
-export interface Mesh { pos: ArrayLike<number>; idx: ArrayLike<number>; stride: number; min: number[]; max: number[] }
+export interface Mesh { pos: ArrayLike<number>; idx: ArrayLike<number>; stride: number; min: number[]; max: number[]; /** What each corner is made of, where the model says so. */ mat?: ArrayLike<number> }
 /** One thing that stands or hangs somewhere. `what` names the kind, `of` tells whose it is: file and list. */
 export interface Thing { what: string; of: string; mesh: Mesh; x: number; y: number; z: number; yaw: number; pitch: number; sx: number; sy: number }
 export interface Scene {
@@ -55,7 +55,7 @@ function mesh(pos: ArrayLike<number>, idx: ArrayLike<number>, stride = 3): Mesh 
   const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i += stride) for (let k = 0; k < 3; k++) { const v = pos[i + k]!; if (v < min[k]!) min[k] = v; if (v > max[k]!) max[k] = v; }
   return { pos, idx, stride, min, max };
 }
-const meshOf = (g: Geo): Mesh => mesh(g.pos, g.idx);
+const meshOf = (g: Geo): Mesh => ({ ...mesh(g.pos, g.idx), mat: g.mat });
 
 /** What is there of extras.json before its first run on a new sheet of the map: nothing. */
 const NONE: ExtrasFile = { version: 1, lamps: '', wires: [], wooden: [], poles: [], lines: [], drops: [], things: {}, winter: {}, walls: [], coats: [], prints: [], papers: [], vents: [], litTrees: [], flakes: [], festoons: [], spruce: null, people: { rink: [], benches: [], buskers: [] } };

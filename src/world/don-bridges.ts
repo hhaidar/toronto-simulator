@@ -5,7 +5,7 @@
 import { defineMaterial } from '../core/materials.ts';
 import type { V3 } from '../core/geo.ts';
 import type { StreetsFile } from '../shared/city-types.ts';
-import { DUNDAS, GERRARD, LEASIDE_RIM, onLeaside, onRiverdale, type ArchBridge } from '../shared/spans.ts';
+import { DUNDAS, GERRARD, LEASIDE_RIM, onLeaside, onRiverdale, RIVERDALE, type ArchBridge } from '../shared/spans.ts';
 import { walled, type Elevated } from './ramps.ts';
 import { Site, type Column, type Place } from './spans.ts';
 
@@ -30,7 +30,7 @@ function pier(s: Site, t: number, thick: number, half: number, top: number, colu
 export function donBridges(f: StreetsFile, roads: Elevated, at: Place, columns: Column[]): void {
   const street = (b: ArchBridge, m: number): void => {
     const s = new Site(b, at), ends = [0, ...b.piers, s.L]; for (const t of b.piers) pier(s, t, 2, b.half - 0.7, DECK - 0.9, columns);
-    for (let i = 0; i + 1 < ends.length; i++) { const a = ends[i]! + (i ? 1 : 0), c = ends[i + 1]! - (i + 2 < ends.length ? 1 : 0), low = b.arches[i] ?? 0; for (const o of RIBS) s.bar(m, [a, DECK - 0.42, o], [c, DECK - 0.42, o], 0.4, 0.84); if (low) arch(s, m, a, c, low, DECK - 1.35, () => DECK - 0.8, RIBS, 0.75, 0.42); else for (const o of RIBS) s.bar(m, [a, DECK - 0.9, o], [c, DECK - 0.9, o], 0.3, 1.0); }
+    for (let i = 0; i + 1 < ends.length; i++) { const a = ends[i]! + (i ? 1 : 0), c = ends[i + 1]! - (i + 2 < ends.length ? 1 : 0), low = b.arches[i] ?? 0; if (b.slim?.includes(i)) { for (const o of RIBS) s.bar(m, [a, DECK - 0.28, o], [c, DECK - 0.28, o], 0.4, 0.56); continue; } for (const o of RIBS) s.bar(m, [a, DECK - 0.42, o], [c, DECK - 0.42, o], 0.4, 0.84); if (low) arch(s, m, a, c, low, DECK - 1.35, () => DECK - 0.8, RIBS, 0.75, 0.42); else for (const o of RIBS) s.bar(m, [a, DECK - 0.9, o], [c, DECK - 0.9, o], 0.3, 1.0); }
     for (let t = 2; t < s.L; t += 4.4) s.bar(m, [t, DECK - 0.3, -b.half + 0.6], [t, DECK - 0.3, b.half - 0.6], 0.24, 0.5);
   };
   street(DUNDAS, DARK); street(GERRARD, GREEN);
@@ -43,10 +43,10 @@ export function donBridges(f: StreetsFile, roads: Elevated, at: Place, columns: 
   } }
   // the footbridge: two slender ribs under a deck that they carry on posts at the sides and on themselves in the middle
   for (const t of f.tracks ?? []) {
-    if (t.kind !== 'trail' || !onRiverdale(t.pts)) continue; const b = { from: [-1903, 2661], to: [-1749, 2672] } as const, s = new Site(b, at), [ux, uz] = [(b.to[0] - b.from[0]) / s.L, (b.to[1] - b.from[1]) / s.L], along = t.elev.map((y, i) => [(t.pts[i * 2]! - b.from[0]) * ux + (t.pts[i * 2 + 1]! - b.from[1]) * uz, y] as const).sort((p, q) => p[0] - q[0]);
+    if (t.kind !== 'trail' || !onRiverdale(t.pts)) continue; const b = RIVERDALE, s = new Site(b, at), [ux, uz] = [(b.to[0] - b.from[0]) / s.L, (b.to[1] - b.from[1]) / s.L], along = t.elev.map((y, i) => [(t.pts[i * 2]! - b.from[0]) * ux + (t.pts[i * 2 + 1]! - b.from[1]) * uz, y] as const).sort((p, q) => p[0] - q[0]);
     const deck = (m: number): number => { const i = Math.max(1, along.findIndex(([d]) => d >= m)), [d0, y0] = along[i - 1]!, [d1, y1] = along[i]!; return y0 + (y1 - y0) * Math.max(0, Math.min(1, (m - d0) / (d1 - d0 || 1))) - 0.75; }, ribs = [-1.35, 1.35];
-    for (const [a, c, sink] of [[59, 107.5, 8.2], [109.5, 139, 3.4]] as const) { const crown = deck((a + c) / 2) - 0.2; arch(s, GREEN, a, c, Math.max(crown - sink, Math.max(s.floor(a, 0), s.floor(c, 0)) + 0.4), crown, (m) => deck(m), ribs, 0.62, 0.36); }
-    for (const [m, w] of [[25, 1.1], [37.5, 1.1], [58, 1.6], [108.5, 1.6], [140, 1.5]] as const) pier(s, m, w, 2.1, deck(m) - 0.1, columns);
+    for (const [a, c, sink] of b.arches) { const crown = deck((a + c) / 2) - 0.2; arch(s, GREEN, a, c, Math.max(crown - sink, Math.max(s.floor(a, 0), s.floor(c, 0)) + 0.4), crown, (m) => deck(m), ribs, 0.62, 0.36); }
+    for (const [m, w] of b.piers) pier(s, m, w, 2.1, deck(m) - 0.1, columns);
     for (let m = 1; m < s.L - 4; m += 4) for (const o of ribs) s.bar(GREEN, [m, deck(m) - 0.12, o], [m + 4, deck(m + 4) - 0.12, o], 0.3, 0.55);
   }
 }

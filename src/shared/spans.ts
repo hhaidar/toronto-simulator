@@ -14,11 +14,13 @@ export const LEASIDE_RIM = 0.74, onLeaside = (x: number, z: number): boolean => 
 /** On or below one of them. */
 export const underHigh = (x: number, z: number, more = 0): boolean => HIGH_BRIDGES.some((b) => { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1], L = Math.hypot(dx, dz), t = ((x - b.from[0]) * dx + (z - b.from[1]) * dz) / L, o = (-(x - b.from[0]) * dz + (z - b.from[1]) * dx) / L; return t > -more && t < L + more && Math.abs(o) < b.half + 3 + more; });
 /** Bridges of steel arches over the lower Don, along the middle of their deck: metres along it to every pier, and for every span between them how low its arch springs (0: straight girders). */
-export interface ArchBridge { from: readonly [number, number]; to: readonly [number, number]; half: number; piers: readonly number[]; arches: readonly number[] }
-export const DUNDAS: ArchBridge = { from: [-1936, 3335], to: [-1808, 3352], half: 9.1, piers: [39.3, 81.4, 117], arches: [0, -7.7, 0, 0] };
+export interface ArchBridge { from: readonly [number, number]; to: readonly [number, number]; half: number; piers: readonly number[]; arches: readonly number[]; /** Spans with low girders, because a road passes close below them. */ slim?: readonly number[] }
+export const DUNDAS: ArchBridge = { from: [-1936, 3335], to: [-1808, 3352], half: 9.1, piers: [17.2, 39.3, 81.4, 117], arches: [0, 0, -7.7, 0, 0], slim: [0] };
 export const GERRARD: ArchBridge = { from: [-1918, 3032], to: [-1775, 3021], half: 9.6, piers: [23.4, 43.8, 88.4, 126.4], arches: [0, 0, -9.6, -5.7, 0] };
 /** Do they carry this place, so that it needs no piers of the plain kind? */
 export const archCarried = (x: number, z: number): boolean => [DUNDAS, GERRARD].some((b) => { const dx = b.to[0] - b.from[0], dz = b.to[1] - b.from[1], L = Math.hypot(dx, dz), t = ((x - b.from[0]) * dx + (z - b.from[1]) * dz) / L, o = (-(x - b.from[0]) * dz + (z - b.from[1]) * dx) / L; return t > -2 && t < L + 2 && Math.abs(o) < b.half + 2; });
+/** The high footbridge between the two halves of Riverdale Park: metres along it to every pier, and how thick that is. They stand between Bayview Avenue, the tracks, the river and the parkway, whose six lanes lie from 105 to 134. `arches`: from where to where a pair of ribs goes, and how far it comes down. */
+export const RIVERDALE = { from: [-1903, 2661], to: [-1749, 2672], piers: [[22.4, 1.1], [34.7, 1.1], [58, 1.6], [101.9, 1.6], [136, 1.5]], arches: [[58.8, 101.1, 8.2], [102.7, 135.2, 1.25]] } as const;
 /** Is this trail the one over the high footbridge of Riverdale Park? */
 export const onRiverdale = (pts: readonly number[]): boolean => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i]! + 1821, pts[i + 1]! - 2667) < 5) return true; return false; };
 /** The railway bridge with three arches over the parkway south of Lawrence Avenue (src/world/rail-arches.ts): its two faces, metres to the right of the line; for every arch metres along it, how wide it is, its heights and how far it shifts for every metre to the right, since the roads cross askew. */
