@@ -141,6 +141,8 @@ export class Driving {
     if ((o.short ?? null) !== this.short) { const f = (o.short?.[0] ?? 0) - (this.short?.[0] ?? 0), r = (o.short?.[1] ?? 0) - (this.short?.[1] ?? 0), d = DIMS[o.type]!, along = Math.sin(m.yaw) * this.struck.nx + Math.cos(m.yaw) * this.struck.nz; this.frame(d.length, d.width, o.short ?? null); if (this.clock - this.struck.at < 0.5 && Math.abs(along) > 0.7) this.sink = along > 0 ? Math.max(0, f) : -Math.max(0, r); }
     if (this.sink) { const go = clamp(this.sink, -7 * h, 7 * h), s = Math.sin(m.yaw), c = Math.cos(m.yaw); this.sink -= go; m.x -= s * go; m.z -= c * go; }
   }
+  /** Straight into the seat of one that stands there, without the steps to its door. */
+  board(o: Own): void { const bike = o.type === VT.Cyclist, kind: BikeKind | undefined = bike ? (o.tint < 0.5 ? 'share' : 'ebike') : undefined; this.enter({ name: kind ? BIKES[kind].name : carName(o.type, o.tint), bike, kind, type: o.type, take: () => o }); this.left = 0; this.door = 0; if (this.own) this.own.flags = 0; this.knocks.length = 0; this.city.cut(); }
   /** Circles all around the outline that stand for it when it meets something. */
   private frame(length: number, width: number, short: Own['short'] = null): void {
     const r = (this.r = Math.min(0.5, width * 0.27)), a0 = r - length / 2 + (short?.[1] ?? 0), a1 = length / 2 - r - (short?.[0] ?? 0), hw = width / 2 - r, n = Math.ceil((a1 - a0) / 0.95), out: number[] = []; this.short = short; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push(a, -hw, a, hw); if ((i === 0 || i === n) && hw > r) out.push(a, 0); } this.discs = out;

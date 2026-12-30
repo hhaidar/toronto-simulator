@@ -27,6 +27,8 @@ const WALK = 1350; /** Less room than this ahead, in metres, and one looks at a 
 /** So many well-known places stand on the start screen where none is marked as one of the `first`; the others are on the plan, on M and in the search. */ const FEW = 8;
 const MARK: Record<Kind, string> = { place: ICON.sight, street: ICON.street, corner: ICON.corner, station: ICON.station, building: ICON.building, shop: ICON.shop, park: ICON.park, spot: ICON.sight };
 interface Row { icon: string; name: string; note: string; pick(): void; /** what the plan shows while the row is only looked at */ x?: number; z?: number }
+/** What somebody finds who looks for a place without opening the map: where it leads, or a place in another part of the city. */
+export interface Found { icon: string; name: string; note: string; to(): Target | Place }
 
 export class Atlas {
   readonly root: HTMLElement; readonly plan: PlanView; /** Before the walk. */ start = true; open = true;
@@ -80,7 +82,7 @@ export class Atlas {
   setParks(l: readonly Park[]): void { this.parks = l; if (this.map) this.map.parks = this.green(); this.plan.renamed(); this.names = null; this.learn(); }
   /** Those that are not on the map already as places worth a visit. */ private green(): Park[] { return this.parks.filter((p) => !this.places.some((q) => isPark(p, q))); }
   private learn(): void {
-    const data = this.data; if (!data || this.names) return; setTimeout(() => { if (this.names || !this.open) return;
+    const data = this.data; if (!data || this.names) return; setTimeout(() => { if (this.names || !(this.open || this.lent)) return;
       this.names = new Gazetteer(data.streets, data.buildings, this.places, this.parks); if (this.map) { Object.assign(this.map, this.names.named()); if (this.plan.scale > CLOSE) this.plan.renamed(); } this.dice.disabled = false; if (this.last) this.ago.set(this.name(this.last).name); if (this.early) { const [x, z, close] = this.early; this.early = null; this.pick(x, z, close); } else if (this.anew && this.chosen) this.choose(this.anew(), 'quiet', this.anew); if (this.fFinding.value) this.search(); // now it has a name, and what belongs to it lights up
     }, 30);
   }
@@ -95,7 +97,7 @@ export class Atlas {
   }
   private seen = false; private data: HudMapData | null = null; private map: CityMap | null = null; private parks: readonly Park[] = []; private forgetting = 0;
   /** While somebody walks, the map takes no memory: what was painted goes, and the names. */
-  private forget(): void { this.plan.rest(); this.lens.rest(); this.names = this.chosen = this.anew = null; if (this.map) this.map.houses = this.map.shops = []; this.rows = []; this.found.replaceChildren(); }
+  private forget(): void { if (this.lent) return; this.plan.rest(); this.lens.rest(); this.names = this.chosen = this.anew = null; if (this.map) this.map.houses = this.map.shops = []; this.rows = []; this.found.replaceChildren(); }
 
   // --- choosing -----------------------------------------------------------------------------------------------------
   private readonly fits = (x: number, z: number): boolean => this.api?.stands(x, z) ?? true;
@@ -136,11 +138,25 @@ export class Atlas {
   private search(): void {
     const text = this.input.value, q = fold(text); this.root.classList.toggle('has-text', !!text); this.fFinding.set(true); this.input.setAttribute('aria-expanded', 'true'); this.at = -1; this.rows = [];
     if (!q.length) { if (this.last) this.rows.push({ icon: ICON.back, name: 'Last location', note: this.ago.value, pick: () => this.resume('list'), x: this.last.x, z: this.last.z }); if (this.names) this.rows.push({ icon: ICON.die, name: 'Random place', note: 'Anywhere in the city', pick: () => this.choose(this.clear(this.names!.random(Math.random, this.fits)), 'list') }); for (const p of this.places) this.rows.push({ icon: MARK.place, name: p.name, note: p.blurb, pick: () => this.toPlace(p, 'list'), x: p.x, z: p.z }); this.rows.push(...this.beyond.map((p) => this.farRow(p))); }
-    else if (this.names) { const n = this.names; for (const e of n.search(text, this.plan.cx, this.plan.cz, 14)) this.rows.push({ icon: MARK[e.kind], name: e.name, note: n.note(e), pick: () => this.toEntry(e), x: e.x, z: e.z }); this.rows.unshift(...this.beyond.filter((p) => { const w = fold([p.name, ...(p.also ?? [])].join(' ')); return q.every((a) => w.some((b) => b.startsWith(a))); }).map((p) => this.farRow(p))); }
+    else if (this.names) { const n = this.names; for (const e of n.search(text, this.plan.cx, this.plan.cz, 14)) this.rows.push({ icon: MARK[e.kind], name: e.name, note: n.note(e), pick: () => this.toEntry(e), x: e.x, z: e.z }); this.rows.unshift(...this.farOf(q).map((p) => this.farRow(p))); }
     this.none.textContent = this.rows.length ? '' : !this.names ? (this.lost ? 'The map could not be loaded.' : 'Still reading the map …') : text.trim() ? `Nothing here is called “${text.trim()}”. Try a street, a corner like King & Bay, or click the map.` : '';
     this.found.replaceChildren(...this.rows.map((r, i) => { const li = el('li', '', { role: 'option', id: `th-f${i}`, 'aria-selected': 'false' }, svg(r.icon), el('span', '', null, el('b', '', null, ...bold(r.name, q)), el('small', '', null, r.note))); li.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') e.preventDefault(); }); li.addEventListener('click', () => { r.pick(); this.unfind(); }); return li; })); this.found.scrollTop = 0; if (q.length && this.rows.length) this.mark(0);
   }
-  private farRow(p: Place): Row { return { icon: MARK.place, name: p.name, note: `${AREAS.find((a) => a.id === p.sheet)?.name ?? ''}. ${p.blurb}`, pick: () => this.toPlace(p, 'list') }; }
+  private farRow(p: Place): Row { return { icon: MARK.place, name: p.name, note: farNote(p), pick: () => this.toPlace(p, 'list') }; }
+  private farOf(q: readonly string[]): Place[] { return this.beyond.filter((p) => { const w = fold([p.name, ...(p.also ?? [])].join(' ')); return q.every((a) => w.some((b) => b.startsWith(a))); }); }
+
+  // --- for whoever looks for a place without the map (stage.ts) -------------------------------------------------------
+  /** From `on` until not: the names stay, also while the map is closed. */
+  lend(on: boolean): void { if (on === this.lent) return; this.lent = on; if (on) { clearTimeout(this.forgetting); this.learn(); } else if (!this.open) this.forgetting = window.setTimeout(() => this.forget(), 20000); }
+  private lent = false;
+  /** What has that name, best first, seen from a place; null while the names are still being read. Without a name: all well-known places. */
+  look(text: string, x: number, z: number): Found[] | null {
+    const q = fold(text), n = this.names, place = (p: Place): Found => ({ icon: MARK.place, name: p.name, note: p.blurb, to: () => p }), far = (p: Place): Found => ({ icon: MARK.place, name: p.name, note: farNote(p), to: () => p });
+    if (!q.length) return [...this.places.map(place), ...this.beyond.map(far)]; if (!n) return this.lost ? [] : null; return [...this.farOf(q).map(far), ...n.search(text, x, z, 14).map((e): Found => ({ icon: MARK[e.kind], name: e.name, note: n.note(e), to: () => this.clear(n.go(e, this.fits)) }))];
+  }
+  /** Anywhere in the city; null while the names are still being read. */ any(): Target | null { return this.names ? this.clear(this.names.random(Math.random, this.fits)) : null; }
+  /** That very spot, and not the best view of what stands there; it has the name of the streets around it. */ spot(x: number, z: number, yaw: number): Target | null { const n = this.names, t: Target | null = n && { kind: 'spot', at: '', name: n.where(x, z) || 'On the water', about: '', signs: [], stand: { x, z, yaw } }; return t && this.fits(x, z) ? this.clear(t) : t; }
+
   private mark(i: number): void { const old = this.found.children[this.at], now = this.found.children[i]; old?.setAttribute('aria-selected', 'false'); this.at = i; if (now) { now.setAttribute('aria-selected', 'true'); now.scrollIntoView({ block: 'nearest' }); this.input.setAttribute('aria-activedescendant', now.id); } else this.input.removeAttribute('aria-activedescendant'); }
   private toEntry(e: Entry): void { const n = this.names!, make = (): Target => this.clear(n.go(e, this.fits)); this.choose(make(), 'list', make); }
   private unfind(): void { if (!this.fFinding.value) return; this.input.value = ''; this.root.classList.remove('has-text'); this.fFinding.set(false); this.input.setAttribute('aria-expanded', 'false'); this.input.removeAttribute('aria-activedescendant'); this.input.blur(); this.none.textContent = ''; }
@@ -208,7 +224,8 @@ export class Atlas {
   }
 }
 
+const farNote = (p: Place): string => `${AREAS.find((a) => a.id === p.sheet)?.name ?? ''}. ${p.blurb}`;
 /** The name with what was typed in it set apart. */
-function bold(name: string, q: readonly string[]): (Node | string)[] {
+export function bold(name: string, q: readonly string[]): (Node | string)[] {
   if (!q.length) return [name]; return name.split(/(\s+)/).map((w) => { const f = fold(w)[0] ?? '', hit = f && q.find((a) => f.startsWith(a) || (a.startsWith(f) && f.length < 5)); if (!hit) return w; const n = Math.min(w.length, hit.length + (w.length - w.replace(/^[^\p{L}\p{N}]+/u, '').length)); return el('mark', '', null, w.slice(0, n), n < w.length ? el('span', '', null, w.slice(n)) : null); });
 }

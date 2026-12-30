@@ -42,7 +42,7 @@ export interface AudioFrame {
   /** Walls and roofs around you. */ around?: Around;
   /** In the subway or on the way down to it. */ metro?: MetroSound | null;
   /** The car or bike the visitor drives. */ drive?: AtWheel | null;
-  /** Time stands still (photo mode): the city holds its breath. */ frozen?: boolean;
+  /** Time stands still, for the visitor too (photo mode) or only for the city: it holds its breath. */ frozen?: boolean | 'city';
 }
 
 /** Traffic through the day, hour by hour. */

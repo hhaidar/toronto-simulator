@@ -13,7 +13,7 @@ import type { Room } from '../sim/peds.ts';
 
 /** The floor of the balcony (the forty-fifth, as the storeys of the tower are drawn) and its edge towards the expressway: metres above the pavement, z. */ export const BALCONY = { y: 132.2, z: 530.5 } as const;
 /** It falls no faster than this, m/s. */ const FASTEST = 24, DRAG = 9.81 / FASTEST ** 2;
-/** Nobody may be this close to where it will land when it is thrown: people, the visitor; and the ground that is kept free until it lies still. */ const CLEAR = 5, VISITOR = 11, KEPT = 4.2;
+/** Nobody may be this close to where it will land when it is thrown: people, the visitor; and the ground that is kept free until it lies still. That has to be more than the first, since those who find no way round wait right at its edge. */ const CLEAR = 5, VISITOR = 11, KEPT = 5.6;
 /** The visitor has to be this near to see it at all. */ const SEES = 75; /** Seconds: at least before it is thrown, after which it is thrown even if they look elsewhere, and after which nothing comes any more. */ const WAIT = 3, TIRED = 14, NEVER = 150;
 /** Is it 9 February, the day on which it happened: by the calendar, or by the date in the city that the map shows? */
 export const itsDay = (env: Pick<EnvState, 'day' | 'date'>): boolean => { const d = new Date((env.date ?? 0) * 864e5); return Math.round(env.day) === 40 || (d.getUTCMonth() === 1 && d.getUTCDate() === 9); };
@@ -29,7 +29,7 @@ export class ChairFall implements Scene {
   /** What goes on now, for tests too. */ told: 'waits' | 'falls' | 'lies' = 'waits'; drop: Drop | null = null; /** m/s at which it hit the ground first. */ hit = 0; private time = 0; private close = 0; private readonly stay: number;
   private constructor(private readonly t: Town, private readonly r: Rand, readonly place: EncounterPlace, private readonly things: Knocked, readonly crowd: Audience, /** where it will land */ readonly x: number, readonly z: number) { this.rooms = [{ x, z, r: KEPT, own: NOBODY }]; this.stay = r.range(75, 130); }
   static begin(t: Town, r: Rand, p: EncounterPlace, things: Knocked): ChairFall | null {
-    const w = t.folk.w; for (let k = 0; k < 12; k++) { const x = p.x + r.range(-4, 7), z = p.z + r.range(-1.2, 0.8); if (w.net.road.at(x, z) || w.noGo.at(x, z) || w.bump(x, z, 1) || !w.stands(x, z, 1)) continue; const a = new Audience(t, r, x, z, p.yaw, 2.4); a.want = 0; return new ChairFall(t, r, p, things, a, x, z); } return null;
+    things.lift(LAWN.whole, LAWN.broken); /* (somebody wants to see it once more while the last one still lies there) */ const w = t.folk.w; for (let k = 0; k < 12; k++) { const x = p.x + r.range(-4, 7), z = p.z + r.range(-1.2, 0.8); if (w.net.road.at(x, z) || w.noGo.at(x, z) || w.bump(x, z, 1) || !w.stands(x, z, 1)) continue; const a = new Audience(t, r, x, z, p.yaw, 2.4); a.want = 0; return new ChairFall(t, r, p, things, a, x, z); } return null;
   }
 
   step(dt: number, eye: Eye, wet: boolean, motions: Motions): void {
@@ -63,6 +63,6 @@ export class ChairFall implements Scene {
   /** It lies still: whoever comes by may stop, and that was to be heard, so some turn round for it. */
   private lie(x: number, z: number): void { this.told = 'lies'; this.time = 0; this.crowd.want = 4 + this.r.int(4); this.crowd.reach = 48; this.crowd.turn = -1; this.crowd.follow(x, z, this.place.yaw, 1); }
   /** The chair stays (knocked.ts) until nobody looks. */
-  private end(): void { if (this.over) return; this.over = true; this.crowd.close(); }
+  end(): void { if (this.over) return; this.over = true; this.crowd.close(); }
   draw(): void {}
 }

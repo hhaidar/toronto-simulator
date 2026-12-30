@@ -3,10 +3,10 @@ import { WORLD } from '../../src/shared/geo-ref.ts';
 import { cutToBand } from '../lib/core.ts';
 import { DOWNTOWN } from '../../src/shared/sheets.ts';
 import { city } from './streets-fetch.ts';
-import type { Network } from './streets-graph.ts';
-import type { Osm } from './streets-osm.ts';
+import { abreast, type GEdge, type Network, type Survey } from './streets-graph.ts';
+import { wayLine, type Osm } from './streets-osm.ts';
 import { RAIL, TRAM, clipTo, trackNet, type Track, type TrackKind } from './streets-tracks.ts';
-import { PointGrid, lineLen, median, pointAt, project, resample, reverse, simplifyLine, type Line } from './streets-geom.ts';
+import { Field, PointGrid, diff, inter, lineLen, median, pointAt, polySet, project, resample, reverse, setArea, simplifyLine, type Line } from './streets-geom.ts';
 
 /** `low`: the parts of `rail` that run in a tunnel below other tracks. */
 export interface Tracks { tram: Line[]; rail: Line[]; low: Line[] }
@@ -65,6 +65,22 @@ export function trackCover(line: Line, tram: Line[], r: number): number {
   return n ? hit / n : 0;
 }
 
+/** Is x, z between a street with streetcars and the lane that leads round a platform? Then this is the nearest point of the street, on the side of the tracks. */
+export function islands(edges: GEdge[]): (x: number, z: number) => { x: number; z: number } | null {
+  const lanes = edges.flatMap((e) => (e.back || e.tram ? [] : edges.filter((t) => t.tram && t.cls !== 'pedestrian' && abreast(e, t)).map((t) => [e, t] as const)));
+  return (x, z) => { for (const [e, t] of lanes) { const p = project(e.pts, x, z), q = project(t.pts, x, z); if (p.d < 9 && q.d < 9 && (p.x - x) * (q.x - x) + (p.z - z) * (q.z - z) < 0) return { x: q.x, z: q.z }; } return null; };
+}
+
+/**
+ * A platform between a street with streetcars and the lane that leads round it is an island. Where the City's survey has nothing but asphalt there, it was built after the survey
+ * (College Street, east of Spadina Avenue). Says how many there are. (Those on King Street stand at the kerb: no lane leads past them.)
+ */
+export function newPlatforms(osm: Osm, edges: GEdge[], sv: Survey): number {
+  const island = islands(edges), between = (l: Line): boolean => { const n = l.length / 2 - 1; let x = 0, z = 0; for (let i = 0; i < n; i++) { x += l[i * 2]! / n; z += l[i * 2 + 1]! / n; } return !!island(x, z); };
+  const own = osm.ways.filter((w) => w.tags.railway === 'platform' && w.refs[0] === w.refs[w.refs.length - 1] && !/^-/.test(w.tags.layer ?? '')).map((w) => wayLine(osm, w)).filter((l) => l.length >= 8 && between(l)).map((l) => polySet([[l]])).filter((p) => setArea(inter(p, sv.street)) > setArea(p) * 0.9);
+  if (own.length) { sv.street = diff(sv.street, ...own); sv.streetF = new Field(sv.street); } return own.length;
+}
+
 /**
  * Streetcars with the ground to themselves (Spadina's median, the south side of Queens Quay) get edges of their own, between
  * the same nodes as the street beside them: cls 'pedestrian' keeps cars out, tram = true lets streetcars in.
@@ -76,7 +92,7 @@ export function reservations(net: Network, tram: Line[]): void {
   const E = net.edges.length;
   for (let ei = 0; ei < E; ei++) {
     const e = net.edges[ei]!, key = `${Math.min(e.a, e.b)}/${Math.max(e.a, e.b)}`;
-    if (e.elevated || e.tram || e.cls === 'pedestrian' || e.cls === 'service' || seen.has(key)) continue;
+    if (e.elevated || e.tram || net.edges.some((g) => g.tram && g.cls !== 'pedestrian' && abreast(e, g)) || e.cls === 'pedestrian' || e.cls === 'service' || seen.has(key)) continue;
     const L = lineLen(e.pts); if (L < 12) continue;
     const mid: Line = [], offs: number[] = []; let n = 0;
     for (let s = Math.min(8, L * 0.2); s <= L - Math.min(8, L * 0.2) + 1e-6; s += 4) {

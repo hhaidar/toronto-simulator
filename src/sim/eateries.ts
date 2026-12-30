@@ -7,7 +7,7 @@ import { BITE } from '../shared/stands.ts';
 import type { Ctx } from './ctx.ts';
 import { KERB_Y, PASS, type Peds } from './peds.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp01, hash2, hypot } from './util.ts';
+import { Rand, clamp01, hash2, hypot, still } from './util.ts';
 
 /** People at once, from how far one sees them, from where on they go their own way; metres from one to the next in line, and what stays free in the door. */
 const MAX = 72, SEEN = 88, AWAY = 118, GAP = 0.74, SILL = 0.62;
@@ -16,7 +16,7 @@ export const DINER = { Free: 0, Come: 1, Up: 2, Line: 3, Order: 4, Seat: 5, Eat:
 /** Seconds of an order: both speak, the card, the plate is on the counter, and in the hand of the guest. */ export const ORDER = { pay: 3.6, plate: 7.4, take: 8.6, done: 9.6 } as const;
 /** Food in the hand: DISH, and how much of it is left. */
 export interface Diner { state: number; id: number; at: number; place: number; t: number; there: boolean; /** Place in line, or seat. */ spot: number; dish: number; bites: number; /** Seconds until the next bite. */ rest: number; party: number; path: XZ[]; leg: number; every: number; /** Seconds until the food comes to the table. */ due: number }
-export interface Bistro { readonly n: number; readonly e: Eatery; /** Places in line from the counter on, and which is the first one outside. */ readonly spots: XZ[]; readonly mouth: number; readonly wait: number[]; readonly crew: { id: number; at: number; act: number; /** Waiters: where to now, how long they still stand there (below 0: on the way). */ stop: number; t: number }[]; on: boolean; next: number; /** Seconds in the order at the counter, -1 without one. */ t: number; pace: number; want: number; /** The town was full of people when the tables were to be filled: so many more tries. */ more: number }
+export interface Bistro { readonly n: number; readonly e: Eatery; /** Places in line from the counter on, and which is the first one outside. */ readonly spots: XZ[]; readonly mouth: number; readonly wait: number[]; readonly crew: { id: number; at: number; act: number; /** Waiters: where to now, how long they still stand there (below 0: on the way). */ stop: number; t: number }[]; on: boolean; next: number; /** Seconds in the order at the counter, -1 without one. */ t: number; pace: number; want: number; /** The town was full of people when the tables were to be filled: so many more tries. */ more: number; /** The city stands still, and the visitor has been out of sight of it since: its guests are there when they come. */ ripe: boolean }
 
 /** Places every GAP metres along the line, none in the door. */
 function places(e: Eatery): { spots: XZ[]; mouth: number } {
@@ -26,7 +26,7 @@ function places(e: Eatery): { spots: XZ[]; mouth: number } {
 export class Eateries {
   readonly list: Bistro[]; readonly guests: Diner[] = Array.from({ length: MAX }, () => ({ state: 0, id: 0, at: -1, place: 0, t: 0, there: false, spot: 0, dish: 0, bites: 0, rest: 0, party: 0, path: [], leg: 0, every: 0, due: 0 })); private readonly rnd: Rand; private parties = 0;
   constructor(private readonly folk: Peds, private readonly ctx: Ctx, seed: number, all: readonly Eatery[] = EATERIES) {
-    this.rnd = new Rand(seed ^ 0x6f1d); this.list = all.map((e, n): Bistro => ({ n, e, ...places(e), wait: [], crew: e.crew.map((_, k) => ({ id: 0x38000000 + n * 16 + k, at: -1, act: 0, stop: 0, t: 3 + k })), on: false, next: 0, t: -1, pace: 0.9 + 0.25 * hash2(n, 3), want: 0, more: 0 }));
+    this.rnd = new Rand(seed ^ 0x6f1d); this.list = all.map((e, n): Bistro => ({ n, e, ...places(e), wait: [], crew: e.crew.map((_, k) => ({ id: 0x38000000 + n * 16 + k, at: -1, act: 0, stop: 0, t: 3 + k })), on: false, next: 0, t: -1, pace: 0.9 + 0.25 * hash2(n, 3), want: 0, more: 0, ripe: false }));
   }
 
   // ------------------------------------------------------------------------------------------------ where and how many
@@ -50,8 +50,8 @@ export class Eateries {
   /** Gets on with the way; true once the last point is reached. */
   private onWay(g: Diner, free = false): boolean { const F = this.folk, last = g.leg === g.path.length - 1, left = F.left(g.at); if (left > (last ? (free ? 0.5 : 0.12) : 0.35) && g.t < (free ? 45 : 9)) return false; if (last) return true; g.leg++; this.leg(g, free); return false; }
   private stay(i: number, x: number, z: number, yaw: number, act: number): void { const F = this.folk; F.x[i] = x; F.z[i] = z; F.yaw[i] = yaw; F.park(i, act); }
-  /** They go their own way from here on, perhaps with food in the hand. */
-  private leave(k: number): void { const g = this.guests[k]!, q = this.list[g.place]!, j = q.wait.indexOf(k); if (j >= 0) { q.wait.splice(j, 1); if (!j) q.t = -1; } g.state = DINER.Free; g.t = 2.5; const i = g.at; if (i < 0) { g.dish = 0; return; } this.folk.unpark(i); this.folk.release(i); }
+  /** They go their own way from here on, perhaps with food in the hand; or they are `gone`, because where time stands still nobody can walk away. */
+  private leave(k: number, gone = false): void { const g = this.guests[k]!, q = this.list[g.place]!, j = q.wait.indexOf(k); if (j >= 0) { q.wait.splice(j, 1); if (!j) q.t = -1; } g.state = DINER.Free; g.t = 2.5; const i = g.at; if (i < 0 || gone) { g.dish = 0; if (i >= 0) this.folk.dismiss(i); return; } this.folk.unpark(i); this.folk.release(i); }
 
   /** The way that somebody at place j in line looks, and what they do: friends talk, others look ahead or at their phones. */
   private queue(q: Bistro, k: number, j: number): void {
@@ -110,8 +110,11 @@ export class Eateries {
 
   /** Everybody at once, when the streets are filled. */
   fill(): void { for (const g of this.guests) { g.state = DINER.Free; g.dish = 0; } for (const q of this.list) { q.wait.length = 0; q.t = -1; q.next = 3; for (const w of q.crew) w.at = -1; q.on = this.near(q) < SEEN && this.open(q); if (!q.on) continue; this.staff(q, true); this.gather(q); } }
+  /** Nobody in line and nobody at a table. */
+  private bare(q: Bistro): boolean { return !q.wait.length && !this.guests.some((g) => g.place === q.n && g.state === DINER.Eat); }
   update(dt: number): void {
-    for (const q of this.list) { const d = this.near(q), was = q.on; if (d > AWAY + 20 && !was) continue; q.on = this.open(q) && d < (was ? AWAY : SEEN + 12); if (!q.on && !was) continue; this.staff(q, this.ctx.quiet || (!was && d > 60), dt); if (!q.on) { for (const k of [...q.wait]) this.leave(k); continue; } if (this.ctx.quiet || (!was && d > 60)) this.gather(q); else if (q.more > 0 && (d > 60 || q.more > 2)) { q.more--; this.gather(q, true); } else this.call(q, dt); if (q.t >= 0) q.t += dt * q.pace; }
+    const halt = still(dt) && !this.ctx.quiet; /* (nobody can walk up to a table then: whoever comes to a place that they have not seen since finds people there; where they are already nothing changes) */
+    for (const q of this.list) { const d = this.near(q), was = q.on, come = halt && q.ripe && d <= SEEN; q.ripe = halt && !come && (q.ripe || d > SEEN); if (d > AWAY + 20 && !was) continue; q.on = this.open(q) && d < (was ? AWAY : SEEN + 12); if (!q.on && !was) continue; this.staff(q, this.ctx.quiet || (!was && d > 60), dt); if (!q.on) { for (const k of [...q.wait]) this.leave(k, halt && d >= AWAY); continue; } if (this.ctx.quiet || (!was && d > 60) || (come && this.bare(q))) this.gather(q); else if (q.more > 0 && (d > 60 || q.more > 2)) { q.more--; this.gather(q, true); } else this.call(q, dt); if (q.t >= 0) q.t += dt * q.pace; }
     for (let k = 0; k < MAX; k++) { const g = this.guests[k]!; if (g.state !== DINER.Free || g.dish) this.guest(k, dt); }
   }
 }

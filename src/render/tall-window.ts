@@ -58,6 +58,13 @@ export class TallWindow {
     (this.device as unknown as { wgpu: GPUDevice }).wgpu.queue.writeTexture({ texture: (this.tex as unknown as { impl: { gpuTexture: GPUTexture } }).impl.gpuTexture, origin: [a, b] }, q.px, { bytesPerRow: N * q.px.BYTES_PER_ELEMENT }, [N, N]);
     if (!this.busy && !this.ready.length) { this.rect = [FIRST_X + this.x * SQUARE + CELL, FIRST_Z + this.z * SQUARE + CELL, FIRST_X + (this.x + ACROSS) * SQUARE - CELL, FIRST_Z + (this.z + ACROSS) * SQUARE - CELL]; this.version++; } return true;
   }
+  /** Opens what is needed to know that exactly around a place far away too, for whoever wants to go there; good for this one question. */
+  async around(x: number, z: number, r: number): Promise<(x: number, z: number) => number> {
+    const got = new Map<number, TallWindow['px']>(), of = (v: number, o: number): number => Math.floor((v - o) / SQUARE);
+    for (let sz = of(z - r, FIRST_Z); sz <= of(z + r, FIRST_Z); sz++) for (let sx = of(x - r, FIRST_X); sx <= of(x + r, FIRST_X); sx++) if (this.slots[(((sz % ACROSS) + ACROSS) % ACROSS) * ACROSS + (((sx % ACROSS) + ACROSS) % ACROSS)] !== name(sx, sz)) got.set(name(sx, sz), await this.compose(sx, sz));
+    if (!this.busy) for (const s of this.from) while (s.open.size > s.kept) s.open.delete(s.open.keys().next().value!);
+    return (u, v) => { const i = Math.floor((u - FIRST_X) / CELL), j = Math.floor((v - FIRST_Z) / CELL), sx = Math.floor(i / N), sz = Math.floor(j / N), q = got.get(name(sx, sz)); return q ? q[(j - sz * N) * N + i - sx * N]! : this.at(u, v); };
+  }
   /** How high it is built at a place: to the centimetre near by, elsewhere the highest within five metres. */
   at(x: number, z: number): number {
     const i = Math.floor((x - FIRST_X) / CELL), j = Math.floor((z - FIRST_Z) / CELL), sx = Math.floor(i / N), sz = Math.floor(j / N), a = ((sx % ACROSS) + ACROSS) % ACROSS, b = ((sz % ACROSS) + ACROSS) % ACROSS; if (this.slots[b * ACROSS + a] === name(sx, sz)) return this.px[(b * N + j - sz * N) * W + a * N + i - sx * N]!;

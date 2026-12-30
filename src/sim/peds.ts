@@ -19,7 +19,7 @@ import { POST, Posts } from './posts.ts';
 import { adult, purpose, single } from './purpose.ts';
 import { EDGE, NEAR, OUT, type Roadway } from './roadway.ts';
 import { ACT, PFLAG, WHO, type PedState } from './types.ts';
-import { Rand, clamp, clamp01, hash2, hypot, smooth, startOf, wrap } from './util.ts';
+import { Rand, clamp, clamp01, hash2, hypot, smooth, startOf, still, wrap } from './util.ts';
 import { landAt } from '../shared/land.ts';
 import { LEISURE, isSpare, onSand, onTheWay, seated, spareNow } from './spare.ts';
 import { Below } from './below.ts';
@@ -744,7 +744,7 @@ export class Peds {
     }
   }
   update(dt: number): void {
-    const c = this.ctx; if (c.playerOn && !c.playerHigh) { if (hypot(c.px - this.lpx, c.pz - this.lpz) < 1.5 && dt > 0) { this.pvx += ((c.px - this.lpx) / dt - this.pvx) * 0.3; this.pvz += ((c.pz - this.lpz) / dt - this.pvz) * 0.3; } else this.pvx = this.pvz = 0; this.lpx = c.px; this.lpz = c.pz; }
+    const c = this.ctx; if (c.playerOn && !c.playerHigh) { if (hypot(c.px - this.lpx, c.pz - this.lpz) < 1.5 && !still(dt) /* (while everything stands still nobody can say how fast they are) */) { this.pvx += ((c.px - this.lpx) / dt - this.pvx) * 0.3; this.pvz += ((c.pz - this.lpz) / dt - this.pvz) * 0.3; } else this.pvx = this.pvz = 0; this.lpx = c.px; this.lpz = c.pz; }
     this.grid(); this.goals.update(); this.roadway?.look(c); this.alarm.look(this.own, this.w.net.road, dt); this.party.update(dt); const every = dt > 0.045 ? 1 : dt > 0.026 ? 2 : 4;
     for (let i = 0; i < this.n; i++) { if ((c.frame + i) % every === 0 && !this.alarm.mode[i]) this.think(i, dt * every); this.move(i, dt); }
     this.feed(); this.transit(dt); this.stream(); this.serve(dt); this.below.update(dt);

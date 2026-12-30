@@ -6,6 +6,10 @@ export const TAU = Math.PI * 2;
 /** Length of a vector. Math.hypot guards against overflow and is ten times slower for it. */
 export const hypot = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+/** Is a step as short as those of a city that stands still (STILL in app/simulation.ts)? */
+export const still = (dt: number): boolean => dt < 1e-4;
+/** Seconds for whatever only looks who or what should be there by now, and puts them where nobody sees it. While the city stands still the pictures count: whoever goes on in it would come to empty places. */
+export const looking = (dt: number): number => (dt > 0 && still(dt) ? 1 / 60 : dt);
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number): number => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };

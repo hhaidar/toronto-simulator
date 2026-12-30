@@ -6,8 +6,9 @@
 import type { HudState, PadButton, PadKind, SimApi } from './api.ts';
 import { el, Flag, svg } from './dom.ts';
 import css from './pad.css' with { type: 'text' };
+import { section, stack } from './parts.ts';
 
-type Over = 'none' | 'panel' | 'map' | 'help';
+type Over = 'none' | 'panel' | 'stage' | 'map' | 'help';
 export interface PadHooks {
   /** What lies over the street, whether the walk has begun, and whether the signs are hidden. */ now(): { over: Over; inside: boolean; hidden: boolean };
   go(to: Over): void; /** As if this key had been pressed. */ press(key: string): void;
@@ -45,13 +46,13 @@ const wrap = (e: HTMLElement, cls: string): HTMLElement => { e.classList.add(cls
 
 // --- the list of controls ---------------------------------------------------------------------------------------------
 const LIFT = 'Take the elevator, when you stand at one';
-const LIST: [string, [Cap[], string][]][] = [
-  ['Moving', [[['ls'], 'Walk. Push a little to stroll'], [['rs'], 'Look around. Held at the rim it turns faster'], [['r2', 'l3'], 'Run: pull and hold, or click the left stick once'], [['south'], 'Jump, or climb a car, a bench, a planter'], [['west'], LIFT], [['north'], 'Fly, and land again'], [['r2', 'l2'], 'Up and down while flying. Click the left stick for speed']]],
-  ['The city', [[['map'], 'Map of the city, to see where you are or go elsewhere'], [['start'], 'Menu: time, weather and settings'], [['cross-x'], 'Earlier, later. Hold to keep going'], [['up'], 'More rain, or snow in winter'], [['down'], 'Take a photo']]],
-  ['Menus and map', [[['cross', 'ls'], 'From one thing to the next'], [['south', 'east'], 'Choose, and back'], [['l1', 'r1'], 'The page before and after, or on the map the place before and after'], [['l2', 'r2'], 'The map farther away and closer'], [['west'], 'Any place in the city, on the map']]],
+const LIST: [string, [Cap[], string][]][][] = [
+  [['Moving', [[['ls'], 'Walk. Push a little to stroll'], [['rs'], 'Look around. Held at the rim it turns faster'], [['r2', 'l3'], 'Run: pull and hold, or click the left stick once'], [['south'], 'Jump, or climb a car, a bench, a planter'], [['west'], LIFT], [['north'], 'Fly, and land again'], [['r2', 'l2'], 'Up and down while flying. Click the left stick for speed']]]],
+  [['The city', [[['map'], 'Map of the city, to see where you are or go elsewhere'], [['start'], 'Menu: time, weather and settings'], [['cross-x'], 'Earlier, later. Hold to keep going'], [['up'], 'More rain, or snow in winter'], [['down'], 'Take a photo']]], ['Backstage', [[['r1'], 'Open it: vehicles, special events, places and gridlock']]]],
+  [['Menus and map', [[['cross', 'ls'], 'From one thing to the next'], [['south', 'east'], 'Choose, and back'], [['l1', 'r1'], 'The page before and after, or on the map the place before and after'], [['l2', 'r2'], 'The map farther away and closer'], [['west'], 'Any place in the city, on the map']]]],
 ];
 /** One group each, in the dress of the list of controls. */
-export const padLines = (lift: boolean): HTMLElement => el('div', 'th-lines th-padlines', null, ...LIST.map(([t, l]) => el('section', '', null, el('h3', '', null, t), el('dl', '', null, ...l.filter(([, what]) => lift || what !== LIFT).flatMap(([c, what]) => [el('dt', '', null, ...c.map(cap)), el('dd', '', null, what)])))));
+export const padLines = (lift: boolean): HTMLElement => el('div', 'th-lines th-padlines', null, ...LIST.map((g) => stack(g.map(([t, l]) => section(t, el('dl', '', null, ...l.filter(([, what]) => lift || what !== LIFT).flatMap(([c, what]) => [el('dt', '', null, ...c.map(cap)), el('dd', '', null, what)])))))));
 
 /** The two switches for the settings. Hidden until a controller has been seen. */
 export function padSwitches(api: SimApi): HTMLElement {
@@ -88,14 +89,14 @@ export class PadHands {
   private button(b: PadButton, s: HudState, t: number): void {
     const h = this.h, { over, inside, hidden } = h.now(), away = b === 'up' ? 'ArrowUp' : b === 'down' ? 'ArrowDown' : b === 'left' ? 'ArrowLeft' : b === 'right' ? 'ArrowRight' : null, map = over === 'map' || (!inside && over === 'none');
     if (b === 'start') { if (over !== 'none') h.go('none'); else if (inside) { if (hidden) h.press('h'); h.go('panel'); } else h.go('panel'); return; }
-    if (over === 'panel') { if (away) h.walk(away); else if (b === 'south') { if (this.wasOn) this.click(); } else if (b === 'east') h.go('none'); else if (b === 'l1' || b === 'r1') h.page(b === 'l1' ? -1 : 1); else if (b === 'back' || b === 'touch') h.go(inside ? 'map' : 'none'); return; }
+    if (over === 'panel' || over === 'stage') { if (away) h.walk(away); else if (b === 'south') { if (this.wasOn) this.click(); } else if (b === 'east') h.go('none'); else if (b === 'l1' || b === 'r1') h.page(b === 'l1' ? -1 : 1); else if (b === 'back' || b === 'touch') h.go(inside ? 'map' : 'none'); return; }
     if (over === 'help') { if (b === 'east' || b === 'south') h.go('none'); else if (b === 'l1' || b === 'r1' || b === 'left' || b === 'right') h.sheet.step(b === 'l1' || b === 'left' ? -1 : 1); else if (b === 'up' || b === 'down') h.sheet.scroll(b === 'up' ? -90 : 90); return; }
     if (map) { // the cross walks through the places, the stick moves the map
       const held = Math.hypot(s.pad.left.x, s.pad.left.y) > 0.3; if (b === 'south') h.map.press(); else if (b === 'east' || b === 'back' || b === 'touch') { if (inside) h.go('none'); } else if (b === 'l1' || ((b === 'up' || b === 'left') && !held)) h.map.step(-1); else if (b === 'r1' || ((b === 'down' || b === 'right') && !held)) h.map.step(1); else if (b === 'west') h.map.any(); else if (b === 'north') h.go('help'); return;
     }
     if (s.photo) { if (b === 'south' || b === 'r2') h.press('Enter'); else if (b === 'east' || b === 'down') h.press('p'); else if (b === 'back' || b === 'touch') h.press('m'); return; }
     switch (b) {
-      case 'back': case 'touch': h.press('m'); break; case 'north': h.press('f'); break; case 'down': h.press('p'); break; case 'up': h.press('r'); break;
+      case 'back': case 'touch': h.press('m'); break; case 'north': h.press('f'); break; case 'down': h.press('p'); break; case 'up': h.press('r'); break; case 'r1': if (s.mode === 'drive') break; /* (at the wheel a finger lies there) */ if (hidden) h.press('h'); h.go('stage'); break;
       case 'east': if (s.mode === 'tour') h.press('t'); else if (hidden) h.press('h'); else this.until = t + 5000; break; // whoever asks for help with the one button that does nothing here sees what the others do
       case 'left': case 'right': this.turn = b === 'left' ? -1 : 1; this.turnAt = t; this.api.setHour((s.env.hour + this.turn * 0.25 + 24) % 24); break;
     }
@@ -115,12 +116,12 @@ export class PadHands {
   /** What the strip says. */
   private hints(s: HudState, t: number): readonly Hint[] {
     const { over, inside, hidden } = this.h.now();
-    if (over === 'panel') return [['cross', 'Move'], ['south', 'Choose'], [['l1', 'r1'], 'Page'], ['east', 'Close']]; if (over === 'help') return [[['l1', 'r1'], 'Page'], ['ls', 'Scroll'], ['east', 'Close']];
+    if (over === 'panel' || over === 'stage') return [['cross', 'Move'], ['south', 'Choose'], [['l1', 'r1'], 'Page'], ['east', 'Close']]; if (over === 'help') return [[['l1', 'r1'], 'Page'], ['ls', 'Scroll'], ['east', 'Close']];
     if (over === 'map' || !inside) return [['ls', 'Move'], [['l2', 'r2'], 'Zoom'], [['l1', 'r1'], 'Places'], ['west', 'Anywhere'], ['south', this.h.set() ? (inside ? 'Go there' : 'Visit') : 'Choose'], ...(inside ? [['east', 'Back'] as const] : [['start', 'Time and weather'] as const, ['north', 'Controls'] as const])];
     if (s.photo) return t < this.until ? [['rs', 'Frame it'], ['south', 'Take the picture'], ['east', 'Leave']] : []; if (hidden) return t < this.until ? [['east', 'Bring the signs back']] : [];
-    if (s.mode === 'tour') return t < this.until ? [['east', 'Leave the tour']] : []; const ask = /^(.*?):? *press [A-Z]\b/i.exec(s.prompt)?.[1]; if (ask) return [['west', ask]]; if (t > this.until) return [];
+    if (s.mode === 'tour') return t < this.until ? [['east', 'Leave the tour'], ['r1', 'Backstage']] : []; const ask = /^(.*?):? *press [A-Z]\b/i.exec(s.prompt)?.[1]; if (ask) return [['west', ask]]; if (t > this.until) return [];
     if (s.drive) return [['south', s.drive.bike ? 'Both brakes' : 'Handbrake'], ['r3', 'View'], ['l3', s.drive.bike ? 'Bell' : 'Horn'], ['west', s.drive.bike ? 'Get off' : 'Get out']];
-    return s.mode === 'fly' ? [['ls', 'Fly'], ['rs', 'Look'], [['l2', 'r2'], 'Down, up'], ['l3', 'Faster'], ['north', 'Land'], ['start', 'Menu']] : [['ls', 'Walk'], ['rs', 'Look'], ['r2', 'Run'], ['south', 'Jump, climb'], ['north', 'Fly'], ['map', 'Map'], ['start', 'Menu']];
+    return s.mode === 'fly' ? [['ls', 'Fly'], ['rs', 'Look'], [['l2', 'r2'], 'Down, up'], ['l3', 'Faster'], ['north', 'Land'], ['r1', 'Backstage'], ['start', 'Menu']] : [['ls', 'Walk'], ['rs', 'Look'], ['r2', 'Run'], ['south', 'Jump, climb'], ['north', 'Fly'], ['map', 'Map'], ['r1', 'Backstage'], ['start', 'Menu']];
   }
   private write(s: HudState, t: number): void {
     const n = this.h.now(), at = `${n.inside}${s.mode}${s.photo}${n.hidden}`; if (at !== this.was) { this.was = at; this.until = t + (n.inside && s.mode === 'walk' && !s.photo ? 9000 : 6500); }

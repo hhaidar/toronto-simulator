@@ -60,6 +60,6 @@ export class Strong implements Scene {
   /** He walks off like anybody else and is gone once nobody sees it. */
   private leave(): void { const F = this.t.folk; this.leaving = true; for (const q of this.room) if (q.i >= 0) F.dismiss(q.i); this.room.length = 0; F.release(this.man.i); F.pace[this.man.i] = 1.3; this.crowd.close(); }
   private away(dt: number): void { const m = this.man; m.stroll(); this.unseen = this.t.ctx.hidden(m.x, m.z, NEAR, FAR) ? this.unseen + dt : 0; if (this.unseen > 5) { this.t.folk.dismiss(m.i); this.end(); } }
-  private end(): void { if (this.over) return; this.over = true; this.crowd.close(); for (const q of [this.man, ...this.room]) { const j = this.t.folk.find(q.id, q.at); if (j >= 0) this.t.folk.dismiss(j); } this.room.length = 0; }
+  end(): void { if (this.over) return; this.over = true; this.crowd.close(); for (const q of [this.man, ...this.room]) { const j = this.t.folk.find(q.id, q.at); if (j >= 0) this.t.folk.dismiss(j); } this.room.length = 0; }
   draw(): void { if (!this.over) this.man.draw(); }
 }

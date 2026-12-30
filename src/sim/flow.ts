@@ -84,21 +84,26 @@ export class Flow {
     }
   }
 
+  /** What kind of vehicle the next one on lane l is. */
+  kind(l: number): number {
+    const n = this.net, tr = this.tr, c = this.ctx, r = this.rnd, e = n.edge[l]!; let type: number = pickCar(r.next(), c.hour, this.taxis[e]!);
+    if (tr.busEdge[e] && n.right[l]! < 0 && this.buses < 6 && r.next() < 0.16 * (c.hour > 5.5 && c.hour < 25 ? 1 : 0.2)) type = VT.Bus;
+    if (n.flag[l]! & F.Elevated && (type === VT.Police || type === VT.Taxi) && r.next() < 0.6) type = VT.Suv;
+    if ((type === VT.BoxTruck || type === VT.Bus || type === VT.FireEngine) && n.len[l]! < 24) type = VT.Van; type = tr.side.kind(e, type, r.next());
+    if (type === VT.Fastback) for (let v = 0; v < tr.hi; v++) if (tr.alive[v] && tr.type[v] === type) { type = VT.Crossover; break; } // never two of the rare one
+    return rare(older(type, tr.nextId), tr, c, n.streets.edges[e]!.name, n.cx[l]!, n.cz[l]!);
+  }
+  /** Would somebody whose front is at s of lane l be at a closed place, or right behind it, where they would have to stay? */
+  shut(l: number, s: number, len: number): boolean { const tr = this.tr, at = tr.shutAt[l]!; return at > 0 && s > at - (tr.shutTo[l]! > at ? 50 : 18) && s - len < Math.max(at + 24, tr.shutTo[l]! + 6); }
+  /** Cars and cyclists share the width of the street: is there not enough of it for somebody at s of lane l, at speed v, and those beside? */
+  cramped(l: number, s: number, len: number, wide: number, v: number): boolean {
+    const n = this.net, tr = this.tr, P = n.beside[l]!; if (P >= 0) for (let e = tr.elRear[P]!; e >= 0; e = tr.enAhead[e]!) { const w = tr.enV[e]!, f = n.across(P, l, tr.odo[w]! - tr.enBase[e]!); if (f > s - len - 3 - tr.vel[w]! * 1.2 && f - tr.len[w]! < s + 4 + v && n.besideGap[l]! < (wide + tr.wid[w]!) / 2 + 0.55) return true; }
+    return false;
+  }
   private add(l: number, s: number, checkSight: boolean): boolean {
-    const n = this.net, tr = this.tr, c = this.ctx, r = this.rnd, bike = (n.flag[l]! & F.Bike) !== 0, e = n.edge[l]!, st = n.streets.edges[e]!;
-    let type: number;
-    if (bike) type = VT.Cyclist;
-    else {
-      type = pickCar(r.next(), c.hour, this.taxis[e]!);
-      if (tr.busEdge[e] && n.right[l]! < 0 && this.buses < 6 && r.next() < 0.16 * (c.hour > 5.5 && c.hour < 25 ? 1 : 0.2)) type = VT.Bus;
-      if (n.flag[l]! & F.Elevated && (type === VT.Police || type === VT.Taxi) && r.next() < 0.6) type = VT.Suv;
-      if ((type === VT.BoxTruck || type === VT.Bus || type === VT.FireEngine) && n.len[l]! < 24) type = VT.Van; type = tr.side.kind(e, type, r.next());
-      if (type === VT.Fastback) for (let v = 0; v < tr.hi; v++) if (tr.alive[v] && tr.type[v] === type) { type = VT.Crossover; break; } // never two of the rare one
-      type = rare(older(type, tr.nextId), tr, c, n.streets.edges[e]!.name, n.cx[l]!, n.cz[l]!);
-    }
-    const len = DIMS[type]!.length;
+    const n = this.net, tr = this.tr, c = this.ctx, r = this.rnd, bike = (n.flag[l]! & F.Bike) !== 0, type = bike ? VT.Cyclist : this.kind(l), len = DIMS[type]!.length;
     s = clamp(s, len + 0.6, n.len[l]! - 1.5);
-    if (s <= len + 0.5) return false; const shut = tr.shutAt[l]!; if (shut > 0 && s > shut - (tr.shutTo[l]! > shut ? 50 : 18) && s - len < Math.max(shut + 24, tr.shutTo[l]! + 6)) return false; // (whoever begins right behind a closed place would stay there)
+    if (s <= len + 0.5 || this.shut(l, s, len)) return false;
     if (checkSight) {
       tr.sample(l, s - len / 2);
       const x = tr.P[0]!, z = tr.P[2]!, d = hypot(x - c.x, z - c.z);
@@ -113,8 +118,7 @@ export class Flow {
     let v = Math.min(lim, n.limit[l]!) * r.range(0.6, 0.9) * (bike ? 0.5 : 1);
     if (a >= 0) { const w = tr.enV[a]!, g = tr.odo[w]! - tr.enBase[a]! - tr.len[w]! - s; if (g < 5) return false; v = Math.min(v, Math.max(0, (g - 3) / 1.5)); }
     if (b >= 0) { const w = tr.enV[b]!, g = s - len - (tr.odo[w]! - tr.enBase[b]!); if (g < 4 + tr.vel[w]! * 1.1) return false; }
-    // and of those beside: cars and cyclists share the width of the street
-    const P = n.beside[l]!; if (P >= 0) for (let e = tr.elRear[P]!; e >= 0; e = tr.enAhead[e]!) { const w = tr.enV[e]!, f = n.across(P, l, tr.odo[w]! - tr.enBase[e]!); if (f > s - len - 3 - tr.vel[w]! * 1.2 && f - tr.len[w]! < s + 4 + v && n.besideGap[l]! < (DIMS[type]!.width + tr.wid[w]!) / 2 + 0.55) return false; }
+    if (this.cramped(l, s, len, DIMS[type]!.width, v)) return false; // and of those beside
     // stoppable before the end of the lane
     v = Math.min(v, Math.sqrt(2 * 2 * Math.max(0, n.len[l]! - s - 1)));
     const id = tr.spawn(type, l, s, v);
@@ -157,7 +161,7 @@ export class Flow {
     // do not feed a street that is already standing still
     const tr = this.tr; let still = 0, m = 0;
     for (let e = tr.elRear[l]!; e >= 0; e = tr.enAhead[e]!) { m++; if (tr.vel[tr.enV[e]!]! < 0.5) still++; }
-    return m > 0 && still * 7.5 > this.net.len[l]! * (tr.press[l]! > 1.5 ? 0.85 : 0.55);
+    return m > 0 && still * 7.5 > this.net.len[l]! * (this.ctx.grid ? 0.95 : tr.press[l]! > 1.5 ? 0.85 : 0.55);
   }
   /** One more on a lane that leads to a jam. For it somebody goes elsewhere, where nobody looks, so that there are never more on the road than without jams. */
   feed(l: number): boolean {

@@ -13,7 +13,7 @@ const SATURDAY = [0.42, 0.36, 0.3, 0.18, 0.09, 0.1, 0.17, 0.28, 0.4, 0.54, 0.67,
 const SUNDAY = [0.5, 0.42, 0.32, 0.2, 0.1, 0.09, 0.12, 0.18, 0.27, 0.4, 0.53, 0.63, 0.7, 0.72, 0.72, 0.71, 0.7, 0.68, 0.62, 0.54, 0.46, 0.38, 0.3, 0.24] as const;
 /** Cars at this hour of this weekday. */
 export function cars(c: Ctx): number {
-  const h = c.hour, w = c.weekday; if (c.date < 0) return at24(TRAFFIC, h); if (w === 6) return at24(SATURDAY, h); if (w === 0) return at24(SUNDAY, h);
+  const h = c.hour, w = c.weekday; if (c.grid) return 1; if (c.date < 0) return at24(TRAFFIC, h); if (w === 6) return at24(SATURDAY, h); if (w === 0) return at24(SUNDAY, h);
   return at24(TRAFFIC, h) * (w === 1 ? 0.95 : 1) + (w === 5 ? 0.16 * bump(h, 13, 15, 18.5, 24) : 0);
 }
 const bump = (h: number, a: number, b: number, c: number, d: number): number => smooth(a, b, h) * (1 - smooth(c, d, h));
@@ -88,7 +88,7 @@ export function outdoors(c: Ctx): number {
 /** Share of cyclists who ride in this weather. */
 export const bikers = (c: Ctx): number => Math.max(0.07, 1 - 0.72 * c.rain - 0.55 * c.snow - 0.72 * c.snowCover) * Math.min(1, Math.max(0.2, (c.temp + 9) / 22));
 /** Share of traffic left in bad weather. */
-export const onRoads = (c: Ctx): number => (1 - 0.18 * c.storm) * (1 - 0.3 * c.snow) * (1 - 0.22 * c.snowCover);
+export const onRoads = (c: Ctx): number => c.grid ? 1 : (1 - 0.18 * c.storm) * (1 - 0.3 * c.snow) * (1 - 0.22 * c.snowCover);
 
 /** Cars per metre of lane at the busiest hour, by street class id (lanes.ts). */
 export const CAR_DENSITY = [0, 0.002, 0.007, 0.016, 0.024, 0.028, 0.021] as const;

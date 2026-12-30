@@ -49,7 +49,7 @@ export class Ears {
   }
 
   /** `more`: what else was heard in this frame, such as somebody coughing. */
-  hear(dt: number, me: Walker, env: EnvState, city: Audible | null, frozen = false, more: AudioFrame['events'] = NOTHING): AudioFrame {
+  hear(dt: number, me: Walker, env: EnvState, city: Audible | null, frozen: AudioFrame['frozen'] = false, more: AudioFrame['events'] = NOTHING): AudioFrame {
     const f = this.frame; f.x = me.x; f.y = me.y; f.z = me.z; f.yaw = me.yaw; f.mode = me.mode; f.env = env; f.dist = me.dist; f.running = me.running; f.airborne = me.airborne; f.frozen = frozen; f.events = this.events(city?.events ?? NOTHING, frozen ? NOTHING : more, city); this.t += dt;
     // on the tour the camera moves by itself
     const own = dt > 0 ? Math.hypot(me.x - this.px, me.z - this.pz) / dt : 0; f.speed = me.mode === 'tour' ? (own < 90 ? own : 0) : me.speed; this.px = me.x; this.pz = me.z;

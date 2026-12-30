@@ -10,7 +10,7 @@ import type { Entries } from './entries.ts';
 import { COLS, PASSAGE, SPAN, STEP, type Ground } from './grounds.ts';
 import { PASS, type Peds } from './peds.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp, clamp01, hash2, hypot, wrap } from './util.ts';
+import { Rand, clamp, clamp01, hash2, hypot, looking, still, wrap } from './util.ts';
 
 /** People who came together, at most; groups and people at once; people in the line of one club; how far from the camera clubs are looked after. */
 const FEW = 4, MAX = 150, MEN = MAX * FEW, LONG = 40, REACH = 205, GONE = 235;
@@ -195,9 +195,9 @@ export class Nights {
   fill(): void { const c = this.ctx; if (c.y > 60) return; for (let k = 0; k < this.grounds.length; k++) { const g = this.grounds[k]!; if (hypot(g.x - c.x, g.z - c.z) < REACH + 20) this.fillOne(k); } }
   update(dt: number): void {
     const F = this.folk, E = this.entries, c = this.ctx; for (let k = this.waves.length - 1; k >= 0; k--) { const q = this.waves[k]!; if ((q.t -= dt) < 0) { this.waves.splice(k, 1); continue; } const i = F.find(q.to, 0); if (i >= 0) { q.at[0] = F.x[i]!; q.at[2] = F.z[i]!; } }
-    if ((this.wait -= dt) < 0) {
+    if ((this.wait -= looking(dt)) < 0) {
       const step = 0.25; this.wait = step; this.plan(); for (let k = 0; k < this.grounds.length; k++) {
-        const g = this.grounds[k]!, d = hypot(g.x - c.x, g.z - c.z); if (!this.on[k]) { if (d < REACH + 20 && d > 60 && c.hidden(g.x, g.z, 30, REACH)) this.fillOne(k); else if (d < REACH) { this.on[k] = 1; this.next[k] = 5; this.come[k] = 3; this.join[k] = 1; } continue; } if (d > GONE) { this.clear(k); continue; } this.run(k, step); this.moveUp(k, step);
+        const g = this.grounds[k]!, d = hypot(g.x - c.x, g.z - c.z); if (!this.on[k]) { if (d < REACH + 20 && d > 60 && c.hidden(g.x, g.z, 30, REACH)) this.fillOne(k); else if (d < REACH) { this.on[k] = 1; this.next[k] = 5; this.come[k] = 3; this.join[k] = 1; } continue; } if (d > GONE) { this.clear(k); continue; } if (still(dt)) continue; this.run(k, step); this.moveUp(k, step);
       }
     }
     for (let p = 0; p < MAX; p++) {

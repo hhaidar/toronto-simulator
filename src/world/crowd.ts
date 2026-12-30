@@ -56,7 +56,7 @@ export class Crowd {
   private lastId: Uint32Array; private curClip: Uint8Array; private oldClip: Uint8Array; private mixT: Float32Array; private pickPerson: Uint8Array;
   private lod: Uint8Array;
   /** Slot of everybody by id: when someone leaves, the last in the list takes over their slot, and must stay the same person. */ private readonly slot = new Map<number, number>(); private had = 0;
-  /** Per slot nose up and lean to the right in radians, for people on bikes; see skin.wgsl. */ readonly tilt: Float32Array; /** Per slot how far the head of a police officer is turned to the left, radians. */ readonly gaze: Float32Array; /** the police wear jackets */ cool = false; private tilted = false; private tilts: pc.StorageBuffer; /** Are there clips for riding and for drinking? */ readonly rides: boolean; readonly drinks: boolean; /** Whose hair would go into the wall if they leaned on it. */ private readonly upright: boolean[];
+  /** Per slot nose up and lean to the right in radians, for people on bikes; see skin.wgsl. */ readonly tilt: Float32Array; /** Per slot how far the head of a police officer is turned to the left, radians. */ readonly gaze: Float32Array; /** the police wear jackets */ cool = false; /** Who goes on although the city stands still, by PedState.id, and for how many seconds: the visitor on a bike. −1: nobody. */ goes = -1; by = 0; private tilted = false; private tilts: pc.StorageBuffer; /** Are there clips for riding and for drinking? */ readonly rides: boolean; readonly drinks: boolean; /** Whose hair would go into the wall if they leaned on it. */ private readonly upright: boolean[];
   // the last frame's slots, while this frame's are filled: whoever moved to another slot takes everything along
   private readonly from: Int16Array; private f0: Float32Array; private id0: Uint32Array; private cur0: Uint8Array; private old0: Uint8Array; private mix0: Float32Array; private pick0: Uint8Array;
   /** -1: only those below the street are drawn, because the eye is there too. */ side = 0; stats = { drawn: 0, triangles: 0 }; /** Seconds since the last frame. */ dt = 0; /** Clips in which the right hand hangs at the side with nothing in it. */ private readonly idle: boolean[];
@@ -163,14 +163,14 @@ const clip = (n: string) => Math.max(0, A.clips.findIndex((c) => c.name === n));
     let any = false; for (let i = 0; i < n; i++) { const id = s.id[i]!; this.from[i] = this.lastId[i] === id ? i : this.slot.get(id) ?? -1; if (this.from[i] !== i) any = true; }
     if (any) { this.f0.set(f); this.id0.set(this.lastId); this.cur0.set(this.curClip); this.old0.set(this.oldClip); this.mix0.set(this.mixT); this.pick0.set(this.pickPerson); }
     for (let i = 0; i < n; i++) {
-      const o = i * 16, id = s.id[i]!, was = this.from[i]!, other = was !== i, moved = other && was >= 0 && this.id0[was] === id, fresh = other && !moved;
+      const o = i * 16, id = s.id[i]!, was = this.from[i]!, other = was !== i, moved = other && was >= 0 && this.id0[was] === id, fresh = other && !moved, step = id === this.goes ? this.by : dt;
       if (other) {
         if (this.slot.get(this.lastId[i]!) === i) this.slot.delete(this.lastId[i]!); this.slot.set(id, i); this.lastId[i] = id;
         if (moved) { this.pickPerson[i] = this.pick0[was]!; this.curClip[i] = this.cur0[was]!; this.oldClip[i] = this.old0[was]!; this.mixT[i] = this.mix0[was]!; for (let k = 0; k < 4; k++) f[o + k] = this.f0[was * 16 + k]!; f[o + 8] = this.f0[was * 16 + 8]!; } else { this.pickPerson[i] = this.cast(s, i, n, winter); this.mixT[i] = 1; }
       }
-      const person = this.pickPerson[i]!, P = A.people[person]!, onBike = s.action[i] === RIDE || s.action[i] === RIDE + 1, aim = s.action[i] === SIT || s.action[i] === TABLE || s.action[i] === STOOL || onBike || s.action[i] === LEAN || s.action[i]! >= 60 ? 1 : this.size(s.look[i]!), had = fresh ? aim : f[o + 8]!, scale = had + Math.max(-dt * 0.16, Math.min(dt * 0.16, aim - had)), want = this.clipFor(s, i, person);
+      const person = this.pickPerson[i]!, P = A.people[person]!, onBike = s.action[i] === RIDE || s.action[i] === RIDE + 1, aim = s.action[i] === SIT || s.action[i] === TABLE || s.action[i] === STOOL || onBike || s.action[i] === LEAN || s.action[i]! >= 60 ? 1 : this.size(s.look[i]!), had = fresh ? aim : f[o + 8]!, scale = had + Math.max(-step * 0.16, Math.min(step * 0.16, aim - had)), want = this.clipFor(s, i, person);
       if (fresh) { this.curClip[i] = want; this.oldClip[i] = want; } else if (want !== this.curClip[i] && this.mixT[i]! >= 1) { this.oldClip[i] = this.curClip[i]!; this.curClip[i] = want; this.mixT[i] = 0; }
-      this.mixT[i] = Math.min(1, this.mixT[i]! + dt / (this.curClip[i]! >= this.soft || this.oldClip[i]! >= this.soft ? 0.8 : onBike ? 0.5 : 0.28));
+      this.mixT[i] = Math.min(1, this.mixT[i]! + step / (this.curClip[i]! >= this.soft || this.oldClip[i]! >= this.soft ? 0.8 : onBike ? 0.5 : 0.28));
       f[o + 4] = fresh ? s.x[i]! : f[o]!; f[o + 5] = fresh ? s.y[i]! : f[o + 1]!; f[o + 6] = fresh ? s.z[i]! : f[o + 2]!; f[o + 7] = fresh ? s.yaw[i]! : f[o + 3]!;
       f[o] = s.x[i]!; f[o + 1] = s.y[i]!; f[o + 2] = s.z[i]!; f[o + 3] = s.yaw[i]!; f[o + 8] = scale;
       this.frames(this.curClip[i]!, person, this.phase(this.curClip[i]!, s, i, time, scale), i, 0);

@@ -26,7 +26,7 @@ import poolSrc from '../render/wgsl/farpool.wgsl' with { type: 'text' };
 /** Metres at which the models of the detailed simulation end and the bodies drawn here begin. */
 export const MODELS_END = 500;
 /** Type numbers fit into five bits. Draw calls: a model for each type, then boxes, shadows, pools of light, lamps. */
-const TYPES = 32, BOXES = TYPES, SHADES = TYPES + 1, POOLS = TYPES + 2, SPARKS = TYPES + 3, DRAWS = TYPES + 4, LIST = 768, /** vehicles of the detailed simulation */ REAL = 640, /** lamps in view */ LAMPS = 12000;
+const TYPES = 32, BOXES = TYPES, SHADES = TYPES + 1, POOLS = TYPES + 2, SPARKS = TYPES + 3, DRAWS = TYPES + 4, /** of each type close enough for its model: a street full from end to end, seen from above */ LIST = 1280, /** vehicles of the detailed simulation */ REAL = 800, /** lamps in view, for each vehicle that there may be */ LAMPS = 1.4;
 /** Half the width, height of the belt line and of the roof, where the cabin begins (from the middle, front = negative). */
 const HIGH: Partial<Record<number, readonly [number, number, number, number]>> = {
   [VT.Sedan]: [0.9, 0.93, 1.43, -0.95], [VT.Hatch]: [0.88, 0.95, 1.5, -1.0], [VT.Suv]: [0.94, 1.05, 1.7, -1.1], [VT.Taxi]: [0.9, 0.93, 1.45, -0.95], [VT.Pickup]: [1.0, 1.1, 1.86, -1.2], [VT.Van]: [1.02, 1.25, 2.45, -2.1], [VT.BoxTruck]: [1.2, 1.25, 3.3, -1.5], [VT.Bus]: [1.29, 1.35, 3.1, -6.0], [VT.Police]: [0.97, 1.05, 1.75, -1.1], [VT.Ambulance]: [1.1, 1.3, 2.75, -1.3],
@@ -56,12 +56,12 @@ const ADD = new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.B
 export class FarTraffic {
   /** Vertices and bytes on the graphics chip, for the books. */ triangles = 0; bytes = 0; /** Off: nobody is drawn beyond the detailed traffic. */ on = true; /** Strength of the lamps. */ glare = 1;
   private readonly veh: pc.StorageBuffer; private readonly poses: pc.StorageBuffer; private readonly place: Kernel; private readonly lamps: Kernel; private readonly draws: { mi: pc.MeshInstance; count: number }[] = [];
-  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0;
+  private readonly args = new Uint32Array(DRAWS * 5); private was = 0; private slot = 0; private readonly near = new Float32Array(REAL * 12); private readonly nearU = new Uint32Array(this.near.buffer); private readonly before = new Map<number, number>(); private old = new Float32Array(REAL * 4); private kept = new Float32Array(REAL * 4); private nearN = 0; private readonly lampN: number;
 
   constructor(private readonly device: pc.GraphicsDevice, private readonly r: Renderer, private readonly far: Far, mats: pc.StorageBuffer, vehicles: readonly PackedVehicle[], palettes: readonly Uint32Array[]) {
     const { el, pts } = this.paths(), keep = (d: ArrayBufferView | number) => { const b = storage(device, d); this.bytes += typeof d === 'number' ? d : d.byteLength; return b; }, all = far.cap + REAL, frame = r.frame.buffer;
     this.veh = keep(far.words.byteLength); this.veh.write(0, far.words, 0, far.words.length); far.sent();
-    const poses = (this.poses = keep(all * 48)), lists = keep((TYPES * LIST + all * 2) * 4), sparks = keep(LAMPS * 48), paint = new Uint32Array(TYPES * 64); for (let t = 0; t < TYPES; t++) if (palettes[t]) paint.set(palettes[t]!.subarray(0, 64), t * 64); for (const t of ROOMY.slice(1)) paint.fill(0x1510c4, t * 64, t * 64 + 64); // TTC red
+    const poses = (this.poses = keep(all * 48)), lists = keep((TYPES * LIST + all * 2) * 4), sparks = keep((this.lampN = Math.ceil(far.cap * LAMPS)) * 48), paint = new Uint32Array(TYPES * 64); for (let t = 0; t < TYPES; t++) if (palettes[t]) paint.set(palettes[t]!.subarray(0, 64), t * 64); for (const t of ROOMY.slice(1)) paint.fill(0x1510c4, t * 64, t * 64 + 64); // TTC red
     // where the lamps are: at the front, then at the back, half their distance, height, metres from the middle, 1 if there are any
     const where = new Float32Array(TYPES * 8); for (let t = 0; t < TYPES; t++) [vehicles[t]?.headlights, vehicles[t]?.taillights].forEach((l, k) => { if (l?.length && t !== TRAM) where.set([Math.max(...l.map((q) => Math.abs(q[0]))), l[0]![1], l[0]![2], 1], t * 8 + k * 4); });
     for (const [k, t, z] of [[0, VT.TramFront, -15], [1, VT.TramRear, 15]] as const) { where.copyWithin(TRAM * 8 + k * 4, t * 8 + k * 4, t * 8 + k * 4 + 4); where[TRAM * 8 + k * 4 + 2] = z; }
@@ -117,7 +117,7 @@ export class FarTraffic {
     for (const q of this.draws) if (q) q.mi.visible = this.on; const f = this.far, d = this.device, now = f.ctx.clock % WRAP, prev = dt > 0 ? this.was : now; this.was = now; if (!this.on || this.below) { this.before.clear(); return; }
     if (f.top > f.lo) { this.veh.write(f.lo * 16, f.words, f.lo * 4, (f.top - f.lo) * 4); f.sent(); } this.real(v, cam);
     this.slot = d.getIndirectDrawSlot(DRAWS); const A = this.args; A.fill(0); this.draws.forEach((q, g) => { A[g * 5] = q.count; q.mi.setIndirect(null, this.slot + g, 1); }); const buf = d.indirectDrawBuffer!; buf.write(this.slot * 20, A, 0, A.length);
-    const farNow = [now, prev, f.hi, this.slot], farMore = [this.nearN, f.cap, LAMPS, f.ctx.dim], half = [this.models & 0xffff, this.models >>> 16, f.sways ? SWAY : 0, this.glare];
+    const farNow = [now, prev, f.hi, this.slot], farMore = [this.nearN, f.cap, this.lampN, f.ctx.dim], half = [this.models & 0xffff, this.models >>> 16, f.sways ? SWAY : 0, this.glare];
     this.place.set({ args: buf, farNow, farMore, farLod: [430 / lodScale, 9000, 1100 / lodScale, MODELS_END - 30], farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.lamps.set({ args: buf, farNow, farMore, farHave: half }).threads(Math.max(1, f.hi + this.nearN)); this.pool.setParameter('farDark', f.ctx.dim);
   }
 }

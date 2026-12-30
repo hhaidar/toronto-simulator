@@ -14,7 +14,7 @@ import type { Parked } from './parked.ts';
 import type { Peds } from './peds.ts';
 import { lockOf, type Traffic } from './traffic.ts';
 import { DIMS, LIGHT, VFLAG, VT } from './types.ts';
-import { clamp, hypot, wrap } from './util.ts';
+import { clamp, hypot, still, wrap } from './util.ts';
 
 /** Seconds until the driver has the car back. */ export const BACK = 25;
 /** m/s forwards and backwards, m/s² away and to a stop, radians a second at the front wheels. */ const PACE = 3.4, REVERSE = 1.7, AWAY = 1.2, STOP = 2.2, WHEEL = 0.95;
@@ -45,7 +45,7 @@ export class Takeover {
   relieve(id: number): Own | null { if (isOwn(id)) { const o = this.own.list.find((q) => q.id === id && !q.mine) ?? null; if (o) { this.end(o); this.letGo(); o.mine = o.driven = true; o.loose = false; o.rest = BACK; o.left = 0; } return o; } const o = this.unlane(id); if (o) { this.letGo(); o.mine = o.driven = true; } return o; }
   private unlane(id: number): Own | null {
     const t = this.tr, v = this.slot(id); if (v < 0 || t.tram[v]! >= 0 || t.type[v] === VT.Cyclist) return null; if (t.moor[v]) t.unmoor(v); // (whoever waits for it at the kerb waits for another one)
-    const o = this.own.add(t.type[v]!, t.x[v]!, t.y[v]!, t.z[v]!, t.yaw[v]!, t.tint[v]!, null, -1, id), s = Math.sin(o.yaw), c = Math.cos(o.yaw), u = t.vel[v]!; o.dist = t.dist[v]!; o.steer = t.steer[v]!; o.pitch = t.pitch[v]!; o.speed = u; o.vx = -s * u; o.vz = -c * u; o.rest = BACK;
+    const o = this.own.add(t.type[v]!, t.x[v]!, t.y[v]!, t.z[v]!, t.yaw[v]!, t.tint[v]!, null, -1, id), s = Math.sin(o.yaw), c = Math.cos(o.yaw), u = still(this.ctx.dt) ? 0 : t.vel[v]!; /* (where the city stands still nobody brings any speed along) */ o.dist = t.dist[v]!; o.steer = t.steer[v]!; o.pitch = t.pitch[v]!; o.speed = u; o.vx = -s * u; o.vz = -c * u; o.rest = BACK;
     o.from = { id, lampAt: t.lampAt[v]!, hired: t.hired[v]!, care: t.care[v]!, cross: false, hoot: 0 }; this.flow.remove(v); return o;
   }
   /** Something is pushed that stood parked, waited in traffic or was left here: from now on it can slide. */

@@ -66,7 +66,7 @@ export class Soundscape {
       if (d.ctx.state !== 'running') { if (f.drive) f.drive.knocks.length = 0; return; } d.now = this.even(clock, d.ctx.baseLatency);
     } else d.now = clock;
     this.head.look(f.x, f.y ?? 1.7, f.z, f.yaw);
-    if (f.frozen) { d.setAir(900, 0.35); if (f.drive) f.drive.knocks.length = 0; return; }
+    if (f.frozen) { d.setAir(900, 0.35); if (f.frozen === 'city') this.alone(dt, f); else if (f.drive) f.drive.knocks.length = 0; return; }
     g.steps.update(dt, f); for (let i = 0; i < f.events.length; i++) { const e = f.events[i]!; if (this.lx === this.lx) { g.town.event(e.kind, e.x, e.z, s, e.extra ?? 0, e.voice); g.birds.event(e.kind, e.x, e.z, s, e.extra ?? 0); } }
     if (f.drive?.knocks.length) g.wheel.knock(f.drive, this.head);
     if (f.metro && this.lx === this.lx) for (const e of f.metro.events) g.under.event(e.kind, e.x, e.y, e.z, e.mine, s);
@@ -77,6 +77,12 @@ export class Soundscape {
     // snow swallows the treble and the echo; so does height
     const deep = f.metro?.deep ?? 0; d.setAir(deep > 0.98 ? 15000 : (1 - 0.85 * deep) * (15000 * (1 - 0.72 * smoothstep(0.1, 1, s.snow * 0.8 + e.snow * 0.5))) * (1 - 0.91 * d.shut) / (1 + s.h / 260), this.here < 0.12 ? 0 : 1); d.setRoom(deep > 0.5 ? (f.metro!.ride || f.metro!.lift ? CAR : HALL) : f.around ?? SOMEWHERE, (1 - 0.75 * s.snow) * s.low, this.head);
     g.under.update(s); g.street.update(s); g.town.update(s); g.weather.update(s); g.wild.update(s); g.birds.update(s); g.night.update(s); g.spots.update(s); g.fair.update(s); g.rotor.update(s); g.wheel.update(s, f.drive ?? null); d.settle(); this.bank.tidy(s.dt);
+  }
+
+  /** Whoever goes on in a city that holds its breath hears themselves: their steps, what they drive, and the elevator. */
+  private alone(dt: number, f: AudioFrame): void {
+    const g = this.rig!, s = this.scene, d = g.desk; g.steps.update(dt, f); if (f.drive?.knocks.length) g.wheel.knock(f.drive, this.head); if (!s.f) return; if (f.metro) for (const e of f.metro.events) if (e.mine) g.under.event(e.kind, e.x, e.y, e.z, true, s);
+    if ((this.due += dt) < STEP) return; s.dt = d.dt = Math.min(this.due, 0.25); this.due = 0; g.under.update(s); g.wheel.update(s, f.drive ?? null); d.settle();
   }
 
   /**

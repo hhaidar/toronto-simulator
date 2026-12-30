@@ -7,6 +7,7 @@ import type { StreetsFile } from '../shared/city-types.ts';
 import { FairDays } from './fairdays.ts';
 import { atOnce, inTurns } from '../shared/breathe.ts';
 import type { EnvState } from '../shared/env.ts';
+import { Berths } from './berths.ts';
 import { Buses } from './buses.ts';
 import { Ctx } from './ctx.ts';
 import { Deliveries } from './deliver.ts';
@@ -15,6 +16,7 @@ import { Far } from './far.ts';
 import { Fares } from './fares.ts';
 import { Flow } from './flow.ts';
 import { GreatHall } from './greathall.ts';
+import { FURIOUS, Gridlock } from './gridlock.ts';
 import { Platforms } from './platforms.ts';
 import { Jams } from './jams.ts';
 import { Kerb } from './kerb.ts';
@@ -22,7 +24,8 @@ import { Net } from './lanes.ts';
 import { Heaps } from './heaps.ts';
 import { Nights } from './nights.ts';
 import type { Scolding } from './alarm.ts';
-import { Owned, type Own } from './own.ts';
+import { ONE_IN } from './temper.ts';
+import { Owned, between, type Own } from './own.ts';
 import { Parked } from './parked.ts';
 import { Takeover } from './takeover.ts';
 import { Peds } from './peds.ts';
@@ -31,6 +34,7 @@ import type { Prebuilt } from './prebuilt.ts';
 import { Signals } from './signals.ts';
 import { Eateries } from './eateries.ts';
 import { Stalls } from './stalls.ts';
+import { PARKED, Surge } from './surge.ts';
 import { Traffic } from './traffic.ts';
 import { Patrol } from './patrol.ts';
 import { Yield } from './yield.ts';
@@ -39,8 +43,8 @@ import { Trams, SECTIONS } from './trams.ts';
 import { Trains } from './trains.ts';
 import { railRoutes, tramRoutes } from './tracks.ts';
 import { throughRails } from '../shared/rail.ts';
-import { BELOW, LIGHT, SEATED, SEATS, VFLAG, VT, makePedState, makeVehicleState, type PedState, type SimCamera, type SimEvent, type VehicleState } from './types.ts';
-import { Mask, hypot, clamp } from './util.ts';
+import { BELOW, DIMS, LIGHT, SEATED, SEATS, VFLAG, VT, makePedState, makeVehicleState, type PedState, type SimCamera, type SimEvent, type VehicleState } from './types.ts';
+import { Mask, hypot, clamp, looking } from './util.ts';
 import { Visits, type Stair } from './visits.ts';
 import { Walk } from './walk.ts';
 import { Wildlife } from './wildlife.ts';
@@ -61,7 +65,7 @@ export class CitySim {
   /** One-shot happenings since the last update. */ readonly events: SimEvent[];
   // parts, public for tests and debugging
   readonly ctx: Ctx; readonly net: Net; readonly sig: Signals; readonly traffic: Traffic; readonly flow: Flow; /** Everybody who drives beyond the streets around the camera. */ readonly far: Far; readonly patrol: Patrol; readonly yields: Yield; readonly trams: Trams; readonly trains: Trains; readonly buses: Buses; readonly jams: Jams; readonly kerb: Kerb | null; readonly loads: Deliveries | null; readonly fares: Fares | null; /** Shop doors that stand open for somebody, and people who go in and out. */ readonly entries: Entries | null; readonly visits: Visits | null; /** People in the hall of the station. */ readonly hall: GreatHall; /** Those who wait for a train behind it. */ readonly platforms: Platforms; /** Lines and crowds outside clubs. */ readonly nights: Nights | null; /** What dogs leave behind. */ readonly heaps: Heaps; readonly parked: Parked; readonly trail: Trail; readonly walk: Walk; readonly folk: Peds; /** Works in the street. */ readonly works: Works | null; readonly wild: Wildlife;
-  /** What the visitor drives, and what they left somewhere. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Takeover;
+  /** What the visitor drives, and what they left somewhere. */ readonly own: Owned; /** How cars change hands. */ readonly takeover: Takeover; /** Room for a vehicle that they ask for. */ readonly berths: Berths;
   private started = false; private refill = true;
   /** The hour the people outside belong to, the hour of the last frame, and for how long the clock has run evenly. */ private crowdHour = -1; private lastHour = -1; private even = 0; /** Called before everybody is exchanged because the clock was moved. */ onChange: (() => void) | null = null; private lastX = 0; private lastZ = 0;
   /** Blankets on the grass (RUG in spare.ts), and whether somebody is on one. */ get rugs(): Float32Array { return this.folk.posts.rugs; } onRug(k: number): boolean { return this.folk.held(this.rugs[k * RUG.size + 5]!, this.rugs[k * RUG.size + 6]!); }
@@ -72,7 +76,7 @@ export class CitySim {
     const { seed, made, most = 1 } = opts, many = Math.ceil(opts.maxVehicles * most), road = made?.road ?? new Mask(0.5); if (!made) for (const p of streets.road) road.fill(p);
     const routes = made?.trams ?? tramRoutes(streets), net = made?.net ?? new Net(streets, road, routes), sig = new Signals(streets, net, seed); yield; const ctx = new Ctx(streets, road, opts.solid, made?.sights?.streets); yield;
     const traffic = new Traffic(net, sig, ctx, Math.max(16, many), seed, made?.bends); yield;
-    const far = new Far(net, sig, ctx, traffic, seed); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
+    const far = new Far(net, sig, ctx, traffic, seed, opts.maxVehicles >= 400); yield; const flow = new Flow(net, ctx, traffic, seed, far); far.onBus = (by) => { flow.buses += by; }; yield;
     const trams = new Trams(net, sig, ctx, traffic, routes, Math.min(16, Math.floor((opts.maxVehicles * 0.16) / SECTIONS)), seed); far.dug = traffic.shutTo; trams.far = far; far.table = trams; yield;
     const buses = new Buses(net, ctx, traffic, seed), jams = new Jams(net, ctx, traffic, flow, seed); jams.onLane = (l) => far.call(l); yield; const kerb = made?.bays ? new Kerb(net, ctx, traffic, made.bays, seed) : null; yield; const parked = new Parked(net, ctx, many, seed, made?.bays?.keep, made?.doors); yield;
     const trains = new Trains(streets, ctx, made?.rails ?? railRoutes({ ...streets, rail: throughRails(streets) }), opts.maxVehicles >= 240 ? 8 : 5, seed, made?.sights?.rails); yield;
@@ -81,8 +85,8 @@ export class CitySim {
     const nights = entries && folk.posts.clubs.length ? new Nights(folk.posts.clubs, entries, folk, ctx, seed) : null; yield;
     const stalls = new Stalls(streets, folk, ctx, seed), eateries = new Eateries(folk, ctx, seed); yield; const hall = new GreatHall(folk, ctx, seed), platforms = new Platforms(folk, ctx, trains, seed); yield;
     const wild = new Wildlife(streets, ctx, opts.solid ?? [], seed, false); yield* wild.lay(streets, opts.solid ?? [], seed, made?.haunts, opts.solid ? (x, z) => walk.close(x, z, FLANK) : null); const heaps = new Heaps(folk, made?.doors ?? null, ctx); wild.dogs.heaps = heaps; yield;
-    const yields = new Yield(net, ctx, traffic), patrol = new Patrol(net, ctx, traffic, flow, seed); yield;
-    return { net, sig, ctx, traffic, far, flow, trams, buses, jams, kerb, parked, trains, walk, works, folk, entries, loads, fares, visits, nights, stalls, eateries, hall, platforms, wild, heaps, yields, patrol, trail: new Trail(streets, net, sig, ctx, traffic, seed) };
+    const yields = new Yield(net, ctx, traffic), patrol = new Patrol(net, ctx, traffic, flow, seed); yield; const locks = new Gridlock(net, traffic); yield;
+    return { locks, net, sig, ctx, traffic, far, flow, trams, buses, jams, kerb, parked, trains, walk, works, folk, entries, loads, fares, visits, nights, stalls, eateries, hall, platforms, wild, heaps, yields, patrol, trail: new Trail(streets, net, sig, ctx, traffic, seed) };
   }
   /** The same as `new CitySim`, but lets the browser draw and react in between. */
   static async create(streets: StreetsFile, opts: SimOptions): Promise<CitySim> { return new CitySim(streets, opts, await inTurns(CitySim.parts(streets, opts))); }
@@ -92,7 +96,8 @@ export class CitySim {
     this.net = parts.net; this.sig = parts.sig; this.ctx = ctx; this.events = ctx.events; this.traffic = traffic; this.far = parts.far; this.flow = parts.flow; this.trams = parts.trams; this.buses = parts.buses; this.jams = parts.jams; this.kerb = parts.kerb; this.parked = parts.parked; this.trains = parts.trains; this.walk = parts.walk; this.works = parts.works; this.folk = parts.folk;
     this.entries = parts.entries; this.loads = parts.loads; this.fares = parts.fares; this.visits = parts.visits; this.nights = parts.nights; this.stalls = parts.stalls; this.eateries = parts.eateries; this.hall = parts.hall; this.platforms = parts.platforms; this.wild = parts.wild; this.heaps = parts.heaps; this.yields = parts.yields; this.patrol = parts.patrol; this.trail = parts.trail;
     this.own = new Owned(ctx, parts.parked); traffic.own = this.own; parts.folk.own = this.own; parts.trail.own = this.own;
-    this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb);
+    this.takeover = new Takeover(traffic, parts.flow, ctx, this.own, parts.folk, parts.parked, parts.kerb); this.berths = new Berths(traffic, parts.flow, this.own, this.vehicles, this.peds);
+    this.locks = parts.locks; this.surge = new Surge(traffic, parts.far, parts.flow, this.vehicles, this.peds, opts.seed);
     traffic.onExit = (v) => { if (traffic.tram[v]! >= 0) this.trams.exit(v); else this.flow.remove(v); };
     ctx.clock = 1000 + (opts.seed % 97) * 7; this.fair = new FairDays(streets, traffic.side, parts.walk);
   }
@@ -118,20 +123,21 @@ export class CitySim {
   relieve(id: number): Own | null { return this.takeover.relieve(id); }
   setPlayer(x: number, z: number, high = false): void { this.ctx.px = x; this.ctx.pz = z; this.ctx.playerHigh = high; this.ctx.playerOn = Math.abs(x) < 1e5 && Math.abs(z) < 1e5; }
 
-  update(dt: number, cam: SimCamera, env: EnvState): void {
+  /** `dt`: seconds in the city; `real`: seconds for the visitor, however slowly time goes there. */
+  update(dt: number, cam: SimCamera, env: EnvState, real = looking(dt)): void {
     const c = this.ctx, jump = hypot(cam.x - this.lastX, cam.z - this.lastZ);
     this.lastX = cam.x; this.lastZ = cam.z;
     if (dt > 0) {
       // a clock that runs brings new people by itself; one that was set needs others at once
-      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + dt;
+      const by = (h: number, from: number): number => ((h - from + 36) % 24) - 12, step = this.lastHour < 0 ? 0 : by(env.hour, this.lastHour); this.lastHour = env.hour; this.even = Math.abs(step) > 0.03 ? 0 : this.even + looking(dt);
       if (this.crowdHour < 0) this.crowdHour = env.hour; const gap = by(env.hour, this.crowdHour), slow = dt / 50; this.crowdHour = (this.crowdHour + (Math.abs(gap) < slow ? gap : Math.sign(gap) * slow) + 24) % 24;
       if (this.started && Math.abs(gap) > 0.7 && (Math.abs(step) > 0.7 || this.even > 0.35)) { this.onChange?.(); this.started = false; }
     }
     this.fair.update(env); if (!this.started || jump > 90) { atOnce(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; }
     const steps = Math.min(6, Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6))), h = Math.min(dt, MAX_STEP * 6) / steps;
-    c.begin(h, cam, env);
+    c.begin(h, cam, env); c.real = Math.min(0.1, real) / steps;
     for (let i = 0; i < steps; i++) { if (i) c.step(h); this.step(h); }
-    this.pack();
+    if (dt > 0) this.surge.update(h * steps, c.real * steps); this.pack(); if (this.far.arrived.length) this.untangle();
     this.wild.update(h * steps, this.peds, this.vehicles); this.heaps.update(h * steps);
   }
   private step(dt: number): void {
@@ -142,16 +148,16 @@ export class CitySim {
   async prepare(cam: SimCamera, env: EnvState): Promise<void> { this.fair.update(env); this.lastX = cam.x; this.lastZ = cam.z; await inTurns(this.warm(cam, env)); this.started = true; this.crowdHour = env.hour; this.pack(); }
   /** Fill the surroundings at once, with everybody already on their way. */
   private *warm(cam: SimCamera, env: EnvState): Generator<undefined, void> {
-    const c = this.ctx, SECONDS = 24, h = 0.1;
+    const c = this.ctx, SECONDS = 24, h = 0.1; if (this.surge.end()) this.farHour = -1; // (the streets further out are neither full nor empty yet)
     c.begin(0, cam, env); c.quiet = true; this.traffic.side.tick(c.hour); this.works?.begin(this.folk); yield; this.works?.close(); this.flow.budget = this.far.budget = this.moving(); this.far.gather(); this.trams.giveBack(); yield; const h0 = this.farHour; if (h0 < 0 || Math.abs(((c.hour - h0 + 36) % 24) - 12) > 0.4) { yield* this.far.filling(h0 < 0 ? 60 : 25); this.farHour = c.hour; } yield;
     c.clock -= SECONDS; this.far.shift(-SECONDS); this.sig.tick(c.clock);
-    this.trams.fill(); yield; this.flow.fill(() => { this.far.resettle(); this.jams.fill(); }); yield; this.patrol.reset(); this.kerb?.fill(); this.trains.fill(); this.trail.fill(); this.hall.expect(); this.platforms.expect(); this.nights?.prepare(); yield; this.folk.fill(); yield; this.nights?.fill(); this.stalls.fill(); this.eateries.fill(); this.loads?.fill(); this.fares?.fill(); this.visits?.fill(); this.hall.fill(); this.platforms.fill(); this.works?.fill(); yield;
-    for (let t = 0; t < SECONDS; t += h) { c.step(h); this.step(h); yield; }
+    this.trams.fill(); yield; this.far.arrived.length = 0; this.flow.fill(() => { this.far.resettle(); this.jams.fill(); }); this.part(); yield; this.patrol.reset(); this.kerb?.fill(); this.trains.fill(); this.trail.fill(); this.hall.expect(); this.platforms.expect(); this.nights?.prepare(); yield; this.folk.fill(); yield; this.nights?.fill(); this.stalls.fill(); this.eateries.fill(); this.loads?.fill(); this.fares?.fill(); this.visits?.fill(); this.hall.fill(); this.platforms.fill(); this.works?.fill(); yield;
+    for (let t = 0; t < SECONDS; t += h) { c.step(h); this.step(h); yield; } this.part();
     this.refill = true; this.wild.fill();
     c.quiet = false; c.events.length = 0;
   }
   /** Share of the vehicle budget for moving cars; the rest is for streetcars, trains, bicycles and whatever is parked. */
-  private moving(): number { return Math.floor(this.maxVehicles * 0.452 * this.share); }
+  private moving(): number { return Math.floor(this.maxVehicles * 0.452 * this.share * (this.ctx.grid ? 1.5 : 1)); }
   /**
    * How many are out: `busy` and `folks` times as many vehicles and people as usual want to be in the streets, and there is room for `cars` and `people` times as many as usual. Where they do
    * not all fit, the streets close by are full and those further away get emptier. With `now` everybody is exchanged at once; otherwise they come and go where nobody looks.
@@ -161,8 +167,28 @@ export class CitySim {
     if (now && this.started) { this.onChange?.(); this.started = false; this.farHour = -1; }
   }
 
+  private readonly locks: Gridlock; /** How it begins and ends. */ readonly surge: Surge;
+  /** The Toronto Experience, on or off (gridlock.ts). Nobody is exchanged for it: within some seconds more and more come, or those who are too many go (surge.ts). */
+  gridlock(on: boolean): void {
+    if (on === this.ctx.grid) return; this.ctx.grid = on; this.traffic.grid = on ? this.locks : null; this.traffic.oneIn = on ? FURIOUS : ONE_IN; this.flow.budget = this.far.budget = this.moving(); if (!on) this.jams.fewer(); if (this.started) this.surge.begin(on);
+  }
+
+  /**
+   * Those beyond know neither the cyclists and streetcars around here nor who crosses their way in a junction, and now and then one comes over right into somebody. As time goes on they part
+   * before anybody gets there; but in a city that stands still, and in gridlock, they would stand in each other for long: there that one goes again.
+   */
+  private untangle(): void {
+    const o = this.vehicles, tr = this.traffic, gone = this.gone; gone.length = 0;
+    for (const v of this.far.arrived) {
+      if (!tr.alive[v] || !tr.came[v] || tr.warn[v]) continue; /* (two who have run into each other are a mishap of jams.ts) */ const id = tr.id[v]!, d = DIMS[tr.type[v]!]!, x = tr.x[v]!, z = tr.z[v]!; let into = false;
+      for (let i = 0; i < o.count && !into; i++) { if (o.id[i] === id || Math.abs(o.x[i]! - x) > 25 || Math.abs(o.z[i]! - z) > 25 || Math.abs(o.y[i]! - tr.y[v]!) > 2 || gone.includes(o.id[i]!)) continue; const e = DIMS[o.type[i]!]!; into = between(x, z, tr.yaw[v]!, d.length / 2, d.width / 2, o.x[i]!, o.z[i]!, o.yaw[i]!, e.length / 2, e.width / 2) < -0.1; }
+      if (into) { this.flow.remove(v); gone.push(id); }
+    }
+    this.far.arrived.length = 0; if (gone.length) this.pack();
+  }
+  private readonly gone: number[] = []; /** The same while the streets are being filled. */ private part(): void { if (this.far.arrived.length) { this.pack(); this.untangle(); } }
   private pack(): void {
-    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.floor(this.maxVehicles * this.share);
+    const o = this.vehicles, tr = this.traffic, c = this.ctx, max = o.x.length, usual = Math.min(max, Math.floor(this.maxVehicles * this.share * (this.ctx.grid ? 1.25 : 1)));
     o.rock.fill(0); o.roll.fill(0); o.flags.fill(0); let n = this.own.write(o, this.trams.write(o, 0), max);
     for (let v = 0; v < tr.hi && n < max; v++) {
       if (!tr.alive[v] || tr.tram[v]! >= 0) continue;
@@ -171,11 +197,11 @@ export class CitySim {
       if (tr.duo[v]) o.flags[n] = VFLAG.Patrol; if (tr.came[v]) l |= LIGHT.Known;
       l |= tr.warn[v]!; if (v === tr.urgent) { l |= LIGHT.Beacon | LIGHT.Head; o.flags[n] = VFLAG.Siren; }
       if (t === VT.Taxi) { if (!tr.hired[v]) l |= LIGHT.Sign; else o.flags[n] = SEATED[tr.hired[v]!]!; }
-      o.lights[n] = l; n++;
+      if (tr.leaving[v]) o.flags[n] = o.flags[n]! | VFLAG.Leaves; o.lights[n] = l; n++;
     }
     // (what runs on the railway comes on top: a hundred coaches somewhere on the map are no reason to park fewer cars in this street)
     const rails = this.trains.write(o, n, max), coaches = rails - n; n = this.trail.write(o, rails, max); if (this.kerb) n = this.kerb.write(o, n, max); if (this.works) n = this.works.write(o, n, max);
-    this.parked.update(Math.max(0, usual - (n - coaches)), this.refill); this.refill = false;
+    this.parked.update(Math.max(0, (this.surge.way === 1 ? Math.min(usual, Math.floor(max * PARKED)) : usual) - (n - coaches)), this.refill, c.grid ? max - n : undefined); this.refill = false;
     o.count = this.parked.write(o, n, max); this.folk.write(this.peds);
   }
 }

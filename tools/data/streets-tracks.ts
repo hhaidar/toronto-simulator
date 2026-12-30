@@ -32,6 +32,14 @@ export const RAIL: TrackKind = {
 /** The survey's own points for a curve that the map draws so far off that the wrong one would be found from there: from Victoria Street into Queen Street, north-east corner. */
 const REDRAWN: Record<number, Line> = { 670570783: [406.38, -544.82, 406.45, -544.12, 406.65, -543.04, 406.95, -541.99, 407.34, -540.96, 407.83, -539.98, 408.4, -539.04, 409.05, -538.16, 409.78, -537.34, 410.58, -536.59, 411.45, -535.92, 412.38, -535.33, 413.35, -534.83, 414.37, -534.41, 415.29, -534.13, 416.3, -533.72] };
 
+/**
+ * Where the survey is wrong and the map right, from one of its points to another. College Street between Bathurst Street and Spadina Avenue: the survey has both tracks up to 1.9 m too far
+ * north, beside the concrete bed they lie in, and not in the middle between its own kerbs. (The bed was measured every 14 m in Ontario's air photo of 2023: its middle is always 0.2 m south of the map's.)
+ */
+const AS_MAPPED: [from: number, to: number][] = [[6373975023, 6373975012], [6373975069, 6373975058]];
+/** There the map lies this much too far north; beyond both ends it goes over into the survey on this many metres. */
+const MAPPED = { shift: 0.2, ease: 20 };
+
 interface Half { edge: number; end: 0 | 1 }
 interface Edge { refs: number[]; way: OsmWay; low: boolean }
 
@@ -84,11 +92,13 @@ export function trackNet(osm: Osm, survey: Line[], kind: TrackKind, skip: (x: nu
       for (let k = 1; k <= n; k++) { const t = t1 + ((t2 - t1) * k) / n; for (const j of [0, 1] as const) { const A = (a[j] * (t1 - t) + b[j] * t) / t1, B = (b[j] * (t2 - t) + d[j] * (t - t1)) / (t2 - t1), D = (d[j] * (t3 - t) + e[j] * (t - t2)) / (t3 - t2), E = (A * (t2 - t) + B * t) / t2, F = (B * (t3 - t) + D * (t - t1)) / (t3 - t1); p.push((E * (t2 - t) + F * (t - t1)) / (t2 - t1)); } deep.push(low[i - 1]!); }
       spot.push(p.length / 2 - 1);
     }
-    const M = p.length / 2, n: Line = new Array(M * 2);
+    const M = p.length / 2, n: Line = new Array(M * 2), first = p.slice(), ease = MAPPED.ease / kind.step, kept = AS_MAPPED.flatMap(([a, b]) => { const i = c.refs.indexOf(a), j = c.refs.indexOf(b); return i < 0 || j < 0 ? [] : [[spot[own[Math.min(i, j)]!]!, spot[own[Math.max(i, j)]!]!] as const]; });
     /** How far aside the line has to go, point by point: `r` = how far one looks for the survey, `w` = half the window in points. */
     let sure: boolean[] = []; const offsets = (r: number, w: number): number[] => {
       for (let i = 0; i < M; i++) { const a = Math.max(0, i - 1), b = Math.min(M - 1, i + 1), dx = p[b * 2]! - p[a * 2]!, dz = p[b * 2 + 1]! - p[a * 2 + 1]!, L = Math.hypot(dx, dz) || 1; n[i * 2] = -dz / L; n[i * 2 + 1] = dx / L; }
-      const look = Math.max(1, Math.round(kind.look / kind.step / 2)), found = Array.from({ length: M }, (_, i) => { if (deep[Math.min(M - 2, i)]) return NaN; const a = Math.max(0, i - look), b = Math.min(M - 1, i + look), bend = n[a * 2]! * n[b * 2]! + n[a * 2 + 1]! * n[b * 2 + 1]!; return aside(p[i * 2]!, p[i * 2 + 1]!, n[i * 2 + 1]!, -n[i * 2]!, r, bend > 0.998 ? 0.999 : 0.97); }); // (where a straight track is missing in the survey, a curve that leaves it is no substitute)
+      const look = Math.max(1, Math.round(kind.look / kind.step / 2)), found = Array.from({ length: M }, (_, i) => { if (deep[Math.min(M - 2, i)]) return NaN; const own = kept.find(([a, b]) => i > a - ease && i < b + ease); if (own) return i < own[0] || i > own[1] ? NaN : (first[i * 2]! - p[i * 2]!) * n[i * 2]! + (first[i * 2 + 1]! + MAPPED.shift - kind.shift - p[i * 2 + 1]!) * n[i * 2 + 1]!; const a = Math.max(0, i - look), b = Math.min(M - 1, i + look), bend = n[a * 2]! * n[b * 2]! + n[a * 2 + 1]! * n[b * 2 + 1]!; return aside(p[i * 2]!, p[i * 2 + 1]!, n[i * 2 + 1]!, -n[i * 2]!, r, bend > 0.998 ? 0.999 : 0.97); }); // (where a straight track is missing in the survey, a curve that leaves it is no substitute)
+      // where the map lies half way between two tracks, the neighbour's may be the nearer one for some metres (College Street at Elizabeth Street): who jumps over to it and back again was never there
+      for (let i = 0, was = NaN; i < M; i++) { const o = found[i]!; if (Number.isNaN(o)) continue; if (Number.isNaN(was) || Math.abs(o - was) < 2) { was = o; continue; } let j = i; while (j < M && !(Math.abs(found[j]! - was) < 1)) j++; if (j < M && (j - i) * kind.step < 40) found.fill(NaN, i, j); else was = o; }
       // the middle value of a stretch, so that a neighbouring track does not pull; then the mean of those; where there is no survey the difference goes over evenly from one side to the other
       const mid = found.map((_, i) => { const v = found.slice(Math.max(0, i - w), i + w + 1).filter((o) => !Number.isNaN(o)); return v.length > w * 0.5 ? median(v) : NaN; }), known = mid.flatMap((o, i) => (Number.isNaN(o) ? [] : [i]));
       sure = mid.map((o) => !Number.isNaN(o)); let k = 0; const full = mid.map((o, i) => { if (!known.length) return 0; if (!Number.isNaN(o)) return o; while (k + 1 < known.length && known[k + 1]! < i) k++; const a = known[k]!, b = known[k + 1]; return i < a || b === undefined ? mid[a]! : mid[a]! + ((mid[b]! - mid[a]!) * (i - a)) / (b - a); });

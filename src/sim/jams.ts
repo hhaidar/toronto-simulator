@@ -7,6 +7,7 @@ import { fun, homeward, rush, tide } from './demand.ts';
 import { weekdayOf } from '../shared/calendar.ts';
 import type { Ctx } from './ctx.ts';
 import type { Flow } from './flow.ts';
+import { MISHAPS } from './gridlock.ts';
 import { CLASS_ID, F, LANE, TURN, type Net } from './lanes.ts';
 import type { Traffic } from './traffic.ts';
 import { DIMS, LIGHT, VT } from './types.ts';
@@ -15,8 +16,8 @@ import { Rand, clamp, clamp01, hash2, hypot } from './util.ts';
 export const JAM = { Van: 0, Stall: 1, Crash: 2, Queue: 3 } as const;
 /** What a jam is doing: nothing, waiting for somebody who comes to a halt there, standing, dissolving. */
 export const STATE = { Free: 0, Due: 1, On: 2, Ease: 3 } as const;
-/** At once, vehicles that one can consist of, and lanes on which more people drive because of one. */
-const MAX = 4, CARS = 3, LANES = 48;
+/** At once, on an ordinary day and in gridlock (gridlock.ts), vehicles that one can consist of, and lanes on which more people drive because of one. */
+const USUAL = 4, MAX = 8, CARS = 3, LANES = 48;
 /** Seconds after which new mishaps are drawn (a half hour of the city's clock takes 90 s), how near the camera they matter, and metres between two of them. */
 const WINDOW = 95, SPAN = 90, NEAR = 470, GONE = 570, APART = 170;
 /** Mishaps per block and draw on the worst hour of the week. */ const RATE = 0.018;
@@ -33,7 +34,7 @@ export interface Spot {
 export class Jams {
   readonly spots: Spot[] = []; /** Works in the street, which close lanes for days: nothing else happens beside them. */ works: { close(): void; closed(el: number): boolean } | null = null;
   readonly state = new Uint8Array(MAX); readonly kind = new Uint8Array(MAX); readonly spot = new Int32Array(MAX); /** Lane that is closed. */ readonly el = new Int32Array(MAX).fill(-1);
-  /** Seconds in this state, and how long the cause lasts. */ readonly age = new Float32Array(MAX); readonly hold = new Float32Array(MAX);
+  /** Seconds in this state, and how long the cause lasts. */ readonly age = new Float32Array(MAX); readonly hold = new Float32Array(MAX); /** It began in gridlock. */ private readonly extra = new Uint8Array(MAX);
   private readonly car = new Int32Array(MAX * CARS).fill(-1); private readonly carId = new Uint32Array(MAX * CARS);
   /** Lanes behind the spot, and how far each is up the street. */ private readonly lane = new Int32Array(MAX * LANES); private readonly far = new Float32Array(MAX * LANES); private readonly lanes = new Uint8Array(MAX);
   /** Half hour of the calendar, draws in it so far, seconds since the last one. */ private slot = -1; private turn = 0; private since = 0;
@@ -58,7 +59,7 @@ export class Jams {
   /** How likely something happens on block i in one draw of a half hour (days since 1970 × 48 + half hours). */
   chance(i: number, slot: number): number {
     const q = this.spots[i]!, date = Math.floor(slot / 48), w = weekdayOf(date), h = ((slot % 48) + 0.5) / 2, late = w === 0 || w === 6 || (w === 5 && h > 20), way = late ? fun(q.name, q.x, q.z, h) : clamp(1 + 0.9 * q.lean * tide(w, h), 0.1, 1.9);
-    return RATE * rush(w, h) * q.size * way * (0.25 + 2.6 * hash2(date, q.street + 4001) ** 2.5); // most streets have a good day, a few a very bad one
+    return RATE * (this.ctx.grid ? MISHAPS : rush(w, h)) * q.size * way * (0.25 + 2.6 * hash2(date, q.street + 4001) ** 2.5); // most streets have a good day, a few a very bad one
   }
   /** What is drawn for block i: its kind, the second of the window in which it begins, and how long the cause lasts; null for nothing. */
   drawn(i: number, slot: number, turn: number): { kind: number; at: number; hold: number } | null {
@@ -71,7 +72,7 @@ export class Jams {
     const c = this.ctx; let on = 0; for (let k = 0; k < MAX; k++) if (this.state[k] === STATE.Due || this.state[k] === STATE.On) on++;
     for (let back = 0; back < (fresh ? 3 : 2); back++) {
       const turn = this.turn - back, slot = turn >= 0 ? this.slot : this.slot + turn, n = Math.max(0, turn), since = this.since + back * (turn >= 0 ? WINDOW : SPAN);
-      for (let i = 0; i < this.spots.length && on < MAX; i++) {
+      for (let i = 0; i < this.spots.length && on < this.most; i++) {
         const q = this.spots[i]!; if (hypot(q.x - c.cx, q.z - c.cz) > NEAR || this.works?.closed(q.el)) continue; const d = this.drawn(i, slot, n); if (!d) continue; const age = since - d.at; if (age < 0 || age > d.hold * 0.75) continue;
         const id = (slot * 512 + n) * 4096 + i; if (this.done.includes(id)) continue; let near = false; for (let k = 0; k < MAX && !near; k++) if (this.state[k]) { const p = this.spots[this.spot[k]!]!; near = hypot(p.x - q.x, p.z - q.z) < APART; } if (near) continue;
         if (!fresh && age > 8 && !c.hidden(q.x, q.z, 60, 430)) continue; this.done[this.doneN++ % this.done.length] = id; this.begin(i, d.kind, d.hold - age, fresh); on++;
@@ -85,11 +86,14 @@ export class Jams {
 
   // ------------------------------------------------------------------------------------------------ one jam
 
+  /** At once. */ private get most(): number { return this.ctx.grid ? MAX : USUAL; }
+  /** Gridlock is over: those that came with it go one after the other, and time runs four times as fast for them (`tend`). */
+  fewer(): void { for (let k = 0, q = 0; k < MAX; k++) if (this.extra[k]) { if (this.state[k] === STATE.Due) this.state[k] = STATE.Free; else if (this.state[k] === STATE.On) this.hold[k] = Math.min(this.hold[k]!, this.age[k]! + 8 + 12 * q++); } }
   /** Called with the lane where one begins (far.ts). */ onLane: ((l: number) => void) | null = null;
   /** Starts one at block i, whatever the calendar says. */
   begin(i: number, kind: number, hold: number, fresh = false): number {
-    let k = 0; while (k < MAX && this.state[k]) k++; if (k === MAX) return -1; const q = this.spots[i]!, n = this.net; if (q.s1 < q.s0) kind = JAM.Queue;
-    this.kind[k] = kind; this.spot[k] = i; this.hold[k] = hold; this.age[k] = 0; this.car.fill(-1, k * CARS, (k + 1) * CARS); this.upstream(k);
+    let k = 0; while (k < this.most && this.state[k]) k++; if (k === this.most) return -1; const q = this.spots[i]!, n = this.net; if (q.s1 < q.s0) kind = JAM.Queue;
+    this.kind[k] = kind; this.spot[k] = i; this.hold[k] = hold; this.age[k] = 0; this.extra[k] = this.ctx.grid ? 1 : 0; this.car.fill(-1, k * CARS, (k + 1) * CARS); this.upstream(k);
     // beside tracks it is the kerb lane, so that the streetcars get by; elsewhere sometimes the other one
     let el = q.el; if (kind !== JAM.Van && !q.tram && this.rnd.next() < 0.3 && n.left[el]! >= 0) { el = n.left[el]!; while (q.fast && n.left[el]! >= 0) el = n.left[el]!; } this.el[k] = el; this.onLane?.(el); if (n.right[el]! >= 0) this.onLane?.(n.right[el]!); if (n.left[el]! >= 0) this.onLane?.(n.left[el]!);
     this.state[k] = STATE.On; if (kind !== JAM.Queue && !this.put(k, fresh)) this.state[k] = STATE.Due; return k;
@@ -143,7 +147,7 @@ export class Jams {
     if (held) tr.reopen(el); this.state[k] = STATE.Ease; this.age[k] = 0;
   }
   private step(k: number, dt: number): void {
-    const tr = this.tr, c = this.ctx, q = this.spots[this.spot[k]!]!, age = (this.age[k] = this.age[k]! + dt), away = hypot(q.x - c.cx, q.z - c.cz) > GONE;
+    const tr = this.tr, c = this.ctx, q = this.spots[this.spot[k]!]!, age = (this.age[k] = this.age[k]! + (this.extra[k] && !c.grid ? 4 * dt : dt)), away = hypot(q.x - c.cx, q.z - c.cz) > GONE;
     if (this.state[k] === STATE.Due) { if (away || age > 45) { this.state[k] = STATE.Free; return; } if (this.catch(k) || (age > 12 && this.put(k, false))) { if (this.kind[k] === JAM.Crash && this.car[k * CARS + 1]! < 0) this.kind[k] = JAM.Stall; this.state[k] = STATE.On; this.age[k] = 0; } return; }
     if (this.state[k] === STATE.On && (this.kind[k] === JAM.Van || this.kind[k] === JAM.Queue) && this.siren(k)) this.hold[k] = Math.min(this.hold[k]!, age + 8); // whoever delivers makes room for a siren
     if (this.state[k] === STATE.On) { const v = this.car[k * CARS]!, lost = this.kind[k] !== JAM.Queue && !(tr.alive[v] && tr.id[v] === this.carId[k * CARS]); if (away || lost || age > this.hold[k]!) this.release(k); return; }

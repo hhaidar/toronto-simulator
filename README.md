@@ -50,6 +50,7 @@ On a phone, **Settings → Graphics → 60 fps** gives up some distant detail, l
 | `M` | Map |
 | `[` `]` | Earlier or later in the day |
 | `Tab` | Menu |
+| `~` | Backstage: vehicles, special events, gridlock |
 
 Game controllers and touch work too. All controls are in the [guide](docs/guide.md#getting-around).
 

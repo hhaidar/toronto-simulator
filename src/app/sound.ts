@@ -9,7 +9,7 @@ import { findVenues } from '../audio/venues.ts';
 import type { World } from './world.ts';
 
 export interface Listener { x: number; y: number; z: number; yaw: number; speed: number; dist: number; mode: MoveMode; running: boolean; airborne: boolean; /** on a car, or on something in the street */ footing: 'car' | 'thing' | null; /** at the wheel */ drive?: AtWheel | null }
-export interface SoundLike { resume(): Promise<void>; setVolume(v: number): void; end(): void; update(dt: number, w: World, me: Listener, env: EnvState, frozen: boolean): void }
+export interface SoundLike { resume(): Promise<void>; setVolume(v: number): void; end(): void; update(dt: number, w: World, me: Listener, env: EnvState, frozen: boolean | 'city'): void }
 
 /** Null when the browser cannot play it: the city then simply stays silent. */
 export function createSoundscape(): SoundLike | null {

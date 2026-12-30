@@ -182,11 +182,12 @@ export class Guests {
     else if (kind & DOUBLE) r = u > cut ? R - (W - u) * Math.min(R / (W - cut), 1) : u * Math.min(R / cut, 1); else r = W > R ? (u * R) / W : u + (R - W) * q; this.f[to] = turned ? R - r : r; this.f[to + 1] = y - SHOP_FLOOR; this.f[to + 2] = -((x - F.x) * F.nx + (z - F.z) * F.nz); return { tx: F.tx, tz: F.tz, turned };
   }
 
-  update(cam: { x: number; y: number; z: number }, planes: Float32Array, time: number, dt: number, hour: number, day: number): void {
+  /** `real`: seconds in which they come in as the visitor gets near, however slowly time goes for themselves. */
+  update(cam: { x: number; y: number; z: number }, planes: Float32Array, time: number, dt: number, hour: number, day: number, real = dt): void {
     this.runs = []; this.stats.drawn = 0; this.stats.inside = 0; if (!this.pipes) return; const jump = Math.abs(hour - this.hour) > 0.4 && Math.abs(hour - this.hour) < 23.6; this.hour = hour; this.tick++; this.rested += dt;
     const show: { s: Seat; v: Venue; d: number; alpha: number }[] = [];
     for (const [i, fade] of this.rooms.shown) {
-      let v = this.venues.get(i); if (!v) { if (this.solids?.layout(i) === undefined && this.solids) continue; this.venues.set(i, (v = this.open(i))); } const fresh = v.seen < this.tick - 1; v.seen = this.tick; const there = fade > (v.here > 0.5 ? 0.3 : 0.6); v.here = jump || (fresh && fade > 0.9) ? Number(there) : fresh ? 0 : Math.min(1, Math.max(0, v.here + (there ? dt : -dt) * 2.4));
+      let v = this.venues.get(i); if (!v) { if (this.solids?.layout(i) === undefined && this.solids) continue; this.venues.set(i, (v = this.open(i))); } const fresh = v.seen < this.tick - 1; v.seen = this.tick; const there = fade > (v.here > 0.5 ? 0.3 : 0.6); v.here = jump || (fresh && fade > 0.9) ? Number(there) : fresh ? 0 : Math.min(1, Math.max(0, v.here + (there ? real : -real) * 2.4));
       const hall = this.lobbies[i - this.placed.length];
       for (const s of v.seats) {
         if (s.way) { if (this.walk(s, i, time, dt, hour, day)) { this.stats.inside++; if (this.inView(s, planes) && !(hall && strays(hall, s.x, s.y, s.z, cam))) show.push({ s, v, d: Math.hypot(s.x - cam.x, s.z - cam.z), alpha: s.fade * fade }); } continue; }

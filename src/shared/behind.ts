@@ -10,7 +10,7 @@ export interface Handover {
   /** How far one looks aside from there, and up. */ aside: number; pitch: number; /** On foot: metres a second forwards and to the right. */ stride: [ahead: number, right: number];
   car?: Ridden; /** How the vehicle moves (Driving.pace). */ pace?: object;
   /** Those who drive around the visitor (sim/fellows.ts), in metres from them. */ company?: object[];
-  sky: object; picture: object; crowd: object; rt: Record<string, boolean>; volume: number; muted: boolean;
+  sky: object; picture: object; crowd: object; rt: Record<string, boolean>; volume: number; muted: boolean; /** The Toronto Experience, and how fast time goes (HudState). */ gridlock: boolean; time: number;
 }
 /** What the city on the screen asks of the one behind it. */
 export interface Waiting {

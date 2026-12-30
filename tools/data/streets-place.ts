@@ -17,6 +17,7 @@ import { cityTrees } from './region-trees.ts';
 import { city } from './streets-fetch.ts';
 import { REACH, type Network } from './streets-graph.ts';
 import { areas, type Deck, type Ground } from './streets-ground.ts';
+import { islands } from './streets-rail.ts';
 import { layout, at } from './streets-paint.ts';
 import { wayLine, type Osm } from './streets-osm.ts';
 import { flagsOf, raised } from './flags.ts';
@@ -138,8 +139,8 @@ export async function place(o: Osm, net: Network, g: Ground, walk: Walk, dk: Dec
   }
 
   // ---------------------------------------------------------------- shelters and stops
-  const shelters = await city('shelter');
-  for (const s of shelters) { if (/Removed/.test(s.props.STATUS ?? '')) continue; const [x, z] = s.pts![0]!; const c = curbside(x, z, 1.15, 0.8, 9, 0.1) ?? curbside(x, z, 1.0, 0.65, 9, 0); if (c) { put('transit_shelter', c.x, c.z, c.yaw, 1.7); } }
+  const shelters = await city('shelter'), island = islands(net.edges); // (on a platform with a lane round it they look at the streetcars, not at the cars on the other side)
+  for (const s of shelters) { if (/Removed/.test(s.props.STATUS ?? '')) continue; const [x, z] = s.pts![0]!; const c = curbside(x, z, 1.15, 0.8, 9, 0.1) ?? curbside(x, z, 1.0, 0.65, 9, 0); if (c) { const t = island(c.x, c.z); put('transit_shelter', c.x, c.z, t && Math.sin(c.yaw) * (t.x - c.x) + Math.cos(c.yaw) * (t.z - c.z) > 0 ? yawOf(Math.sin(c.yaw), Math.cos(c.yaw)) : c.yaw, 1.7); } }
   const stopSeen = new PointGrid<string>(12), railF = Field.lines(tram);
   for (const n of o.nodes) {
     const t = n.tags; if (!inMap(n.x, n.z, 0)) continue;

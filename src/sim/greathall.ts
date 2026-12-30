@@ -10,7 +10,7 @@ import { crowdOn } from './demand.ts';
 import { KERB_Y, PASS, type Peds } from './peds.ts';
 import { adult, purpose } from './purpose.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp, clamp01, hypot } from './util.ts';
+import { Rand, clamp, clamp01, hypot, looking, still } from './util.ts';
 import { PULL } from './walk.ts';
 
 /** The station's own frame: x along Front Street towards the east, z towards the tracks. */
@@ -189,19 +189,20 @@ export class GreatHall {
   }
   /** Metres from the camera to the walls of the hall; from high above nobody looks in. */
   private far(): number { if (!DOWNTOWN) return Infinity; const c = this.ctx, x = this.lx(c.x, c.z), z = this.lz(c.x, c.z); return hypot(Math.max(0, Math.abs(x) - 38), Math.max(0, Math.abs(z) - 13)) + Math.max(0, c.y - 40) * 4; }
+  /** Whoever should be in here by now. Without any seconds (the city stands still) nobody walks in, but places that nobody sees are taken. */
   private stream(dt: number): void {
     const c = this.ctx, F = this.folk, R = this.rnd, far = this.far(), have = this.count() + this.staffed, want = this.want(), b = this.busy(); this.few = have < want - 2;
     if (far > AWAY || !want) { for (let k = 0; k < MAX; k++) if (this.step[k] === S.Stay) { const i = F.find(this.man[k]!, this.at[k]!); if (i >= 0 && this.unseen(F.x[i]!, F.z[i]!)) { F.dismiss(i); this.free(k); } } if (far > AWAY) return; }
     // up from a train: a throng, then nobody for a while
-    if ((this.train -= dt) < 0) { this.train = this.few ? R.range(50, 120) : R.range(90, 240); this.many = Math.round(R.range(3, 13) * b); } this.up -= dt;
-    if (this.many > 0 && this.up < 0 && !this.seen && have < want + 5) { this.up = R.range(0.5, 1.7); const k = this.slot(), i = k < 0 ? -1 : this.born(R.range(-2.3, 2.3), 16.2, this.facing(0, -1)); if (i >= 0) { this.many--; this.begin(k, i, S.Go); this.decide(k, i, GONE, 0, this.few ? 0.45 : 0.78); } }
+    if (dt && (this.train -= dt) < 0) { this.train = this.few ? R.range(50, 120) : R.range(90, 240); this.many = Math.round(R.range(3, 13) * b); } this.up -= dt;
+    if (dt && this.many > 0 && this.up < 0 && !this.seen && have < want + 5) { this.up = R.range(0.5, 1.7); const k = this.slot(), i = k < 0 ? -1 : this.born(R.range(-2.3, 2.3), 16.2, this.facing(0, -1)); if (i >= 0) { this.many--; this.begin(k, i, S.Go); this.decide(k, i, GONE, 0, this.few ? 0.45 : 0.78); } }
     if (far > NEAR) return;
     // in from the plaza, whoever comes by there
-    for (let g = 0; g < 2; g++) { if ((this.call[g] = this.call[g]! - dt) > 0) continue; const k = this.slot(); if (k < 0 || have >= want + 5 || b < 0.03) { this.call[g] = 3; continue; } this.world(NX[g * W]! - 1.2, NZ[0]!); const i = F.claim(this.X, this.Z, 24, -0.1); if (i < 0) { this.call[g] = 2.5; continue; } this.call[g] = (3 + 9 * R.next()) / Math.max(0.15, b); F.send(i, this.X, this.Z, PASS.On, F.pace[i]!); this.begin(k, i, S.Come); this.late(k, i); this.from[k] = this.node[k] = this.goal[k] = g * W; }
+    for (let g = 0; dt && g < 2; g++) { if ((this.call[g] = this.call[g]! - dt) > 0) continue; const k = this.slot(); if (k < 0 || have >= want + 5 || b < 0.03) { this.call[g] = 3; continue; } this.world(NX[g * W]! - 1.2, NZ[0]!); const i = F.claim(this.X, this.Z, 24, -0.1); if (i < 0) { this.call[g] = 2.5; continue; } this.call[g] = (3 + 9 * R.next()) / Math.max(0.15, b); F.send(i, this.X, this.Z, PASS.On, F.pace[i]!); this.begin(k, i, S.Come); this.late(k, i); this.from[k] = this.node[k] = this.goal[k] = g * W; }
     for (let q = Math.min(want - have, far > 15 ? 4 : 1); q > 0; q--) this.seat(false); // (whoever comes flying finds everybody there)
   }
   update(dt: number): void {
-    const F = this.folk, c = this.ctx, R = this.rnd; this.look(); if ((this.wait -= dt) < 0) { this.wait = 0.1; this.staff(false); this.stream(0.1); F.indoors = this.count() + this.staffed; this.guest.fill(0); for (let k = 0; k < MAX; k++) { const p = this.step[k] === S.Stay ? PLACES[this.place[k]!] : undefined; if (p && p.ahead < 0 && p.kind >= KIND.Desk && p.kind <= KIND.News) this.guest[p.kind === KIND.Line ? p.window : p.kind === KIND.Desk ? DESK : p.kind === KIND.Coffee ? COFFEE : NEWS] = 1; } }
+    const F = this.folk, c = this.ctx, R = this.rnd; this.look(); if ((this.wait -= looking(dt)) < 0) { this.wait = 0.1; this.staff(false); this.stream(still(dt) ? 0 : 0.1); F.indoors = this.count() + this.staffed; this.guest.fill(0); for (let k = 0; k < MAX; k++) { const p = this.step[k] === S.Stay ? PLACES[this.place[k]!] : undefined; if (p && p.ahead < 0 && p.kind >= KIND.Desk && p.kind <= KIND.News) this.guest[p.kind === KIND.Line ? p.window : p.kind === KIND.Desk ? DESK : p.kind === KIND.Coffee ? COFFEE : NEWS] = 1; } }
     for (let k = 0; k < MAX; k++) {
       const st = this.step[k]!; if (st === S.Free) continue; const i = F.find(this.man[k]!, this.at[k]!); this.at[k] = i; if (i < 0) { this.free(k); continue; }
       const X = F.x[i]!, Z = F.z[i]!, q = this.place[k]!, near = F.left(i);

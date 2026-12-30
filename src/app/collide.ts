@@ -116,11 +116,23 @@ export class Collider {
   /** Water, the railway in its cut, the end of the world. */
   private wet(x: number, z: number): boolean { const k = this.kindAt(x, z); return k === K.Quay || k === K.Outer || k === K.Ballast; }
 
-  /** Does the straight way from one place to the other lead into an outline, however thin what it goes around? Then the way out of it, else null. `move` alone would push something small out on the far side. */
-  crosses(x0: number, z0: number, x1: number, z1: number, feet: number): [number, number] | null {
+  /** Is that inside an outline, however far from its edge? `move` and `blocked` only know the edges. */
+  within(x: number, z: number): boolean {
+    const j = Math.floor((z - WORLD.minZ) / CELL), g = this.seg; let turns = 0; // (all outlines run the same way round, so those that lie in each other add up)
+    for (let i = Math.max(0, Math.floor((x - WORLD.minX) / CELL)); i < N; i++) for (const k of this.segCell.get(j * N + i) ?? []) {
+      const o = k * 4, az = g[o + 1]!, bz = g[o + 3]!; if (az > z === bz > z) continue; const X = g[o]! + ((g[o + 2]! - g[o]!) * (z - az)) / (bz - az); if (X > x && Math.floor((X - WORLD.minX) / CELL) === i) turns += bz > az ? 1 : -1; // (each in the one cell where it is met)
+    }
+    return turns !== 0;
+  }
+  /** Is the view from one place to the other free of houses and landmarks? What is lower than a person does not count, nor do trees and lamps. */
+  sees(x0: number, z0: number, x1: number, z1: number): boolean {
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) if (this.heightAt(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n) > 2.4) return false; return !this.crosses(x0, z0, x1, z1, 0, true);
+  }
+  /** Does the straight way from one place to the other lead into an outline, however thin what it goes around? Then the way out of it, else null. `move` alone would push something small out on the far side. `mark`: only those of landmarks count. */
+  crosses(x0: number, z0: number, x1: number, z1: number, feet: number, mark = false): [number, number] | null {
     if (this.sky?.up(x0, z0, feet)) return null; let out: [number, number] | null = null;
     this.span(x0, z0, x1, z1, 0.05, (c) => { for (const i of this.segCell.get(c) ?? []) {
-      const g = this.seg, o = i * 4, ax = g[o]!, az = g[o + 1]!, ex = g[o + 2]! - ax, ez = g[o + 3]! - az, a = (x0 - ax) * -ez + (z0 - az) * ex, b = (x1 - ax) * -ez + (z1 - az) * ex; if (a < 0 || b >= 0) continue;
+      const g = this.seg, o = i * 4, ax = g[o]!, az = g[o + 1]!, ex = g[o + 2]! - ax, ez = g[o + 3]! - az, a = (x0 - ax) * -ez + (z0 - az) * ex, b = (x1 - ax) * -ez + (z1 - az) * ex; if (a < 0 || b >= 0 || (mark && !this.segMark[i])) continue;
       const k = a / (a - b), X = x0 + (x1 - x0) * k, Z = z0 + (z1 - z0) * k, l2 = ex * ex + ez * ez, t = ((X - ax) * ex + (Z - az) * ez) / l2; if (t < 0 || t > 1 || (this.segMark[i] && this.holds?.open(X, Z))) continue; const l = Math.sqrt(l2); out = [-ez / l, ex / l];
     } }); return out;
   }

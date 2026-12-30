@@ -27,16 +27,16 @@ export class Riders {
 
   constructor(peds: PedState, vehicles: number, private readonly crowd: Crowd, private readonly obj: Objects, /** models of helmets, and the slots for them: SEATS for each */ private readonly shells: readonly number[], private readonly first: number) { this.view = { ...peds }; this.alone = new Uint8Array(vehicles); this.dist = new Float32Array(vehicles); }
 
-  update(s: VehicleState, people: number, cam: { x: number; y: number; z: number }, lodScale: number, dt: number, /** jackets instead of shirts for the police */ cool = false): void {
-    const o = this.view, tilt = this.crowd.tilt, gaze = this.crowd.gaze; gaze.fill(0, this.from, o.count); this.cool = this.crowd.cool = cool; const before = o.count; let n = people; const end = Math.min(o.x.length, people + SEATS); this.frame++; tilt.fill(0, this.from * 2, before * 2); this.from = people;
+  update(s: VehicleState, people: number, cam: { x: number; y: number; z: number }, lodScale: number, dt: number, /** jackets instead of shirts for the police */ cool = false, /** Seconds for the visitor on a bike, who goes on where the city stands still. */ mine = dt): void {
+    const o = this.view, tilt = this.crowd.tilt, gaze = this.crowd.gaze; gaze.fill(0, this.from, o.count); this.cool = this.crowd.cool = cool; this.crowd.goes = -1; const before = o.count; let n = people; const end = Math.min(o.x.length, people + SEATS); this.frame++; tilt.fill(0, this.from * 2, before * 2); this.from = people;
     for (let i = 0; i < s.count; i++) {
       this.dist[i] = s.dist[i]!; this.alone[i] = 0; if (s.type[i] !== VT.Cyclist) continue;
       const id = s.id[i]!, police = (s.flags[i]! & VFLAG.Patrol) !== 0; if (isOwn(id) && s.flags[i]! & VFLAG.Empty) { this.alone[i] = 2; continue; } if (police) s.tint[i] = cool ? 0.49 : 0.25; let r = this.known.get(id); const d = Math.hypot(s.x[i]! - cam.x, s.y[i]! + 1 - cam.y, s.z[i]! - cam.z) * lodScale; if (n >= end || !(d < (r ? FAR : NEAR))) continue;
-      const v = s.speed[i]!; if (!r) this.known.set(id, (r = { v, a: 0, ahead: 0, halt: v < 0.3, frame: 0, roam: 0, t: (id * 7.31) % 60 })); r.frame = this.frame;
-      if (dt > 0) {
-        r.a += ((v - r.v) / dt - r.a) * Math.min(1, dt * 6); r.v = v; const stands = v < (r.halt ? 0.5 : 0.3); let e = 0;
+      const v = s.speed[i]!, step = isOwn(id) ? mine : dt; if (isOwn(id)) { this.crowd.goes = (id + 0x20000000) >>> 0; this.crowd.by = mine; } if (!r) this.known.set(id, (r = { v, a: 0, ahead: 0, halt: v < 0.3, frame: 0, roam: 0, t: (id * 7.31) % 60 })); r.frame = this.frame;
+      if (step > 0) {
+        r.a += ((v - r.v) / step - r.a) * Math.min(1, step * 6); r.v = v; const stands = v < (r.halt ? 0.5 : 0.3); let e = 0;
         if (stands || v < 1.3 || (v < 4.5 && r.a < -0.25)) { // coming to a stop: bring the pedals round to where the foot rests on the lower one
-          const last = s.dist[i]! + r.ahead + (stands ? 0 : (v * v) / 4.4), most = (stands ? 2.4 : 1.2 + v * 0.8) * dt; e = last - Math.round(last / TURN) * TURN; const by = Math.max(-most, Math.min(most, e)); r.ahead -= by; e -= by;
+          const last = s.dist[i]! + r.ahead + (stands ? 0 : (v * v) / 4.4), most = (stands ? 2.4 : 1.2 + v * 0.8) * step; e = last - Math.round(last / TURN) * TURN; const by = Math.max(-most, Math.min(most, e)); r.ahead -= by; e -= by;
         }
         r.halt = stands && (r.halt || Math.abs(e) < 0.3); // only then the other foot goes down
       }

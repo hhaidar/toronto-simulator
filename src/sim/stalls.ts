@@ -9,7 +9,7 @@ import { truckRush } from '../shared/food-trucks.ts';
 import type { Ctx } from './ctx.ts';
 import { PASS, PS, type Peds } from './peds.ts';
 import { ACT, WHO } from './types.ts';
-import { Rand, clamp, clamp01, hash2, hypot } from './util.ts';
+import { Rand, clamp, clamp01, hash2, hypot, still } from './util.ts';
 import { CART_SPOTS, cooks, fetching, hasCook, newVan, refit, serves, vanOpen, vanSpots, vanWays, type Spots, type Van } from './vans.ts';
 
 /** Customers at once, those who walk on with food in the hand, and from how far one sees any of this. */
@@ -24,6 +24,7 @@ export interface Stall {
   /** Customers in line from the front on, the one being served, the one with the sauces; places in `Stalls.guests`, or -1. */ readonly wait: number[]; front: number; side: number;
   step: number; t: number; chore: number; /** Who of them is a little quicker. */ readonly pace: number; dress: boolean; cash: boolean; due: number; /** seconds until the next one may turn off to here */ next: number;
   /** The vendor: PedState.id, and the place in the list. */ readonly id: number; at: number;
+  /** The city stands still, and the visitor has been out of sight of it since: its customers are there when they come. */ ripe: boolean;
   /** Per sausage: how far it is done, how far it has been turned and has yet to turn (radians), 1 while the place on the grill is empty. */ readonly done: Float32Array; readonly roll: Float32Array; readonly to: Float32Array; readonly gone: Uint8Array;
   /** The sausages this round with the tongs deals with: the first `lay` are laid down anew, `many` in all. `pick` is the one that goes into a bun. */ readonly round: Uint8Array; lay: number; many: number; pick: number;
 }
@@ -35,7 +36,7 @@ export class Stalls {
     this.rnd = new Rand(seed ^ 0x57a1); const w = folk.w, carts = cartPlaces(streets.furniture);
     this.free = (X, Z, but) => !w.net.road.at(X, Z) && w.stands(X, Z, 0.3) && !w.noGo.at(X, Z) && !w.bump(X, Z, 0.24) && !carts.some((q, k) => k !== but && hypot(q[1] - X, q[2] - Z) < 3);
     this.list = [...carts, ...streets.furniture.filter((f) => f[0] === 'food_truck')].map(([, x, z, yaw], n): Stall => {
-      const id = 0x30000000 + n * 4, stall: Stall = { n, x, z, yaw, c: Math.cos(yaw), s: Math.sin(yaw), out: false, line: [], eat: [], hang: [], spots: CART_SPOTS, van: n < carts.length ? null : newVan(n - carts.length, id + 1), wait: [], front: -1, side: -1, step: 0, t: 0, chore: 0, pace: 0.92 + 0.2 * hash2(n, 5), dress: false, cash: false, due: 6, next: 0, id, at: -1, done: new Float32Array(GRILL.length), roll: new Float32Array(GRILL.length), to: new Float32Array(GRILL.length), gone: new Uint8Array(GRILL.length), round: new Uint8Array(8), lay: 0, many: 0, pick: 0 };
+      const id = 0x30000000 + n * 4, stall: Stall = { n, x, z, yaw, c: Math.cos(yaw), s: Math.sin(yaw), out: false, line: [], eat: [], hang: [], spots: CART_SPOTS, van: n < carts.length ? null : newVan(n - carts.length, id + 1), wait: [], front: -1, side: -1, step: 0, t: 0, chore: 0, pace: 0.92 + 0.2 * hash2(n, 5), dress: false, cash: false, due: 6, next: 0, id, at: -1, ripe: false, done: new Float32Array(GRILL.length), roll: new Float32Array(GRILL.length), to: new Float32Array(GRILL.length), gone: new Uint8Array(GRILL.length), round: new Uint8Array(8), lay: 0, many: 0, pick: 0 };
       for (let k = 0; k < GRILL.length; k++) { stall.done[k] = hash2(n * 16 + k, 7); stall.roll[k] = stall.to[k] = 6.28 * hash2(n * 16 + k, 8); } if (!stall.van) this.lay(stall, LINES, EATING, []); return stall;
     });
   }
@@ -86,10 +87,10 @@ export class Stalls {
     if ((q.next -= dt) > 0) return; q.next = 1.2 + 2.5 * this.rnd.next(); let coming = 0; for (const g of this.guests) if (g.state === GUEST.Come && g.stall === q.n) coming++; const k = q.wait.length + coming; if (k >= this.wanted(q) || coming > 1) return; const m = this.guest(0, MAX); if (m < 0) return;
     const x = q.line[k * 2]!, z = q.line[k * 2 + 1]!, i = this.folk.claim(x, z, 14, -0.05, true); if (i < 0) return; this.take(m, q, i, GUEST.Come).place = k; this.send(this.guests[m]!, x, z, 0); q.next = 3 + 9 * this.rnd.next();
   }
-  /** Lets somebody go, with what they have in their hand. */
-  private leave(k: number): void {
+  /** Lets somebody go, with what they have in their hand; or they are `gone`, because where time stands still nobody can walk away. */
+  private leave(k: number, gone = false): void {
     const g = this.guests[k]!, F = this.folk, q = this.list[g.stall]!; if (q.front === k) q.front = -1; if (q.side === k) q.side = -1; if (q.van) { const v = q.van, o = v.orders.findIndex((e) => e.k === k); if (o >= 0) v.orders.splice(o, 1); if (v.ready === k) v.ready = -1; if (v.pick === k) v.pick = -1; } const j = q.wait.indexOf(k); if (j >= 0) q.wait.splice(j, 1); g.state = GUEST.Free;
-    if (g.at >= 0) { F.act[g.at] = ACT.Walk; F.release(g.at); } if (!g.food) return; const m = this.guest(MAX, MAX + WALKERS); if (m >= 0) Object.assign(this.guests[m]!, g, { t: BITE.every * this.rnd.next() }); g.food = FOOD.None;
+    if (g.at >= 0) { if (gone) F.dismiss(g.at); else { F.act[g.at] = ACT.Walk; F.release(g.at); } } if (gone) g.food = FOOD.None; if (!g.food) return; const m = this.guest(MAX, MAX + WALKERS); if (m >= 0) Object.assign(this.guests[m]!, g, { t: BITE.every * this.rnd.next() }); g.food = FOOD.None;
   }
   /** To a free place where people eat, if there is one. */
   private meal(k: number): boolean {
@@ -105,7 +106,7 @@ export class Stalls {
   private customer(k: number, dt: number): void {
     const g = this.guests[k]!, F = this.folk, q = this.list[g.stall]!, c = this.ctx, i = (g.at = F.find(g.id, g.at)); if (i < 0) { g.food = FOOD.None; if (g.state !== GUEST.Free) this.leave(k); g.state = GUEST.Free; return; }
     g.t += dt; if (g.state === GUEST.Free) { this.bite(g); if (g.food === FOOD.Napkin && g.t > 20 && (hypot(F.x[i]! - c.x, F.z[i]! - c.z) > 30 || c.hidden(F.x[i]!, F.z[i]!, 8, 30))) g.food = FOOD.None; return; }
-    if (!q.out || this.near(q) > AWAY) { this.leave(k); return; } const left = F.left(i);
+    if (!q.out || this.near(q) > AWAY) { this.leave(k, still(dt) && this.near(q) > AWAY); return; } const left = F.left(i);
     switch (g.state) {
       case GUEST.Come: { const j = q.wait.length; if (j * 2 >= q.line.length) { this.leave(k); return; } if (g.place !== j) { g.place = j; const t = g.t; this.send(g, q.line[j * 2]!, q.line[j * 2 + 1]!, 0); g.t = t; return; } if (left < 0.45) { q.wait.push(k); g.state = GUEST.Line; g.there = false; } else if (g.t > 24) this.leave(k); return; }
       case GUEST.Line: {
@@ -182,12 +183,12 @@ export class Stalls {
     for (const q of this.list) {
       q.at = -1; if (q.van) { q.van.at = q.van.ready = q.van.pick = -1; q.van.orders.length = 0; } q.wait.length = 0; q.front = q.side = -1; q.next = 2 + 5 * this.rnd.next(); this.open(q, true); if (this.staff(q, true) >= 0) this.gather(q); }
   }
-  /** While the streets are being filled the line is simply there. */
+  /** While the streets are being filled the line is simply there, and so it is for whoever comes to a cart in a city that stands still and has not seen it since. */
   private gather(q: Stall): void {
     if (this.near(q) > SEEN) return; const F = this.folk, n = this.wanted(q); for (let j = q.wait.length; j < n; j++) { const k = this.guest(0, MAX); if (k < 0) break; const x = q.line[j * 2]!, z = q.line[j * 2 + 1]!, i = F.hire(x, z, 0, 0, 0, F.someone(x, z, true)); if (i < 0) { this.room(); break; } const g = this.take(k, q, i, GUEST.Line); g.place = j; q.wait.push(k); this.queue(g, q, j); F.yaw[i] = clamp(Math.atan2(x - this.X, z - this.Z), -4, 4); }
   }
   update(dt: number): void {
-    for (const q of this.list) { this.open(q, false); const quiet = this.ctx.quiet, i = this.staff(q, quiet); if (i < 0) { if (q.step) q.step = STEP.Free; continue; } if (quiet) this.gather(q); else if (this.near(q) < SEEN) this.call(q, dt); this.work(q, i, dt); }
+    for (const q of this.list) { this.open(q, false); const quiet = this.ctx.quiet, i = this.staff(q, quiet), d = this.near(q); q.ripe = still(dt) && !quiet && (q.ripe || d > SEEN); if (i < 0) { if (q.step) q.step = STEP.Free; continue; } if (quiet || (q.ripe && d <= SEEN)) { this.gather(q); if (q.wait.length >= this.wanted(q) || d < 75) q.ripe = false; /* (where the streets are full it takes some pictures) */ } else if (d < SEEN) this.call(q, dt); this.work(q, i, dt); }
     for (let k = 0; k < this.guests.length; k++) { const g = this.guests[k]!; if (g.state !== GUEST.Free || g.food) this.customer(k, dt); }
   }
 }

@@ -56,6 +56,11 @@ export class Director {
     if (isRainy(k) && this.env.season === Season.Winter) this.setSeason(Season.Spring);
     this.pick(k); if (now) this.jump();
   }
+  /** Nobody stands about in the rain: where it is wet or will be in a moment, it is a fair day from now on, and none of the next minutes brings another shower. False: it was dry anyway. */
+  clearUp(): boolean {
+    this.left = Math.max(this.left, 260); const e = this.env; if (!isRainy(this.weather) && this.weather !== 'blizzard' && e.rain < 0.1 && e.storm < 0.45) return false;
+    const auto = this.auto; this.setWeather('fair', true); this.auto = auto; return true;
+  }
   private pick(k: WeatherKind): void { this.weather = k; }
   /** Settle everything immediately, including water and snow on the ground. */
   jump(): void {
@@ -71,7 +76,8 @@ export class Director {
   /** All that the sky has come to, for a city that goes on under it (app/onward.ts). */
   get sky(): object { const { env, weather, auto, clockRate, left, cur, windPhase } = this; return structuredClone({ env, weather, auto, clockRate, left, cur, windPhase }); }
   set sky(s: object) { const { env, ...more } = structuredClone(s) as { env: EnvState }; Object.assign(this.env, env); Object.assign(this, more); deriveEnv(this.env); }
-  setHour(h: number): void { this.env.hour = ((h % 24) + 24) % 24; }
+  /** The sun is there at once, also while time stands still. */
+  setHour(h: number): void { this.env.hour = ((h % 24) + 24) % 24; deriveEnv(this.env); }
   /** What evenings look like: one character for all of them, or whatever the day brings. Asked for chance once more, the days are dealt anew until this evening is another one. */
   setMood(m: Mood | 'auto'): void {
     const e = this.env; if (m !== 'auto') { e.mood = m; return; }

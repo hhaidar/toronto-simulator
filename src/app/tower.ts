@@ -132,8 +132,8 @@ export class Tower implements Footing {
   }
 
   // --- the ride -------------------------------------------------------------------------------------------------------
-  /** After the walker has moved and before anything is drawn. `planes`: the edges of the last picture, looking inwards. */
-  update(dt: number, time: number, p: Player, cam: { x: number; y: number; z: number }, touch: boolean, planes: Float32Array): void {
+  /** After the walker has moved and before anything is drawn. `planes`: the edges of the last picture, looking inwards. `folk`: seconds for everybody else, who stand still where the city does. */
+  update(dt: number, time: number, p: Player, cam: { x: number; y: number; z: number }, touch: boolean, planes: Float32Array, folk = dt): void {
     const s = this.state, walks = p.mode === 'walk'; this.clock = time; if (!walks && this.zone) { if (this.trip) this.v = (this.trip.up ? -1 : 1) * this.pace; /* it goes on without them */ this.zone = null; this.trip = null; this.goal = null; this.pace = 0; }
     const [R, T] = toRT(p.x, p.z), low = walks && p.y < 3 && this.zone !== 'top' && this.zone !== 'cab', gone = Math.hypot(R, T), before = low && R > 7 && gone < CALL, hall = low && Math.hypot(p.x - HALL[0], p.z - HALL[1]) < 6; this.cars.forEach((c, i) => { c.was = c.y; if (!c.held) c.y = lifted(HIGH, AHEAD[i]!, time); }); this.prompt = ''; this.name = ''; this.deed = null; p.still = this.zone === 'cab'; p.tremble = 0;
     if ((before || hall) && !this.build()) { this.others(dt, time, false); this.draw(cam); return; }
@@ -153,7 +153,7 @@ export class Tower implements Footing {
       if ((near && !this.fresh) || hall) { this.prompt = `CN Tower elevator: ${key}`; this.deed = () => this.board(p, true); }
     }
     const close = this.zone !== null || gone < 70; this.others(dt, time, close); this.sync();
-    this.guests.update(dt, time, this.cars, p, close, (x, y, z) => inside(planes, x, y, z)); s.folk = this.guests.folk(s.cab, true); this.draw(cam);
+    this.guests.update(folk, time, this.cars, p, close, (x, y, z) => inside(planes, x, y, z)); s.folk = this.guests.folk(s.cab, true); this.draw(cam);
   }
   /** Down to the street, soft at both ends. */
   private sink(c: Car, dt: number): void { if (c.v < 0) { c.v = Math.min(0, c.v + 1.35 * dt); c.y = Math.min(HIGH, c.y - c.v * dt); return; } const stop = c.v ** 2 / 2.4; c.v = c.y > stop + 0.05 ? Math.min(SPEED, c.v + 1.2 * dt) : Math.min(Math.sqrt(2.4 * Math.max(0, c.y)), 0.004 + 2.2 * c.y); c.y = Math.max(0, c.y - c.v * dt); if (c.y < 0.002) c.y = c.v = 0; }

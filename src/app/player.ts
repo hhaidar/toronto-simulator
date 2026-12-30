@@ -73,6 +73,8 @@ export class Player {
   /** Looks there, and on foot goes on with this speed, metres a second forwards and to the right. */
   go(yaw: number, pitch: number, [ahead, right]: readonly [number, number] = [0, 0]): void { this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; if (this.mode !== 'walk') return; const s = Math.sin(yaw), c = Math.cos(yaw); this.vx = -s * ahead + c * right; this.vz = -c * ahead - s * right; }
   get stride(): [ahead: number, right: number] { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [-s * this.vx - c * this.vz, c * this.vx - s * this.vz]; }
+  /** Looks there at once, from where one is. */
+  look(yaw: number, pitch: number): void { this.yaw = this.sYaw = yaw; this.pitch = this.sPitch = pitch; }
   /** Put the walker somewhere exact; they go on looking where they look. */
   set(x: number, feet: number, z: number): void { this.x = x; this.y = this.feet = feet; this.z = z; this.vx = this.vy = this.vz = this.mx = this.mz = 0; this.on = this.up = null; this.air = this.inside = false; }
   /** Moves the walker a little, also inside a vehicle. */

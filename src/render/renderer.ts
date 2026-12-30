@@ -412,7 +412,7 @@ export class Renderer {
   }
 
   /** Update constants. Call once per frame after moving the camera, before PlayCanvas renders. */
-  update(env: EnvState, dt: number): void {
+  update(env: EnvState, dt: number, /** seconds for the visitor, however slowly time goes in the city */ real = dt): void {
     if (this.sweepSwap) { this.sweep.front = this.sweepSwap.front; this.sweep.near = this.sweepSwap.near; this.sweep.fine = this.sweep.rect; this.sweepSwap = null; }
     this.flip = 1 - this.flip; this.frameIndex++; this.dissolve();
     this.ensureTargets();
@@ -423,7 +423,7 @@ export class Renderer {
     const tan = Math.tan((cam.fov * Math.PI) / 360), asp = this.outW / this.outH, near = cam.nearClip, i = this.frameIndex;
     const hal = (n: number, b: number) => { let r = 0, q = 1 / b; while (n > 0) { r += (n % b) * q; n = Math.floor(n / b); q /= b; } return r; };
     const phases = this.phases = Math.max(8, Math.min(48, Math.round(8 * (this.outW / t.w) ** 2))), jx = hal((i % phases) + 1, 2) - 0.5, jy = hal((i % phases) + 1, 3) - 0.5;
-    const land = riseAt(p.x, p.z), own = liftAt(p.x, p.y, p.z) - land; this.own = Number.isNaN(this.own) ? own : this.own + Math.max(-3 * dt, Math.min(3 * dt, own - this.own)); const up = land + this.own; // (whoever flies in over the edge of a building that stands level gets there little by little)
+    const land = riseAt(p.x, p.z), own = liftAt(p.x, p.y, p.z) - land; this.own = Number.isNaN(this.own) ? own : this.own + Math.max(-3 * real, Math.min(3 * real, own - this.own)); const up = land + this.own; // (whoever flies in over the edge of a building that stands level gets there little by little)
     this.flat.copy(this.camera.getWorldTransform()).invert(); // everything is laid out on a flat world; on its way to the screen it climbs with the land (onLand), and so does the camera, here
     this.view.copy(this.camera.getWorldTransform()); this.view.data[13]! += up; this.view.invert();
     const P = this.proj.data; P.fill(0);

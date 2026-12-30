@@ -104,6 +104,7 @@ export class Way {
 
 /** Seconds in which one visit is possible at most; how likely it is by the hour. */
 const SPAN = 840, likely = (h: number): number => (h >= 6.5 && h < 9.5 ? 0.6 : h >= 15.5 && h < 19 ? 0.6 : h >= 9.5 && h < 15.5 ? 0.35 : h >= 19 && h < 23 ? 0.15 : 0.03);
+/** Ways among which the best is chosen for somebody who waits for it, and seconds for which they must be able to see it. */ const WAYS = 12, LONG = 5;
 /** Lands or stays away in such weather. */
 const grounded = (e: EnvState): boolean => e.fog > 0.25 || e.rain > 0.45 || e.snow > 0.25 || e.wind > 15 || e.storm > 0.6;
 interface Cars { count: number; id: Uint32Array; x: Float32Array; z: Float32Array; speed: Float32Array }
@@ -130,8 +131,18 @@ export class NewsChopper {
     const n = new Map<number, [number, number, number]>(); if (v) for (let i = 0; i < v.count; i++) { if (v.id[i]! >= 0x80000000 || Math.abs(v.speed[i]!) > 2 || Math.hypot(v.x[i]! - x, v.z[i]! - z) > 260) continue; const k = Math.floor(v.x[i]! / 70) * 4096 + Math.floor(v.z[i]! / 70), q = n.get(k) ?? [0, 0, 0]; q[0]++; q[1] += v.x[i]!; q[2] += v.z[i]!; n.set(k, q); }
     let b: [number, number, number] = [5, x * 5, z * 5]; for (const q of n.values()) if (q[0] > b[0]) b = q; return [b[1] / b[0], b[2] / b[0]];
   }
-  /** Sends one now. */
-  call(cam: { x: number; z: number }, time: number, cars: Cars | null, seed = Math.floor(time)): void { this.make(); const [x, z] = this.busiest(cars, cam.x, cam.z); this.way = NewsChopper.plan((this.high ??= this.tops()), x, z, seed); this.t0 = time; this.seen = false; }
+  /** Sends one now; `on`: it has been on its way for so many seconds already. False: there is one near already. */
+  call(cam: { x: number; z: number }, time: number, cars: Cars | null, seed = Math.floor(time), on = 0): boolean { if (this.now && Math.hypot(this.now.x - cam.x, this.now.z - cam.z) < 1200) return false; this.make(); const [x, z] = this.busiest(cars, cam.x, cam.z); this.way = NewsChopper.plan((this.high ??= this.tops()), x, z, seed); this.t0 = time - on; this.seen = false; return true; }
+  /**
+   * Sends one so that somebody soon has it before their eyes. `shows` says how well a place in the air can be seen from where they are, from 0 (not at all): of some ways it takes
+   * the one on which it is seen best for a few seconds, and starts right before that. Returns the place, or null if it would show nowhere, and then none is sent.
+   */
+  show(cam: { x: number; z: number }, time: number, cars: Cars | null, shows: (p: { x: number; y: number; z: number }) => number): { x: number; y: number; z: number } | null {
+    this.make(); const [x, z] = this.busiest(cars, cam.x, cam.z), high = (this.high ??= this.tops()); let best: { way: Way; t: number } | null = null, most = 0;
+    for (let k = 0; k < WAYS; k++) { const way = NewsChopper.plan(high, x, z, Math.floor(time) + k * 7), end = way.lasts - 20, seen: number[] = []; for (let t = 20; t < end; t += 0.5) { const p = way.at(t); seen.push(p ? shows(p) : 0); const n = seen.length; if (n < LONG * 2) continue; let sum = 0, least = 9; for (let i = n - LONG * 2; i < n; i++) { sum += seen[i]!; least = Math.min(least, seen[i]!); } if (least > 0 && sum > most) { most = sum; best = { way, t: t - LONG + 0.5 }; } } }
+    if (!best) return null; this.way = best.way; this.t0 = time - best.t + 1.2; this.seen = false; return best.way.at(best.t + LONG / 3);
+  }
+  /** Would it stay on the ground in this weather? */ static readonly grounded = grounded;
 
   update(env: EnvState, cam: { x: number; y: number; z: number }, cars: Cars | null): void {
     const t = (this.t = env.time), k = Math.floor(t / SPAN); if (k !== this.span) { this.span = k; const R = rng(k * 131 + 17); R(); this.due = R() < likely(env.hour) ? (k + 0.12 + 0.5 * R()) * SPAN : -1; }
