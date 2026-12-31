@@ -99,9 +99,9 @@ let current: Interface | null = null;
  * Full-page message instead of the city. Without a `reason`: this browser has no WebGPU, or gets no graphics chip for it, and here is what helps. With a `reason`:
  * the browser is fine, but loading failed; says why and offers to try again. Safe to call before, after or instead of `createHud`.
  */
-export function showUnsupported(root: HTMLElement, reason?: string): void {
+export function showUnsupported(root: HTMLElement, reason?: string, chip = false): void {
   current?.close(); current = null; const host = dress(root); host.classList.toggle('is-night', dark());
-  const page = reason ? failedPage(reason) : unsupportedPage(); host.append(page); page.querySelector('button')?.focus({ preventScroll: true });
+  const page = reason ? failedPage(reason) : unsupportedPage(chip); host.append(page); page.querySelector('button')?.focus({ preventScroll: true });
 }
 
 /** Takes the interface down for good: its city is no longer on the screen. */

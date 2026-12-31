@@ -7,7 +7,8 @@ import { shareChip } from '../render/chip.ts';
 import { waiting } from '../shared/behind.ts';
 import { sweep } from '../shared/room.ts';
 
-export class NoWebGpu extends Error {}
+/** `chip`: the browser has given a graphics chip, but the engine does nothing with it. */
+export class NoWebGpu extends Error { constructor(message: string, readonly chip = false) { super(message); } }
 /** A city behind another one (app/onward.ts): `dozing` it goes on every now and then without a picture, so that what is still on the way finds its place; `asleep` it stands still. */ export type Rest = 'awake' | 'dozing' | 'asleep';
 /** Dozing: every so many refreshes of the screen. */ const DOZE = 4;
 
@@ -24,8 +25,8 @@ export async function createEngine(canvas: HTMLCanvasElement, maxPixels: number)
   const adapter = await asked, info = adapter?.info;
   if (!adapter) throw new NoWebGpu('This browser has no WebGPU adapter');
   preprocessOnce();
-  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGPU], antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' } as any);
-  if (!(device as any).isWebGPU) throw new NoWebGpu('PlayCanvas could not create a WebGPU device');
+  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: [pc.DEVICETYPE_WEBGPU], antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' } as any).catch(() => { throw new NoWebGpu('PlayCanvas could not create a WebGPU device', true); }); // (it refuses the chips of PowerVR, and has written to the console why)
+  if (!(device as any).isWebGPU) throw new NoWebGpu('PlayCanvas could not create a WebGPU device', true);
   floatMaps(device); setResolution(device, maxPixels); const compiled = computeAhead(device);
   const o = new pc.AppOptions();
   o.graphicsDevice = device;

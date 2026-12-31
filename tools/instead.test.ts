@@ -17,6 +17,10 @@ test('graphics are only called switched off when WebGL gets no chip either', () 
   for (const agent of [LINUX, FIREFOX, chrome('Windows NT 10.0; Win64; x64'), chrome('Macintosh; Intel Mac OS X 10_15_7')]) expect(trouble(agent, true, false, false)).toBe('off');
 });
 
+test('a phone, a tablet or a Chromebook has no setting for its graphics, so it is not sent there', () => {
+  for (const [agent, finger] of [[chrome('Linux; Android 16; K'), true], [LINUX, true], [chrome('X11; CrOS x86_64 14541.0.0'), false]] as const) expect(trouble(agent, true, false, finger)).toBe('apart');
+});
+
 test('nobody else is sent to a switch that is not there or does not help', () => {
   for (const agent of [FIREFOX, chrome('Windows NT 10.0; Win64; x64'), chrome('Macintosh; Intel Mac OS X 10_15_7'), chrome('X11; CrOS x86_64 14541.0.0')]) expect(trouble(agent, true, true, false)).toBe('apart');
   expect(trouble(chrome('Linux; Android 16; K'), true, true, true)).toBe('apart');

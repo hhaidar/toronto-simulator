@@ -82,5 +82,5 @@ async function boot(): Promise<void> {
 breathe().then(boot).catch((e: unknown) => { // (reading this file has taken a while already)
   if (isGone()) return; if (waiting()) { link!.failed(String((e as Error)?.stack ?? e)); return; }
   building(false); console.error((e as Error)?.stack ?? e);
-  showUnsupported(root, e instanceof NoWebGpu ? undefined : unanswered(e) ? 'Some of the city\'s files did not arrive. The connection may have dropped for a moment.' : 'Something went wrong while building the city. The browser console has the details.');
+  showUnsupported(root, e instanceof NoWebGpu ? undefined : unanswered(e) ? 'Some of the city\'s files did not arrive. The connection may have dropped for a moment.' : 'Something went wrong while building the city. The browser console has the details.', e instanceof NoWebGpu && e.chip);
 });
